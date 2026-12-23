@@ -28,7 +28,9 @@ jobs:
         run: |
           mkdir -p "out/Cookie Remote" && cp target/$TARGET/release/cookie-remote.exe "out/Cookie Remote/Cookie Remote.exe"
           sed '/^<p align="center">$/,/^<\/p>$/d;/^<p align="center"><img/d' README.md > "out/Cookie Remote/README.md"
-          cd out && 7z a -tzip Cookie-Remote.zip "Cookie Remote"
+          (cd out && 7z a -tzip Cookie-Remote.zip "Cookie Remote")
+          git archive --format=zip -o setup/source.zip HEAD Cargo.toml Cargo.lock build.rs src web assets
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1) "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q setup/setup.iss
       - name: Start it once
         shell: pwsh
         run: |
@@ -36,9 +38,20 @@ jobs:
           $port = (Get-NetTCPConnection -State Listen -OwningProcess $p.Id | Select-Object -First 1).LocalPort
           $code = curl.exe -s -o NUL -w '%{http_code}' "http://127.0.0.1:$port/"; Stop-Process $p
           if ($code -ne '200') { throw "no answer: $code" }
+      - name: Install it with the setup, then remove it
+        shell: powershell
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Cookie Remote"
+          $s = Start-Process out\Cookie-Remote-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -PassThru -Wait
+          if ($s.ExitCode -or -not (Test-Path "$dir\Cookie Remote.exe")) { Get-Content setup.log -Tail 80; throw "the setup failed: $($s.ExitCode)" }
+          Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 5
+          if (Test-Path $dir) { throw 'not removed' }
       - name: Publish
         run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is already published"; exit 0; fi
-          sum=$(sha256sum out/Cookie-Remote.zip | cut -d' ' -f1)
-          gh release create "v$v" out/Cookie-Remote.zip --target "$GITHUB_SHA" --title "Cookie Remote $v" --notes "Download Cookie-Remote.zip, extract it and open Cookie Remote.exe. Built from this source on GitHub. SHA-256 of the zip: $sum"
+          notes="**Cookie-Remote-Setup.exe** is a wizard that compiles Cookie Remote on your PC and installs it. **Cookie-Remote.zip** is portable: extract it and open Cookie Remote.exe. Both were made from this source on GitHub."
+          # A file that is already published stays as it is. Only a missing one is added.
+          gh release view "v$v" >/dev/null 2>&1 || gh release create "v$v" --target "$GITHUB_SHA" --title "Cookie Remote $v" --notes "$notes"
+          for f in Cookie-Remote-Setup.exe Cookie-Remote.zip; do
+            gh release view "v$v" --json assets --jq '.assets[].name' | grep -qx "$f" || { gh release upload "v$v" "out/$f"; gh release edit "v$v" --notes "$notes"; }
+          done

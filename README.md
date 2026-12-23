@@ -15,14 +15,23 @@ There is no app to install on the phone, everything runs in the browser. The PC 
 
 ## Setup
 
-1. Download `Cookie-Remote.zip` from [here](https://github.com/ngbsta/cookie-remote/releases/latest/download/Cookie-Remote.zip), extract it into a folder and double-click `Cookie Remote.exe`. There is nothing else to install. (Do not run it from inside the zip.)
+1. Choose one of the two:
+
+   | | [**Setup**](https://github.com/ngbsta/cookie-remote/releases/latest/download/Cookie-Remote-Setup.exe) | [**Portable**](https://github.com/ngbsta/cookie-remote/releases/latest/download/Cookie-Remote.zip) |
+   | --- | --- | --- |
+   | What it is | A setup wizard that compiles the source code on your own PC | The finished exe |
+   | How | Open `Cookie-Remote-Setup.exe` and click through | Extract the zip into a folder, open `Cookie Remote.exe` there |
+   | Needs | About 250 MB of downloads, 3 GB of free space meanwhile, a few minutes | Nothing else |
+   | Afterwards | In the Start menu and in Windows' list of installed apps | Runs from where you put it |
+
+   The setup downloads a C compiler and Rust into a temporary folder and deletes them when it is done. It does not need an administrator.
 2. If Windows asks about network access, allow it. Otherwise the phone cannot reach the PC.
 3. Scan the QR code in the window with your phone's camera.
 4. To put it on the home screen, in Safari tap **Share**, then **Add to Home Screen**. If you can't see Share, it is in the menu next to the address bar. The address bar goes away and it opens like an app.
 
 ### If Windows says "Windows protected your PC"
 
-The exe is not signed, because a signing certificate costs money every year. Windows shows this for every unsigned program it does not know. Click **More info**, then **Run anyway**. You only do this once.
+Neither file is signed, because a signing certificate costs money every year. Windows shows this for every unsigned program it does not know. Click **More info**, then **Run anyway**. You only do this once.
 
 If it is blocked without a message, right-click the zip, open **Properties**, tick **Unblock** and extract it again.
 

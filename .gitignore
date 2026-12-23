@@ -3,3 +3,5 @@ __pycache__/
 *.exe
 *.zip
 settings.json
+setup/source.zip
+out/
