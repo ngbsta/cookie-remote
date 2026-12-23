@@ -123,6 +123,10 @@ unsafe fn window_icons(h: HWND) {
 
 pub fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == sys::ALLOW) {
+        let _ = sys::allow_phones();
+        return;
+    }
     let quiet = args.iter().any(|a| a == "--tray");
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);

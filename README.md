@@ -4,6 +4,15 @@ Turns your phone into the touchpad, keyboard, player remote and live touch scree
 
 There is no app to install on the phone, everything runs in the browser. The PC side is for Windows 11. So far it has been used with Safari on iOS; it should open in a browser on Android too, but that has not been tried yet.
 
+<p align="center">
+  <img src="docs/touchpad.png" width="24%" alt="Touchpad tab with click buttons, keys and volume">
+  <img src="docs/player.png" width="24%" alt="Player tab with cover, time bar and playback buttons">
+  <img src="docs/shortcuts.png" width="24%" alt="Shortcuts tab with favourites, sending files and window keys">
+  <img src="docs/timer.png" width="24%" alt="Sleep, shut down and the shutdown timer">
+</p>
+<p align="center"><img src="docs/screen.png" width="80%" alt="The PC's screen live on the phone, held sideways"></p>
+<p align="center"><img src="docs/window.png" width="60%" alt="The window on the PC"></p>
+
 ## Setup
 
 1. Download `Cookie-Remote.zip` from [here](https://github.com/ngbsta/cookie-remote/raw/download/Cookie-Remote.zip), extract it into a folder and double-click `Cookie Remote.exe`. There is nothing else to install. (Do not run it from inside the zip.)

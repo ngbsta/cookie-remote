@@ -313,31 +313,22 @@ unsafe fn look_at_firewall() -> windows::core::Result<String> {
         if !p.get_FirewallEnabled(NET_FW_PROFILE_TYPE2(profiles & -profiles))?.as_bool() {
             return Ok("ok".into());
         }
-        let me = std::env::current_exe().unwrap_or_default().to_string_lossy().to_lowercase();
-        let e: IEnumVARIANT = p.Rules()?._NewEnum()?.cast()?;
         let (mut allow, mut block) = (false, false);
-        loop {
-            let mut v = [VARIANT::default()];
-            let mut n = 0;
-            if e.Next(&mut v, &mut n).is_err() || n == 0 {
-                break;
+        for r in rules_of(&p.Rules()?, &std::env::current_exe().unwrap_or_default())? {
+            if r.Enabled()?.as_bool() && r.Profiles()? & profiles != 0 {
+                if r.Action()? == NET_FW_ACTION_BLOCK { block = true } else { allow = true }
             }
-            let Ok(r) = windows::Win32::System::Com::IDispatch::try_from(&v[0]).and_then(|d| d.cast::<INetFwRule>()) else { continue };
-            if !r.ApplicationName().map(|a| a.to_string().to_lowercase() == me).unwrap_or(false) || !r.Enabled()?.as_bool() || r.Direction()? != NET_FW_RULE_DIR_IN || r.Profiles()? & profiles == 0 {
-                continue;
-            }
-            if r.Action()? == NET_FW_ACTION_BLOCK { block = true } else { allow = true }
         }
         Ok(if block { "blocked" } else if allow { "ok" } else { "unknown" }.into())
     }
 }
 
-/// Asks Windows (with its own permission window) to let the phone in, from this network only.
+/// Asks Windows (with its own permission window) to let the phone in, from this network only. Changing the firewall needs
+/// an administrator, so this program is started once more for just that, see `allow_phones`.
 pub fn fix_firewall() {
-    let exe = std::env::current_exe().unwrap_or_default().display().to_string();
-    let cmd = format!("/c netsh advfirewall firewall delete rule name=all program=\"{exe}\" & netsh advfirewall firewall add rule name=\"{NAME}\" dir=in action=allow program=\"{exe}\" remoteip=localsubnet profile=any enable=yes");
+    let exe = std::env::current_exe().unwrap_or_default();
     unsafe {
-        ShellExecuteW(None, windows::core::w!("runas"), windows::core::w!("cmd.exe"), &HSTRING::from(cmd), None, SW_HIDE);
+        ShellExecuteW(None, windows::core::w!("runas"), &HSTRING::from(exe.as_os_str()), &HSTRING::from(ALLOW), None, SW_SHOWNORMAL);
     }
     let _ = std::thread::Builder::new().spawn(|| {
         for _ in 0..4 {
@@ -346,4 +337,57 @@ pub fn fix_firewall() {
             app().windows_changed();
         }
     });
+}
+pub const ALLOW: &str = "--allow-phones";
+
+/// Runs with an administrator's rights and ends at once: rules that keep this program from being reached are switched off
+/// (Windows makes one when its first question is answered with no), and one rule lets devices of the same network in.
+pub fn allow_phones() -> windows::core::Result<()> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let p: INetFwPolicy2 = CoCreateInstance(&NetFwPolicy2, None, CLSCTX_ALL)?;
+        let rules = p.Rules()?;
+        let exe = std::env::current_exe().unwrap_or_default();
+        let mut have = false;
+        for r in rules_of(&rules, &exe)? {
+            if r.Action()? == NET_FW_ACTION_BLOCK {
+                r.SetEnabled(VARIANT_FALSE)?;
+            } else if r.Name()? == NAME {
+                r.SetEnabled(VARIANT_TRUE)?;
+                have = true;
+            }
+        }
+        if have {
+            return Ok(());
+        }
+        let r: INetFwRule = CoCreateInstance(&NetFwRule, None, CLSCTX_ALL)?;
+        r.SetName(&NAME.into())?;
+        r.SetDescription(&"Lets phones on the same network reach Cookie Remote.".into())?;
+        r.SetApplicationName(&exe.to_string_lossy().as_ref().into())?;
+        r.SetDirection(NET_FW_RULE_DIR_IN)?;
+        r.SetAction(NET_FW_ACTION_ALLOW)?;
+        r.SetRemoteAddresses(&"LocalSubnet".into())?;
+        r.SetProfiles(NET_FW_PROFILE2_ALL.0)?;
+        r.SetEnabled(VARIANT_TRUE)?;
+        rules.Add(&r)
+    }
+}
+/// The incoming rules that are about this exe.
+unsafe fn rules_of(rules: &INetFwRules, exe: &Path) -> windows::core::Result<Vec<INetFwRule>> {
+    let me = exe.to_string_lossy().to_lowercase();
+    let mut l = Vec::new();
+    unsafe {
+        let e: IEnumVARIANT = rules._NewEnum()?.cast()?;
+        loop {
+            let mut v = [VARIANT::default()];
+            let mut n = 0;
+            if e.Next(&mut v, &mut n).is_err() || n == 0 {
+                return Ok(l);
+            }
+            let Ok(r) = windows::Win32::System::Com::IDispatch::try_from(&v[0]).and_then(|d| d.cast::<INetFwRule>()) else { continue };
+            if r.ApplicationName().is_ok_and(|a| a.to_string().to_lowercase() == me) && r.Direction()? == NET_FW_RULE_DIR_IN {
+                l.push(r);
+            }
+        }
+    }
 }

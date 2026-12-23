@@ -31,6 +31,8 @@ PRODUCTVERSION {commas}
 BEGIN
  BLOCK "StringFileInfo" BEGIN BLOCK "040904b0" BEGIN
   VALUE "FileDescription", "Cookie Remote"
+  VALUE "CompanyName", "ngbsta"
+  VALUE "Comments", "https://github.com/ngbsta/cookie-remote"
   VALUE "ProductName", "Cookie Remote"
   VALUE "FileVersion", "{v}"
   VALUE "ProductVersion", "{v}"
