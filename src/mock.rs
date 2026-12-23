@@ -217,8 +217,15 @@ pub fn touch(c: &[Contact]) -> Result<(), u32> {
     Ok(())
 }
 
+const OUTS: [(&str, &str); 3] = [("tv", "SAMSUNG (NVIDIA High Definition Audio)"), ("desk", "Speakers (Logi Z407)"), ("head", "Headphones (Realtek(R) Audio)")];
+
 pub struct Player;
 impl Player {
+    /// Id and name of every output, and the id of the one in use.
+    pub fn outputs(&mut self) -> (Vec<(String, String)>, String) {
+        let d = PC.get().vol.2.clone();
+        (OUTS.iter().map(|o| (o.0.into(), o.1.into())).collect(), OUTS.iter().find(|o| o.1 == d).map(|o| o.0).unwrap_or("").into())
+    }
     pub fn new() -> Self {
         Player
     }
@@ -228,6 +235,10 @@ impl Player {
         match c {
             Cmd::Volume(v) => p.vol.0 = *v,
             Cmd::Mute => p.vol.1 = !p.vol.1,
+            Cmd::Output(id) => match OUTS.iter().find(|o| o.0 == id) {
+                Some(o) => p.vol.2 = o.1.into(),
+                None => return false,
+            },
             _ if p.now.is_null() => return false,
             _ => {
                 let pos = Self::pos(&p);

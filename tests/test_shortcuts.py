@@ -27,6 +27,7 @@ def run(p,s,c):
     have=p.ev("[...document.querySelectorAll('#more [data-x]')].map(e=>e.dataset.x)"); bad=[]
     for k in have:
         s.clear(); p.ev("(k)=>document.querySelector(`#more [data-x=\"${k}\"]`).click()",k); p.wait(25); l=s.log('keys')
+        if k=='wc,v': p.until("app.classList.contains('sheet')"); bad+=[(k,l)] if l else []; p.ev('closeSheet()'); continue      # the list opens on the phone
         if not l or [v for v in l[0] if v>0]!=want.get(k) or sorted(l[0])!=sorted([v for v in l[0] if v>0]+[-v for v in l[0] if v>0]): bad.append((k,l))
     c(f'all {len(have)} shortcuts are right',not bad and set(have)==set(want),(bad,set(want)^set(have)))
     # sleep and shut down

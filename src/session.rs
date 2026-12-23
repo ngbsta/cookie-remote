@@ -275,6 +275,8 @@ impl Session {
                     "seek" => Cmd::Seek(n.max(0.0) as i64),
                     "skip" => Cmd::Skip(n as i64),
                     "src" => Cmd::Source(x.to_string()),
+                    "outs" => Cmd::Outputs,
+                    "out" => Cmd::Output(x.to_string()),
                     "mix" => Cmd::Shuffle(x == "1"),
                     "loop" => Cmd::Repeat(n.clamp(0.0, 2.0) as u8),
                     "rate" => Cmd::Rate(n.clamp(0.25, 4.0)),

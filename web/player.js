@@ -89,7 +89,14 @@ press($('brate'), () => { buzz(); if (!P) return; const r = [1, 1.25, 1.5, 1.75,
 on.toggled = () => { if (!P) return; P.pos = playPos(); pAt = now(); P.play = !P.play; $('bplay').innerHTML = icon(P.play ? 'pause' : 'play', 32); $('pl').classList.toggle('run', P.play); drawTime(true); };
 $('tleft').addEventListener('click', () => { showTotal = !showTotal; store.set('total', showTotal); drawTime(); });
 $('srcb').addEventListener('click', () => { buzz(); if (!P) return; sheet(`<h2>${esc(t('sources'))}</h2>` + P.list.map(([i, n]) => `<button class="pick" data-n="${esc(i)}">${esc(n)}${i === P.src ? icon('check', 22) : ''}</button>`).join(''), b => $$('.pick', b).forEach(x => { x.onclick = () => { buzz(); send('Psrc,' + x.dataset.n); closeSheet(); }; })); });
-$('outb').addEventListener('click', () => { buzz(); act('kwc,v'); });       // Windows' own panel for choosing the output
+let outsAt = 0, outAt = 0;       // the list goes to every phone; only the one that asked opens it
+const askOuts = () => { buzz(); outsAt = now(); act('Pouts'); };
+$('outb').addEventListener('click', askOuts);
+on.outs = v => {
+  if (now() - outsAt > 4000) return; outsAt = 0;
+  sheet(`<h2>${esc(t('outNo'))}</h2>` + (v.l.map(([i, n]) => `<button class="pick" data-n="${esc(i)}"><span>${esc(outName(n))}</span>${i === v.cur ? icon('check', 22) : ''}</button>`).join('') || `<p>${esc(t('outNone'))}</p>`), b => $$('.pick', b).forEach(x => { x.onclick = () => { buzz(); outAt = now(); if (x.dataset.n !== v.cur) act('Pout,' + x.dataset.n); closeSheet(); }; }));
+};
+on.outbad = () => { if (now() - outAt < 4000) toast(t('outBad'), true); };
 on.volume = () => { $('outb').innerHTML = icon('out', 19) + `<span>${esc(outName(V.d) || t('outNo'))}</span>`; $('outb').setAttribute('aria-label', t('out')); };
 on.favs = v => { if (v) info.favs = v.l; $('nonef').innerHTML = (info.favs || []).slice(0, 4).map((f, i) => `<button class="btn" data-n="${i}">${esc(f.name)}</button>`).join(''); $$('#nonef .btn').forEach(b => { b.onclick = () => { buzz(); ask({ t: 'open', i: +b.dataset.n }); }; }); if (on.favs2) on.favs2(); };
 on.opened = v => { toast(t(v.ok ? 'openOk' : 'openNo', v.name || t('theLink')), !v.ok); };

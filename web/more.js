@@ -25,7 +25,7 @@ function moreHtml(short) {
 /* In a list that scrolls, a button answers when the finger lifts: otherwise every scroll would press something. */
 function bindMore(b, short) {
   bindFavs(b, short);
-  $$('[data-x]', b).forEach(e => { e.onclick = () => { buzz(); act('k' + e.dataset.x); }; });
+  $$('[data-x]', b).forEach(e => { e.onclick = () => { if (e.dataset.x === 'wc,v') return askOuts(); buzz(); act('k' + e.dataset.x); }; });      // sound output: chosen here, not in a panel on the PC
   if (short) return;
   $$('[data-f]', b).forEach(e => { e.onclick = () => { buzz(); pick(e.dataset.f === 'p'); }; });
   const n = $('note'), w = $('noteW'), e = $('noteE');

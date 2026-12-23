@@ -21,6 +21,9 @@ pub enum Cmd {
     Rate(f64),
     Volume(u8),
     Mute,
+    /// The phone wants to know where the sound can go.
+    Outputs,
+    Output(String),
 }
 
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -122,6 +125,15 @@ impl Media {
             let p = player.get_or_insert_with(plat::Player::new);
             for c in cmds {
                 fast = Instant::now() + Duration::from_millis(2500);
+                if matches!(c, Cmd::Outputs | Cmd::Output(_)) {
+                    if matches!(c, Cmd::Output(_)) && !p.command(&c) {
+                        app().phones_json(&json!({"t": "outbad"}));
+                    } else if c == Cmd::Outputs {
+                        let (list, cur) = p.outputs();
+                        app().phones_json(&json!({"t": "outs", "l": list, "cur": cur}));
+                    }
+                    continue;
+                }
                 if !p.command(&c) {
                     // Nobody to talk to: press the media key a keyboard would have.
                     let k = match c {

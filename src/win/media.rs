@@ -2,7 +2,7 @@
 use crate::app::app;
 use crate::media::{Cmd, Now, Volume};
 use std::time::{Duration, Instant};
-use windows::core::HSTRING;
+use windows::core::{GUID, HRESULT, HSTRING, IUnknown, IUnknown_Vtbl, PCWSTR};
 use windows::Foundation::TimeSpan;
 use windows_future::AsyncStatus;
 use windows::Media::Control::{
@@ -13,9 +13,38 @@ use windows::Media::MediaPlaybackAutoRepeatMode as Loop;
 use windows::Storage::Streams::DataReader;
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
-use windows::Win32::Media::Audio::{eMultimedia, eRender, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator};
+use windows::Win32::Media::Audio::{eConsole, eMultimedia, eRender, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ};
 use windows::Win32::System::Variant::VT_LPWSTR;
+
+/// Windows has no documented way to choose the sound output. This is what its own settings use, unchanged since Windows 7.
+#[windows_core::interface("f8679f50-850a-41cf-9c72-430f290290c8")]
+unsafe trait IPolicyConfig: IUnknown {
+    fn m0(&self) -> HRESULT;
+    fn m1(&self) -> HRESULT;
+    fn m2(&self) -> HRESULT;
+    fn m3(&self) -> HRESULT;
+    fn m4(&self) -> HRESULT;
+    fn m5(&self) -> HRESULT;
+    fn m6(&self) -> HRESULT;
+    fn m7(&self) -> HRESULT;
+    fn m8(&self) -> HRESULT;
+    fn m9(&self) -> HRESULT;
+    fn set_default(&self, id: PCWSTR, role: i32) -> HRESULT;
+}
+const POLICY: GUID = GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
+
+unsafe fn id_of(d: &IMMDevice) -> Option<String> {
+    unsafe {
+        let p = d.GetId().ok()?;
+        let id = p.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(p.0 as *const _));
+        Some(id)
+    }
+}
+unsafe fn name_of(d: &IMMDevice) -> String {
+    unsafe { d.OpenPropertyStore(STGM_READ).and_then(|s| s.GetValue(&PKEY_Device_FriendlyName)).ok().filter(|v| v.Anonymous.Anonymous.vt == VT_LPWSTR).and_then(|v| v.Anonymous.Anonymous.Anonymous.pwszVal.to_string().ok()).unwrap_or_default() }
+}
 
 /// Waits for an answer, but not forever: a hung player must not take the whole remote down with it.
 macro_rules! wait {
@@ -220,6 +249,7 @@ impl Player {
                     None => false,
                 }
             }
+            Cmd::Output(id) => return self.choose(id),
             Cmd::Source(s) => {
                 self.pick = s.clone();
                 return true;
@@ -252,17 +282,41 @@ impl Player {
         }
     }
 
+    /// Id and name of every output that is plugged in, and the id of the one in use.
+    pub fn outputs(&mut self) -> (Vec<(String, String)>, String) {
+        let cur = self.output().map(|o| o.0.clone()).unwrap_or_default();
+        let list = || unsafe {
+            let l = self.ends.as_ref()?.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE).ok()?;
+            Some((0..l.GetCount().ok()?).filter_map(|i| l.Item(i).ok()).filter_map(|d| Some((id_of(&d)?, name_of(&d)))).collect())
+        };
+        (list().unwrap_or_default(), cur)
+    }
+    fn choose(&mut self, id: &str) -> bool {
+        // Only something from the list: whatever else a phone sends never gets as far as Windows' settings.
+        if !self.outputs().0.iter().any(|o| o.0 == id) {
+            return false;
+        }
+        let w = HSTRING::from(id);
+        unsafe {
+            let Ok(p) = CoCreateInstance::<_, IPolicyConfig>(&POLICY, None, CLSCTX_ALL) else { return false };
+            for role in [eConsole, eMultimedia] {
+                if p.set_default(PCWSTR(w.as_ptr()), role.0).is_err() {
+                    return false;
+                }
+            }
+        }
+        // Windows may need a moment until it says so itself.
+        (0..20).any(|_| self.output().is_some_and(|o| o.0 == id) || { std::thread::sleep(Duration::from_millis(30)); false })
+    }
+
     /// The output in use right now. It can change at any time, for example when the TV is plugged in.
     fn output(&mut self) -> Option<&(String, IAudioEndpointVolume, String)> {
         unsafe {
             let d: IMMDevice = self.ends.as_ref()?.GetDefaultAudioEndpoint(eRender, eMultimedia).ok()?;
-            let p = d.GetId().ok()?;
-            let id = p.to_string().unwrap_or_default();
-            CoTaskMemFree(Some(p.0 as *const _));
+            let id = id_of(&d)?;
             if self.out.as_ref().is_none_or(|o| o.0 != id) {
                 let v: IAudioEndpointVolume = d.Activate(CLSCTX_ALL, None).ok()?;
-                let name = d.OpenPropertyStore(STGM_READ).and_then(|s| s.GetValue(&PKEY_Device_FriendlyName)).ok().filter(|v| v.Anonymous.Anonymous.vt == VT_LPWSTR).and_then(|v| v.Anonymous.Anonymous.Anonymous.pwszVal.to_string().ok()).unwrap_or_default();
-                self.out = Some((id, v, name));
+                self.out = Some((id, v, name_of(&d)));
             }
         }
         self.out.as_ref()

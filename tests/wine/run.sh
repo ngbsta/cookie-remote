@@ -13,7 +13,7 @@ window) # a stand-in for WebView2, so everything around the page in the window r
   K='HKLM\Software\Microsoft\EdgeUpdate\ClientState\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; $R reg add "$K" /v EBWebView /t REG_SZ /d 'C:\fake\143.0.0.0' /f /reg:32 >/dev/null 2>&1
   python3 "$H/window.py"; $R reg delete "$K" /f /reg:32 >/dev/null 2>&1;;
 sound) # a pretend speaker
-  pulseaudio -n --daemonize=no --exit-idle-time=-1 --disallow-exit -L "module-null-sink sink_name=tv" -L "module-native-protocol-unix auth-anonymous=1" >/tmp/pa.log 2>&1 & A=$!; sleep 2
+  pulseaudio -n --daemonize=no --exit-idle-time=-1 --disallow-exit -L "module-null-sink sink_name=tv" -L "module-null-sink sink_name=desk" -L "module-native-protocol-unix auth-anonymous=1" >/tmp/pa.log 2>&1 & A=$!; sleep 2
   $R reg add 'HKCU\Software\Wine\Drivers' /v Audio /t REG_SZ /d pulse /f >/dev/null 2>&1; $R "C:\\Cookie Remote.exe" --tray >/tmp/wout.txt 2>&1 & sleep 7; timeout 40 python3 "$H/sound.py"
   $R reg delete 'HKCU\Software\Wine\Drivers' /v Audio /f >/dev/null 2>&1; kill $A;;
 media) # pretend players

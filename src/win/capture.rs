@@ -70,6 +70,7 @@ struct Gpu {
     ctx: ID3D11DeviceContext,
     dev: ID3D11Device,
     dup: Option<IDXGIOutputDuplication>,
+    out: Option<IDXGIOutput1>,
     desk: ID3D11Texture2D,
     srv: ID3D11ShaderResourceView,
     vs: ID3D11VertexShader,
@@ -127,7 +128,17 @@ impl Gpu {
             if let Ok(d) = dev.cast::<IDXGIDevice>() {
                 let _ = d.SetGPUThreadPriority(5);
             }
-            let dup = o.DuplicateOutput(&dev).map_err(msg)?;
+            let (dup, rot, (w, h)) = Self::duplicate(o, &dev)?;
+            let mut g = Self::pipeline(dev, ctx, w, h)?;
+            (g.dup, g.out, g.rot, g.full) = (Some(dup), Some(o.clone()), rot, rot.0[0] == 1.0);
+            Ok(g)
+        }
+    }
+
+    #[allow(clippy::type_complexity)]
+    unsafe fn duplicate(o: &IDXGIOutput1, dev: &ID3D11Device) -> Result<(IDXGIOutputDuplication, ([f32; 4], [f32; 2]), (u32, u32)), String> {
+        unsafe {
+            let dup = o.DuplicateOutput(dev).map_err(msg)?;
             let d = dup.GetDesc();
             // A turned monitor is delivered unturned; the shader turns it while scaling.
             let rot = match d.Rotation {
@@ -138,10 +149,32 @@ impl Gpu {
             };
             let turned = matches!(d.Rotation, DXGI_MODE_ROTATION_ROTATE90 | DXGI_MODE_ROTATION_ROTATE270);
             let (w, h) = if turned { (d.ModeDesc.Height, d.ModeDesc.Width) } else { (d.ModeDesc.Width, d.ModeDesc.Height) };
-            let mut g = Self::pipeline(dev, ctx, w, h)?;
-            (g.dup, g.rot, g.full) = (Some(dup), rot, rot.0[0] == 1.0);
-            Ok(g)
+            Ok((dup, rot, (w, h)))
         }
+    }
+
+    /// A film entering or leaving full screen takes the picture away for a moment. Starting over on the graphics card
+    /// right then, again and again, gets in the way of the very program that is switching. So: let go, give it time,
+    /// and carry on with everything that is already there.
+    fn resume(&mut self) -> Result<(), String> {
+        self.done();
+        if let Some(d) = self.dup.take().filter(|_| std::mem::take(&mut self.held)) {
+            let _ = unsafe { d.ReleaseFrame() };
+        }
+        let o = self.out.clone().ok_or("output")?;
+        let mut e = String::new();
+        for pause in [150, 150, 250, 400] {
+            std::thread::sleep(Duration::from_millis(pause));
+            match unsafe { Self::duplicate(&o, &self.dev) } {
+                Ok((dup, rot, _)) => {
+                    (self.dup, self.rot, self.full, self.seen, self.doubt) = (Some(dup), rot, rot.0[0] == 1.0, false, None);
+                    return Ok(());
+                }
+                Err(x) if BUSY.contains(&x.as_str()) => e = x,
+                Err(x) => return Err(x),
+            }
+        }
+        Err(e)
     }
 
     /// Everything that turns a picture of the desktop into planes.
@@ -167,7 +200,7 @@ impl Gpu {
             dev.CreateSamplerState(&D3D11_SAMPLER_DESC { Filter: D3D11_FILTER_MIN_MAG_MIP_LINEAR, AddressU: D3D11_TEXTURE_ADDRESS_CLAMP, AddressV: D3D11_TEXTURE_ADDRESS_CLAMP, AddressW: D3D11_TEXTURE_ADDRESS_CLAMP, MaxLOD: f32::MAX, ..Default::default() }, Some(&mut smp)).map_err(msg)?;
             let mut raster = None;
             dev.CreateRasterizerState(&D3D11_RASTERIZER_DESC { FillMode: D3D11_FILL_SOLID, CullMode: D3D11_CULL_NONE, ScissorEnable: true.into(), DepthClipEnable: true.into(), ..Default::default() }, Some(&mut raster)).map_err(msg)?;
-            Ok(Gpu { raster: raster.ok_or("rasterizer")?, ctx, dev, dup: None, desk, srv: srv.ok_or("view")?, vs: vs.ok_or("vs")?, ps: ps.ok_or("ps")?, cb: cb.ok_or("buffer")?, smp: smp.ok_or("sampler")?, rot: ([1.0, 0.0, 0.0, 1.0], [0.0, 0.0]), held: false, full: false, seen: false, doubt: None, targets: Vec::new(), mapped: None, meta: Vec::new() })
+            Ok(Gpu { raster: raster.ok_or("rasterizer")?, ctx, dev, dup: None, out: None, desk, srv: srv.ok_or("view")?, vs: vs.ok_or("vs")?, ps: ps.ok_or("ps")?, cb: cb.ok_or("buffer")?, smp: smp.ok_or("sampler")?, rot: ([1.0, 0.0, 0.0, 1.0], [0.0, 0.0]), held: false, full: false, seen: false, doubt: None, targets: Vec::new(), mapped: None, meta: Vec::new() })
         }
     }
 
@@ -415,7 +448,10 @@ impl Capture {
     }
     pub fn next(&mut self, wait: Duration) -> Result<News, String> {
         match &mut self.how {
-            How::Gpu(g) => g.next(wait),
+            How::Gpu(g) => match g.next(wait) {
+                Err(e) if BUSY.contains(&e.as_str()) && !shut_out() => g.resume().map(|_| News::None),
+                r => r,
+            },
             How::Gdi(g, why, since) => {
                 // The quick way may only have been busy for a moment (a lock screen, a game changing the resolution): try it again now and then.
                 if since.elapsed() > Duration::from_secs(if BUSY.contains(&why.as_str()) { 3 } else { 20 }) {

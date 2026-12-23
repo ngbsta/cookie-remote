@@ -1,6 +1,6 @@
 [package]
 name = "cookie-remote"
-version = "1.0.2"
+version = "1.0.4"
 edition = "2021"
 description = "Turns a phone into a touchpad, keyboard, player remote and live touch screen for a Windows PC"
 
