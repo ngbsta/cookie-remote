@@ -4,6 +4,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
 const S = Object.assign({ lang: '', view: 'pad', speed: 1.8, scroll: 4, natural: true, glide: true, buzz: true, corr: true, quality: 1, touch: true, mon: 0 }, store.get('s', {}));
+/* Before 1.1 a finger sliding over Aa was enough to switch autocorrect off for good, without a word about it. So it starts out on again, once. */
+if (!(S.v >= 2)) { S.v = 2; S.corr = true; }
 const save = () => store.set('s', S);
 const app = $('app');
 

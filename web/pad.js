@@ -3,7 +3,7 @@ function buzz() { if (S.buzz) queueMicrotask(tick); }      // right after what t
 function tick() {
   const a = document.activeElement, box = $('hapt').firstElementChild;
   if (a && a !== box && a.matches('input,textarea')) return;   // it would take the keyboard away
-  try { $('hapt').click(); if (document.activeElement === box) { box.blur(); if (a && a !== box) a.focus({ preventScroll: true }); } } catch (e) {}
+  try { $('hapt').click(); if (document.activeElement === box) { box.blur(); if (a && a.matches('[role=slider]')) a.focus({ preventScroll: true }); } } catch (e) {}
 }
 /* Fires on touch, not on release: a remote should feel instant. Works with a mouse too. */
 function press(e, down, up) {

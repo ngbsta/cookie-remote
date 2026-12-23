@@ -32,7 +32,6 @@ function changed(f) {
   let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
   const back = gone || a.length - p, add = b.slice(p).join('');
   if (!back && !add) { if (body !== old || !v.startsWith(PAD)) setTyped(body); return; }
-  if (enterT && !back) { sendEnter(); send('t' + add); setTyped(S.corr ? add : ''); return; }   // a new letter after Enter
   if (mods.size) {
     if (back) send('k' + takeMods() + ',back');
     else for (const c of add) send('k' + takeMods() + ',' + (BYNAME[c] || c.toLowerCase()));
@@ -41,22 +40,27 @@ function changed(f) {
   if (back && add) send('r' + back + ',' + add);
   else if (add) send('t' + add);
   else for (let i = 0; i < back; i++) send('k,back');
-  if (enterT) { sendEnter(); return; }              // that was the correction Enter brought along
+  if (enterT) { sendEnter(); return; }              // the next key would have sent it already, so this is the correction Enter brought along
   if (!S.corr) { setTyped(''); return; }
   typed = body; hintE.classList.toggle('has', !!body);
   if (!v.startsWith(PAD)) setTyped(body);
   else if (body.length > 400 && body.endsWith(' ')) setTyped(body.slice(body.indexOf(' ', body.length - 120) + 1));
 }
+const isEnter = e => e.key === 'Enter' || e.keyCode === 13;
 [fc, fp].forEach(f => {
   f.addEventListener('compositionstart', () => { midWord = true; });
   f.addEventListener('compositionend', () => { midWord = false; changed(f); });
   f.addEventListener('input', e => { if (!midWord && !e.isComposing) changed(f); });
+  /* Phones correct the last word when Enter is pressed, but only if the page lets the key through. So Enter waits for that: a
+     moment after it came up again, or until the next key. The field itself has only one line, there is nothing to undo in it. */
   f.addEventListener('keydown', e => {
-    if ((e.key !== 'Enter' && e.keyCode !== 13) || midWord || e.isComposing) return;
-    e.preventDefault();
-    if (mods.size) { key('enter'); return; }
-    sendEnter(); enterT = setTimeout(sendEnter, 40);  // iOS may correct the last word on Enter: that has to go first
+    if (!isEnter(e)) { sendEnter(); return; }
+    if (midWord || e.isComposing) return;
+    if (mods.size) { e.preventDefault(); key('enter'); return; }
+    sendEnter(); enterT = setTimeout(sendEnter, 160);
   });
+  f.addEventListener('keyup', e => { if (enterT && isEnter(e)) { clearTimeout(enterT); enterT = setTimeout(sendEnter, 40); } });
+  f.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') e.preventDefault(); });
   f.addEventListener('focus', () => { midWord = false; setTyped(''); app.classList.add('typing'); });
   f.addEventListener('blur', () => { if (!swap) { app.classList.remove('typing'); if (on.typed) on.typed(false); } });
 });
@@ -65,16 +69,17 @@ function showCorr() { app.classList.toggle('corr', S.corr); hintE.textContent = 
 /* The field has to be visible before it gets the focus, or iOS will not offer corrections. */
 function openType() { showCorr(); app.classList.add('typing'); setTyped(''); (S.corr ? fc : fp).focus({ preventScroll: true }); if (on.typed) on.typed(true); }
 function closeType() { if (typing()) document.activeElement.blur(); app.classList.remove('typing'); }
-/* Runs when the finger lifts (iOS opens the keyboard only then) and never takes the focus away. */
-function release(e, fn) {
-  let last = 0;
-  e.addEventListener('touchstart', v => { v.preventDefault(); e.classList.add('dn'); }, { passive: false });
-  e.addEventListener('touchend', v => { v.preventDefault(); e.classList.remove('dn'); last = now(); fn(); }, { passive: false });
+/* Runs when the finger lifts (iOS opens the keyboard only then) and never takes the focus away. A finger that slid away meant something else. */
+function release(e, fn, slip = 40) {
+  let last = 0, x = 0, y = 0;
+  e.addEventListener('touchstart', v => { v.preventDefault(); const c = v.changedTouches[0]; x = c.clientX; y = c.clientY; e.classList.add('dn'); }, { passive: false });
+  e.addEventListener('touchend', v => { v.preventDefault(); const c = v.changedTouches[0]; e.classList.remove('dn'); last = now(); if (Math.hypot(c.clientX - x, c.clientY - y) < slip) fn(); }, { passive: false });
   e.addEventListener('touchcancel', () => e.classList.remove('dn'));
   e.addEventListener('mousedown', v => v.preventDefault());
   e.addEventListener('click', () => { if (now() - last > 700) fn(); });
 }
 release($('bkb'), () => typing() ? closeType() : openType());
 release($('bkbx'), closeType);
-release($('bcorr'), () => { S.corr = !S.corr; save(); swap = true; showCorr(); (S.corr ? fc : fp).focus({ preventScroll: true }); swap = false; setTyped(''); });
+/* It is remembered, and it sits next to the button that closes the keyboard: so it says what it did, and only a real tap counts. */
+release($('bcorr'), () => { S.corr = !S.corr; save(); swap = true; showCorr(); (S.corr ? fc : fp).focus({ preventScroll: true }); swap = false; setTyped(''); toast(t(S.corr ? 'corrOn' : 'corrOff')); }, 14);
 $('typef').addEventListener('touchstart', e => { if (e.target.tagName !== 'INPUT' && !typing()) openType(); }, { passive: true });

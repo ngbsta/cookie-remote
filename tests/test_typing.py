@@ -3,12 +3,15 @@ import random, sys, unicodedata, regex
 from common import *
 G=lambda s: regex.findall(r'\X',s)
 ED="""void(window.ed=(del,ins,type)=>{const e=document.activeElement,n=e.value.length;e.setRangeText(ins,n-del,n,'end');e.dispatchEvent(new InputEvent('input',{inputType:type||'insertText',data:ins,bubbles:true}));})"""
-ENTER="(f)=>{const e=document.activeElement;e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));f&&ed(...f)}"
+# The order on iOS (WKContentView): the page gets the key first. Only if it lets it through, the keyboard corrects the last word and then ends the line.
+ENTER="""(f)=>{const e=document.activeElement,k=n=>e.dispatchEvent(new KeyboardEvent(n,{key:'Enter',bubbles:true,cancelable:true}));
+if(k('keydown')){f&&ed(...f);if(e.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertLineBreak',bubbles:true,cancelable:true})))ed(0,' ')}k('keyup')}"""
+KEY="(c)=>{const e=document.activeElement,k=n=>e.dispatchEvent(new KeyboardEvent(n,{key:c,bubbles:true,cancelable:true}));k('keydown');ed(0,c);k('keyup')}"
 def run(p,s,c):
     ev=p.ev; ev(ED)
     ed=lambda d,i='',t='insertText': ev("([d,i,t])=>ed(d,i,t)",[d,i,t])
     def typ(x):
-        for ch in x: ed(0,ch)
+        for ch in x: ev(KEY,ch)
     def pc():
         p.wait(110); return s.get()['text']
     def fresh(t='',bar=()):
@@ -29,8 +32,15 @@ def run(p,s,c):
     fresh(); ed(0,'hello everybdy'); ed(8,'everybody today'); c('swipe typing and dictation',pc()=='hello everybody today',pc())
     fresh(); ed(0,'I’m “ok”'); c('smart quotes are straightened',pc()=='I\'m "ok"',pc())
     fresh(); typ('yep'); ev(ENTER,None); c('Enter',pc()=='yep\n',repr(pc()))
-    fresh(); typ('togethr'); ev(ENTER,[1,'er']); typ('ok'); c('late correction with Enter goes first',pc()=='together\nok',repr(pc()))
-    fresh(); typ('ab'); ev(ENTER,[0,'c']); typ('d'); c('fast letter after Enter',pc()=='ab\ncd',repr(pc()))
+    fresh(); typ('togethr'); ev(ENTER,[1,'er']); typ('ok'); c('the last word is corrected before Enter',pc()=='together\nok',repr(pc()))
+    fresh(); typ('see you tomorro'); ev(ENTER,[0,'w']); p.wait(250); c('also when the correction only adds letters',pc()=='see you tomorrow\n',repr(pc()))
+    fresh(); typ('i cant'); ev(ENTER,[4,"can’t"]); p.wait(250); c('and with an apostrophe',pc()=="i can't\n",repr(pc()))
+    fresh(); typ('ab'); ev(ENTER,None); typ('cd'); c('fast letters after Enter',pc()=='ab\ncd',repr(pc()))
+    fresh(); typ('ab'); ev("()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))"); p.wait(300); c('Enter without a key-up is sent too, once',pc()=='ab\n',repr(pc()))
+    fresh(); typ('ab'); ev(ENTER,None); ev('closeType()'); p.wait(250); c('Enter, then the keyboard closes',pc()=='ab\n',repr(pc()))
+    fresh(); typ('ab'); ev(ENTER,None); p.tap((187,300)); p.wait(250); l=[list(x)[0] for x in s.log() if isinstance(x,dict) and ('button' in x or x.get('keys')==[13,-13])]; c('Enter goes before a click',pc()=='ab\n' and l==['keys','button','button'],(repr(pc()),l))
+    # a real keyboard, with everything the browser does on its own
+    fresh(); p.g.keyboard.type('real keys'); p.g.keyboard.press('Enter'); p.g.keyboard.type('x'); p.wait(250); c('real key presses: one Enter, nothing extra',pc()=='real keys\nx',repr(pc()))
     fresh(); typ('ab'); ev(ENTER,None); ev(ENTER,None); c('double Enter',pc()=='ab\n\n',repr(pc()))
     # anything that can move the caret on the PC ends the tracking
     fresh(); typ('stay'); p.wait(60); s.clear(); p.tap((187,300)); c('keyboard stays after a click',act()=='tc',act()); c('click resets the tracking',val()==9,val()); c('click was sent',s.log('button')==['l','l'],s.log())
@@ -58,11 +68,21 @@ def run(p,s,c):
     fresh(); w=''
     for i in range(130): ed(0,f'wrod{i}'); ed(len(f'wrod{i}'),f'word{i} '); w+=f'word{i} '
     c('long text',pc()==w,len(pc())); c('field shrinks',val()<460,val())
+    # Aa sits right next to the button that closes the keyboard: touching it on the way there must not switch corrections off
+    x,y=p.mid('#bcorr'); x2,y2=p.mid('#bkbx'); p.drag([(x,y,x2,y2)],steps=5); c('a finger sliding over Aa changes nothing',ev("S.corr") and act()=='tc',(ev("S.corr"),act()))
+    p.drag([(x,y,x+5,y+3)],steps=2); p.wait(60); c('a tap that shakes a little counts, and it says so',(ev("S.corr"),ev("$('toast').textContent"),ev("$('toast').className"))==(False,'Autocorrect is off, good for passwords','on'),(ev("S.corr"),ev("$('toast').textContent"))); p.tap('#bcorr'); p.wait(60); c('and on again',ev("[S.corr,$('toast').textContent]")==[True,'Autocorrect is on'])
+    p.drag([(x2,y2,x2-14,y2+9)],steps=3); p.wait(60); c('a sloppy tap on the arrow still closes',act()!='tc',act()); ev("openType()"); p.wait(30)
+    ev("()=>{S.corr=false;delete S.v;save()}"); p.g.reload(); p.on(); ev(ED); c('switched off by an older version: on again, once',ev("[S.corr,S.v]")==[True,2]); ev("()=>{S.corr=false;save()}"); p.g.reload(); p.on(); ev(ED); c('after that the choice is respected',ev("S.corr")==False)
+    ev("openType()"); p.wait(40); c('and the field says it is off',(act(),ev("$('tph').textContent"))==('tp','Autocorrect is off')); ev("()=>{S.corr=true;save();closeType();openType()}"); p.wait(40)
+    # the tick under the finger must leave the keyboard alone
+    ev("()=>{S.buzz=true;buzz()}"); p.wait(30); c('a tick does not take the keyboard away',act()=='tc',act())
     # corrections off
     p.tap('#bcorr'); c('off: plain field',act()=='tp',act()); c('strip stays open',ev("app.classList.contains('typing')")); s.set(text='',clear=1)
     typ('teh'); ed(1); c('plain typing',pc()=='te',pc()); c('plain typing leaves no trace on the phone',val()==9,val()); c('plain typing never deletes and retypes',not any(k and k.count(8)>1 for k in s.log('keys')))
     c('plain field asks for no correction',ev("[document.activeElement.getAttribute('autocorrect'),document.activeElement.spellcheck]")==['off',False])
     c('choice is remembered',ev("JSON.parse(localStorage.s).corr")==False); p.tap('#bcorr'); c('on again',act()=='tc',act())
+    # the keyboard of the Screen tab is the same field, with the same corrections
+    ev("closeType()"); ev("go('scr')"); p.wait(400); p.tap('#xkb'); p.wait(60); s.set(text='',clear=1); c('Screen tab: the keyboard opens with corrections',(act(),ev("[S.corr,document.activeElement.getAttribute('autocorrect')]"))==('tc',[True,'on']),act()); typ('watch teh'); ed(3,'the '); typ('flim'); ev(ENTER,[4,'film']); p.wait(250); c('Screen tab: corrections and Enter',pc()=='watch the film\n',repr(pc())); p.tap('#bcorr'); p.wait(40); c('Screen tab: Aa',act()=='tp',act()); p.tap('#bcorr'); p.wait(40); ev("closeType()"); ev("go('pad')"); p.wait(200); ev("openType()"); p.wait(40); s.set(text='',clear=1)
     # connection lost while typing
     typ('abc'); p.wait(80); s.p.send_signal(19); ev("lost()"); typ('xyz'); s.p.send_signal(18); p.g.wait_for_selector('#app.on',timeout=9000); s.set(text='abc',clear=1); typ('de'); ed(2,'da'); c('typed while offline deletes nothing later',pc()=='abcda',pc())
     p.tap('#bkbx'); c('closing hides the keyboard',act()=='' or act() is None,act()); c('no page errors',p.errors==[] or all('WebSocket' in e or 'net::' in e for e in p.errors),p.errors)
