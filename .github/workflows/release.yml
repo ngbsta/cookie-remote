@@ -1,0 +1,27 @@
+# Publishes the zip of the "download" branch as a release, named after the version in Cargo.toml.
+# Push the zip first, then the new version to main.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml, .github/workflows/release.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: download
+          path: zip
+      - run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is already published"; exit 0; fi
+          sum=$(sha256sum zip/Cookie-Remote.zip | cut -d' ' -f1)
+          gh release create "v$v" zip/Cookie-Remote.zip --target "$GITHUB_SHA" --title "Cookie Remote $v" --notes "Download Cookie-Remote.zip, extract it and open Cookie Remote.exe. SHA-256 of the zip: $sum"
