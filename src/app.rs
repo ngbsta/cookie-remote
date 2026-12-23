@@ -1,0 +1,174 @@
+//! The one shared state of the program.
+use crate::config::Config;
+use crate::events::Events;
+use crate::net::Guard;
+use crate::session::Session;
+use crate::util::{hex, random, Lock};
+use crate::ws::Outbox;
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
+
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const NAME: &str = "Cookie Remote";
+
+pub struct App {
+    pub dir: PathBuf,
+    pub cfg: Mutex<Config>,
+    pub events: Events,
+    pub guard: Guard,
+    pub sessions: Mutex<Vec<Arc<Session>>>,
+    /// Open windows on the PC (the page inside WebView2, or a browser tab when WebView2 is missing).
+    pub windows: Mutex<Vec<Arc<Outbox>>>,
+    pub ports: Mutex<Vec<u16>>,
+    /// Name the phone can use instead of the IP, once it is announced on the network.
+    pub host: Mutex<Option<String>>,
+    /// New on every start: lets the phone check that an address really is this PC.
+    pub run: String,
+    pub pc_token: String,
+    pub code: Mutex<Option<Code>>,
+    pub power: crate::power::Power,
+    pub media: crate::media::Media,
+    next_id: AtomicU64,
+}
+
+/// Six digits for typing by hand. Short, so it lives for three minutes and five tries.
+pub struct Code {
+    pub digits: String,
+    pub until: Instant,
+    pub tries: u8,
+}
+
+static APP: OnceLock<App> = OnceLock::new();
+
+pub fn app() -> &'static App {
+    APP.get().expect("app state")
+}
+
+pub fn init(dir: PathBuf) -> &'static App {
+    let cfg = Config::load(&dir);
+    let a = App {
+        dir,
+        cfg: Mutex::new(cfg),
+        events: Events::default(),
+        guard: Guard::default(),
+        sessions: Mutex::default(),
+        windows: Mutex::default(),
+        ports: Mutex::default(),
+        host: Mutex::default(),
+        run: hex(&random::<8>()),
+        pc_token: hex(&random::<16>()),
+        code: Mutex::default(),
+        power: Default::default(),
+        media: Default::default(),
+        next_id: AtomicU64::new(1),
+    };
+    let _ = APP.set(a);
+    app().save();
+    app()
+}
+
+impl App {
+    pub fn id(&self) -> u64 {
+        self.next_id.fetch_add(1, Ordering::Relaxed)
+    }
+    pub fn save(&self) {
+        // One at a time, and the settings are read only when it is this one's turn: the newest state has to win.
+        static TURN: Mutex<()> = Mutex::new(());
+        let _turn = TURN.get();
+        let c = self.cfg.get().clone();
+        if let Err(e) = c.save(&self.dir) {
+            self.events.add("save-failed", &[&e.to_string()]);
+        }
+    }
+    pub fn key(&self) -> String {
+        self.cfg.get().key.clone()
+    }
+    pub fn lang(&self) -> &'static str {
+        match self.cfg.get().lang.as_str() {
+            "tr" => "tr",
+            "en" => "en",
+            _ => crate::plat::system_lang(),
+        }
+    }
+    pub fn event(&self, id: &str, args: &[&str]) {
+        self.events.add(id, args);
+        self.windows_changed();
+    }
+    pub fn phones(&self) -> Vec<Arc<Session>> {
+        self.sessions.get().clone()
+    }
+    /// Send to every connected phone.
+    pub fn phones_json(&self, v: &Value) {
+        let t = v.to_string();
+        for s in self.phones() {
+            s.out.text(&t);
+        }
+    }
+    /// Refresh whatever the window on the PC shows, if one is open.
+    pub fn windows_changed(&self) {
+        let w = self.windows.get().clone();
+        if !w.is_empty() {
+            let v = crate::pcui::state().to_string();
+            w.iter().for_each(|o| o.text(&v));
+        }
+        crate::plat::status_changed(self.sessions.get().len());
+    }
+    /// Addresses a phone can use, best first: the lasting names, then plain IPs.
+    pub fn addresses(&self) -> Vec<String> {
+        let ports = self.ports.get().clone();
+        let port = *ports.first().unwrap_or(&80);
+        let at = |h: &str, p: u16| if p == 80 { format!("http://{h}") } else { format!("http://{h}:{p}") };
+        let mut v = Vec::new();
+        if let Some(h) = self.host.get().as_deref() {
+            v.push(at(h, port));
+        }
+        let pc = crate::plat::pc_name();
+        if !pc.is_empty() {
+            v.push(at(&format!("{}.local", pc.to_lowercase()), port));
+        }
+        v.extend(crate::plat::addresses().iter().map(|ip| at(&ip.to_string(), port)));
+        v
+    }
+    pub fn info(&self) -> Value {
+        json!({
+            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "addr": self.addresses(),
+            "mons": crate::plat::monitors().iter().map(|m| json!({"w": m.w, "h": m.h, "name": m.name, "main": m.main})).collect::<Vec<_>>(),
+            "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(),
+        })
+    }
+    /// Start over with a new key: every phone has to pair again.
+    pub fn renew_key(&self) {
+        self.cfg.get().key = crate::util::new_key();
+        self.save();
+        for s in self.phones() {
+            s.out.json(&json!({"t": "no", "why": "key"}));
+            s.out.close();
+        }
+        self.event("new-key", &[]);
+    }
+    pub fn new_code(&self) -> String {
+        let n = u32::from_le_bytes(random::<4>()) % 1_000_000;
+        let digits = format!("{n:06}");
+        *self.code.get() = Some(Code { digits: digits.clone(), until: Instant::now() + std::time::Duration::from_secs(180), tries: 5 });
+        digits
+    }
+    /// The key, if the typed code is right.
+    pub fn try_code(&self, d: &str) -> Option<String> {
+        let mut c = self.code.get();
+        let k = c.as_mut()?;
+        if k.until < Instant::now() || k.tries == 0 {
+            *c = None;
+            return None;
+        }
+        k.tries -= 1;
+        if crate::util::same(&k.digits, d) {
+            *c = None;
+            drop(c);
+            return Some(self.key());
+        }
+        None
+    }
+}

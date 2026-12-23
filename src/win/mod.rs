@@ -1,0 +1,64 @@
+//! Everything that needs Windows.
+mod capture;
+mod input;
+mod media;
+mod sys;
+mod ui;
+mod web;
+
+pub use crate::geom::{Cursor, Monitor, News};
+pub use capture::{cursor, cursor_image, Capture};
+pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};
+pub use media::Player;
+pub use sys::{addresses, autostart, copy, firewall, fix_firewall, free_space, inbox, monitors, open, pc_name, set_autostart, shut_down, sleep, system_lang};
+pub use ui::{language_changed, main, notify, quit, status_changed};
+
+use windows::core::{HSTRING, PCWSTR};
+use windows::Win32::System::Registry::*;
+
+pub fn screen_ready() -> bool {
+    true
+}
+
+/// Text for Windows: UTF-16 with a zero at the end.
+pub fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+
+/// A registry key holding text values.
+pub struct Reg(HKEY);
+impl Reg {
+    pub fn user(path: &str) -> Option<Reg> {
+        Self::open(HKEY_CURRENT_USER, path, KEY_READ | KEY_WRITE)
+    }
+    pub fn open(root: HKEY, path: &str, sam: REG_SAM_FLAGS) -> Option<Reg> {
+        let mut k = HKEY::default();
+        unsafe { RegOpenKeyExW(root, &HSTRING::from(path), None, sam, &mut k) }.is_ok().then_some(Reg(k))
+    }
+    pub fn get(&self, name: &str) -> Option<String> {
+        let mut b = [0u16; 2048];
+        let mut n = size_of_val(&b) as u32;
+        let r = unsafe { RegGetValueW(self.0, PCWSTR::null(), &HSTRING::from(name), RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as *mut _), Some(&mut n)) };
+        r.is_ok().then(|| String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]))
+    }
+    /// First byte of a binary value.
+    pub fn byte(&self, name: &str) -> Option<u8> {
+        let mut b = [0u8; 64];
+        let mut n = b.len() as u32;
+        unsafe { RegGetValueW(self.0, PCWSTR::null(), &HSTRING::from(name), RRF_RT_REG_BINARY, None, Some(b.as_mut_ptr() as *mut _), Some(&mut n)) }.is_ok().then_some(b[0])
+    }
+    pub fn set(&self, name: &str, v: &str) -> bool {
+        let w = wide(v);
+        let b = unsafe { std::slice::from_raw_parts(w.as_ptr() as *const u8, w.len() * 2) };
+        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, REG_SZ, Some(b)) }.is_ok()
+    }
+    pub fn delete(&self, name: &str) -> bool {
+        unsafe { RegDeleteValueW(self.0, &HSTRING::from(name)) }.is_ok()
+    }
+}
+impl Drop for Reg {
+    fn drop(&mut self) {
+        let _ = unsafe { RegCloseKey(self.0) };
+    }
+}
+

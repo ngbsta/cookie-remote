@@ -1,0 +1,169 @@
+//! Small helpers shared by every module.
+use std::sync::{Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Lock that survives a panic in another thread: the app must keep serving the phone.
+pub trait Lock<T> {
+    fn get(&self) -> MutexGuard<'_, T>;
+}
+impl<T> Lock<T> for Mutex<T> {
+    fn get(&self) -> MutexGuard<'_, T> {
+        self.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Runs a part of the program that is needed for as long as the program runs. Should it ever fail, it starts again.
+pub fn forever(name: &str, stack_kb: usize, f: impl Fn() + Send + 'static) -> std::io::Result<()> {
+    let run = move || {
+        while std::panic::catch_unwind(std::panic::AssertUnwindSafe(&f)).is_err() {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    };
+    std::thread::Builder::new().name(name.into()).stack_size(stack_kb << 10).spawn(run).map(|_| ())
+}
+
+pub fn unix_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+pub fn random<const N: usize>() -> [u8; N] {
+    let mut b = [0u8; N];
+    // Without a working random source there is no safe key, so refuse to go on.
+    getrandom::fill(&mut b).expect("no secure random source");
+    b
+}
+
+pub fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+pub fn unhex(s: &str) -> Option<Vec<u8>> {
+    (s.is_ascii() && s.len() % 2 == 0).then_some(())?;
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok()).collect()
+}
+
+/// A secret made together over an open line (X25519). Takes the other end's half; gives our half and the secret.
+pub fn meet(theirs: &str) -> Option<(String, String)> {
+    let u: [u8; 32] = unhex(theirs)?.try_into().ok()?;
+    let k = random::<32>();
+    let s = x25519_dalek::x25519(k, u);
+    // Some made-up halves always lead to nothing but zeros.
+    (s != [0; 32]).then(|| (hex(&x25519_dalek::x25519(k, x25519_dalek::X25519_BASEPOINT_BYTES)), hex(&s)))
+}
+/// Covers up to 32 characters so that only the one who has the secret can read them.
+pub fn cover(text: &str, secret: &str, halves: &str) -> String {
+    let m = hmac_sha256::HMAC::mac(halves.as_bytes(), secret.as_bytes());
+    debug_assert!(text.len() <= m.len());
+    hex(&text.bytes().zip(m).map(|(a, b)| a ^ b).collect::<Vec<u8>>())
+}
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+pub fn base64(b: &[u8]) -> String {
+    let mut o = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            o.push(if i <= c.len() { B64[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
+        }
+    }
+    o
+}
+
+/// 128-bit key written with letters and digits that survive being read aloud or copied by hand.
+pub fn new_key() -> String {
+    const A: &[u8; 32] = b"abcdefghijkmnpqrstuvwxyz23456789";
+    random::<26>().iter().map(|x| A[(*x & 31) as usize] as char).collect()
+}
+
+pub fn hmac(key: &str, msg: &str) -> String {
+    hex(&hmac_sha256::HMAC::mac(msg.as_bytes(), key.as_bytes()))
+}
+
+/// Compare without telling an attacker how many characters were right.
+pub fn same(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
+}
+
+pub fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut o = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            if let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                o.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        o.push(if b[i] == b'+' { b' ' } else { b[i] });
+        i += 1;
+    }
+    String::from_utf8_lossy(&o).into_owned()
+}
+
+/// Longest prefix of `s` with at most `n` characters.
+pub fn clip(s: &str, n: usize) -> &str {
+    s.char_indices().nth(n).map(|(i, _)| &s[..i]).unwrap_or(s)
+}
+
+pub fn gzip(data: &[u8]) -> Vec<u8> {
+    let mut o = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
+    o.extend(miniz_oxide::deflate::compress_to_vec(data, 8));
+    let mut crc = !0u32;
+    for &x in data {
+        crc ^= x as u32;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 { crc >> 1 ^ 0xedb8_8320 } else { crc >> 1 };
+        }
+    }
+    o.extend((!crc).to_le_bytes());
+    o.extend((data.len() as u32).to_le_bytes());
+    o
+}
+
+/// Switches for the tests. The program people run on Windows does not listen to them.
+pub fn test_switch(name: &str) -> Option<String> {
+    if cfg!(windows) { None } else { std::env::var(name).ok() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_failed_part_starts_again() {
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        forever("attempt", 128, || if N.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 { panic!("on purpose") }).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        assert_eq!(N.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+    #[test]
+    fn a_secret_over_an_open_line() {
+        // The other end, done by hand.
+        let k = random::<32>();
+        let half = hex(&x25519_dalek::x25519(k, x25519_dalek::X25519_BASEPOINT_BYTES));
+        let (mine, secret) = meet(&half).unwrap();
+        assert_eq!(secret, hex(&x25519_dalek::x25519(k, unhex(&mine).unwrap().try_into().unwrap())));
+        let key = new_key();
+        let sent = cover(&key, &secret, "ab");
+        assert_ne!(sent, hex(key.as_bytes()));
+        let m = unhex(&hmac(&secret, "ab")).unwrap();
+        assert_eq!(unhex(&sent).unwrap().iter().zip(m).map(|(a, b)| a ^ b).collect::<Vec<u8>>(), key.as_bytes());
+        assert!(meet("").is_none() && meet(&"00".repeat(32)).is_none() && meet("abcd").is_none());
+    }
+    #[test]
+    fn encodings() {
+        assert_eq!(base64(b"M"), "TQ==");
+        assert_eq!(base64(b"Ma"), "TWE=");
+        assert_eq!(base64(b"Man"), "TWFu");
+        assert_eq!(percent_decode("a%20b%C3%A9+c%"), "a bé c%");
+        assert_eq!(clip("éüö", 2), "éü");
+        assert_eq!(hmac("key", "The quick brown fox jumps over the lazy dog"), "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8");
+        assert!(same("ab", "ab") && !same("ab", "ac") && !same("a", "ab"));
+        assert_eq!(new_key().len(), 26);
+        assert_eq!(unhex("00ff7a"), Some(vec![0, 255, 122]));
+        assert!(unhex("0").is_none() && unhex("zz").is_none() && unhex("éé").is_none());
+        let g = gzip(b"hello hello hello");
+        assert_eq!(miniz_oxide::inflate::decompress_to_vec(&g[10..g.len() - 8]).unwrap(), b"hello hello hello");
+    }
+}

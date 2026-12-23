@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Cookie Remote</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cookie Remote">
+<meta name="theme-color" content="#152151">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-48.png">
+<style>/*CSS*/</style>
+</head>
+<body>
+<!--ICONS-->
+<div id="app" class="wait">
+  <div id="sky" class="sky"><canvas id="glow" width="16" height="16"></canvas><div id="stars"></div></div>
+  <header id="bar">
+    <button id="st" data-a="settings"><span id="moon"></span><span id="stt"></span><small id="ms"></small></button>
+    <span class="gap"></span>
+    <button id="pwc" data-a="power" hidden><span></span><b></b></button>
+    <button id="bpw" class="ib" data-a="power" data-i="power"></button>
+    <button id="bset" class="ib" data-a="settings" data-i="gear"></button>
+  </header>
+  <nav id="tabs" role="tablist">
+    <button data-v="pad" role="tab" data-t="pad"></button><button data-v="play" role="tab" data-t="play"></button><button data-v="scr" role="tab" data-t="scr"></button><button data-v="more" role="tab" data-t="more"></button>
+    <i id="mark"></i>
+  </nav>
+  <main id="views">
+    <section id="v-pad" class="view"><div id="pad"><div id="hint"><span data-t="hint"></span><span data-t="hint2"></span><span data-t="hint3"></span></div></div></section>
+    <section id="v-play" class="view"><div id="pl"><div id="art"><img id="cov" alt=""></div>
+      <div id="meta"><h1 id="ttl"></h1><p id="by"></p></div>
+      <div id="seek" role="slider" tabindex="0" data-a="seek"><i class="tr"></i><i class="fi"></i><span class="kn" data-c="ck 38"></span><b id="bub"></b></div>
+      <div id="times"><span id="tpos"></span><span id="tend"></span><button id="tleft" data-a="left_total"></button></div>
+      <div id="chips"><button id="srcb"></button><button id="outb"></button></div></div>
+      <div id="none"><span data-c="ckl 116"></span><h1 data-t="noneT"></h1><p data-t="noneB"></p><div id="nonef"></div></div></section>
+    <section id="v-more" class="view"><div id="more" class="scroll"></div></section>
+    <section id="lost"><div id="lostc"></div><h1 id="lostt"></h1><p id="lostb"></p>
+      <form id="codef" hidden><p data-t="codeB"></p><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="••••••" data-a="code"><p id="codee" class="err"></p></form>
+    </section>
+  </main>
+  <footer id="deck">
+    <svg id="hz" viewBox="0 0 375 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26Q187 -20 375 26V30H0Z" fill="#131d45"/><path d="M0 26Q187 -20 375 26" fill="none" stroke="#5c74bb" stroke-width="1.2" opacity=".75" vector-effect="non-scaling-stroke"/></svg>
+    <div id="clicks" class="only-pad"><button data-b="l" data-t="left"></button><i></i><button data-b="r" data-t="right"></button></div>
+    <div id="keys" class="only-pad">
+      <button id="bkb" class="k lit" data-a="kbd" data-i="kbd 25"></button><button class="k" data-k="win" data-a="win" data-i="win 18"></button><button class="k" data-k="tab">Tab</button><button class="k mod" data-m="c">Ctrl</button><button class="k mod" data-m="a">Alt</button><button class="k mod" data-m="s">Shift</button>
+      <button class="k rep" data-k="left" data-a="aleft" data-i="left 21"></button><button class="k rep" data-k="up" data-a="aup" data-i="up 21"></button><button class="k rep" data-k="down" data-a="adown" data-i="down 21"></button><button class="k rep" data-k="right" data-a="aright" data-i="right 21"></button><button class="k rep" data-k="back" data-a="back" data-i="bksp 23"></button><button class="k" data-k="enter" data-a="enter" data-i="enter 22"></button>
+    </div>
+    <div id="xport" class="only-play"><button id="bprev" class="x" data-a="prev" data-i="prev 28"></button><button id="bb10" class="x" data-a="b10"><span data-i="back10 37"></span><small>10</small></button><button id="bf10" class="x" data-a="f10"><span data-i="fwd10 37"></span><small>10</small></button><button id="bnext" class="x" data-a="next" data-i="next 28"></button></div>
+    <div id="opts" class="only-play"><button id="bmix" class="k" data-a="mix" data-i="shuffle 20"></button><button id="bloop" class="k" data-a="loop"></button><button id="brate" class="k" data-a="rate"></button><button class="k" data-k="c" data-a="cc" data-i="cc 22" data-l="ccL"></button><button class="k" data-k="f" data-a="full" data-i="full 21" data-l="fullW"></button></div>
+    <div id="thumb">
+      <button id="besc" class="t" data-k="esc">Esc</button>
+      <div id="vol" class="vol" role="slider" aria-valuemin="0" aria-valuemax="100" data-a="vol" tabindex="0"><i></i><span class="end" data-i="minus 25"></span><b></b><span class="end" data-i="plus 25"></span></div>
+      <button id="bplay" class="t" data-a="playpause"></button>
+    </div>
+  </footer>
+  <section id="scr">
+    <div id="vbox"><div id="plane"></div><div id="near"></div><div id="cur"></div><div id="vp"></div><div id="vt"></div></div>
+    <div id="smsg" hidden><span id="smsgi"></span><b id="smsgt"></b><p id="smsgb"></p></div>
+    <div id="shint"><span></span></div>
+    <button id="zoomx" data-a="unzoom"></button>
+    <div id="side"><button id="xesc" class="t" data-k="esc">Esc</button><div id="xvol" class="vol" role="slider" aria-valuemin="0" aria-valuemax="100" data-a="vol" tabindex="0"><i></i><span class="end" data-i="minus 22"></span><b></b><span class="end" data-i="plus 22"></span></div><button id="xplay" class="t" data-a="playpause"></button></div>
+    <div id="sbar"><button id="xout" class="ib" data-a="exit" data-i="x 25"></button><button id="xkb" class="ib" data-a="kbd" data-i="kbd 26"></button><button id="xmode" class="ib"></button><button id="xmore" class="ib" data-a="more" data-i="keys 23"></button><button id="xset" class="ib" data-a="settings" data-i="gear 23"></button><small id="fps"></small></div>
+  </section>
+  <section id="type">
+    <div id="typef">
+      <input id="tc" type="text" autocomplete="off" autocorrect="on" autocapitalize="off" spellcheck="true" enterkeyhint="enter" data-a="type">
+      <input id="tp" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter" data-a="typeP">
+      <span id="tph"></span>
+      <button id="bcorr" data-a="corr"><span>Aa</span></button>
+      <button id="bkbx" class="ib" data-a="close" data-i="down"></button>
+    </div>
+    <div id="strip">
+      <button class="k" data-k="esc">Esc</button><button class="k" data-k="tab">Tab</button><button class="k" data-k="win" data-a="win" data-i="win 16"></button><button class="k mod" data-m="c">Ctrl</button><button class="k mod" data-m="a">Alt</button><button class="k mod" data-m="s">Shift</button><button class="k rep" data-k="left" data-a="aleft" data-i="left 19"></button><button class="k rep" data-k="up" data-a="aup" data-i="up 19"></button><button class="k rep" data-k="down" data-a="adown" data-i="down 19"></button><button class="k rep" data-k="right" data-a="aright" data-i="right 19"></button>
+    </div>
+  </section>
+  <div id="veil"></div>
+  <section id="sheet" role="dialog" aria-modal="true"><div id="grab"><i></i></div><div id="sheetb"></div></section>
+  <div id="toast" role="status"></div>
+</div>
+<label id="hapt" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+<script>/*JS*/</script>
+</body>
+</html>

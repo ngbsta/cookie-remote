@@ -1,0 +1,152 @@
+/* ---- volume, on every tab: tap the ends for steps, slide anywhere for an exact level, tap the number to mute ---- */
+const V = { v: null, m: false, d: '' }, VOLS = [$('vol'), $('xvol')];
+const pct = v => LANG === 'tr' ? '%' + v : v + '%';
+function drawVol() {
+  const k = V.v !== null;
+  VOLS.forEach((e, i) => {
+    e.style.setProperty('--v', k ? V.v / 100 : 0); e.classList.toggle('mute', V.m);
+    e.setAttribute('aria-valuenow', V.v || 0); e.setAttribute('aria-valuetext', V.m ? t('muted') : (V.v || 0) + '%');
+    e.querySelector('b').innerHTML = V.m ? icon('mute', 25 - i) : k ? pct(V.v) : icon('vol', 25 - i);
+  });
+  if (on.volume) on.volume();
+}
+on.vol = v => { if (volHold) return; V.v = v.v; V.m = !!v.m; V.d = v.d || ''; drawVol(); };
+let volHold = false;
+VOLS.forEach((e, tall) => {
+  const ends = $$('.end', e), along = c => tall ? -c.clientY : c.clientX, size = () => tall ? e.clientHeight : e.clientWidth;
+  let x0 = 0, v0 = 0, side = 0, id = null, a = 0, b = 0, sent = 0, late = 0;
+  const step = d => { act('k,' + (d < 0 ? 'voldn' : 'volup')); if (V.v !== null) { V.v = clamp(V.v + d * 2, 0, 100); if (d > 0) V.m = false; drawVol(); } };
+  const stop = () => { clearTimeout(a); clearInterval(b); ends.forEach(x => x.classList.remove('dn')); };
+  const put = v => { V.v = v; drawVol(); clearTimeout(late); const go = () => { sent = now(); send('V' + V.v); }; if (now() - sent > 40) go(); else late = setTimeout(go, 40); };
+  const down = c => {
+    const r = e.getBoundingClientRect(), f = tall ? (r.bottom - c.clientY) / r.height : (c.clientX - r.left) / r.width; x0 = along(c); v0 = V.v; side = f < .34 ? -1 : f > .66 ? 1 : 0; buzz();
+    if (side) { ends[side < 0 ? 0 : 1].classList.add('dn'); a = setTimeout(() => { const d = side; side *= 2; step(d); b = setInterval(() => step(d), 90); }, 380); }
+  };
+  const move = c => {
+    if (V.v === null || Math.abs(side) === 2) return;
+    const x = along(c);
+    if (!volHold && Math.abs(x - x0) > 9) { volHold = true; x0 += Math.sign(x - x0) * 9; stop(); e.classList.add('drag'); }
+    if (volHold) { const n = Math.round(clamp(v0 + (x - x0) / size() * 125, 0, 100)); if (n !== V.v) put(n); }
+  };
+  const up = () => { stop(); e.classList.remove('drag'); if (volHold) setTimeout(() => { volHold = false; }, 400); else if (side === 0) { V.m = !V.m; drawVol(); act('Vm'); } else if (Math.abs(side) === 1) step(side); id = null; };
+  e.addEventListener('touchstart', v => { v.preventDefault(); if (id !== null) return; id = v.changedTouches[0].identifier; down(v.changedTouches[0]); }, { passive: false });
+  e.addEventListener('touchmove', v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) move(c); }, { passive: false });
+  ['touchend', 'touchcancel'].forEach(n => e.addEventListener(n, v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) up(); }, { passive: false }));
+  e.addEventListener('mousedown', v => { if (v.button) return; down(v); const u = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', u); up(); }; addEventListener('mousemove', move); addEventListener('mouseup', u); });
+  e.addEventListener('keydown', v => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[v.key]; if (d) { v.preventDefault(); step(d); } });
+  stops.push(() => { stop(); id = null; volHold = false; e.classList.remove('drag'); });
+});
+press($('bplay'), () => { buzz(); act('Pplay'); if (on.toggled) on.toggled(); });
+$('bplay').innerHTML = icon('play', 32);
+
+/* ---- tabs ---- */
+const VIEWS = ['pad', 'play', 'scr', 'more'];
+function go(v) {
+  const old = S.view; S.view = VIEWS.includes(v) ? v : 'pad'; save();
+  VIEWS.forEach(n => app.classList.toggle('v-' + n, n === S.view));
+  $$('#tabs button').forEach((b, i) => { const s = b.dataset.v === S.view; b.setAttribute('aria-selected', s); if (s) $('mark').style.setProperty('--i', i); });
+  if (typing() && old !== S.view) closeType();
+  if (S.view === 'play') { fitCover(); drawTime(true); }
+  if (on.view) on.view(S.view, old);
+}
+$$('#tabs button').forEach(b => b.addEventListener('click', () => { buzz(); go(b.dataset.v); }));
+
+/* ---- sheet: comes up from below, goes away with a tap outside or a pull down ---- */
+let sheetGone = null;
+function sheet(html, ready, gone) {
+  closeType(); sheetGone = null;
+  const b = $('sheetb'); b.innerHTML = html; draw(b); paint(b); b.scrollTop = 0;
+  if (ready) ready(b);
+  sheetGone = gone || null; app.classList.add('sheet');
+}
+function closeSheet() { if (!app.classList.contains('sheet')) return; if ($('sheetb').contains(document.activeElement)) document.activeElement.blur(); app.classList.remove('sheet'); $('sheet').style.removeProperty('--dy'); const f = sheetGone; sheetGone = null; if (f) f(); }
+$('veil').addEventListener('click', closeSheet);
+(() => {
+  const g = $('grab'), s = $('sheet'); let y = 0, d = 0;
+  g.addEventListener('touchstart', e => { y = e.touches[0].clientY; d = 0; s.classList.add('pull'); }, { passive: true });
+  g.addEventListener('touchmove', e => { e.preventDefault(); d = Math.max(0, e.touches[0].clientY - y); s.style.setProperty('--dy', d + 'px'); }, { passive: false });
+  const up = () => { s.classList.remove('pull'); if (d > 70) closeSheet(); else s.style.setProperty('--dy', '0px'); };
+  g.addEventListener('touchend', up); g.addEventListener('touchcancel', up);
+})();
+let toastT = 0;
+function toast(m, bad) { const e = $('toast'); e.textContent = m; e.className = bad ? 'on bad' : 'on'; clearTimeout(toastT); toastT = setTimeout(() => { e.className = bad ? 'bad' : ''; }, bad ? 3600 : 2200); }
+
+/* ---- settings ---- */
+function slider(e, get, set) {
+  let id = null;
+  const at = x => { const r = e.getBoundingClientRect(), p = clamp((x - r.left - 15) / (r.width - 30), 0, 1); set(p); e.style.setProperty('--p', get()); };
+  e.innerHTML = '<i></i>' + cookie('ck', 30); e.style.setProperty('--p', get());
+  e.addEventListener('touchstart', v => { v.preventDefault(); id = v.changedTouches[0].identifier; at(v.changedTouches[0].clientX); }, { passive: false });
+  e.addEventListener('touchmove', v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) at(c.clientX); }, { passive: false });
+  e.addEventListener('touchend', () => { save(); buzz(); });
+  e.addEventListener('mousedown', v => { at(v.clientX); const m = w => at(w.clientX), u = () => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); save(); }; addEventListener('mousemove', m); addEventListener('mouseup', u); });
+}
+const rowSw = (k, w, small) => `<div class="row"><span>${esc(t(w))}${small ? `<small>${esc(t(small))}</small>` : ''}</span><button class="sw${S[k] ? ' on' : ''}" role="switch" aria-checked="${!!S[k]}" data-s="${k}" data-a="${w}"></button></div>`;
+const rowSeg = (k, w, list) => `<div class="row"><span>${esc(t(w))}</span><div class="seg" data-g="${k}">${list.map(([v, n]) => `<button data-n="${v}"${String(S[k]) === String(v) ? ' class="on"' : ''}>${esc(n)}</button>`).join('')}</div></div>`;
+function bindRows(b, redo) {
+  $$('.sw', b).forEach(e => e.addEventListener('click', () => { const k = e.dataset.s; S[k] = !S[k]; save(); e.classList.toggle('on', S[k]); e.setAttribute('aria-checked', S[k]); buzz(); if (on.setting) on.setting(k); }));
+  $$('.seg', b).forEach(e => $$('button', e).forEach(x => x.addEventListener('click', () => {
+    const k = e.dataset.g, v = x.dataset.n; S[k] = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? +v : v; save(); buzz();
+    if (k === 'lang') { language(); redo(); return; }
+    $$('button', e).forEach(y => y.classList.toggle('on', y === x)); if (on.setting) on.setting(k);
+  })));
+}
+function settings() {
+  const extra = on.extraRows ? on.extraRows() : '', named = !isIp;
+  sheet(`<h2>${esc(t('settings'))}</h2>` + rowSeg('lang', 'lang', [['tr', 'Türkçe'], ['en', 'English']]) + extra +
+    `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div><div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>` +
+    rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') +
+    `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(t('addr', location.host))} (${esc(t(named ? 'lasting' : 'changing'))})</p>`,
+  b => {
+    bindRows(b, settings);
+    slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
+    slider($('s2'), () => (S.scroll - 1) / 9, p => { S.scroll = Math.round((1 + p * 9) * 2) / 2; });
+  });
+}
+$('bpw').addEventListener('click', () => { buzz(); powerSheet(); }); $('pwc').addEventListener('click', () => { buzz(); powerSheet(); });
+$('bset').addEventListener('click', () => { buzz(); settings(); });
+$('st').addEventListener('click', settings);
+
+/* ---- language ---- */
+function language() {
+  LANG = S.lang = S.lang || (/^tr/i.test(navigator.language) ? 'tr' : 'en');
+  document.documentElement.lang = LANG; paint(); showCorr(); drawVol();
+  const c = ['on', 'off', 'pair', 'slow', 'wait'].find(x => app.classList.contains(x)) || 'wait';
+  if (c !== 'off' || why !== 'blocked') { const m = $('ms').textContent; state(c, why); $('ms').textContent = m; }
+  if (P) on.now({ ...P, on: true, pos: playPos() });
+  if (on.language) on.language();
+}
+
+/* ---- add to home screen ---- */
+on.named = ok => {
+  const seen = store.get('add', 0);
+  if (standalone) { if (ok && seen < 3) { store.set('add', 3); sheet(`<h2>${esc(t('reT'))}</h2><p>${esc(t('reB'))}</p><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; }); } return; }
+  addHint();
+};
+function addHint() {
+  if (standalone || !/iPhone|iPad/.test(device) || store.get('add', 0) || !settled) return;
+  setTimeout(() => {
+    if (!live || app.classList.contains('sheet') || typing()) return;
+    store.set('add', 1);
+    sheet(`<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="share 24"></span>${esc(t('add1'))}</li><li><span data-i="addbox 24"></span>${esc(t('add2'))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; });
+  }, 1600);
+}
+on.live = v => { if (on.info) on.info(v); if (on.favs) on.favs(); if (isIp) findName(); else addHint(); };
+
+/* ---- the keyboard covers part of the page: fit into what is left ---- */
+const vv = window.visualViewport;
+function fit() {
+  if (!vv) return;
+  const open = vv.height < innerHeight * .8;
+  app.style.bottom = open ? 'auto' : ''; app.style.height = open ? vv.height + 'px' : ''; app.style.transform = open ? `translateY(${vv.offsetTop}px)` : '';
+  app.classList.toggle('kb', open);
+  if (on.fit) on.fit();
+}
+if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+addEventListener('resize', () => { fitCover(); drawTime(true); if (on.fit) on.fit(); });
+document.addEventListener('touchstart', () => {}, { passive: true });   // without one, iOS shows no pressed buttons
+['gesturestart', 'dblclick', 'contextmenu'].forEach(n => document.addEventListener(n, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); }));
+
+/* ---- start ---- */
+$('stars').innerHTML = '<svg>' + [[11, 3, 1.3], [26, 23, 1], [90, 4, 1.2], [74, 27, 1.5], [55, 2.5, 1], [33, 22, .9], [92, 35, 1.1], [7, 34, 1.2], [66, 33, .9], [12, 50, 1.1], [91, 49, 1], [50, 29, .8], [6, 61, .9], [95, 62, .8]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .16}"/>`).join('') + '</svg>';
+draw(); bindKeys($('deck')); bindKeys($('strip')); language(); go(S.view); seen(); connect();

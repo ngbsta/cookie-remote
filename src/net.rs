@@ -1,0 +1,339 @@
+//! The web server the phone talks to. Only the local network is let in, and the key is never sent over it.
+use crate::app::{app, NAME};
+use crate::util::{percent_decode, same, Lock};
+use crate::{files, pages, pcui, session, ws};
+use serde_json::json;
+use std::collections::HashMap;
+use std::io::{self, Read, Write};
+use std::net::{IpAddr, Ipv4Addr, TcpListener, TcpStream};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+const MAX_HEAD: usize = 16 << 10;
+/// Open connections in all and from one device, so that no single one can shut the others out.
+const MAX_OPEN: (usize, usize) = (90, 30);
+static OPEN: Mutex<Vec<IpAddr>> = Mutex::new(Vec::new());
+
+/// Home and office networks, link-local and this PC itself. Everything else is dropped before a byte is read.
+pub fn is_local(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v) => v.is_private() || v.is_loopback() || v.is_link_local(),
+        IpAddr::V6(v) => v.to_ipv4_mapped().map(|v| is_local(IpAddr::V4(v))).unwrap_or(v.is_loopback() || (v.segments()[0] & 0xffc0) == 0xfe80 || (v.segments()[0] & 0xfe00) == 0xfc00),
+    }
+}
+
+struct Fail {
+    n: u32,
+    until: Instant,
+    last: Instant,
+}
+
+/// Counts wrong keys per address. Five are free, then each one doubles the wait, up to an hour.
+#[derive(Default)]
+pub struct Guard {
+    m: Mutex<HashMap<IpAddr, Fail>>,
+}
+
+impl Guard {
+    pub fn blocked(&self, ip: IpAddr) -> Option<Duration> {
+        self.m.get().get(&ip).and_then(|f| f.until.checked_duration_since(Instant::now())).filter(|d| !d.is_zero())
+    }
+    pub fn fail(&self, ip: IpAddr) -> Option<Duration> {
+        let now = Instant::now();
+        let mut m = self.m.get();
+        m.retain(|_, f| now.duration_since(f.last) < Duration::from_secs(7200));
+        if m.len() > 2000 {
+            m.clear();
+        }
+        let f = m.entry(ip).or_insert(Fail { n: 0, until: now, last: now });
+        f.n += 1;
+        f.last = now;
+        if f.n < 5 {
+            return None;
+        }
+        let wait = Duration::from_secs((30u64 << (f.n - 5).min(7)).min(3600));
+        f.until = now + wait;
+        Some(wait)
+    }
+    pub fn ok(&self, ip: IpAddr) {
+        self.m.get().remove(&ip);
+    }
+}
+
+pub struct Request {
+    pub method: String,
+    pub path: String,
+    pub query: HashMap<String, String>,
+    pub head: HashMap<String, String>,
+    pub ip: IpAddr,
+}
+
+impl Request {
+    pub fn h(&self, k: &str) -> &str {
+        self.head.get(k).map(String::as_str).unwrap_or("")
+    }
+    pub fn q(&self, k: &str) -> &str {
+        self.query.get(k).map(String::as_str).unwrap_or("")
+    }
+}
+
+/// Opens the first free port of each group: 80 keeps the address short, 2665 spells COOK on a phone keypad.
+pub fn listen() -> io::Result<Vec<u16>> {
+    let groups: Vec<Vec<u16>> = match crate::util::test_switch("COOKIE_PORTS") {
+        Some(v) => v.split(',').map(|g| g.split('-').filter_map(|p| p.parse().ok()).collect()).collect(),
+        None => vec![vec![80], (2665..2675).collect()],
+    };
+    let mut open = Vec::new();
+    let mut last = io::Error::from(io::ErrorKind::AddrInUse);
+    for g in groups {
+        for p in g {
+            match TcpListener::bind((Ipv4Addr::UNSPECIFIED, p)) {
+                Ok(l) => {
+                    crate::util::forever("accept", 128, move || accept(&l))?;
+                    open.push(p);
+                    break;
+                }
+                Err(e) => last = e,
+            }
+        }
+    }
+    if open.contains(&80) {
+        refuse_https();
+    }
+    if open.is_empty() {
+        return Err(last);
+    }
+    *app().ports.get() = open.clone();
+    Ok(open)
+}
+
+/// Safari tries https first for an address without a port. Answering "no" at once saves it the wait that a silent firewall causes.
+fn refuse_https() {
+    if let Ok(l) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 443)) {
+        let _ = std::thread::Builder::new().name("no-https".into()).stack_size(64 << 10).spawn(move || for s in l.incoming().flatten() {
+            let _ = s.shutdown(std::net::Shutdown::Both);
+        });
+    }
+}
+
+struct Seat(IpAddr);
+impl Seat {
+    fn take(ip: IpAddr) -> Option<Seat> {
+        let mut o = OPEN.get();
+        let room = is_local(ip) && o.len() < MAX_OPEN.0 && o.iter().filter(|x| **x == ip).count() < MAX_OPEN.1;
+        room.then(|| {
+            o.push(ip);
+            Seat(ip)
+        })
+    }
+}
+impl Drop for Seat {
+    fn drop(&mut self) {
+        let mut o = OPEN.get();
+        if let Some(i) = o.iter().position(|x| *x == self.0) {
+            o.swap_remove(i);
+        }
+    }
+}
+
+fn accept(l: &TcpListener) {
+    loop {
+        match l.accept() {
+            Ok((s, a)) => {
+                let Some(seat) = Seat::take(a.ip()) else { continue };
+                let _ = std::thread::Builder::new().name("client".into()).stack_size(512 << 10).spawn(move || {
+                    let _seat = seat;
+                    let _ = serve(s, a.ip());
+                });
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}
+
+fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
+    s.set_nodelay(true)?;
+    s.set_write_timeout(Some(Duration::from_secs(15)))?;
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        s.set_read_timeout(Some(Duration::from_secs(15)))?;
+        let end = loop {
+            if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                break i;
+            }
+            if buf.len() > MAX_HEAD {
+                return reply(&mut s, 431, "text/plain", b"", "", true);
+            }
+            let mut t = [0u8; 4096];
+            let n = s.read(&mut t)?;
+            if n == 0 {
+                return Ok(());
+            }
+            buf.extend_from_slice(&t[..n]);
+        };
+        let rest = buf.split_off(end + 4);
+        let Some(q) = parse(&buf, ip) else {
+            return reply(&mut s, 400, "text/plain", b"", "", true);
+        };
+        buf = rest;
+        if !host_ok(q.h("host")) {
+            return reply(&mut s, 403, "text/plain", b"", "", true);
+        }
+        match (q.method.as_str(), q.path.as_str()) {
+            ("GET", "/ws") | ("GET", "/pcws") if !q.h("sec-websocket-key").is_empty() => {
+                // A web page from somewhere else may not use the browser it is open in as a bridge to us.
+                if !origin_ok(q.h("origin")) {
+                    return reply(&mut s, 403, "text/plain", b"", "", true);
+                }
+                if q.path == "/pcws" && !(ip.is_loopback() && same(q.q("t"), &app().pc_token)) {
+                    return reply(&mut s, 403, "text/plain", b"", "", true);
+                }
+                write!(s, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n", ws::accept_key(q.h("sec-websocket-key")))?;
+                s.set_write_timeout(None)?;
+                return if q.path == "/ws" { session::run(s, buf, ip) } else { pcui::run(s, buf) };
+            }
+            ("POST", "/up") => return files::receive(s, buf, &q),
+            ("GET" | "HEAD", _) => route(&mut s, &q)?,
+            ("OPTIONS", "/id") => reply(&mut s, 204, "text/plain", b"", "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\n", false)?,
+            _ => return reply(&mut s, 405, "text/plain", b"", "", true),
+        }
+        if q.h("connection").eq_ignore_ascii_case("close") {
+            return Ok(());
+        }
+    }
+}
+
+fn parse(b: &[u8], ip: IpAddr) -> Option<Request> {
+    let t = std::str::from_utf8(b).ok()?;
+    let mut l = t.split("\r\n");
+    let mut first = l.next()?.split(' ');
+    let (method, target) = (first.next()?.to_string(), first.next()?);
+    if !target.starts_with('/') {
+        return None;
+    }
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    Some(Request {
+        method,
+        path: path.to_string(),
+        query: query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect(),
+        head: l.filter_map(|h| h.split_once(':')).map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())).collect(),
+        ip,
+    })
+}
+
+/// Only names that can belong to a PC on this network, so a web page elsewhere cannot reach us under its own domain.
+fn host_ok(h: &str) -> bool {
+    let name = h.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map(|(n, _)| n).unwrap_or(h).trim_end_matches('.').to_ascii_lowercase();
+    name.parse::<Ipv4Addr>().is_ok() || name == "localhost" || name.ends_with(".local") || (!name.is_empty() && !name.contains('.'))
+}
+
+fn origin_ok(o: &str) -> bool {
+    o.is_empty() || o.strip_prefix("http://").is_some_and(host_ok)
+}
+
+pub fn reply(s: &mut TcpStream, code: u16, kind: &str, body: &[u8], extra: &str, close: bool) -> io::Result<()> {
+    let word = match code {
+        200 => "OK",
+        204 => "No Content",
+        304 => "Not Modified",
+        400 => "Bad Request",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        411 => "Length Required",
+        431 => "Header Too Large",
+        507 => "Insufficient Storage",
+        _ => "Error",
+    };
+    let mut o = format!("HTTP/1.1 {code} {word}\r\nContent-Length: {}\r\nContent-Type: {kind}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n{extra}{}\r\n", body.len(), if close { "Connection: close\r\n" } else { "" }).into_bytes();
+    o.extend_from_slice(body);
+    s.write_all(&o)
+}
+
+const RULES: &str = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: http:; media-src data: blob:; font-src data:; worker-src blob:; connect-src *; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\nCache-Control: no-cache\r\nVary: Accept-Encoding\r\n";
+
+fn page(s: &mut TcpStream, q: &Request, p: &pages::Page) -> io::Result<()> {
+    let head = format!("{RULES}ETag: {}\r\n", p.etag);
+    // The layout test shows the page inside a frame. The Windows build has no such door.
+    #[cfg(not(windows))]
+    let head = if crate::util::test_switch("COOKIE_FRAME").is_some() { head.replace("frame-ancestors 'none'; ", "") } else { head };
+    const HTML: &str = "text/html; charset=utf-8";
+    if q.h("if-none-match") == p.etag {
+        reply(s, 304, HTML, b"", &head, false)
+    } else if q.h("accept-encoding").contains("gzip") {
+        reply(s, 200, HTML, &p.gz, &format!("{head}Content-Encoding: gzip\r\n"), false)
+    } else {
+        reply(s, 200, HTML, &miniz_oxide::inflate::decompress_to_vec(&p.gz[10..p.gz.len() - 8]).unwrap_or_default(), &head, false)
+    }
+}
+
+fn route(s: &mut TcpStream, q: &Request) -> io::Result<()> {
+    const DAY: &str = "Cache-Control: max-age=86400\r\n";
+    match q.path.as_str() {
+        "/" => page(s, q, &pages::phone()),
+        "/pc" if q.ip.is_loopback() && same(q.q("t"), &app().pc_token) => page(s, q, &pages::pc()),
+        // Lets a phone that came in by IP check that the lasting name leads to this same PC.
+        "/id" => reply(s, 200, "application/json", json!({"app": NAME, "id": app().run}).to_string().as_bytes(), "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n", false),
+        "/favicon.ico" | "/icon-48.png" => reply(s, 200, "image/png", pages::ICON_48, DAY, false),
+        "/icon-512.png" => reply(s, 200, "image/png", pages::TILE_512, DAY, false),
+        p if p.starts_with("/apple-touch-icon") => reply(s, 200, "image/png", pages::TILE_180, DAY, false),
+        "/art" if session::by_token(q.q("s")).is_some() => match app().media.art(q.q("v")) {
+            Some(a) => reply(s, 200, a.0, &a.1, "Cache-Control: max-age=600\r\n", false),
+            None => reply(s, 404, "text/plain", b"", "", false),
+        },
+        #[cfg(not(windows))]
+        p if p.starts_with("/test/") => {
+            let r = crate::plat::test(p, q);
+            reply(s, 200, "application/json", r.as_bytes(), "", false)
+        }
+        _ => reply(s, 404, "text/plain", b"", "", false),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_local_addresses() {
+        for a in ["192.168.0.12", "10.1.2.3", "172.16.4.4", "169.254.1.1", "127.0.0.1", "::1", "fe80::1", "fd00::5", "::ffff:192.168.1.2"] {
+            assert!(is_local(a.parse().unwrap()), "{a}");
+        }
+        for a in ["8.8.8.8", "172.32.0.1", "100.64.0.1", "2001:db8::1", "::ffff:1.1.1.1"] {
+            assert!(!is_local(a.parse().unwrap()), "{a}");
+        }
+    }
+    #[test]
+    fn host_names() {
+        for h in ["192.168.0.5", "192.168.0.5:2665", "cookie.local", "Cookie.local.:80", "desktop-abc", "localhost:2665"] {
+            assert!(host_ok(h), "{h}");
+        }
+        for h in ["", "evil.com", "evil.com:80", "cookie.local.evil.com"] {
+            assert!(!host_ok(h), "{h}");
+        }
+        assert!(origin_ok("") && origin_ok("http://cookie.local") && origin_ok("http://192.168.0.5:2665"));
+        assert!(!origin_ok("https://evil.com") && !origin_ok("http://evil.com") && !origin_ok("null"));
+    }
+    #[test]
+    fn guard_backs_off() {
+        let g = Guard::default();
+        let ip: IpAddr = "192.168.0.9".parse().unwrap();
+        for _ in 0..4 {
+            assert!(g.fail(ip).is_none() && g.blocked(ip).is_none());
+        }
+        assert_eq!(g.fail(ip).unwrap().as_secs(), 30);
+        assert_eq!(g.fail(ip).unwrap().as_secs(), 60);
+        assert!(g.blocked(ip).is_some() && g.blocked("192.168.0.10".parse().unwrap()).is_none());
+        for _ in 0..40 {
+            g.fail(ip);
+        }
+        assert_eq!(g.fail(ip).unwrap().as_secs(), 3600);
+        g.ok(ip);
+        assert!(g.blocked(ip).is_none());
+    }
+    #[test]
+    fn request_line() {
+        let r = parse(b"GET /up?n=a%20b&s=1 HTTP/1.1\r\nHost: x\r\nX-A:  y \r\n\r\n", "127.0.0.1".parse().unwrap()).unwrap();
+        assert_eq!((r.path.as_str(), r.q("n"), r.h("x-a")), ("/up", "a b", "y"));
+        assert!(parse(b"GET http://x/ HTTP/1.1\r\n\r\n", "127.0.0.1".parse().unwrap()).is_none());
+    }
+}

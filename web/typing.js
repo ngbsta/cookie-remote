@@ -1,0 +1,80 @@
+/* ---- typing with the iPhone's own keyboard ----
+   What is typed stays in the field, so iOS can correct it. After every change the common beginning with the old text is
+   kept, the rest is deleted on the PC and typed again: there the caret is always at the end of what was typed here. */
+const fc = $('tc'), fp = $('tp'), hintE = $('tph');
+const ZW = '\u200B'.repeat(8), PAD = ZW + ' ';     // catches Backspace in an empty field; the space makes iOS see a new word
+const cut = window.Intl && Intl.Segmenter ? new Intl.Segmenter() : null;
+const units = s => cut ? Array.from(cut.segment(s), x => x.segment) : Array.from(s);
+const tidy = s => s.replace(/[\u200B\uFFFC]/g, '').replace(/\u00A0/g, ' ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').normalize('NFC');
+let typed = '', midWord = false, enterT = 0, swap = false;
+
+function setTyped(b) {
+  typed = b;
+  const f = S.corr ? fc : fp;
+  if (f.value !== PAD + b) { f.value = PAD + b; try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} }
+  hintE.classList.toggle('has', !!b);
+}
+const forget = () => { if (typed || (S.corr ? fc : fp).value !== PAD) setTyped(''); };
+function sendEnter() { if (!enterT) return; clearTimeout(enterT); enterT = 0; send('k,enter'); forget(); }
+/* A click, an arrow or a shortcut may have moved the caret on the PC: stop tracking, or a correction would delete the wrong text. */
+on.moved = () => { sendEnter(); forget(); };
+
+const BYNAME = { '+': 'plus', '-': 'minus', ' ': 'space' };
+function changed(f) {
+  if (!live) { forget(); return; }                  // never reached the PC, so there is nothing to correct there
+  const v = f.value, old = typed;
+  let gone = 0, body;
+  if (v.startsWith(PAD)) body = tidy(v.slice(PAD.length));
+  else if (old) body = tidy(v).replace(/^ /, '');   // everything was selected and replaced
+  else if (v === ZW + '. ') body = ' ';             // the double-space full stop, tricked by our own space
+  else { let p = 0; while (p < PAD.length && v[p] === PAD[p]) p++; gone = Math.min(8, PAD.length - p); body = tidy(v.slice(p)); }
+  const a = units(old), b = units(body);
+  let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  const back = gone || a.length - p, add = b.slice(p).join('');
+  if (!back && !add) { if (body !== old || !v.startsWith(PAD)) setTyped(body); return; }
+  if (enterT && !back) { sendEnter(); send('t' + add); setTyped(S.corr ? add : ''); return; }   // a new letter after Enter
+  if (mods.size) {
+    if (back) send('k' + takeMods() + ',back');
+    else for (const c of add) send('k' + takeMods() + ',' + (BYNAME[c] || c.toLowerCase()));
+    setTyped(''); return;
+  }
+  if (back && add) send('r' + back + ',' + add);
+  else if (add) send('t' + add);
+  else for (let i = 0; i < back; i++) send('k,back');
+  if (enterT) { sendEnter(); return; }              // that was the correction Enter brought along
+  if (!S.corr) { setTyped(''); return; }
+  typed = body; hintE.classList.toggle('has', !!body);
+  if (!v.startsWith(PAD)) setTyped(body);
+  else if (body.length > 400 && body.endsWith(' ')) setTyped(body.slice(body.indexOf(' ', body.length - 120) + 1));
+}
+[fc, fp].forEach(f => {
+  f.addEventListener('compositionstart', () => { midWord = true; });
+  f.addEventListener('compositionend', () => { midWord = false; changed(f); });
+  f.addEventListener('input', e => { if (!midWord && !e.isComposing) changed(f); });
+  f.addEventListener('keydown', e => {
+    if ((e.key !== 'Enter' && e.keyCode !== 13) || midWord || e.isComposing) return;
+    e.preventDefault();
+    if (mods.size) { key('enter'); return; }
+    sendEnter(); enterT = setTimeout(sendEnter, 40);  // iOS may correct the last word on Enter: that has to go first
+  });
+  f.addEventListener('focus', () => { midWord = false; setTyped(''); app.classList.add('typing'); });
+  f.addEventListener('blur', () => { if (!swap) { app.classList.remove('typing'); if (on.typed) on.typed(false); } });
+});
+const typing = () => document.activeElement === fc || document.activeElement === fp;
+function showCorr() { app.classList.toggle('corr', S.corr); hintE.textContent = t(S.corr ? 'type' : 'typeP'); $('bcorr').setAttribute('aria-pressed', S.corr); }
+/* The field has to be visible before it gets the focus, or iOS will not offer corrections. */
+function openType() { showCorr(); app.classList.add('typing'); setTyped(''); (S.corr ? fc : fp).focus({ preventScroll: true }); if (on.typed) on.typed(true); }
+function closeType() { if (typing()) document.activeElement.blur(); app.classList.remove('typing'); }
+/* Runs when the finger lifts (iOS opens the keyboard only then) and never takes the focus away. */
+function release(e, fn) {
+  let last = 0;
+  e.addEventListener('touchstart', v => { v.preventDefault(); e.classList.add('dn'); }, { passive: false });
+  e.addEventListener('touchend', v => { v.preventDefault(); e.classList.remove('dn'); last = now(); fn(); }, { passive: false });
+  e.addEventListener('touchcancel', () => e.classList.remove('dn'));
+  e.addEventListener('mousedown', v => v.preventDefault());
+  e.addEventListener('click', () => { if (now() - last > 700) fn(); });
+}
+release($('bkb'), () => typing() ? closeType() : openType());
+release($('bkbx'), closeType);
+release($('bcorr'), () => { S.corr = !S.corr; save(); swap = true; showCorr(); (S.corr ? fc : fp).focus({ preventScroll: true }); swap = false; setTyped(''); });
+$('typef').addEventListener('touchstart', e => { if (e.target.tagName !== 'INPUT' && !typing()) openType(); }, { passive: true });

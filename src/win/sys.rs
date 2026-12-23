@@ -1,0 +1,349 @@
+//! Questions to Windows that are not about input: monitors, network, folders, power, startup, clipboard, firewall.
+use super::{wide, Reg};
+use crate::app::{app, NAME};
+use crate::geom::Monitor;
+use crate::util::Lock;
+use std::net::Ipv4Addr;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use windows::core::{Interface, BOOL, GUID, HSTRING, PWSTR};
+use windows::Win32::Devices::Display::*;
+use windows::Win32::Foundation::*;
+use windows::Win32::Globalization::GetUserDefaultUILanguage;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::NetworkManagement::IpHelper::*;
+use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
+use windows::Win32::NetworkManagement::WindowsFirewall::*;
+use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR_IN};
+use windows::Win32::Security::*;
+use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+use windows::Win32::System::Com::*;
+use windows::Win32::System::DataExchange::*;
+use windows::Win32::System::Memory::*;
+use windows::Win32::System::Ole::IEnumVARIANT;
+use windows::Win32::System::Power::SetSuspendState;
+use windows::Win32::System::Shutdown::*;
+use windows::Win32::System::SystemInformation::*;
+use windows::Win32::System::Threading::*;
+use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+pub fn system_lang() -> &'static str {
+    if unsafe { GetUserDefaultUILanguage() } & 0x3ff == 0x1f { "tr" } else { "en" }
+}
+
+pub fn pc_name() -> String {
+    static N: OnceLock<String> = OnceLock::new();
+    N.get_or_init(|| {
+        let mut b = [0u16; 256];
+        let mut n = b.len() as u32;
+        unsafe { GetComputerNameExW(ComputerNamePhysicalDnsHostname, Some(PWSTR(b.as_mut_ptr())), &mut n) }.map(|_| String::from_utf16_lossy(&b[..n as usize])).unwrap_or_default()
+    })
+    .clone()
+}
+
+// ---- monitors ----
+
+static MONS: Mutex<Option<(Instant, Vec<Monitor>)>> = Mutex::new(None);
+
+pub fn monitors_changed() {
+    *MONS.get() = None;
+}
+
+pub fn monitors() -> Vec<Monitor> {
+    let mut c = MONS.get();
+    if let Some((t, m)) = &*c {
+        if t.elapsed() < Duration::from_secs(5) && !m.is_empty() {
+            return m.clone();
+        }
+    }
+    let m = list_monitors();
+    *c = Some((Instant::now(), m.clone()));
+    m
+}
+
+fn list_monitors() -> Vec<Monitor> {
+    unsafe extern "system" fn each(h: HMONITOR, _: HDC, _: *mut RECT, p: LPARAM) -> BOOL {
+        let mut i = MONITORINFOEXW::default();
+        i.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        if unsafe { GetMonitorInfoW(h, &mut i as *mut _ as *mut MONITORINFO) }.as_bool() {
+            let r = i.monitorInfo.rcMonitor;
+            let dev = String::from_utf16_lossy(&i.szDevice[..i.szDevice.iter().position(|c| *c == 0).unwrap_or(0)]);
+            let v = unsafe { &mut *(p.0 as *mut Vec<(String, Monitor)>) };
+            v.push((dev, Monitor { x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top, name: String::new(), main: i.monitorInfo.dwFlags & 1 != 0 }));
+        }
+        BOOL(1)
+    }
+    let mut v: Vec<(String, Monitor)> = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut v as *mut _ as isize));
+    }
+    let names = monitor_names();
+    v.sort_by_key(|(_, m)| (!m.main, m.x, m.y));
+    v.into_iter()
+        .map(|(d, mut m)| {
+            m.name = names.iter().find(|n| n.0 == d).map(|n| n.1.clone()).unwrap_or_default();
+            m
+        })
+        .collect()
+}
+
+/// Names people know ("SAMSUNG"), keyed by the device name Windows uses inside.
+fn monitor_names() -> Vec<(String, String)> {
+    let text = |b: &[u16]| String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]);
+    unsafe {
+        let (mut np, mut nm) = (0, 0);
+        if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut np, &mut nm).is_err() {
+            return Vec::new();
+        }
+        let mut p = vec![DISPLAYCONFIG_PATH_INFO::default(); np as usize];
+        let mut m = vec![DISPLAYCONFIG_MODE_INFO::default(); nm as usize];
+        if QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &mut np, p.as_mut_ptr(), &mut nm, m.as_mut_ptr(), None).is_err() {
+            return Vec::new();
+        }
+        p[..np as usize]
+            .iter()
+            .filter_map(|p| {
+                let mut s = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
+                s.header = DISPLAYCONFIG_DEVICE_INFO_HEADER { r#type: DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, size: size_of_val(&s) as u32, adapterId: p.sourceInfo.adapterId, id: p.sourceInfo.id };
+                let mut t = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
+                t.header = DISPLAYCONFIG_DEVICE_INFO_HEADER { r#type: DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, size: size_of_val(&t) as u32, adapterId: p.targetInfo.adapterId, id: p.targetInfo.id };
+                (DisplayConfigGetDeviceInfo(&mut s.header) == 0 && DisplayConfigGetDeviceInfo(&mut t.header) == 0).then(|| (text(&s.viewGdiDeviceName), text(&t.monitorFriendlyDeviceName).trim().to_string()))
+            })
+            .collect()
+    }
+}
+
+// ---- network ----
+
+/// Addresses other devices at home can reach, the real network card first and virtual ones last.
+pub fn addresses() -> Vec<Ipv4Addr> {
+    let mut size = 32 << 10;
+    for _ in 0..3 {
+        let mut b = vec![0u64; size as usize / 8 + 1];
+        let r = unsafe { GetAdaptersAddresses(AF_INET.0 as u32, GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER, None, Some(b.as_mut_ptr() as *mut _), &mut size) };
+        if r == ERROR_BUFFER_OVERFLOW.0 {
+            continue;
+        }
+        if r != 0 {
+            return Vec::new();
+        }
+        let mut v: Vec<((bool, bool, u32), Ipv4Addr)> = Vec::new();
+        let mut a = b.as_ptr() as *const IP_ADAPTER_ADDRESSES_LH;
+        while let Some(x) = unsafe { a.as_ref() } {
+            a = x.Next;
+            if x.OperStatus != IfOperStatusUp || matches!(x.IfType, 24 | 131) {
+                continue;
+            }
+            let d = unsafe { x.Description.to_string() }.unwrap_or_default().to_lowercase();
+            let fake = ["virtual", "hyper-v", "vmware", "vpn", "tap-", "wsl", "wireguard", "tailscale", "bluetooth"].iter().any(|w| d.contains(w));
+            let mut u = x.FirstUnicastAddress;
+            while let Some(y) = unsafe { u.as_ref() } {
+                u = y.Next;
+                let s = y.Address.lpSockaddr as *const SOCKADDR_IN;
+                if let Some(s) = unsafe { s.as_ref() }.filter(|s| s.sin_family == AF_INET) {
+                    let ip = Ipv4Addr::from(u32::from_be(unsafe { s.sin_addr.S_un.S_addr }));
+                    if ip.is_private() || ip.is_link_local() {
+                        v.push(((ip.is_link_local() || x.FirstGatewayAddress.is_null(), fake, x.Ipv4Metric), ip));
+                    }
+                }
+            }
+        }
+        v.sort();
+        v.dedup();
+        return v.into_iter().map(|x| x.1).collect();
+    }
+    Vec::new()
+}
+
+// ---- folders, files, programs ----
+
+pub fn folder(id: &GUID) -> PathBuf {
+    unsafe {
+        SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None)
+            .map(|p| {
+                let s = p.to_string().unwrap_or_default();
+                CoTaskMemFree(Some(p.0 as *const _));
+                PathBuf::from(s)
+            })
+            .unwrap_or_else(|_| std::env::temp_dir())
+    }
+}
+pub fn inbox() -> PathBuf {
+    folder(&FOLDERID_Downloads).join(NAME)
+}
+pub fn free_space(p: &Path) -> Option<u64> {
+    let p = p.ancestors().find(|p| p.is_dir())?;
+    let mut n = 0u64;
+    unsafe { GetDiskFreeSpaceExW(&HSTRING::from(p.as_os_str()), Some(&mut n), None, None) }.ok().map(|_| n)
+}
+
+/// Opens a web address, a program, a folder or something like steam://open/main, the way a double click would.
+pub fn open(target: &str) -> bool {
+    let t = target.trim().trim_matches('"');
+    let scheme = t.split_once(':').is_some_and(|(s, _)| s.len() > 1 && s.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)));
+    let path = t.contains('\\') || t.get(1..2) == Some(":") || !t.contains('.') || t.to_lowercase().ends_with(".exe");
+    let t = if scheme || path { t.to_string() } else { format!("https://{t}") };
+    super::input::nothing();
+    unsafe {
+        // Some of the programs Windows may hand this to need it.
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        ShellExecuteW(None, windows::core::w!("open"), &HSTRING::from(t), None, None, SW_SHOWNORMAL).0 as isize > 32
+    }
+}
+
+pub fn copy(s: &str) -> bool {
+    let w = wide(s);
+    // Another program may be looking at the clipboard right now, so try for a moment.
+    (0..12).any(|i| {
+        if i > 0 {
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        copy_once(&w, if i % 2 == 0 { Some(super::ui::host()) } else { None })
+    })
+}
+fn copy_once(w: &[u16], owner: Option<HWND>) -> bool {
+    unsafe {
+        if OpenClipboard(owner).is_err() {
+            return false;
+        }
+        let _ = EmptyClipboard();
+        let ok = (|| {
+            let h = GlobalAlloc(GMEM_MOVEABLE, w.len() * 2).ok()?;
+            let p = GlobalLock(h) as *mut u16;
+            if p.is_null() {
+                return None;
+            }
+            std::ptr::copy_nonoverlapping(w.as_ptr(), p, w.len());
+            let _ = GlobalUnlock(h);
+            SetClipboardData(13, Some(HANDLE(h.0))).ok()
+        })()
+        .is_some();
+        let _ = CloseClipboard();
+        ok
+    }
+}
+
+// ---- power ----
+
+fn may_shut_down() {
+    unsafe {
+        let mut t = HANDLE::default();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut t).is_ok() {
+            let mut p = TOKEN_PRIVILEGES { PrivilegeCount: 1, ..Default::default() };
+            p.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+            if LookupPrivilegeValueW(None, SE_SHUTDOWN_NAME, &mut p.Privileges[0].Luid).is_ok() {
+                let _ = AdjustTokenPrivileges(t, false, Some(&p), 0, None, None);
+            }
+            let _ = CloseHandle(t);
+        }
+    }
+}
+pub fn sleep() -> bool {
+    may_shut_down();
+    unsafe { SetSuspendState(false, false, false) }
+}
+/// Never forces programs to close: with unsaved work Windows asks first and the PC stays on.
+pub fn shut_down() -> bool {
+    may_shut_down();
+    unsafe { ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF | EXIT_WINDOWS_FLAGS(0x0040_0000), SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_MINOR_OTHER | SHTDN_REASON_FLAG_PLANNED) }.is_ok()
+}
+
+// ---- start with Windows ----
+
+const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+fn run_line() -> String {
+    format!("\"{}\" --tray", std::env::current_exe().unwrap_or_default().display())
+}
+/// Task Manager has a switch of its own for every program that starts with Windows. An odd first byte means it is off there.
+const SWITCH: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+pub fn autostart() -> bool {
+    Reg::user(RUN).and_then(|r| r.get(NAME)).is_some() && !Reg::user(SWITCH).and_then(|r| r.byte(NAME)).is_some_and(|b| b & 1 == 1)
+}
+pub fn set_autostart(on: bool) -> bool {
+    if let Some(r) = Reg::user(SWITCH) {
+        r.delete(NAME);
+    }
+    Reg::user(RUN).is_some_and(|r| if on { r.set(NAME, &run_line()) } else { r.delete(NAME) || !autostart() })
+}
+/// The exe may have been moved since: point the entry at where it is now.
+pub fn refresh_autostart() {
+    if let Some(r) = Reg::user(RUN) {
+        if r.get(NAME).is_some_and(|v| v != run_line()) {
+            r.set(NAME, &run_line());
+        }
+    }
+}
+
+// ---- firewall ----
+
+static WALL: Mutex<Option<(Instant, String)>> = Mutex::new(None);
+
+/// "ok", "blocked" (Windows was told to keep phones out) or "unknown". Slow, so it is looked up in the background.
+pub fn firewall() -> String {
+    let mut w = WALL.get();
+    let fresh = w.as_ref().is_some_and(|x| x.0.elapsed() < Duration::from_secs(20));
+    let now = w.as_ref().map(|x| x.1.clone()).unwrap_or_else(|| "unknown".into());
+    if !fresh && app().sessions.get().is_empty() {
+        *w = Some((Instant::now(), now.clone()));
+        let _ = std::thread::Builder::new().name("firewall".into()).spawn(|| {
+            let s = unsafe { look_at_firewall() }.unwrap_or_else(|_| "unknown".into());
+            let changed = {
+                let mut w = WALL.get();
+                let c = w.as_ref().map(|x| x.1 != s).unwrap_or(true);
+                *w = Some((Instant::now(), s));
+                c
+            };
+            if changed {
+                app().windows_changed();
+            }
+        });
+    }
+    now
+}
+
+unsafe fn look_at_firewall() -> windows::core::Result<String> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let p: INetFwPolicy2 = CoCreateInstance(&NetFwPolicy2, None, CLSCTX_ALL)?;
+        let profiles = p.CurrentProfileTypes()?;
+        if !p.get_FirewallEnabled(NET_FW_PROFILE_TYPE2(profiles & -profiles))?.as_bool() {
+            return Ok("ok".into());
+        }
+        let me = std::env::current_exe().unwrap_or_default().to_string_lossy().to_lowercase();
+        let e: IEnumVARIANT = p.Rules()?._NewEnum()?.cast()?;
+        let (mut allow, mut block) = (false, false);
+        loop {
+            let mut v = [VARIANT::default()];
+            let mut n = 0;
+            if e.Next(&mut v, &mut n).is_err() || n == 0 {
+                break;
+            }
+            let Ok(r) = windows::Win32::System::Com::IDispatch::try_from(&v[0]).and_then(|d| d.cast::<INetFwRule>()) else { continue };
+            if !r.ApplicationName().map(|a| a.to_string().to_lowercase() == me).unwrap_or(false) || !r.Enabled()?.as_bool() || r.Direction()? != NET_FW_RULE_DIR_IN || r.Profiles()? & profiles == 0 {
+                continue;
+            }
+            if r.Action()? == NET_FW_ACTION_BLOCK { block = true } else { allow = true }
+        }
+        Ok(if block { "blocked" } else if allow { "ok" } else { "unknown" }.into())
+    }
+}
+
+/// Asks Windows (with its own permission window) to let the phone in, from this network only.
+pub fn fix_firewall() {
+    let exe = std::env::current_exe().unwrap_or_default().display().to_string();
+    let cmd = format!("/c netsh advfirewall firewall delete rule name=all program=\"{exe}\" & netsh advfirewall firewall add rule name=\"{NAME}\" dir=in action=allow program=\"{exe}\" remoteip=localsubnet profile=any enable=yes");
+    unsafe {
+        ShellExecuteW(None, windows::core::w!("runas"), windows::core::w!("cmd.exe"), &HSTRING::from(cmd), None, SW_HIDE);
+    }
+    let _ = std::thread::Builder::new().spawn(|| {
+        for _ in 0..4 {
+            std::thread::sleep(Duration::from_secs(2));
+            *WALL.get() = None;
+            app().windows_changed();
+        }
+    });
+}

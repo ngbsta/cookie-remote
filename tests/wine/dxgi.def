@@ -1,0 +1,7 @@
+LIBRARY dxgi.dll
+EXPORTS
+CreateDXGIFactory=CreateDXGIFactory_
+CreateDXGIFactory1=CreateDXGIFactory1_
+CreateDXGIFactory2=CreateDXGIFactory2_
+DXGID3D10CreateDevice=DXGID3D10CreateDevice_
+DXGID3D10RegisterLayers=DXGID3D10RegisterLayers_

@@ -1,0 +1,49 @@
+//! Cookie Remote: a phone becomes the touchpad, keyboard, player remote and live touch screen of a Windows PC.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod app;
+mod config;
+mod cpu;
+mod events;
+mod files;
+mod geom;
+mod jpeg;
+mod keys;
+mod mdns;
+mod media;
+mod net;
+mod pages;
+mod pcui;
+mod power;
+mod session;
+mod stream;
+mod tiles;
+mod touch;
+mod util;
+mod ws;
+
+#[cfg(not(windows))]
+#[path = "mock.rs"]
+mod plat;
+#[cfg(windows)]
+#[path = "win/mod.rs"]
+mod plat;
+
+/// Everything that does not depend on a window: settings, web server, network name, player and power threads.
+pub fn start(dir: std::path::PathBuf) -> std::io::Result<Vec<u16>> {
+    let a = app::init(dir);
+    // A failure ends only the part it happened in. The place is noted, so it can be found.
+    std::panic::set_hook(Box::new(|i| app::app().events.add("fault", &[&i.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default()])));
+    let ports = net::listen()?;
+    util::forever("media", 512, || app::app().media.run())?;
+    util::forever("power", 256, || app::app().power.run())?;
+    if util::test_switch("COOKIE_MDNS").as_deref() != Some("0") {
+        util::forever("name", 256, mdns::run)?;
+    }
+    a.event("started", &[app::VERSION]);
+    Ok(ports)
+}
+
+fn main() {
+    plat::main();
+}

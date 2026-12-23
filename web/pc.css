@@ -1,0 +1,41 @@
+#pc{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;cursor:default}
+#top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 262px;align-items:center;gap:26px;padding:4px 40px 26px 44px;min-height:0}
+#stars,#stars svg{position:absolute;inset:0;width:100%;height:100%}
+#hz{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:34px;pointer-events:none}
+#say{position:relative}
+#say h1{font-size:38px;line-height:1.08;letter-spacing:-.3px}
+#pc.on #head{animation:breathe 4.6s ease-in-out infinite}
+#sub{color:var(--moon);font-size:16.5px;margin-top:9px;max-width:330px;text-wrap:balance}#alertt{text-wrap:balance}
+#sub b{color:var(--milk)}
+#acts{display:flex;gap:4px;margin-top:20px;margin-left:-2px}
+.btn{min-height:40px;font-size:15px;border-radius:13px;padding:0 16px}
+.btn.ghost:hover{color:var(--milk)}.btn:not(.ghost):not(.main):hover{background:#304588}
+#alert{display:flex;align-items:center;gap:14px;margin-top:16px;padding:9px 9px 9px 16px;border-radius:16px;background:var(--warn-bg);color:#f8d3da;font-size:15px;line-height:1.3;width:fit-content;max-width:360px}
+#alert .btn{background:#5d3568;color:#fff;flex:none;min-height:36px;padding:0 14px}
+#alert.calm{background:var(--big);color:var(--milk)}#alert.calm .btn{background:var(--press)}
+#show{position:relative;width:262px;height:240px;justify-self:end}
+#show>*{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .35s,transform .6s cubic-bezier(.2,.9,.3,1)}
+#qr>div{position:relative;padding:15px;background:var(--milk);border-radius:26px}
+#qr .ck{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#moon{opacity:0;transform:translateY(90px) rotate(-24deg)}#digits{opacity:0;align-content:center;gap:8px;visibility:hidden}
+#pc.on #moon{opacity:1;transform:none}#pc.on #qr{opacity:0;visibility:hidden;transition:opacity .2s}
+#pc.code #qr,#pc.code #moon{opacity:0;visibility:hidden}#pc.code #digits{opacity:1;visibility:visible}
+#pc.on.qr #moon{opacity:0;transform:translateY(90px) rotate(-24deg)}#pc.on.qr #qr{opacity:1;visibility:visible}
+#dig{font-size:52px;letter-spacing:5px;font-weight:700;-webkit-user-select:text;user-select:text}#digt{color:var(--moon);font-size:15px}
+#land{background:var(--land);display:grid;grid-template-columns:356px minmax(0,1fr);gap:34px;padding:2px 40px 18px 44px;height:252px}
+#rows{display:grid;align-content:space-between}
+.r{display:flex;align-items:center;justify-content:space-between;gap:14px;height:45px;border-bottom:1px solid #202f66;font-size:15.5px;color:var(--moon)}.r:last-child{border:0}
+.r b{color:var(--milk);font-weight:550;text-align:right}
+.seg{display:flex;background:var(--key);border-radius:12px;padding:3px}.seg button{height:29px;padding:0 13px;border-radius:9px;font-size:14px;font-weight:600;color:var(--moon)}.seg button.on{background:var(--milk-big);color:var(--ink)}
+.r .sw{transform:scale(.86);transform-origin:100% 50%}
+.lk{height:33px;padding:0 13px;margin-right:-1px;border-radius:11px;background:var(--key);font-size:14px;font-weight:600;color:var(--milk)}.lk:hover{background:var(--big)}.lk.sure{background:var(--warn-bg);color:#f8d3da}
+#log{overflow-y:auto;font-size:14px;line-height:1.35;color:var(--moon);padding:10px 4px 0 0;scrollbar-width:thin;scrollbar-color:#33457f transparent;-webkit-user-select:text;user-select:text;-webkit-mask-image:linear-gradient(#000 86%,transparent);mask-image:linear-gradient(#000 86%,transparent)}
+#log:focus-visible{outline-offset:-2px;border-radius:8px}
+#log div{display:grid;grid-template-columns:44px minmax(0,1fr);padding:4px 0;overflow-wrap:anywhere}#log time{color:var(--far)}#log div:last-child{padding-bottom:26px}#log .bad{color:var(--warn)}
+#gone{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;font-size:18px}
+/* a TV at 200% leaves less room than the window wants */
+@media (max-height:520px){
+  #land{height:204px;padding-bottom:9px}.r{height:38px}#top{padding-bottom:24px}#show{height:196px}#qr>div,#moon .ck{transform:scale(.84)}
+  #say h1{font-size:31px}#sub{font-size:15.5px;margin-top:6px}#acts{margin-top:12px}#alert{margin-top:10px;padding:7px 7px 7px 14px;font-size:14px}#log{padding-top:6px}
+}
+@media (max-height:455px){#qr>div,#moon .ck{transform:translateY(-9px) scale(.8)}}

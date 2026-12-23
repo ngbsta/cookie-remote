@@ -1,0 +1,75 @@
+"""Layout: 8 phones, upright and sideways, two languages, every tab, sheet and state. python3 test_layout.py [webkit] [mini]"""
+import sys
+from common import *
+JS=open(os.path.join(HERE,'audit.js')).read(); C='/tmp/ck-cover.jpg'; Q='/tmp/ck-square.png'
+from PIL import Image
+Image.new('RGB',(640,360),'#c8553d').save(C); Image.new('RGB',(300,300),'#3d55c8').save(Q)
+#        name            w   h  st sb  sl  notch (width, depth, distance from the edge)
+SIZES=[('SE 1',        320,568, 0, 0, 0,None),('SE 3',375,667,0,0,0,None),('13 mini',375,812,50,34,50,(176,36,0)),('13 mini Safari',375,629,0,0,50,None,812,331),('14',390,844,47,34,47,(162,34,0)),('16 Pro',402,874,62,34,62,(126,37,14)),('15 Plus',430,932,59,34,59,(126,37,11)),('17 Pro Max',440,956,62,34,62,(126,37,14))]
+LONG='A Long and Narrow Road to the Harbour (Acoustic Recording, 2024 Arrangement, with Strings)'
+F=dict(src='c',list=[['c','Chrome']],app='Chrome',title='Midnight on the Orient',by='Netflix',album='',play=True,pos=2472000,dur=7421000,rate=1.25,seek=True,next=True,prev=True,rates=True,mix=None,loop=None,art=C)
+A=dict(F,src='s',list=[['s','Spotify'],['c','Microsoft Edge']],app='Spotify',title=LONG,by='The Shoreline Cinema and Friends Orchestra',album='Night Train, Extended Edition',mix=True,loop=1,art=Q,rates=True)
+KBD="(h=>{const v=visualViewport;window.__h=h;if(!v.__m){v.__m=1;Object.defineProperty(v,'height',{get:()=>innerHeight-window.__h,configurable:true});Object.defineProperty(v,'offsetTop',{get:()=>0,configurable:true})}v.dispatchEvent(new Event('resize'))})"
+STILL="(()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{transition:none!important;animation:none!important}';document.head.appendChild(s)})()"
+def states(kb):
+    """(name, page script, what the PC plays, extra wait)"""
+    return [('touchpad',"go('pad')",None,0),('touchpad, timer',"on.power({p:{do:'off',timer:true,left:3599000}})",None,0),('timer over',"on.power({p:null})",None,0),
+     ('typing',f"openType();{KBD}({kb})",None,60),('typing, long',"(()=>{const e=document.activeElement;e.value+='We are watching a film tonight, it starts at nine';e.dispatchEvent(new InputEvent('input',{bubbles:true}))})()",None,0),('typing over',f"closeType();{KBD}(0)",None,40),
+     ('player, empty',"go('play')",'empty',150),('film',"0",F,700),('song, every button',"0",A,700),('seeking',"$('seek').classList.add('on');scrub=60000;drawTime()",A,0),('no cover',"scrub=null;$('seek').classList.remove('on')",dict(A,art=''),700),('live stream',"0",dict(F,dur=0,seek=False,art=''),700),('sources',"on.now({...P,on:true,list:[['a','Spotify'],['b','Microsoft Edge']]});$('srcb').click()",None,0),('close',"closeSheet()",None,0),
+     ('shortcuts',"go('more')",None,0),('shortcuts, middle',"$('more').scrollTop=330",None,0),('shortcuts, bottom',"$('more').scrollTop=9999",None,0),('editing',"$('more').scrollTop=0;editing=true;on.favs2()",None,0),('favourite',"editFav(1)",None,0),('favourite, keyboard',f"$('f2').focus();{KBD}({kb})",None,60),('favourite over',f"{KBD}(0);closeSheet();editing=false;on.favs2()",None,40),
+     ('sending',"ups=[{n:'IMG 2041.jpg',s:'ok',p:1},{n:'Lease agreement 2026 signed final version, scanned copy.pdf',s:'go',p:.62},{n:'x.mov',s:'bad',why:'upBad',p:0}];drawUps();$('more').scrollTop=160",None,0),('note, keyboard',f"ups=[];drawUps();$('more').scrollTop=0;$('note').focus();{KBD}({kb})",None,60),('note over',f"$('note').blur();{KBD}(0);go('pad')",None,40),
+     ('settings',"settings()",None,0),('settings, bottom',"$('sheetb').scrollTop=9999",None,0),('power',"closeSheet();powerSheet()",None,0),('power, countdown',"on.power({p:{do:'off',timer:true,left:3599000}})",None,0),('power, shutting down',"on.power({p:{do:'sleep',timer:false,left:7000}})",None,0),('add to home screen',"on.power({p:null});closeSheet();settled='ip';sheet(`<h2>${t('addT')}</h2><p>${t('addB')}</p><ol class=\"steps\"><li><span data-i=\"share 24\"></span>${t('add1')}</li><li><span data-i=\"addbox 24\"></span>${t('add2')}</li></ol><p class=\"note\">${t('addIp')}</p><button class=\"btn main wide\">${t('done')}</button>`)",None,0),('toast',"closeSheet();toast(t('openNo','A favourite with a long name in Microsoft Edge'),true)",None,0),
+     ('screen',"toast('');$('toast').className='';store.set('hints',9);go('scr')",None,500),('screen hint',"hint('hTouch')",None,0),('screen zoomed',"$('shint').classList.remove('on');Z.z=3;place();sendView()",None,300),('shortcuts on screen',"on.moreSheet()",None,0),('typing on screen',f"closeSheet();unzoom();openType();{KBD}({kb})",None,200),('no screen',f"closeType();{KBD}(0);ask({{t:'view',on:false}});on.noscreen()",None,150),
+     ('connecting',"go('pad');clearTimeout(again);drop();state('slow')",None,0),('unreachable',"state('off')",None,0),('unreachable, player',"go('play')",None,0),('unreachable, shortcuts',"go('more')",None,0),('unreachable, screen',"go('scr')",None,0),('too many tries',"go('pad');blocked(3600);clearInterval(bl)",None,0),('pairing',"why='';state('pair')",None,0),('key changed',"state('pair','key');$('codee').textContent=t('codeNo')",None,0)]
+side=lambda z,wide:(tuple(z[7:]) or (z[2],z[1])) if wide else (z[1],z[2])
+def check(p,s,size,wide,lang,c,seen):
+    n,w,h,st,sb,sl,nt=size[:7]; W,H=side(size,wide); kb=(209 if w<400 else 219) if wide else (253 if h<700 else 336)
+    if nt: d,dep,off=nt; notch=[off,H/2-d/2,off+dep,H/2+d/2] if wide else [W/2-d/2,off,W/2+d/2,off+dep]
+    else: notch=None
+    p.ev(STILL); p.ev(JS); bad=0
+    for name,js,now,ms in states(kb):
+        if now is not None: s.set(now=None if now=='empty' else now)
+        p.ev(f"void(()=>{{{js}}})()"); p.wait(30+ms); r=p.ev(f"audit({json.dumps(notch)})")
+        if name in('timer over','typing over','kapat','favourite over','note over'): continue
+        c.ok+=not r; c.bad+=bool(r)
+        for x in r:
+            seen.setdefault(x,[]).append(f"{n}{' sideways' if wide else ''} {lang}, {name}"); bad+=1
+    return bad
+class Frame:
+    """The phone page in a frame of the wanted size, inside a WebKit window."""
+    def __init__(s,kit): s.k=kit; s.d=kit.d
+    def open(s,srv,W,H,safe,lang):
+        d=s.d; d.switch_to.default_content(); d.execute_script("document.body.innerHTML='';document.body.style.margin=0;const f=document.createElement('iframe');f.style.cssText=`border:0;display:block;width:${arguments[1]}px;height:${arguments[2]}px`;f.src=arguments[0];document.body.appendChild(f)",f"{srv.base}/?{time.time()}#k={srv.key}&s="+urllib.parse.quote(json.dumps({'lang':lang,'view':'pad'})),W,H)
+        d.switch_to.frame(0)
+        for _ in range(120):
+            if s.ev("!!(document.getElementById('app')&&document.getElementById('app').classList.contains('on'))"): break
+            s.wait(50)
+        s.ev(f"document.getElementById('app').style.cssText+=';--st:{safe[0]}px;--sb:{safe[1]}px;--sl:{safe[2]}px;--sr:{safe[2]}px'"); s.wait(80)
+    def ev(s,js): return s.d.execute_script('return ('+js+')') if not js.rstrip().endswith(';0') else s.d.execute_script(js)
+    def wait(s,ms): time.sleep(ms/1000)
+def main():
+    kit='webkit' in sys.argv; only=[a for a in sys.argv[1:] if a!='webkit']; sizes=[x for x in SIZES if not only or any(a in x[0] for a in only)]; c=Check(); seen={}
+    env={'COOKIE_FRAME':'1'}; 
+    if os.path.exists('/tmp/desk.bgra'): env['COOKIE_DESK']='/tmp/desk.bgra'
+    with Server(2750+kit,env=env) as s:
+        s.set(vol=[100,False,'Speakers (Realtek High Definition Audio)'])
+        def go(run):
+            for z in sizes:
+                for wide in (False,True):
+                    for lang in ('tr','en'): s.set(now=None); b=run(z,wide,lang); print(f"{z[0]:15}{'sideways' if wide else 'upright':9}{lang} {'fine' if not b else str(b)+' flaws'}",flush=True)
+        if kit:
+            from webkit import Kit
+            k=Kit(s,1400,1000,url='about:blank'); f=Frame(k)
+            def run(z,wide,lang): W,H=side(z,wide); f.open(s,W,H,(0,21 if z[4] else 0,z[5]) if wide else (z[3],z[4],0),lang); return check(f,s,z,wide,lang,c,seen)
+            go(run); k.close()
+        else:
+            with sync_playwright() as pw:
+                b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks'])
+                def run(z,wide,lang):
+                    W,H=side(z,wide); p=Phone(pw,s,size=dict(width=W,height=H),safe=dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if wide else dict(top=z[3],left=0,bottom=z[4],right=0),lang='en-GB' if lang=='tr' else 'en-GB',scale=2,browser=b).on(); r=check(p,s,z,wide,lang,c,seen); e=[x for x in p.errors if 'net::' not in x and 'WebSocket' not in x]
+                    if e: seen.setdefault('page error: '+e[0],[]).append(z[0]); c.bad+=1
+                    p.c.close(); return r
+                go(run); b.close()
+    for x,w in sorted(seen.items(),key=lambda i:-len(i[1])): print(f'{len(w):3} {x}   ({"; ".join(w[:3])}{" …" if len(w)>3 else ""})')
+    c.end()
+if __name__=='__main__': main()
