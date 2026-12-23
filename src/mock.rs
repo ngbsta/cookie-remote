@@ -67,7 +67,7 @@ pub fn main() {
 }
 
 pub fn system_lang() -> &'static str {
-    "en"
+    crate::lang::from_windows(crate::util::test_switch("COOKIE_LANGID").and_then(|v| v.parse().ok()).unwrap_or(0x409))
 }
 pub fn pc_name() -> String {
     "LIVING-ROOM-PC".into()
@@ -301,6 +301,12 @@ pub fn test(path: &str, q: &Request) -> String {
                 "mons" => p.mons = x.as_array().into_iter().flatten().enumerate().map(|(i, m)| Monitor { x: m[0].as_i64().unwrap_or(0) as i32, y: m[1].as_i64().unwrap_or(0) as i32, w: m[2].as_i64().unwrap_or(1920) as i32, h: m[3].as_i64().unwrap_or(1080) as i32, name: m[4].as_str().unwrap_or("").into(), main: i == 0 }).collect(),
                 "anim" | "shape" => set_screen(k, x.as_u64().unwrap_or(0) as u32),
                 "clear" => p.log.clear(),
+                "events" => {
+                    for e in x.as_array().into_iter().flatten() {
+                        let a: Vec<&str> = e[1].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+                        app().events.add(e[0].as_str().unwrap_or(""), &a);
+                    }
+                }
                 "guard" => app().guard.ok(q.ip),
                 _ => {}
             }

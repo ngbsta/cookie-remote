@@ -19,12 +19,15 @@ on.now = v => {
   $('brate').hidden = !P.rates; showRate(); few();
   cover(P.art); drawTime(true);
 };
-function showRate() { $('brate').innerHTML = `<span>${esc(t('rate'))}</span>${String(P.rate).replace('.', LANG === 'tr' ? ',' : '.')}×`; $('brate').classList.toggle('on', P.rate !== 1); }
-/* Few buttons leave room to say what they do. */
-function few() { $('opts').className = 'only-play n' + $$('#opts .k:not([hidden])').length; }
+function showRate() { $('brate').innerHTML = `<span>${esc(t('rate'))}</span>${dec(P.rate)}×`; $('brate').classList.toggle('on', P.rate !== 1); }
+/* Few buttons leave room to say what they do, unless the words are too long for them in this language. */
+function few() {
+  const o = $('opts'), l = $$('.k:not([hidden])', o); o.className = 'only-play n' + l.length;
+  if (l.some(e => e.offsetWidth && e.firstElementChild && e.firstElementChild.getBoundingClientRect().left < e.getBoundingClientRect().left + 5)) o.classList.add('mute');
+}
 /* "SAMSUNG (NVIDIA High Definition Audio)": the part in brackets only helps when the name itself says nothing. */
 // Windows numbers a device it has met in another socket: "2- Realtek"
-const outName = d => { d = d.replace(/(^|\()\d+- /, '$1'); const m = d.match(/^(.*?)\s*\((.*)\)$/); return !m ? d : /^(hoparl|kulakl|speaker|head|digital|dijital|audio|ses|line|realtek|reproduktor|sluch)/i.test(m[1]) ? m[1] + ', ' + m[2] : m[1]; };
+const outName = d => { d = d.replace(/(^|\()\d+- /, '$1'); const m = d.match(/^(.*?)\s*\((.*)\)$/); return !m ? d : /^(hoparl|kulakl|speaker|head|digital|dijital|audio|ses|line|realtek|reproduktor|sluch|slúch|lautspr|kopfh|głośn|słuch|haut-parl|casque|écouteur|altavo|auricular)/i.test(m[1]) ? m[1] + ', ' + m[2] : m[1]; };
 /* The new cover takes over only once it is loaded, so songs do not flicker past an empty square. */
 function cover(v) {
   if (v === covOf) return;
@@ -54,15 +57,8 @@ function drawTime(jump) {
   if (jump && P.play) { void e.offsetWidth; $('pl').classList.add('run'); }
   $('tpos').textContent = clock(p); $('tleft').textContent = showTotal ? clock(P.dur) : '−' + clock(P.dur - p);
   e.setAttribute('aria-valuetext', clock(p)); e.setAttribute('aria-valuenow', Math.round(p / P.dur * 100));
-  const end = new Date(Date.now() + (P.dur - p) / (P.rate || 1)); $('tend').textContent = P.play || scrub !== null ? t('ends', LANG === 'tr' ? atHour(end) : end.toTimeString().slice(0, 5)) : '';
+  const end = new Date(Date.now() + (P.dur - p) / (P.rate || 1)); $('tend').textContent = P.play || scrub !== null ? when('ends', end) : '';
   if (scrub !== null) { $('bub').textContent = clock(p); e.style.setProperty('--bx', clamp(x, 26, w - 26) + 'px'); }
-}
-/* "23:41'de", "22:10'da": the ending follows how the last number is read aloud. */
-function atHour(d) {
-  const h = d.getHours(), m = d.getMinutes(), n = m || h;
-  const ONE = ['', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'], TEN = ['', 'da', 'de', 'da', 'ta', 'de'];
-  const s = n === 0 ? 'da' : n % 10 ? ONE[n % 10] : TEN[n / 10 | 0];
-  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + "'" + s;
 }
 setInterval(() => { if (P && P.play && S.view === 'play' && !document.hidden && scrub === null) drawTime(); }, 250);
 

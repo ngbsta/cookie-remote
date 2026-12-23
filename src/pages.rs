@@ -18,7 +18,7 @@ macro_rules! web {
     }};
 }
 
-fn build(html: String, css: &[String], js: &[String]) -> Page {
+fn build(html: String, css: &[String], js: &[String], part: &str) -> Page {
     let font = |f: &[u8]| crate::util::base64(f);
     // The second file adds Turkish and Central European letters.
     const EXT: &str = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113";
@@ -28,6 +28,7 @@ fn build(html: String, css: &[String], js: &[String]) -> Page {
         .replace("/*CSS*/", &format!("{faces}\n{}", css.concat()))
         .replace("<!--ICONS-->", &web!("icons.svg"))
         .replace("/*JS*/", &js.concat())
+        .replace("/*LANGS*/{}", &crate::lang::for_page(part))
         .replace("%VER%", crate::app::VERSION)
         .replace("%WAKE%", &font(include_bytes!("../web/wake.mp4")));
     let gz = gzip(h.as_bytes());
@@ -51,10 +52,10 @@ impl Clone for Page {
 
 pub fn phone() -> std::borrow::Cow<'static, Page> {
     static P: OnceLock<Page> = OnceLock::new();
-    cached(&P, || build(web!("phone.html"), &[web!("base.css"), web!("phone.css")], &[web!("shared.js"), web!("words.js"), web!("link.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("more.js"), web!("phone.js")]))
+    cached(&P, || build(web!("phone.html"), &[web!("base.css"), web!("phone.css")], &[web!("shared.js"), web!("words.js"), web!("link.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("more.js"), web!("phone.js")], "phone"))
 }
 
 pub fn pc() -> std::borrow::Cow<'static, Page> {
     static P: OnceLock<Page> = OnceLock::new();
-    cached(&P, || build(web!("pc.html"), &[web!("base.css"), web!("pc.css")], &[web!("shared.js"), web!("pc.js")]))
+    cached(&P, || build(web!("pc.html"), &[web!("base.css"), web!("pc.css")], &[web!("shared.js"), web!("words.js"), web!("pc.js")], "window"))
 }

@@ -87,11 +87,7 @@ impl App {
         self.cfg.get().key.clone()
     }
     pub fn lang(&self) -> &'static str {
-        match self.cfg.get().lang.as_str() {
-            "tr" => "tr",
-            "en" => "en",
-            _ => crate::plat::system_lang(),
-        }
+        crate::lang::known(&self.cfg.get().lang).unwrap_or_else(crate::plat::system_lang)
     }
     pub fn event(&self, id: &str, args: &[&str]) {
         self.events.add(id, args);
@@ -137,6 +133,8 @@ impl App {
             "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "addr": self.addresses(),
             "mons": crate::plat::monitors().iter().map(|m| json!({"w": m.w, "h": m.h, "name": m.name, "main": m.main})).collect::<Vec<_>>(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(),
+            // Only if someone chose it: a phone without a choice of its own then starts in it too.
+            "lang": self.cfg.get().lang,
         })
     }
     /// Start over with a new key: every phone has to pair again.

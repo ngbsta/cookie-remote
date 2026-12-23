@@ -1,5 +1,6 @@
 """Player: title, cover, time, seeking, sources, volume, and moving to the lasting address."""
 import datetime
+import re
 from common import *
 from client import Ws
 from PIL import Image
@@ -28,7 +29,9 @@ def run(p,s,c):
     show(dict(N,seek=False)); c('not seekable: no cookie',p.ev("getComputedStyle(document.querySelector('#seek .kn')).display")=='none'); s.clear(); p.tap('#bb10'); c('not seekable: back 10 is left to the PC',L()==['Skip(-10000)'],L()); show(dict(N,dur=0,seek=False)); c('live stream hides the time',p.ev("getComputedStyle($('times')).display")=='none')
     show(dict(N,art='/tmp/missing.jpg')); c('large title when the cover fails',not p.ev("app.classList.contains('art')")); show(N); c('cover comes back',p.ev("app.classList.contains('art')")); c('no button stays held',p.ev("document.querySelectorAll('.dn').length")==0)
     p.ev("S.lang='en';language()"); p.wait(200); c('English',T('tend').startswith('ends ') and p.ev("$('vol').querySelector('b').textContent")=='40%',(T('tend'),p.ev("$('vol').querySelector('b').textContent"))); p.ev("S.lang='tr';language()"); p.ev("go('pad')"); c('no small player on the touchpad',p.ev("getComputedStyle($('v-play')).visibility")=='hidden'); p.ev("go('play')"); p.g.reload(); p.g.wait_for_selector('#app.on'); c('last tab is remembered',p.ev('S.view')=='play')
-    c('endings are pronounced right',p.ev("[[23,41],[22,10],[20,0],[0,0],[21,30],[19,40],[18,3],[10,50],[9,6],[13,0]].map(([h,m])=>atHour(new Date(2026,1,1,h,m)))")==["23:41'de","22:10'da","20:00'de","00:00'da","21:30'da","19:40'ta","18:03'te","10:50'de","09:06'da","13:00'te"],p.ev("[[23,41],[22,10],[20,0],[0,0],[21,30],[19,40],[18,3],[10,50],[9,6],[13,0]].map(([h,m])=>atHour(new Date(2026,1,1,h,m)))"))
+    said=lambda l,*h:p.ev(f"{json.dumps(h)}.map(([h,m])=>SAID.{l}(new Date(2026,1,1,h,m).toTimeString().slice(0,5),h,m))"); v=said('tr',[23,41],[22,10],[20,0],[0,0],[21,30],[19,40],[18,3],[10,50],[9,6],[13,0]); c('Turkish endings are pronounced right',v==["23:41'de","22:10'da","20:00'de","00:00'da","21:30'da","19:40'ta","18:03'te","10:50'de","09:06'da","13:00'te"],v)
+    v=said('cs',[0,5],[1,0],[2,0],[3,1],[4,0],[5,0],[11,0],[12,0],[13,0],[14,9],[15,0],[19,0],[20,0],[23,59]); c('Czech "at": v or ve',[x[:2].strip('\u00a0') for x in v]==['v','v','ve','ve','ve','v','v','ve','ve','ve','v','v','ve','ve'],v); v=said('es',[1,5],[2,0],[13,0],[0,30]); c('Spanish "at": a la or a las',v==['a la\u00a001:05','a las\u00a002:00','a las\u00a013:00','a las\u00a000:30'],v)
+    v={l:p.ev(f"(LANG='{l}',[pct(40),dec(1.25),dec1(2),dec(1),duration(95),when('ends',new Date(2026,1,1,23,41))])") for l in('tr','en','de','cs','sk','pl','fr','es')}; p.ev("language()"); print('    ',v); c('numbers are written the way of each language',[v[l][0] for l in('tr','en','pl')]==['%40','40%','40%'] and all(re.fullmatch('40[\u00a0\u202f]%',v[l][0]) for l in('de','cs','sk','fr','es')) and all(v[l][1:4]==(['1.25','2.0','1'] if l=='en' else ['1,25','2,0','1']) for l in v))
     c('no page errors',all('net::' in e or '404' in e for e in p.errors),p.errors)
 def names(pw,c):
     """From a plain IP to the lasting name. The browser resolves *.local through its own rules here."""

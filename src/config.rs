@@ -16,7 +16,7 @@ pub struct Fav {
 #[serde(default)]
 pub struct Config {
     pub key: String,
-    /// "tr", "en" or empty (follow Windows)
+    /// One of the languages in lang.rs, or empty as long as nobody chose one.
     pub lang: String,
     pub favs: Vec<Fav>,
     /// The "still running in the tray" note is shown only once.
@@ -53,7 +53,7 @@ impl Config {
         if c.key.len() < 20 {
             c.key = new_key();
         }
-        if !matches!(c.lang.as_str(), "tr" | "en") {
+        if crate::lang::known(&c.lang).is_none() {
             c.lang.clear();
         }
         c.favs = clean_favs(c.favs);

@@ -117,7 +117,7 @@ function place() {
   const iw = pw * Z.z, ih = ph * Z.z;
   Z.x = iw >= bw ? clamp(Z.x, bw - iw, 0) : (bw - iw) / 2 + clamp(lean, (iw - bw) / 2, (bw - iw) / 2); Z.y = ih >= bh ? clamp(Z.y, bh - ih, 0) : (bh - ih) / 2;
   plane.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.z})`;
-  const on = Z.z > 1.02; app.classList.toggle('zoomed', on); $('zoomx').classList.toggle('on', on); if (on) $('zoomx').innerHTML = Z.z.toFixed(1).replace('.', LANG === 'tr' ? ',' : '.') + '×' + icon('x', 18);
+  const on = Z.z > 1.02; app.classList.toggle('zoomed', on); $('zoomx').classList.toggle('on', on); if (on) $('zoomx').innerHTML = dec1(Z.z) + '×' + icon('x', 18);
   placeNear(); drawCursor();
 }
 function zoomAt(c, k) { const a = [(c[0] - Z.x) / Z.z, (c[1] - Z.y) / Z.z]; Z.z = clamp(Z.z * k, 1, 6); Z.x = c[0] - a[0] * Z.z; Z.y = c[1] - a[1] * Z.z; place(); }
@@ -230,10 +230,10 @@ document.addEventListener('click', () => { if (wantFilm && film && film.paused) 
 
 /* ---- coming and going ---- */
 let from = 'pad', hintT = 0, restT = 0;
-function hint(k, ms = 4600) { $('shint').firstChild.textContent = t(k); $('shint').classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => $('shint').classList.remove('on'), ms); }
+function hint(k, ms = 4600) { label($('shint').firstChild, k); $('shint').classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => $('shint').classList.remove('on'), ms); }
 function rest() { app.classList.remove('rest'); clearTimeout(restT); restT = setTimeout(() => app.classList.add('rest'), 3500); }
 scr.addEventListener('touchstart', rest, { passive: true });
-function waiting(k) { const e = $('smsg'); fpsN = 0; $('fps').textContent = ''; e.className = k ? '' : 'wait'; $('smsgi').innerHTML = cookie(k ? 'ckx' : 'ckl', 104); $('smsgt').textContent = t(k ? 'sNo' : 'sWait'); $('smsgb').textContent = k ? t('sNoB') : ''; e.hidden = false; drawCursor(); }
+function waiting(k) { const e = $('smsg'); fpsN = 0; $('fps').textContent = ''; e.className = k ? '' : 'wait'; $('smsgi').innerHTML = cookie(k ? 'ckx' : 'ckl', 104); label($('smsgt'), k ? 'sNo' : 'sWait'); label($('smsgb'), k && 'sNoB'); e.hidden = false; drawCursor(); }
 function showMode() { app.classList.toggle('touch', S.touch && !!info.touch); $('xmode').innerHTML = icon(S.touch ? 'tap' : 'arrow', 24) + '<span>' + t(S.touch ? 'asTouch' : 'asPad') + '</span>'; $('xmode').setAttribute('aria-label', t('how') + ': ' + t(S.touch ? 'asTouch' : 'asPad')); }
 on.noscreen = () => { if (S.view === 'scr') { drawn = 0; waiting(true); } };
 on.view = (v, old) => {

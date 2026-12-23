@@ -69,9 +69,10 @@ fn command(v: &Value, out: &Outbox) {
     let a = app();
     match v["t"].as_str().unwrap_or("") {
         "lang" => {
-            if let Some(l @ ("tr" | "en")) = v["v"].as_str() {
+            if let Some(l) = v["v"].as_str().and_then(crate::lang::known) {
                 a.cfg.get().lang = l.into();
                 a.save();
+                a.phones_json(&json!({"t": "lang", "v": l}));
                 plat::language_changed();
             }
         }

@@ -1,46 +1,21 @@
-/* Every text on the phone: Turkish, English. */
-WORDS = {
-  pad: ['Touchpad', 'Touchpad'], play: ['Oynatıcı', 'Player'], scr: ['Ekran', 'Screen'], more: ['Kısayollar', 'Shortcuts'],
-  power: ['Uyut ya da kapat', 'Sleep or shut down'], settings: ['Ayarlar', 'Settings'], close: ['Kapat', 'Close'], done: ['Tamam', 'Done'], cancel: ['Vazgeç', 'Cancel'],
-  on: ['Bağlı', 'Connected'], wait: ['Bağlanıyor', 'Connecting'], off: ['Bağlantı yok', 'No connection'],
-  offT: ['PC\'ye ulaşılamıyor', 'Can\'t reach the PC'], offB: ['Yeniden deneniyor. PC açık mı, telefon aynı Wi-Fi\'da mı?', 'Trying again. Is the PC on, and is this phone on the same Wi-Fi?'],
-  sleepT: ['PC uyuyor', 'The PC is asleep'], sleepB: ['Uyanınca kendiliğinden bağlanır.', 'This reconnects by itself when it wakes.'],
-  shutT: ['PC kapandı', 'The PC is off'], shutB: ['Açılınca kendiliğinden bağlanır.', 'This reconnects by itself when it starts.'],
-  pairT: ['Bu telefonu eşleştir', 'Pair this phone'], pairB: ['PC\'deki Cookie Remote penceresini aç, QR kodu telefonun kamerasıyla okut.', 'Open the Cookie Remote window on the PC and scan its QR code with the phone\'s camera.'],
-  codeB: ['Kamera olmuyorsa penceredeki 6 haneli kodu yaz:', 'If the camera won\'t do, type the 6 digits shown there:'], code: ['6 haneli kod', '6-digit code'],
-  codeNo: ['Kod yanlış ya da süresi dolmuş. Pencereden yeni kod al.', 'That code is wrong or has expired. Get a new one in the window.'],
-  keyT: ['Bağlantı anahtarı değişmiş', 'The connection key has changed'], keyB: ['PC\'deki QR kodu yeniden okut.', 'Scan the QR code on the PC again.'],
-  waitT: ['Çok fazla yanlış deneme', 'Too many wrong tries'], waitB: ['%1 saniye sonra yeniden denenecek.', 'Trying again in %1 seconds.'], fakeT: ['Bu, eşleştiğin PC değil', 'This is not the PC you paired with'], fakeB: ['Bağlantı güvenlik için kesildi.', 'The connection was cut for safety.'],
-  hint: ['Kaydır, dokun', 'Slide, tap'], hint2: ['İki parmak sayfayı kaydırır', 'Two fingers scroll the page'], hint3: ['Basılı tut: sağ tık ya da sürükleme', 'Press and hold: right click or drag'],
-  left: ['Sol tık', 'Left click'], right: ['Sağ tık', 'Right click'], kbd: ['Klavye', 'Keyboard'], win: ['Windows', 'Windows'], back: ['Sil', 'Backspace'], enter: ['Enter', 'Enter'],
-  aleft: ['Sol ok', 'Left arrow'], aright: ['Sağ ok', 'Right arrow'], aup: ['Yukarı ok', 'Up arrow'], adown: ['Aşağı ok', 'Down arrow'],
-  vol: ['Ses', 'Volume'], muted: ['Sessiz', 'Muted'], playpause: ['Oynat ya da duraklat', 'Play or pause'],
-  noneT: ['Şu an bir şey çalmıyor', 'Nothing is playing'], noneB: ['PC\'de bir video ya da şarkı başlat, burada görünsün.', 'Start a video or a song on the PC and it shows up here.'],
-  seek: ['Sar', 'Seek'], ends: ['%1 biter', 'ends %1'], left_total: ['Kalan ya da toplam süre', 'Time left or total time'], prev: ['Önceki', 'Previous'], next: ['Sonraki', 'Next'], b10: ['10 saniye geri', 'Back 10 seconds'], f10: ['10 saniye ileri', 'Forward 10 seconds'],
-  mix: ['Karıştır', 'Shuffle'], loop: ['Tekrarla', 'Repeat'], rate: ['Hız', 'Speed'], cc: ['Altyazı (C)', 'Subtitles (C)'], ccL: ['Altyazı', 'Subtitles'], full: ['Tam ekran (F)', 'Full screen (F)'], out: ['Ses çıkışını değiştir', 'Change sound output'], outNo: ['Ses çıkışı', 'Sound output'], outNone: ['PC\'de bağlı bir ses çıkışı yok.', 'No sound output is connected to the PC.'], outBad: ['Ses çıkışı değiştirilemedi', 'Could not change the sound output'],
-  openOk: ['%1 açıldı', 'Opened %1'], openNo: ['%1 açılamadı', 'Could not open %1'], theLink: ['Bağlantı', 'the link'],
-  sources: ['Hangisini yöneteyim?', 'Which one to control?'], unknown: ['Adsız', 'Untitled'],
-  exit: ['Ekrandan çık', 'Leave the screen'], unzoom: ['Yakınlaştırmayı sıfırla', 'Reset zoom'], asTouch: ['Dokunmatik', 'Touch'], asPad: ['İmleç', 'Pointer'], how: ['Ekrana dokununca', 'Touching the screen'], howB: ['Dokunmatik: parmağın PC\'de dokunur. İmleç: ekran touchpad olur.', 'Touch: your finger touches the PC. Pointer: the screen is a touchpad.'],
-  quality: ['Görüntü', 'Picture'], q0: ['Akıcı', 'Smooth'], q1: ['Dengeli', 'Balanced'], q2: ['Net', 'Sharp'], monitor: ['Monitör', 'Monitor'],
-  sWait: ['Ekran geliyor', 'Getting the screen'], sNo: ['Ekran yakalanamıyor', 'Can\'t capture the screen'], sNoB: ['PC kilitli ya da bir güvenlik penceresi açık olabilir. Kapanınca görüntü kendiliğinden gelir.', 'The PC may be locked or showing a security prompt. The picture returns by itself when it closes.'],
-  hTouch: ['Parmağın PC\'de dokunur. İki parmakla yakınlaştır, iki parmakla dokun: sağ tık.', 'Your finger touches the PC. Pinch to zoom, tap with two fingers to right-click.'], hPad: ['Ekran touchpad gibi çalışır. İki parmakla kaydır ya da yakınlaştır.', 'The screen works like a touchpad. Scroll or zoom with two fingers.'], hTurn: ['Yan çevir, ekranı kaplasın.', 'Turn the phone sideways to fill the screen.'],
-  noTouch: ['Bu PC dokunma kabul etmiyor, tıklama gönderiliyor.', 'This PC does not take touch, sending clicks instead.'],
-  favs: ['Favoriler', 'Favourites'], edit: ['Düzenle', 'Edit'], editDone: ['Bitti', 'Done'], add: ['Ekle', 'Add'], favNew: ['Yeni favori', 'New favourite'], favEdit: ['Favoriyi düzenle', 'Edit favourite'],
-  fName: ['Ad', 'Name'], fUrl: ['Açılacak adres ya da program', 'Address or program to open'], fUrlP: ['netflix.com, steam://open/main, C:\\Oyun\\oyun.exe', 'netflix.com, steam://open/main, C:\\Game\\game.exe'], fIcon: ['Emoji', 'Emoji'], saveF: ['Kaydet', 'Save'], del: ['Sil', 'Delete'], earlier: ['Öne al', 'Move earlier'], later: ['Sona al', 'Move later'],
-  sendT: ['PC\'ye gönder', 'Send to the PC'], photo: ['Fotoğraf', 'Photo'], file: ['Dosya', 'File'], noteP: ['Yazı ya da bağlantı', 'Text or a link'], write: ['Yaz', 'Type'], writeE: ['Yaz ve Enter', 'Type and Enter'], openL: ['PC\'de aç', 'Open on the PC'], written: ['PC\'de yazıldı', 'Typed on the PC'],
-  upGo: ['%%1', '%1%'], upWait: ['sırada', 'waiting'], upOk: ['İndirilenler\'de', 'in Downloads'], upBad: ['gönderilemedi, dokun ve yeniden dene', 'not sent, tap to try again'], upFull: ['PC\'de yer yok', 'the PC\'s disk is full'],
-  gWin: ['Pencere', 'Window'], gWeb: ['Tarayıcı', 'Browser'], gEdit: ['Düzen', 'Edit'], gMedia: ['Medya', 'Media'], gKeys: ['Tuşlar', 'Keys'],
-  desk: ['Masaüstü', 'Desktop'], swap: ['Pencere değiştir', 'Switch window'], tasks: ['Görev görünümü', 'Task view'], closeW: ['Pencereyi kapat', 'Close window'], taskmgr: ['Görev Yöneticisi', 'Task Manager'], project: ['Ekranı yansıt', 'Project screen'], explorer: ['Dosya Gezgini', 'File Explorer'], find: ['Windows\'ta ara', 'Search Windows'], maxi: ['Büyüt', 'Maximize'],
-  wBack: ['Geri', 'Back'], wFwd: ['İleri', 'Forward'], reload: ['Yenile', 'Reload'], tabNew: ['Yeni sekme', 'New tab'], tabEnd: ['Sekmeyi kapat', 'Close tab'], bar: ['Adres çubuğu', 'Address bar'], zIn: ['Yakınlaştır', 'Zoom in'], zOut: ['Uzaklaştır', 'Zoom out'], fullW: ['Tam ekran', 'Full screen'],
-  copy: ['Kopyala', 'Copy'], paste: ['Yapıştır', 'Paste'], cutE: ['Kes', 'Cut'], undo: ['Geri al', 'Undo'], all: ['Tümünü seç', 'Select all'], findP: ['Bul', 'Find'], muteK: ['Sessiz', 'Mute'], volDn: ['Ses −', 'Volume −'], volUp: ['Ses +', 'Volume +'], space: ['Boşluk', 'Space'],
-  pwT: ['Bilgisayar', 'Computer'], sleep: ['Uyut', 'Sleep'], shut: ['Kapat', 'Shut down'], shutAt: ['%1 kapat', 'Shut down at %1'], hold: ['Kurabiye bitene kadar basılı tut', 'Hold until the cookie is gone'], pick: ['Ne kadar sonra', 'How long from now'],
-  hours: ['%1 sa', '%1 h'], mins: ['%1 dk', '%1 min'], secS: ['%1 sn', '%1 s'], willSleep: ['%1 sonra uyuyacak', 'Sleeping in %1'], willShut: ['%1 sonra kapanacak', 'Shutting down in %1'], keep: ['Vazgeç', 'Cancel'], kept: ['Vazgeçildi', 'Cancelled'], unsaved: ['Kaydedilmemiş iş varsa Windows kapanmadan önce sorar ve PC açık kalabilir.', 'If there is unsaved work, Windows asks first and the PC may stay on.'], pwFail: ['Windows bunu kabul etmedi', 'Windows refused that'],
-  type: ['Yaz, PC\'de görünsün', 'Type, it appears on the PC'], typeP: ['Otomatik düzeltme kapalı', 'Autocorrect is off'], corr: ['Otomatik düzeltme', 'Autocorrect'], corrOn: ['Otomatik düzeltme açıldı', 'Autocorrect is on'], corrOff: ['Otomatik düzeltme kapandı, şifre yazmak için iyi', 'Autocorrect is off, good for passwords'],
-  lang: ['Dil', 'Language'], speed: ['İmleç hızı', 'Pointer speed'], scroll: ['Kaydırma hızı', 'Scroll speed'], natural: ['Doğal kaydırma', 'Natural scrolling'], naturalB: ['Sayfa parmağınla aynı yöne gider', 'The page follows your fingers'],
-  glide: ['Yumuşak durma', 'Glide to a stop'], glideB: ['Bırakınca sayfa biraz daha kayar', 'The page keeps moving a little when you let go'], buzz: ['Titreşim', 'Haptics'],
-  about: ['%1, sürüm %2', '%1, version %2'], addr: ['Adres: %1', 'Address: %1'], lasting: ['kalıcı', 'lasting'], changing: ['PC\'nin IP\'si değişirse bozulur', 'stops working if the PC\'s IP changes'],
-  addT: ['Ana ekrana ekle', 'Add to Home Screen'], addB: ['Adres çubuğu kalkar, uygulama gibi tam ekran açılır.', 'The address bar goes away and it opens full screen, like an app.'],
-  add1: ['Safari\'de Paylaş\'a dokun. Görünmüyorsa adres çubuğunun yanındaki menüde.', 'Tap Share in Safari. If you can\'t see it, it is in the menu next to the address bar.'], add2: ['"Ana Ekrana Ekle"yi seç', 'Choose "Add to Home Screen"'],
-  addIp: ['Bu ağ kalıcı adrese izin vermiyor. PC\'nin IP adresi değişirse kısayol çalışmaz, QR kodu yeniden okutman gerekir.', 'This network does not allow the lasting address. If the PC\'s IP address changes, the shortcut stops working and you will need to scan the QR code again.'],
-  reT: ['Kalıcı adres hazır', 'The lasting address is ready'], reB: ['Bu kısayol eski adresi kullanıyor ve bir gün bozulabilir. Silip PC\'deki QR koddan yeniden ekle.', 'This shortcut uses the old address and may stop working one day. Remove it and add it again from the QR code on the PC.'],
+/* ---- what the pages say: every language has a file of its own under web/lang ---- */
+const LANGS = /*LANGS*/{};      // { tr: { name: 'Türkçe', w: { key: text, … } }, … }
+let LANG = 'en';
+/* Text in the current language. %1, %2 … are filled in. */
+function t(k, ...a) {
+  const w = (LANGS[LANG] || LANGS.en).w[k];
+  return w === undefined ? k : w.replace('Wi-Fi', 'Wi-\u2060Fi').replace(/%(\d)/g, (_, i) => a[i - 1] ?? '');      // no line may end in the middle of Wi-Fi
+}
+/* "25 min", "2 h", "1 h 25 min". A line may end between the two, but not between a number and its unit. */
+const duration = m => [m >= 60 && t('hours', Math.floor(m / 60)), (m % 60 || m < 60) && t('mins', m % 60)].filter(Boolean).map(x => x.replace(' ', '\u00a0')).join(' ');
+/* "40%", "%40", "40 %" and "1.5", "1,5": every language writes numbers its own way. */
+const FMT = {}, fmt = o => FMT[LANG + o] || (FMT[LANG + o] = new Intl.NumberFormat(LANG, JSON.parse(o)));
+const pct = v => fmt('{"style":"percent"}').format(v / 100), dec = v => fmt('{"maximumFractionDigits":2}').format(v), dec1 = v => fmt('{"minimumFractionDigits":1,"maximumFractionDigits":1}').format(v);
+/* A text around a time of day. %1 is the time, %2 the time together with what has to change along with it: the Turkish ending
+   ("23:41'de", "22:10'da") follows how the last number is read aloud, Czech and Spanish have two forms of "at". */
+const SAID = {
+  tr: (c, h, m) => { const n = m || h, ONE = ['', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'], TEN = ['', 'da', 'de', 'da', 'ta', 'de']; return c + "'" + (n === 0 ? 'da' : n % 10 ? ONE[n % 10] : TEN[n / 10 | 0]); },
+  cs: (c, h) => (/^([234]|1[234]|2\d)$/.test(h) ? 've' : 'v') + '\u00a0' + c,
+  es: (c, h) => (h === 1 ? 'a la' : 'a las') + '\u00a0' + c,
 };
+const when = (k, d) => { const c = d.toTimeString().slice(0, 5); return t(k, c, SAID[LANG] ? SAID[LANG](c, d.getHours(), d.getMinutes()) : c); };

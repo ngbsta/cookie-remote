@@ -31,7 +31,7 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 pub fn system_lang() -> &'static str {
-    if unsafe { GetUserDefaultUILanguage() } & 0x3ff == 0x1f { "tr" } else { "en" }
+    crate::lang::from_windows(unsafe { GetUserDefaultUILanguage() })
 }
 
 pub fn pc_name() -> String {

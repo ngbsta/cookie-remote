@@ -2,12 +2,12 @@
 window.audit = function (notch) {
   const W = innerWidth, H = Math.min(innerHeight, visualViewport.height), out = [], say = (k, e, x) => out.push(k + ': ' + name(e) + (x ? ' ' + x : ''));
   const name = e => (e.id ? '#' + e.id : e.className && e.className.baseVal === undefined && e.className ? '.' + String(e.className).trim().split(/\s+/).join('.') : e.tagName.toLowerCase()) + (e.textContent && e.textContent.trim() ? ' "' + e.textContent.trim().slice(0, 26) + '"' : '');
-  const app = document.getElementById('app') || document.getElementById('pc'), open = app.classList.contains('sheet');
+  const app = document.getElementById('app') || document.getElementById('pc'), open = app.classList.contains('sheet'), list = app.querySelector('#langs:not([hidden])');      // an open list lies on top of everything else
   const layer = e => e.closest('#sheet') ? 'sheet' : e.closest('#toast,#shint,#zoomx') ? 'float' : e.closest('#hapt,#film') ? '' : 'base';
   const shown = e => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const c = getComputedStyle(n); if (c.display === 'none') return false; o *= +c.opacity; } return o > .06 && getComputedStyle(e).visibility !== 'hidden'; };
   const clip = e => { const r = [-1e5, -1e5, 1e5, 1e5]; let scroll = false; for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if (c.overflowX !== 'visible' || c.overflowY !== 'visible') { const b = n.getBoundingClientRect(); if (/auto|scroll/.test(c.overflowY)) scroll = true; r[0] = Math.max(r[0], b.left); r[1] = Math.max(r[1], b.top); r[2] = Math.min(r[2], b.right); r[3] = Math.min(r[3], b.bottom); } } return { r, scroll }; };
   const cut = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])], box = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, big = (r, t = 0) => r[2] - r[0] > t && r[3] - r[1] > t;
-  const all = [...app.querySelectorAll('*')].filter(e => !e.closest('#sky,#stars,#hz,#plane,#near,#cur,.fd,.ring,svg') && layer(e) && (!open || layer(e) === 'sheet') && !e.matches('#bub') && shown(e));
+  const all = [...app.querySelectorAll('*')].filter(e => !e.closest('#sky,#stars,#hz,#plane,#near,#cur,.fd,.ring,svg') && layer(e) && (!open || layer(e) === 'sheet') && (!list || list.contains(e)) && !e.matches('#bub') && shown(e));
   const texts = [], ctrl = [];
   for (const e of all) {
     const b = box(e); if (!big(b)) continue;

@@ -151,12 +151,9 @@ function connect() {
     }
   };
 }
-let bl = 0;
-function blocked(s) {
-  clearInterval(bl); state('off', 'blocked');
-  const end = Date.now() + s * 1000, show = () => { const l = Math.ceil((end - Date.now()) / 1000); if (l <= 0) { clearInterval(bl); why = ''; tries = 0; connect(); } else $('lostb').textContent = t('waitB', l); };
-  show(); bl = setInterval(show, 1000);
-}
+let bl = 0, free = 0;
+function blocked(s) { clearInterval(bl); state('off', 'blocked'); free = Date.now() + s * 1000; showBlocked(); bl = setInterval(showBlocked, 1000); }
+function showBlocked() { const l = Math.ceil((free - Date.now()) / 1000); if (l <= 0) { clearInterval(bl); why = ''; tries = 0; connect(); } else $('lostb').textContent = t('waitB', l); }
 function ping() { if (!live) return; seq++; sent[seq] = now(); ws.send('p' + seq + ',' + Math.round(rtt)); }
 setInterval(() => {
   if (!live || document.hidden) return;
@@ -177,16 +174,16 @@ on.bye = v => { if (v.why === 'failed') { why = ''; return; } why = v.why === 's
 /* ---- pairing by hand ---- */
 function pairByCode(d) {
   const mine = crypto.getRandomValues(new Uint8Array(32)), half = hex(x25519(mine, [9, ...Array(31).fill(0)]));
-  const s = new WebSocket('ws://' + location.host + '/ws'), fail = m => { s.onclose = null; s.close(); $('code').value = ''; $('codee').textContent = m; };
-  s.onclose = () => fail(t('offT'));
+  const s = new WebSocket('ws://' + location.host + '/ws'), fail = k => { s.onclose = null; s.close(); $('code').value = ''; label($('codee'), k); };
+  s.onclose = () => fail('offT');
   s.onmessage = e => {
     const v = JSON.parse(e.data);
     if (v.t === 'hi') s.send(JSON.stringify({ t: 'code', d, p: half }));
     else if (v.t === 'key') { s.onclose = null; s.close(); $('code').blur(); const c = unhex(hmac(hex(x25519(mine, unhex(v.p))), half + ':' + v.p)); keepKey(String.fromCharCode(...unhex(v.k).map((x, i) => x ^ c[i]))); tries = 0; why = ''; state('wait'); connect(); }
-    else if (v.t === 'no') { if (v.why === 'wait') { fail(''); blocked(v.s); } else fail(t('codeNo')); }
+    else if (v.t === 'no') { if (v.why === 'wait') { fail(''); blocked(v.s); } else fail('codeNo'); }
   };
 }
-$('code').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); e.target.value = v; $('codee').textContent = ''; if (v.length === 6) pairByCode(v); });
+$('code').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); e.target.value = v; label($('codee')); if (v.length === 6) pairByCode(v); });
 $('codef').addEventListener('submit', e => e.preventDefault());
 
 /* ---- the lasting address: move there from a plain IP, once it is sure that it leads to this same PC ---- */

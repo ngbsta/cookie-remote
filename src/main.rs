@@ -9,6 +9,7 @@ mod files;
 mod geom;
 mod jpeg;
 mod keys;
+mod lang;
 mod mdns;
 mod media;
 mod net;

@@ -52,21 +52,8 @@ const fn parse(s: &str) -> isize {
     n
 }
 
-fn say(k: &str) -> &'static str {
-    let (tr, en) = match k {
-        "open" => ("Cookie Remote'u aç", "Open Cookie Remote"),
-        "copy" => ("Telefon bağlantısını kopyala", "Copy the phone link"),
-        "keep-on" => ("Kapanmayı iptal et", "Cancel the shutdown"),
-        "quit" => ("Çıkış", "Quit"),
-        "tray" => ("Cookie Remote burada çalışmaya devam ediyor. Kapatmak için sağ tıkla, Çıkış'ı seç.", "Cookie Remote keeps running here. To close it, right-click and choose Quit."),
-        "file" => ("Telefondan geldi: ", "From your phone: "),
-        "timer-soon" => ("Bilgisayar 1 dakika sonra kapanacak. Vazgeçmek için buraya tıkla.", "This PC shuts down in 1 minute. Click here to cancel."),
-        "on" => ("telefon bağlı", "phone connected"),
-        "off" => ("telefon bekleniyor", "waiting for a phone"),
-        "port" => ("Cookie Remote açılamadı: gereken ağ kapılarının hepsi başka programlarca kullanılıyor.", "Cookie Remote can't start: other programs are using every network port it needs."),
-        _ => ("", ""),
-    };
-    if app().lang() == "tr" { tr } else { en }
+fn say(k: &str) -> String {
+    crate::lang::tray(app().lang(), k, "")
 }
 
 #[derive(Default)]
@@ -145,7 +132,7 @@ pub fn main() {
             let _ = ReleaseMutex(m);
         }
         if started.is_err() {
-            let t = wide(say("port"));
+            let t = wide(&say("port"));
             MessageBoxW(None, PCWSTR(t.as_ptr()), w!("Cookie Remote"), MB_ICONERROR);
             return;
         }
@@ -290,7 +277,7 @@ unsafe fn menu(h: HWND) {
     unsafe {
         let Ok(m) = CreatePopupMenu() else { return };
         let add = |id: usize, k: &str| {
-            let t = wide(say(k));
+            let t = wide(&say(k));
             let _ = AppendMenuW(m, MF_STRING, id, PCWSTR(t.as_ptr()));
         };
         add(1, "open");
@@ -328,7 +315,7 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             M_NOTE => {
                 let n = Box::from_raw(l.0 as *mut (String, String));
                 UI.with(|u| u.borrow_mut().note = n.0.clone());
-                tray(NIM_MODIFY, Some(&format!("{}{}", say(&n.0), n.1)));
+                tray(NIM_MODIFY, Some(&crate::lang::tray(app().lang(), &n.0, &n.1)));
             }
             M_TRAY => match l.0 as u32 & 0xffff {
                 WM_CONTEXTMENU => menu(h),
@@ -496,7 +483,7 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
                 let first = !std::mem::replace(&mut app().cfg.get().tray_note, true);
                 if first {
                     app().save();
-                    tray(NIM_MODIFY, Some(say("tray")));
+                    tray(NIM_MODIFY, Some(&say("tray")));
                 }
             }
             _ => return DefWindowProcW(h, m, w, l),
