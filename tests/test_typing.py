@@ -44,7 +44,7 @@ def run(p,s,c):
     fresh('',['togethr.com']); typ('togethr'); ed(1,'er'); c('correction with a selected tail',pc()=='together',pc())
     rnd=random.Random(7); A=list("abc\u00e7\u011f\u0131i\u0130\u00f6\u015f\u00fc .,'?")+['👍','é']; f=0
     for _ in range(14):
-        fresh('sabit|'); model=[]
+        fresh('fixed|'); model=[]
         for _ in range(45):
             r=rnd.random()
             if r<.62: x=[rnd.choice(A)]; k=0
@@ -53,10 +53,10 @@ def run(p,s,c):
             if not k and not x: continue
             dl=sum(len(q.encode('utf-16-le'))//2 for q in model[len(model)-k:]) if k else 0
             model=G(unicodedata.normalize('NFC',''.join(model[:len(model)-k]+x))); ed(dl,''.join(x))
-        if pc()!='sabit|'+''.join(model): f+=1; print(repr(pc()),repr(''.join(model)))
+        if pc()!='fixed|'+''.join(model): f+=1; print(repr(pc()),repr(''.join(model)))
     c('random 14×45 edits',f==0,f)
     fresh(); w=''
-    for i in range(130): ed(0,f'kelme{i}'); ed(len(f'kelme{i}'),f'kelime{i} '); w+=f'kelime{i} '
+    for i in range(130): ed(0,f'wrod{i}'); ed(len(f'wrod{i}'),f'word{i} '); w+=f'word{i} '
     c('long text',pc()==w,len(pc())); c('field shrinks',val()<460,val())
     # corrections off
     p.tap('#bcorr'); c('off: plain field',act()=='tp',act()); c('strip stays open',ev("app.classList.contains('typing')")); s.set(text='',clear=1)

@@ -73,6 +73,8 @@ function keepKey(k) {
 }
 if (KEY) keepKey(KEY);
 const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+// The version in the name of the browser no longer changes, so iOS 26 is known by something only it can do.
+document.documentElement.classList.toggle('home', standalone); document.documentElement.classList.toggle('i26', CSS.supports('-webkit-touch-callout', 'none') && CSS.supports('anchor-name', '--a'));
 const isIp = /^\d+(\.\d+){3}$/.test(location.hostname);
 const device = /iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Phone';
 

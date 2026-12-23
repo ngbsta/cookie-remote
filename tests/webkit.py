@@ -25,6 +25,14 @@ class Kit:
         raise TimeoutError
     def touch(s,k,p): s.d.execute_script('touch(arguments[0],arguments[1])',k,[list(x) for x in p])
     def mid(s,q): return s.d.execute_script("const r=document.querySelector(arguments[0]).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]",q)
+    def rest(s,q,most=8):
+        """Where an element is once it is on the page and no longer moves. Without a graphics card a sheet takes its time."""
+        old=None; end=time.time()+most; h=s.ev('innerHeight')
+        while time.time()<end:
+            p=s.mid(q)
+            if p==old and 0<p[1]<h: return p
+            old=p; s.wait(250)
+        raise TimeoutError(q)
     def tap(s,q,hold=30): p=s.mid(q) if isinstance(q,str) else q; s.touch('touchstart',[p]); s.wait(hold); s.touch('touchend',[]); s.wait(30)
     def drag(s,pts,steps=10,ms=8,hold=0):
         s.touch('touchstart',[(p[0],p[1]) for p in pts]); s.wait(hold)

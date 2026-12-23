@@ -51,5 +51,5 @@ def Pc(s):
     w=Ws('127.0.0.1',s.port,auth=False,path='/pcws?t='+s.info['pc']); j=w.json(); w.close(); return j
 if __name__=='__main__':
     c=Check()
-    with sync_playwright() as pw: run(pw,c,'GPU yolu',{}); run(pw,c,'GDI way',{'COOKIE_CAP':'look'}); run(pw,c,'no worker',{},own=True)
+    with sync_playwright() as pw: run(pw,c,'GPU way',{}); run(pw,c,'GDI way',{'COOKIE_CAP':'look'}); run(pw,c,'no worker',{},own=True)
     c.end()

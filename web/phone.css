@@ -1,6 +1,9 @@
 body{position:fixed;inset:0;touch-action:none}
 #app{position:absolute;inset:0;--st:max(env(safe-area-inset-top),0px);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);
-  display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "tabs" "views" "deck";padding-top:calc(var(--st) + 6px);overflow:hidden}
+  display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "tabs" "views" "deck";padding-top:calc(var(--st) + var(--top,6px));overflow:hidden}
+/* Opened from the home screen on iOS 26. The system leaves a strip as high as its status bar below the page, unless the document is at least as
+   tall as the screen (WebKit bug 301108). It also blurs the page down to about 36px below the status bar, so the first row starts lower. */
+html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (orientation:portrait){html.home.i26 #app{--top:24px}}
 #sky{position:absolute;inset:0;overflow:hidden}
 #stars,#stars svg{position:absolute;inset:0;width:100%;height:100%}
 #glow{position:absolute;left:-15%;top:-6%;width:130%;height:78%;filter:blur(34px) saturate(.9);mix-blend-mode:screen;opacity:0;transition:opacity .5s;-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent)}
@@ -17,7 +20,7 @@ body{position:fixed;inset:0;touch-action:none}
 .ib{width:46px;height:46px;display:grid;place-items:center;color:var(--moon);border-radius:15px}.ib:active,.ib.dn{background:var(--key);color:var(--milk)}
 #pwc{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 5px;border-radius:17px;background:var(--key);font-size:15px;font-weight:600;margin-right:2px;white-space:nowrap;flex:none}
 /* the running timer takes the place of the power button: both open the same sheet */
-#bar:has(#pwc:not([hidden])) #bpw{display:none}@media (orientation:landscape),(max-width:350px){#bar:has(#pwc:not([hidden])) #ms{display:none}}
+#bar:has(#pwc:not([hidden])) #bpw{display:none}@media (orientation:landscape),(max-width:400px){#bar:has(#pwc:not([hidden])) #ms{display:none}}
 #tabs{grid-area:tabs;position:relative;display:grid;grid-template-columns:repeat(4,1fr);height:44px;padding:0 6px;z-index:2}
 #tabs button{font-size:16px;font-weight:550;color:var(--far);padding-bottom:6px;transition:color .15s;white-space:nowrap}
 #tabs button[aria-selected=true]{color:var(--milk);font-weight:650}
@@ -45,6 +48,8 @@ body{position:fixed;inset:0;touch-action:none}
 #deck::before{content:"";position:absolute;inset:13px 0 0;background:var(--land)}
 #hz{position:absolute;left:0;top:-16px;width:100%;height:30px;pointer-events:none}
 #deck>*:not(#hz){position:relative}
+/* Should that strip appear all the same, it has the colour of the keys, so they seem to reach the edge. */
+@media (orientation:portrait){html:has(#app:not(.v-scr):not(.pair)){background:var(--land)}html:has(#app.v-scr.on){background:#04071a}}
 .only-pad,.only-play{display:none!important}
 #app.v-pad .only-pad,#app.v-play .only-play{display:grid!important}
 #clicks{grid-template-columns:1.5fr 1px 1fr;align-items:center;height:56px;margin:0 0 -4px}
@@ -77,9 +82,9 @@ body{position:fixed;inset:0;touch-action:none}
 #by{color:var(--moon);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #seek{position:relative;height:43px;margin:8px 0 0;touch-action:none;flex:none;border-radius:12px}
 #seek i{position:absolute;top:19px;left:0;height:8px;border-radius:4px}#seek .tr{width:100%;background:#2c3d7c}#seek .fi{width:100%;background:var(--milk-big);transform-origin:0 50%;clip-path:inset(0 calc(100% - var(--p,0)*100%) 0 0 round 4px)}
-#seek .kn{position:absolute;top:4px;left:-19px;width:38px;height:38px;transform:translateX(var(--x,0px)) rotate(var(--r,0deg))}
+#seek .kn{position:absolute;top:9px;left:-14px;width:28px;height:28px;transform:translateX(var(--x,0px)) rotate(var(--r,0deg))}
 #pl.run #seek .kn{transition:transform .25s linear}#pl.run #seek .fi{transition:clip-path .25s linear}
-#seek.on .kn,#seek.on .fi{transition:none!important}#seek.on .kn .ck{transform:scale(1.22)}#seek .kn .ck{transition:transform .14s}
+#seek.on .kn,#seek.on .fi{transition:none!important}#seek.on .kn .ck{transform:scale(1.4)}#seek .kn .ck{transition:transform .14s}
 #bub{position:absolute;top:-34px;left:0;min-width:74px;margin-left:-37px;padding:5px 10px;border-radius:12px;background:var(--milk-big);color:var(--ink);text-align:center;font-size:17px;opacity:0;transform:translateX(var(--bx,0px));pointer-events:none;transition:opacity .12s;white-space:nowrap}#seek.on #bub{opacity:1}
 #pl.fixed #seek .kn{display:none}#pl.fixed #seek{pointer-events:none}#pl.live #seek,#pl.live #times{display:none}
 #times{display:grid;grid-template-columns:1fr auto 1fr;color:var(--moon);font-size:15px;font-weight:550;flex:none;align-items:center}#times span:nth-child(2){color:var(--far);font-weight:450}#tleft{text-align:right;color:var(--moon);font-weight:550;height:30px}
@@ -114,7 +119,14 @@ body{position:fixed;inset:0;touch-action:none}
 .eat::before{content:"";position:absolute;inset:0;background:var(--big);transform-origin:0 50%;transform:scaleX(0);transition:transform .25s}.eat.go::before{transform:scaleX(1);transition:transform 1.12s linear}
 .eat>*{position:relative}.eat b{display:block;font-size:18.5px}.eat small{color:var(--far);font-size:14.5px}.eat .ck{width:54px;height:54px}.eat.go .ck{animation:bite .28s ease-out 4}
 @keyframes bite{30%{transform:scale(.93) rotate(-2deg)}}
-.step{display:flex;align-items:center;gap:8px}.step .eat{flex:1;min-width:0}.step .pm{display:grid;grid-template-rows:1fr 1fr;gap:5px;height:80px;flex:none}.step .pm button{width:56px;border-radius:14px;background:var(--key);display:grid;place-items:center;color:var(--moon)}.step .pm button:active{background:var(--press)}
+/* the timer: hours and minutes on two wheels, under the button they belong to */
+.timer{border-radius:24px;background:var(--key)}.timer .eat{background:none}
+.dials{--row:38px;position:relative;display:grid;grid-template-columns:1fr 1fr;height:calc(var(--row)*3);margin:0 13px;padding-bottom:12px;box-sizing:content-box}
+.dials::before{content:"";position:absolute;left:0;right:0;top:var(--row);height:var(--row);border-radius:13px;background:var(--big)}
+.dial{position:relative;min-width:0}.dial span{position:absolute;left:calc(50% + 5px);top:var(--row);line-height:var(--row);font-size:16px;color:var(--moon);pointer-events:none}
+.dial div{height:calc(var(--row)*3);overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;border-radius:13px;-webkit-mask-image:linear-gradient(#0002,#0007 32%,#000 36%,#000 64%,#0007 68%,#0002);mask-image:linear-gradient(#0002,#0007 32%,#000 36%,#000 64%,#0007 68%,#0002)}
+.dial div::-webkit-scrollbar{display:none}.dial div::before,.dial div::after{content:"";display:block;height:var(--row)}
+.dial i{display:block;height:var(--row);line-height:var(--row);padding-right:calc(50% + 3px);text-align:right;font-style:normal;font-size:22px;font-weight:600;scroll-snap-align:center}
 .soon{display:flex;align-items:center;gap:15px;padding:12px 12px 12px 14px;border-radius:24px;background:var(--big);margin-bottom:14px}.soon .ck{width:54px;height:54px}.soon div{flex:1;min-width:0}.soon b{display:block;font-size:18.5px;line-height:1.2}.soon small{color:var(--moon);font-size:14.5px}.soon .btn{min-height:50px;border-radius:17px}
 
 /* ---- no connection, first pairing ---- */
@@ -223,7 +235,9 @@ body{position:fixed;inset:0;touch-action:none}
   /* shortcuts use the whole width in two columns; the right one slides under the bottom row */
   #app.v-more #deck{padding-top:12px;align-self:end;z-index:1}#app.v-more #deck::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:calc(100% - 24px);height:48px;background:linear-gradient(#0b123000,var(--night) 45%);pointer-events:none}#app.on.v-more #views{grid-area:2/1/3/3}
   .scroll{left:var(--sl);padding:2px calc(10px + max(var(--sr) - 10px,0px)) 22px 12px;display:grid;grid-template-columns:minmax(0,1fr) 294px;column-gap:28px;align-items:start}.scroll .col+.col{padding-bottom:88px}.scroll .col+.col .hd:first-child{margin-top:4px}
-  #sheetb>h2{margin-bottom:9px}.eats{grid-template-columns:1fr 1fr;gap:8px}.step{grid-column:1/-1}.eat{height:68px;gap:12px}.eat .ck,.soon .ck{width:46px;height:46px}.eat small{display:block;font-size:13.5px;line-height:1.15}.step .pm{grid-template:1fr/1fr 1fr;height:68px}.steps{grid-template-columns:1.55fr 1fr;align-items:start;margin-top:12px}#sheetb .note{font-size:14px;margin-top:12px;padding:9px 13px}.steps li{align-items:flex-start;font-size:15px;line-height:1.3}.wide{height:50px;margin-top:16px}
+  #sheetb>h2{margin-bottom:9px}.eats{grid-template-columns:1fr 1fr;gap:8px}.timer{grid-column:1/-1;display:grid;grid-template-columns:1.4fr 1fr;align-items:center}.timer .eat{height:96px}.timer b{font-size:17.5px}.dials{--row:32px;margin:0 10px 0 0;padding:0}.dial i{font-size:20px}
+  /* little room next to a running timer: the cookie alone says connected, and without a connection that matters more than the timer */
+  #app.on #bar:has(#pwc:not([hidden])) #stt,#app:not(.on) #pwc{display:none}#app:not(.on) #bar:has(#pwc) #bpw{display:grid}.eat{height:68px;gap:12px}.eat .ck,.soon .ck{width:46px;height:46px}.eat small{display:block;font-size:13.5px;line-height:1.15}.steps{grid-template-columns:1.55fr 1fr;align-items:start;margin-top:12px}#sheetb .note{font-size:14px;margin-top:12px;padding:9px 13px}.steps li{align-items:flex-start;font-size:15px;line-height:1.3}.wide{height:50px;margin-top:16px}
   #none{padding:0 20px 14px calc(20px + var(--sl))}#none .ck{width:76px;height:76px}#none h1{font-size:20px;margin-top:8px}#nonef{margin-top:12px}
 }
 @media (orientation:landscape) and (max-height:340px){.k{height:34px}.t,#vol{height:52px}#deck{grid-template-rows:minmax(38px,90px)}}

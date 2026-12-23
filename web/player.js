@@ -23,7 +23,8 @@ function showRate() { $('brate').innerHTML = `<span>${esc(t('rate'))}</span>${St
 /* Few buttons leave room to say what they do. */
 function few() { $('opts').className = 'only-play n' + $$('#opts .k:not([hidden])').length; }
 /* "SAMSUNG (NVIDIA High Definition Audio)": the part in brackets only helps when the name itself says nothing. */
-const outName = d => { const m = d.match(/^(.*?)\s*\((.*)\)$/); return !m ? d : /^(hoparl|kulakl|speaker|head|digital|dijital|audio|ses|line|realtek|reproduktor|sluch)/i.test(m[1]) ? m[1] + ', ' + m[2] : m[1]; };
+// Windows numbers a device it has met in another socket: "2- Realtek"
+const outName = d => { d = d.replace(/(^|\()\d+- /, '$1'); const m = d.match(/^(.*?)\s*\((.*)\)$/); return !m ? d : /^(hoparl|kulakl|speaker|head|digital|dijital|audio|ses|line|realtek|reproduktor|sluch)/i.test(m[1]) ? m[1] + ', ' + m[2] : m[1]; };
 /* The new cover takes over only once it is loaded, so songs do not flicker past an empty square. */
 function cover(v) {
   if (v === covOf) return;
@@ -49,7 +50,7 @@ function drawTime(jump) {
   if (!P || !P.dur) return;
   const p = scrub === null ? playPos() : scrub, e = $('seek'), w = e.clientWidth, x = p / P.dur * w;
   if (jump) $('pl').classList.remove('run');
-  e.style.setProperty('--p', p / P.dur); e.style.setProperty('--x', x + 'px'); e.style.setProperty('--r', x / (38 * Math.PI) * 360 + 'deg');
+  e.style.setProperty('--p', p / P.dur); e.style.setProperty('--x', x + 'px'); e.style.setProperty('--r', x / (28 * Math.PI) * 360 + 'deg');
   if (jump && P.play) { void e.offsetWidth; $('pl').classList.add('run'); }
   $('tpos').textContent = clock(p); $('tleft').textContent = showTotal ? clock(P.dur) : '−' + clock(P.dur - p);
   e.setAttribute('aria-valuetext', clock(p)); e.setAttribute('aria-valuenow', Math.round(p / P.dur * 100));

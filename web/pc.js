@@ -9,19 +9,19 @@ WORDS = {
   forget: ['Eşleşen telefonlar', 'Paired phones'], forgetB: ['Hepsini unut', 'Forget all'], sure: ['Emin misin?', 'Are you sure?'], log: ['Olaylar', 'Events'],
   wall: ['Windows Güvenlik Duvarı telefonu engelliyor.', 'Windows Firewall is keeping your phone out.'], fix: ['Düzelt', 'Fix'], ends: ['Bilgisayar %1 sonra kapanacak.', 'This PC shuts down in %1.'], sleeps: ['Bilgisayar %1 sonra uyuyacak.', 'This PC goes to sleep in %1.'], cancel: ['İptal et', 'Cancel'],
   ip: ['Ağ kalıcı adrese izin vermiyor: PC\'nin IP\'si değişirse telefondaki kısayol bozulur.', 'The network does not allow the lasting address: if the PC\'s IP changes, the shortcut on the phone stops working.'],
-  phone: ['Telefon', 'Phone'], gone: ['Cookie Remote kapandı.', 'Cookie Remote has closed.'], min: ['%1 dk', '%1 min'], sec: ['%1 sn', '%1 s'],
+  phone: ['Telefon', 'Phone'], gone: ['Cookie Remote kapandı.', 'Cookie Remote has closed.'], hours: ['%1 sa', '%1 h'], mins: ['%1 dk', '%1 min'], sec: ['%1 sn', '%1 s'],
   'e:started': ['Cookie Remote %1 çalışıyor', 'Cookie Remote %1 is running'], 'e:phone-on': ['%1 bağlandı', '%1 connected'], 'e:phone-off': ['%1 ayrıldı', '%1 disconnected'], 'e:wrong-key': ['Yanlış anahtar ya da kod: %1', 'Wrong key or code: %1'],
   'e:new-key': ['Telefonlar unutuldu, yeni anahtar yapıldı', 'Phones forgotten, new key made'], 'e:opened': ['Açıldı: %1', 'Opened: %1'], 'e:open-failed': ['Açılamadı: %1', 'Could not open: %1'], 'e:link': ['Telefondan bağlantı: %1', 'Link from the phone: %1'],
-  'e:timer-on': ['%1 dakika sonra kapanacak', 'Shutting down in %1 minutes'], 'e:timer-off': ['Kapanma iptal edildi', 'Shutdown cancelled'], 'e:timer-soon': ['1 dakika sonra kapanacak', 'Shutting down in 1 minute'], 'e:sleep': ['Uyku moduna geçiliyor', 'Going to sleep'], 'e:off': ['Bilgisayar kapanıyor', 'Shutting down'], 'e:power-failed': ['Windows bunu kabul etmedi', 'Windows refused that'],
+  'e:timer-on': ['%1 sonra kapanacak', 'Shutting down in %1'], 'e:timer-off': ['Kapanma iptal edildi', 'Shutdown cancelled'], 'e:timer-soon': ['1 dakika sonra kapanacak', 'Shutting down in 1 minute'], 'e:sleep': ['Uyku moduna geçiliyor', 'Going to sleep'], 'e:off': ['Bilgisayar kapanıyor', 'Shutting down'], 'e:power-failed': ['Windows bunu kabul etmedi', 'Windows refused that'],
   'e:file': ['Telefondan geldi: %1', 'From the phone: %1'], 'e:file-failed': ['%1 kaydedilemedi: %2', 'Could not save %1: %2'], 'e:file-full': ['Diskte yer yok, dosya alınmadı', 'The disk is full, the file was not taken'],
-  'e:touch-failed': ['Windows bir dokunuşu kabul etmedi (%1)', 'Windows refused a touch (%1)'], 'e:save-failed': ['Ayarlar kaydedilemedi: %1', 'Could not save the settings: %1'], 'e:auto-failed': ['Başlangıç ayarı değiştirilemedi', 'Could not change the startup setting'], 'e:no-name': ['Kalıcı adres kurulamadı, IP kullanılacak', 'The lasting address could not be set up, using the IP'], 'e:no-webview': ['Pencere tarayıcıda açıldı (%1)', 'The window opened in the browser (%1)'], 'e:screen-gdi': ['Ekran yavaş post yakalanıyor (%1)', 'The screen is captured the slow way (%1)'], 'e:screen-failed': ['Ekran yakalanamadı: %1', 'Could not capture the screen: %1'], 'e:fault': ['Bir bölüm hata verdi ve yeniden başladı (%1)', 'A part failed and was started again (%1)'],
+  'e:touch-failed': ['Windows bir dokunuşu kabul etmedi (%1)', 'Windows refused a touch (%1)'], 'e:save-failed': ['Ayarlar kaydedilemedi: %1', 'Could not save the settings: %1'], 'e:auto-failed': ['Başlangıç ayarı değiştirilemedi', 'Could not change the startup setting'], 'e:no-name': ['Kalıcı adres kurulamadı, IP kullanılacak', 'The lasting address could not be set up, using the IP'], 'e:no-webview': ['Pencere tarayıcıda açıldı (%1)', 'The window opened in the browser (%1)'], 'e:screen-gdi': ['Ekran yavaş yolla yakalanıyor (%1)', 'The screen is captured the slow way (%1)'], 'e:screen-failed': ['Ekran yakalanamadı: %1', 'Could not capture the screen: %1'], 'e:fault': ['Bir bölüm hata verdi ve yeniden başladı (%1)', 'A part failed and was started again (%1)'],
 };
 const BAD = /wrong|failed|full|no-name|no-webview|gdi|fault/;
 const who = n => n === 'Phone' ? t('phone') : n;      // a phone that did not say what it is
 const pc = $('pc');
 let st = null, ws = null, showQr = false, codeOn = false, asked = 0, at = 0, had = 0;
 const tell = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
-const span = ms => ms >= 90000 ? t('min', Math.round(ms / 60000)) : t('sec', Math.max(0, Math.ceil(ms / 1000)));
+const span = ms => ms >= 90000 ? duration(Math.round(ms / 60000)) : t('sec', Math.max(0, Math.ceil(ms / 1000)));
 
 function qr(q) {
   if (!q) return '';
@@ -54,7 +54,7 @@ function render() {
   $$('#lang button').forEach(b => b.classList.toggle('on', b.dataset.l === LANG));
   $('auto').classList.toggle('on', st.auto); $('auto').setAttribute('aria-checked', st.auto);
   if (!$('forget').classList.contains('sure')) $('forget').textContent = t('forgetB');
-  $('log').innerHTML = st.log.map(e => `<div${BAD.test(e.id) ? ' class="bad"' : ''}><time>${new Date(e.t).toTimeString().slice(0, 5)}</time><span>${esc(t('e:' + e.id, ...e.a.map(who)))}${e.n > 1 ? ' ×' + e.n : ''}</span></div>`).join('');
+  $('log').innerHTML = st.log.map(e => `<div${BAD.test(e.id) ? ' class="bad"' : ''}><time>${new Date(e.t).toTimeString().slice(0, 5)}</time><span>${esc(t('e:' + e.id, ...e.a.map(e.id === 'timer-on' ? a => duration(+a) : who)))}${e.n > 1 ? ' ×' + e.n : ''}</span></div>`).join('');
   tick();
 }
 function tick() {

@@ -77,6 +77,6 @@ mod tests {
         assert_eq!((vk("a"), vk("7"), vk("f1"), vk("f12"), vk("f13"), vk("nope")), (Some(0x41), Some(0x37), Some(0x70), Some(0x7b), None, None));
         assert_eq!(tap("cs", "esc"), [(0x11, true), (0x10, true), (0x1b, true), (0x1b, false), (0x10, false), (0x11, false)]);
         assert_eq!(tap("", "win"), [(0x5b, true), (0x5b, false)]);
-        assert!(tap("c", "bilinmeyen").is_empty());
+        assert!(tap("c", "unheard-of").is_empty());
     }
 }

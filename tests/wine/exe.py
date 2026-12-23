@@ -10,7 +10,7 @@ for _ in range(60):
 i=w.info; ok('connected',i['t']=='ok',i); print('   ',{k:i[k] for k in i if k in('pc','ver','addr','mons','touch')})
 def up(u):
     try: return json.loads(urllib.request.urlopen(u,timeout=20).read())
-    except urllib.error.HTTPError as e: return {'name':'','hata':e.code,'b':e.read()}
+    except urllib.error.HTTPError as e: return {'name':'','error':e.code,'b':e.read()}
 R=lambda c:subprocess.run(['env','-i','LC_ALL=C.UTF-8','HOME=/root','PATH=/usr/bin:/bin','DISPLAY='+os.environ['DISPLAY'],'XAUTHORITY='+os.environ.get('XAUTHORITY',''),'WINEPREFIX=/tmp/wp','WINEDEBUG=-all','XDG_RUNTIME_DIR=/tmp/xr','/usr/lib/wine/wine64']+c,capture_output=True,text=True).stdout
 # typing
 w.send('a0.5,0.5'); w.send('cl'); time.sleep(.4); w.send('tHello \u00e7\u011f\u0131\u015f \u00d6\u00dc'); w.send('k,enter'); w.send('tteh cat'); w.send('r7,the cat'); time.sleep(.5)

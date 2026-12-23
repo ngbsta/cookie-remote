@@ -31,7 +31,7 @@ If it is blocked without a message, right-click the zip, open **Properties**, ti
 
 **Shortcuts:** Favourites (change them with Edit; an address, a program or something like `steam://…` works), sending photos, files, text and links, window and browser shortcuts.
 
-**Sleep and shut down:** From the power button at the top. Hold until the cookie is gone. After that you have 8 seconds to cancel, or until the time is up if you set a timer.
+**Sleep and shut down:** From the power button at the top. Hold until the cookie is gone. After that you have 8 seconds to cancel. To shut down later, turn the two wheels to any number of hours and minutes and hold the button above them; it can be cancelled until the time is up.
 
 Closing the window leaves the program running in the tray. To quit, right-click the cookie in the tray and choose **Quit**.
 

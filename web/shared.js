@@ -13,6 +13,8 @@ function t(k, ...a) {
   const w = WORDS[k];
   return w ? w[LANG === 'tr' ? 0 : 1].replace(/%(\d)/g, (_, i) => a[i - 1] ?? '') : k;
 }
+/* "25 min", "2 h", "1 h 25 min". A line may end between the two, but not between a number and its unit. */
+const duration = m => [m >= 60 && t('hours', Math.floor(m / 60)), (m % 60 || m < 60) && t('mins', m % 60)].filter(Boolean).map(x => x.replace(' ', '\u00a0')).join(' ');
 /* data-t: text, data-a: label for screen readers, data-p: placeholder, data-i: icon, data-c: cookie "name size" */
 function paint(root) {
   $$('[data-t]', root).forEach(e => { e.textContent = t(e.dataset.t); });

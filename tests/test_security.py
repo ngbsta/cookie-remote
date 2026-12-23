@@ -19,7 +19,7 @@ with Server(2703) as s:
     P=s.port
     c('page opens without a key but is empty',s.key.encode() not in http(P,'/')[1] and ' 200 ' in http(P,'/')[0]); c('PC page is closed from outside',' 404 ' in http(P,'/pc')[0] and ' 404 ' in http(P,'/pc?t=wrong')[0]); c('cover needs a key',' 404 ' in http(P,'/art?v=x&s=y')[0]); c('files need a key',' 403 ' in http(P,'/up?n=a.txt','POST','Content-Length: 3\r\n',b'abc')[0])
     c('foreign host name is refused',b'403' in (lambda x:(x.sendall(b'GET / HTTP/1.1\r\nHost: evil.com\r\n\r\n'),x.recv(100))[1])(socket.create_connection(('127.0.0.1',P)))); c('overlong header is refused',' 200 ' not in http(P,'/','GET','X: '+'a'*60000+'\r\n')[0])
-    r=refused(P,'yanlisanahtaryanlisanahtar'); c('wrong key',r=={'t':'no','why':'auth'},r); s.set(guard=1)
+    r=refused(P,'wrongkeywrongkeywrongkey12'); c('wrong key',r=={'t':'no','why':'auth'},r); s.set(guard=1)
     w=Ws('127.0.0.1',P,s.key); c('right key',w.info['t']=='ok' and w.info['pc']=='LIVING-ROOM-PC'); w.send('m5,5'); time.sleep(.1); c('input is handled',s.log('move')==[[5,5]]); w.close()
     x=Ws('127.0.0.1',P,auth=False); x.json(); x.send('m9,9'); time.sleep(.2); c('no input before pairing',[9,9] not in s.log('move')); x.close()
     # by hand: six digits

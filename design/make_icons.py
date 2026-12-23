@@ -9,7 +9,7 @@ def png(svg,z,ss=4):
     if big!=z:
         a=im.convert('RGBa').resize((z,z),Image.BOX if big%z==0 else Image.LANCZOS); im=a.convert('RGBA')
     return im
-def art(z): return cookie('i',size=z*4,**(MINI if z<=24 else MID if z<=48 else FULL))
+def art(z): return cookie('i',size=z*4,**(MINI if z<=24 else dict(MID,line=(2.6,.5)) if z<=48 else FULL))
 def bmp_entry(im):
     w,h=im.size; px=im.transpose(Image.FLIP_TOP_BOTTOM).tobytes('raw','BGRA'); row=((w+31)//32)*4; mask=bytearray(row*h); a=im.transpose(Image.FLIP_TOP_BOTTOM).getchannel('A').load()
     for y in range(h):

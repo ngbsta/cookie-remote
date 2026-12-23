@@ -34,7 +34,7 @@ pub fn ask(what: &str, min: u64) {
         "sleep" => Plan { what: What::Sleep, at: now + GRACE, timer: false, warned: true },
         "off" => Plan { what: What::Off, at: now + GRACE, timer: false, warned: true },
         "timer" => {
-            let min = min.clamp(1, 600);
+            let min = min.clamp(1, 24 * 60 - 1);
             app().event("timer-on", &[&min.to_string()]);
             Plan { what: What::Off, at: now + Duration::from_secs(min * 60), timer: true, warned: min < 2 }
         }

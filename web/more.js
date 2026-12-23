@@ -67,7 +67,7 @@ function pick(photo) {
   if (photo) i.accept = 'image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime';   // naming the types makes iOS turn HEIC into JPEG
   i.onchange = () => addFiles([...i.files]); i.click();
 }
-function addFiles(l) { ups = ups.filter(u => u.s !== 'ok').concat(l.map(f => ({ f, n: f.name || 'foto.jpg', s: 'wait', p: 0 }))); drawUps(); nextUp(); }
+function addFiles(l) { ups = ups.filter(u => u.s !== 'ok').concat(l.map(f => ({ f, n: f.name || 'photo.jpg', s: 'wait', p: 0 }))); drawUps(); nextUp(); }
 function nextUp() {
   if (busy) return;
   const u = busy = ups.find(x => x.s === 'wait'); if (!u) return;
@@ -85,33 +85,57 @@ function drawUps() {
 }
 
 /* ---- sleep and shut down ---- */
-let W = null, wAt = 0, wAll = 1, wMin = store.get('min', 60), wShown = false;
+let W = null, wAt = 0, wAll = 1, wMin = clamp(+store.get('min', 60) || 60, 1, 1439), wShown = false, eaten = 0;
 const wLeft = () => W ? Math.max(0, W.left - (now() - wAt)) : 0;
-const span = ms => ms > 90000 ? t('minS', Math.round(ms / 60000)) : t('secS', Math.ceil(ms / 1000));
-on.power = v => { const was = W; W = v.p; wAt = now(); if (W && (!was || W.left > was.left + 2000)) wAll = W.left; if (!W) wShown = false; drawPower(); if (pwOpen()) powerSheet(); };
+const span = ms => ms > 90000 ? duration(Math.round(ms / 60000)) : t('secS', Math.ceil(ms / 1000));
+const hour = d => LANG === 'tr' ? atHour(d) : d.toTimeString().slice(0, 5);
+on.power = v => { const was = W; W = v.p; wAt = now(); if (W && (!was || W.left > was.left + 2000)) wAll = W.left; if (!W) wShown = false; drawPower(); const crumbs = eaten + 480 - now(); if (crumbs > 0) setTimeout(() => { if (pwOpen()) powerSheet(); }, crumbs); else if (pwOpen()) powerSheet(); };      // the crumbs get a moment before the sheet changes
 const pwOpen = () => app.classList.contains('sheet') && !!$('pwbox');     // the old content stays in the sheet after it closes
 function drawPower() {
   const e = $('pwc'), l = wLeft(), show = !!(W && W.timer); e.hidden = !show;
   if (show) { e.querySelector('span').innerHTML = cookie('ch' + clamp(Math.floor((1 - l / wAll) * 4), 0, 3), 26); e.querySelector('b').textContent = span(l); }
   const b = $('pwleft'); if (b && W) b.textContent = t(W.do === 'sleep' ? 'willSleep' : 'willShut', span(l));
 }
+const drawEnd = () => { const e = $('pwend'); if (e) e.textContent = t('shutAt', hour(new Date(Date.now() + wMin * 60000))); };      // the time the wheels lead to
 setInterval(() => {
+  if (pwOpen()) drawEnd();
   if (!W) return;
   drawPower();
   if (W.timer && wLeft() < 60000 && !wShown && live && !document.hidden) { wShown = true; if (!pwOpen()) powerSheet(); }
 }, 500);
+/* A wheel of numbers like the phone's own. The page itself scrolls it and stops it on a number, so it feels as it should.
+   `turns` is how often the numbers repeat: with many turns it seems to have no end. */
+function dial(e, n, turns, v, set, rest) {
+  const mid = (turns >> 1) * n, last = n * turns - 1, row = () => e.firstElementChild.offsetHeight;
+  let at = mid + v, late = 0, told = 0;
+  e.innerHTML = [...Array(n * turns)].map((_, i) => `<i>${i % n}</i>`).join('');
+  const to = (i, soft) => e.scrollTo({ top: clamp(i, 0, last) * row(), behavior: soft ? 'smooth' : 'instant' }), say = () => { e.setAttribute('aria-valuenow', at % n); };
+  e.addEventListener('scroll', () => {
+    if (!row()) return;       // the sheet was drawn anew meanwhile, this wheel is no longer on it
+    const i = clamp(Math.round(e.scrollTop / row()), 0, last);
+    if (i !== at) { at = i; say(); set(at % n); if (now() - told > 45) { told = now(); buzz(); } }
+    clearTimeout(late); late = setTimeout(() => { if (!row()) return; if (turns > 1 && Math.abs(at - mid) > n * 2) to(mid + at % n); rest(); }, 160);
+  }, { passive: true });
+  e.addEventListener('click', v => { const r = e.getBoundingClientRect(), d = Math.round((v.clientY - r.top - r.height / 2) / row()); if (d) to(at + d, true); });      // a tap on the number above or below
+  e.addEventListener('keydown', v => { const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[v.key]; if (d) { v.preventDefault(); to(at + d, true); } });
+  say(); to(at);
+  return d => to(at + d, true);
+}
 function powerSheet() {
-  const end = new Date(Date.now() + wLeft()), at = LANG === 'tr' ? atHour(end) : 'at ' + end.toTimeString().slice(0, 5), hold = k => `<small>${esc(t(k))}</small>`;
+  const end = hour(new Date(Date.now() + wLeft())), at = LANG === 'tr' ? end : 'at ' + end, hold = `<small>${esc(t('hold'))}</small>`;
+  const wheel = (id, max, k, unit) => `<div class="dial"><div id="${id}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="${max}" data-a="${k}"></div><span>${esc(t(unit))}</span></div>`;
   sheet(`<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(at)}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : ''}
-    <div class="eats"><button class="eat" data-do="sleep">${cookie('ch0', 54)}<span><b>${esc(t('sleep'))}</b>${hold('hold')}</span></button><button class="eat" data-do="off">${cookie('ch0', 54)}<span><b>${esc(t('shut'))}</b>${hold('hold')}</span></button>
-    <div class="step"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwmin"></b>${hold('hold2')}</span></button><div class="pm"><button id="pwp" data-a="longer">${icon('plus', 22)}</button><button id="pwm" data-a="less">${icon('minus', 22)}</button></div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {
-    const M = [15, 30, 45, 60, 90, 120, 180], show = () => { $('pwmin').textContent = t('shutIn', t('minS', wMin)); }, mv = d => { buzz(); wMin = M[clamp((M.indexOf(wMin) < 0 ? 3 : M.indexOf(wMin)) + d, 0, 6)]; store.set('min', wMin); show(); };
-    show(); $('pwp').onclick = () => mv(1); $('pwm').onclick = () => mv(-1); drawPower();
+    <div class="eats"><button class="eat" data-do="sleep">${cookie('ch0', 54)}<span><b>${esc(t('sleep'))}</b>${hold}</span></button><button class="eat" data-do="off">${cookie('ch0', 54)}<span><b>${esc(t('shut'))}</b>${hold}</span></button>
+    <div class="timer"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwend"></b>${hold}</span></button><div class="dials">${wheel('pwh', 23, 'pickH', 'unitH')}${wheel('pwm', 59, 'pickM', 'unitM')}</div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {
+    let h = Math.floor(wMin / 60), m = wMin % 60;
+    const put = () => { wMin = Math.max(1, h * 60 + m); store.set('min', wMin); drawEnd(); }, rest = () => { if (!h && !m) later(1); };      // no time at all: on to one minute
+    dial($('pwh'), 24, 1, h, v => { h = v; put(); }, rest); const later = dial($('pwm'), 60, 9, m, v => { m = v; put(); }, rest);
+    drawEnd(); drawPower();
     if (W) $('pwno').onclick = () => { buzz(); ask({ t: 'power', do: 'cancel' }); toast(t('kept')); };
     $$('.eat', b).forEach(e => {
       let n = 0, k = 0; const use = e.querySelector('use'), face = i => use.setAttribute('href', '#ch' + i);
       const stop = () => { clearInterval(k); k = 0; n = 0; e.classList.remove('go'); face(0); };
-      press(e, () => { if (!live) return; buzz(); e.classList.add('go'); n = 0; k = setInterval(() => { n++; if (n < 5) { face(n); buzz(); } if (n === 4) { stop(); face(4); setTimeout(() => face(0), 500); ask({ t: 'power', do: e.dataset.do, min: wMin }); } }, 280); }, () => { if (k) stop(); });
+      press(e, () => { if (!live) return; buzz(); e.classList.add('go'); n = 0; k = setInterval(() => { n++; if (n < 5) { face(n); buzz(); } if (n === 4) { stop(); face(4); eaten = now(); setTimeout(() => face(0), 500); ask({ t: 'power', do: e.dataset.do, min: wMin }); } }, 280); }, () => { if (k) stop(); });
     });
   });
 }

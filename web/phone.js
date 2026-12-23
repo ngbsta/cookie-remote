@@ -75,7 +75,7 @@ function toast(m, bad) { const e = $('toast'); e.textContent = m; e.className = 
 function slider(e, get, set) {
   let id = null;
   const at = x => { const r = e.getBoundingClientRect(), p = clamp((x - r.left - 15) / (r.width - 30), 0, 1); set(p); e.style.setProperty('--p', get()); };
-  e.innerHTML = '<i></i>' + cookie('ck', 30); e.style.setProperty('--p', get());
+  e.innerHTML = '<i></i>' + cookie('ckb', 30); e.style.setProperty('--p', get());
   e.addEventListener('touchstart', v => { v.preventDefault(); id = v.changedTouches[0].identifier; at(v.changedTouches[0].clientX); }, { passive: false });
   e.addEventListener('touchmove', v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) at(c.clientX); }, { passive: false });
   e.addEventListener('touchend', () => { save(); buzz(); });
