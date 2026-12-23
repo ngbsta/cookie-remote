@@ -15,7 +15,7 @@ There is no app to install on the phone, everything runs in the browser. The PC 
 
 ## Setup
 
-1. Download `Cookie-Remote.zip` from [here](https://github.com/ngbsta/cookie-remote/raw/download/Cookie-Remote.zip), extract it into a folder and double-click `Cookie Remote.exe`. There is nothing else to install. (Do not run it from inside the zip.)
+1. Download `Cookie-Remote.zip` from [here](https://github.com/ngbsta/cookie-remote/releases/latest/download/Cookie-Remote.zip), extract it into a folder and double-click `Cookie Remote.exe`. There is nothing else to install. (Do not run it from inside the zip.)
 2. If Windows asks about network access, allow it. Otherwise the phone cannot reach the PC.
 3. Scan the QR code in the window with your phone's camera.
 4. To put it on the home screen, in Safari tap **Share**, then **Add to Home Screen**. If you can't see Share, it is in the menu next to the address bar. The address bar goes away and it opens like an app.

@@ -1,5 +1,4 @@
-# Publishes the zip of the "download" branch as a release, named after the version in Cargo.toml.
-# Push the zip first, then the new version to main.
+# A new version in Cargo.toml on main becomes a release: tested and built on Windows with Microsoft's tools, started once, then published.
 name: Release
 on:
   push:
@@ -10,18 +9,36 @@ permissions:
   contents: write
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      RUSTFLAGS: -C target-feature=+crt-static
+      TARGET: x86_64-pc-windows-msvc
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: download
-          path: zip
-      - run: |
+      - run: choco install nasm -y --no-progress && echo "C:\Program Files\NASM" >> "$GITHUB_PATH"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --release --locked --target $TARGET
+      - run: cargo build --release --locked --target $TARGET
+      - name: Pack
+        run: |
+          mkdir -p "out/Cookie Remote" && cp target/$TARGET/release/cookie-remote.exe "out/Cookie Remote/Cookie Remote.exe"
+          sed '/^<p align="center">$/,/^<\/p>$/d;/^<p align="center"><img/d' README.md > "out/Cookie Remote/README.md"
+          cd out && 7z a -tzip Cookie-Remote.zip "Cookie Remote"
+      - name: Start it once
+        shell: pwsh
+        run: |
+          $p = Start-Process 'out\Cookie Remote\Cookie Remote.exe' '--tray' -PassThru; Start-Sleep 12
+          $port = (Get-NetTCPConnection -State Listen -OwningProcess $p.Id | Select-Object -First 1).LocalPort
+          $code = curl.exe -s -o NUL -w '%{http_code}' "http://127.0.0.1:$port/"; Stop-Process $p
+          if ($code -ne '200') { throw "no answer: $code" }
+      - name: Publish
+        run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           if gh release view "v$v" >/dev/null 2>&1; then echo "v$v is already published"; exit 0; fi
-          sum=$(sha256sum zip/Cookie-Remote.zip | cut -d' ' -f1)
-          gh release create "v$v" zip/Cookie-Remote.zip --target "$GITHUB_SHA" --title "Cookie Remote $v" --notes "Download Cookie-Remote.zip, extract it and open Cookie Remote.exe. SHA-256 of the zip: $sum"
+          sum=$(sha256sum out/Cookie-Remote.zip | cut -d' ' -f1)
+          gh release create "v$v" out/Cookie-Remote.zip --target "$GITHUB_SHA" --title "Cookie Remote $v" --notes "Download Cookie-Remote.zip, extract it and open Cookie Remote.exe. Built from this source on GitHub. SHA-256 of the zip: $sum"
