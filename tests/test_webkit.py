@@ -1,5 +1,5 @@
 """The whole page in WebKit: pairing, touchpad, typing, player, screen, shortcuts."""
-import sys
+import math, sys
 from webkit import *
 c=Check(); OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp'
 from test_player import N,C
@@ -16,6 +16,7 @@ with Server(2730,env={'COOKIE_DESK':'/tmp/desk.bgra'}) as s:
     b=k.ev("(()=>{const r=plane.getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()"); s.clear(); k.tap((b[0]+b[2]*.25,b[1]+b[3]*.5)); l=L('touch'); c('a touch lands where it should',l and abs(l[0][0][1]-480)<6 and abs(l[0][0][2]-540)<6,l[:1]); k.drag([(170,b[1]+80,90,b[1]+80),(200,b[1]+80,280,b[1]+80)],steps=12); k.wait(900); c('zooming',k.ev('Z.z')>2 and k.ev('front') in ('a','b'),k.ev('[Z.z,front]')); k.shot(OUT+'/wk-zoomed.png'); c('film that keeps it awake',k.ev("[!$('film').muted,!$('film').loop,$('film').duration>30]")==[True]*3,k.ev("[$('film').paused,$('film').error&&$('film').error.message,$('film').duration]"))
     k.ev("$('xout').click()"); k.ev("go('more')"); k.wait(300); s.clear(); k.ev("document.querySelector('#more .fav').click()"); c('favourite',L('open')==['https://www.youtube.com']); k.shot(OUT+'/wk-shortcuts.png'); k.ev("go('pad')"); k.ev("powerSheet()"); x=k.rest('.eat[data-do=timer]'); k.touch('touchstart',[x]); k.wait(700); k.shot(OUT+'/wk-power.png'); t=time.time()
     while time.time()-t<6 and not k.ev("!!W"): k.wait(100)
-    k.touch('touchend',[]); c('press and hold',k.ev("W&&W.timer")==True); k.wait(1500); k.ev("$('pwm').scrollTop+=7*$('pwm').firstElementChild.offsetHeight;0"); k.wait(1500); c('wheels',k.ev("[wMin,+$('pwm').getAttribute('aria-valuenow'),$('pwm').scrollTop%$('pwm').firstElementChild.offsetHeight]")==[67,7,0],k.ev("[wMin,$('pwm').scrollTop]")); k.close()
+    k.touch('touchend',[]); c('press and hold',k.ev("W&&W.timer")==True); k.wait(1500); k.rest('#pwring'); q=k.ev("(()=>{const r=$('pwring').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,r.width]})()"); f=lambda m:[(q[0]+q[2]*.42*math.sin(m*math.pi/30),q[1]-q[2]*.42*math.cos(m*math.pi/30))]
+    k.touch('touchstart',f(0)); [k.touch('touchmove',f(m)) for m in range(1,18)]; k.touch('touchend',[]); k.wait(200); c('ring',k.ev("[wMin,+$('pwring').getAttribute('aria-valuenow')]")==[77,77],k.ev("wMin")); k.shot(OUT+'/wk-ring.png'); k.close()
     k=Kit(s,url=s.base+'/'); k.wait(600); k.ev("0"); c('unpaired phone',True); k.close()
 c.end()

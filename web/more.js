@@ -96,40 +96,50 @@ function drawPower() {
   if (show) { e.querySelector('span').innerHTML = cookie('ch' + clamp(Math.floor((1 - l / wAll) * 4), 0, 3), 26); e.querySelector('b').textContent = span(l); }
   const b = $('pwleft'); if (b && W) b.textContent = t(W.do === 'sleep' ? 'willSleep' : 'willShut', span(l));
 }
-const drawEnd = () => { const e = $('pwend'); if (e) e.textContent = t('shutAt', hour(new Date(Date.now() + wMin * 60000))); };      // the time the wheels lead to
+const drawEnd = () => { const e = $('pwend'); if (e) e.textContent = t('shutAt', hour(new Date(Date.now() + wMin * 60000))); };      // the time the ring leads to
 setInterval(() => {
   if (pwOpen()) drawEnd();
   if (!W) return;
   drawPower();
   if (W.timer && wLeft() < 60000 && !wShown && live && !document.hidden) { wShown = true; if (!pwOpen()) powerSheet(); }
 }, 500);
-/* A wheel of numbers like the phone's own. The page itself scrolls it and stops it on a number, so it feels as it should.
-   `turns` is how often the numbers repeat: with many turns it seems to have no end. */
-function dial(e, n, turns, v, set, rest) {
-  const mid = (turns >> 1) * n, last = n * turns - 1, row = () => e.firstElementChild.offsetHeight;
-  let at = mid + v, late = 0, told = 0;
-  e.innerHTML = [...Array(n * turns)].map((_, i) => `<i>${i % n}</i>`).join('');
-  const to = (i, soft) => e.scrollTo({ top: clamp(i, 0, last) * row(), behavior: soft ? 'smooth' : 'instant' }), say = () => { e.setAttribute('aria-valuenow', at % n); };
-  e.addEventListener('scroll', () => {
-    if (!row()) return;       // the sheet was drawn anew meanwhile, this wheel is no longer on it
-    const i = clamp(Math.round(e.scrollTop / row()), 0, last);
-    if (i !== at) { at = i; say(); set(at % n); if (now() - told > 45) { told = now(); buzz(); } }
-    clearTimeout(late); late = setTimeout(() => { if (!row()) return; if (turns > 1 && Math.abs(at - mid) > n * 2) to(mid + at % n); rest(); }, 160);
-  }, { passive: true });
-  e.addEventListener('click', v => { const r = e.getBoundingClientRect(), d = Math.round((v.clientY - r.top - r.height / 2) / row()); if (d) to(at + d, true); });      // a tap on the number above or below
-  e.addEventListener('keydown', v => { const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[v.key]; if (d) { v.preventDefault(); to(at + d, true); } });
-  say(); to(at);
-  return d => to(at + d, true);
+/* The timer's ring: the cookie runs round it, one round is an hour. A finger on the ring takes the cookie there, and
+   going on past the top adds the next hour, or takes one away. The two buttons beside it add and take whole hours. */
+const DAY = 1439;
+function ring(e, set) {
+  const R = 74, C = 2 * Math.PI * R, arc = e.querySelector('.arc'), knob = e.querySelector('.ck'), less = $('pwless'), plus = $('pwplus');
+  let id = null, raw = 0, last = 0, told = 0;
+  const show = () => {
+    const m = wMin % 60, h = Math.floor(wMin / 60);
+    arc.style.strokeDasharray = `${C * m / 60} ${C}`; arc.style.opacity = m ? 1 : 0; e.classList.toggle('lap', h > 0); knob.style.setProperty('--a', m * 6 + 'deg');
+    $('pwdur').innerHTML = [h && ['hours', h], (m || !h) && ['mins', m]].filter(Boolean).map(([k, n]) => esc(t(k, n)).replace(/^(\d+) (.*)$/, '<span><b>$1</b> $2</span>')).join('');
+    e.setAttribute('aria-valuenow', wMin); e.setAttribute('aria-valuetext', duration(wMin)); less.disabled = wMin <= 60; plus.disabled = wMin > DAY - 60;
+  };
+  const to = m => { m = clamp(m, 1, DAY); if (m === wMin) return; wMin = m; set(); show(); if (now() - told > 45) { told = now(); buzz(); } };
+  const turn = v => { const r = e.getBoundingClientRect(), x = v.clientX - r.left - r.width / 2, y = v.clientY - r.top - r.height / 2; return { m: (Math.atan2(x, -y) / Math.PI * 30 + 60) % 60, far: Math.hypot(x, y) / r.width * 176 }; };
+  const near = d => ((d + 90) % 60) - 30;      // the short way round
+  const down = v => {
+    const p = turn(v); if (p.far < 50) return false;
+    const d = near(p.m - wMin % 60); last = p.m; raw = wMin;
+    if (Math.abs(d) > 3) { raw = Math.floor(wMin / 60) * 60 + p.m; to(Math.round(raw)); }      // beside the cookie: it comes to the finger, within the same hour
+    e.classList.add('on'); return true;
+  };
+  const move = v => { const p = turn(v); raw += near(p.m - last); last = p.m; if (Math.abs(raw - wMin) > .65) to(Math.round(raw)); };      // a little past the half, so that lifting the finger changes nothing
+  const up = () => { id = null; e.classList.remove('on'); store.set('min', wMin); };
+  e.addEventListener('touchstart', v => { v.preventDefault(); if (id === null && down(v.changedTouches[0])) id = v.changedTouches[0].identifier; }, { passive: false });
+  e.addEventListener('touchmove', v => { v.preventDefault(); const f = [...v.changedTouches].find(f => f.identifier === id); if (f) move(f); }, { passive: false });
+  for (const k of ['touchend', 'touchcancel']) e.addEventListener(k, v => { if ([...v.changedTouches].some(f => f.identifier === id)) up(); });
+  e.addEventListener('mousedown', v => { if (v.button || !down(v)) return; v.preventDefault(); const o = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', o); up(); }; addEventListener('mousemove', move); addEventListener('mouseup', o); });
+  e.addEventListener('keydown', v => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[v.key]; if (d) { v.preventDefault(); to(wMin + d); store.set('min', wMin); } });
+  for (const [b, d] of [[less, -60], [plus, 60]]) b.onclick = () => { to(wMin + d); store.set('min', wMin); };
+  show();
 }
 function powerSheet() {
   const end = hour(new Date(Date.now() + wLeft())), at = LANG === 'tr' ? end : 'at ' + end, hold = `<small>${esc(t('hold'))}</small>`;
-  const wheel = (id, max, k, unit) => `<div class="dial"><div id="${id}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="${max}" data-a="${k}"></div><span>${esc(t(unit))}</span></div>`;
   sheet(`<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(at)}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : ''}
     <div class="eats"><button class="eat" data-do="sleep">${cookie('ch0', 54)}<span><b>${esc(t('sleep'))}</b>${hold}</span></button><button class="eat" data-do="off">${cookie('ch0', 54)}<span><b>${esc(t('shut'))}</b>${hold}</span></button>
-    <div class="timer"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwend"></b>${hold}</span></button><div class="dials">${wheel('pwh', 23, 'pickH', 'unitH')}${wheel('pwm', 59, 'pickM', 'unitM')}</div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {
-    let h = Math.floor(wMin / 60), m = wMin % 60;
-    const put = () => { wMin = Math.max(1, h * 60 + m); store.set('min', wMin); drawEnd(); }, rest = () => { if (!h && !m) later(1); };      // no time at all: on to one minute
-    dial($('pwh'), 24, 1, h, v => { h = v; put(); }, rest); const later = dial($('pwm'), 60, 9, m, v => { m = v; put(); }, rest);
+    <div class="timer"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwend"></b>${hold}</span></button><div class="dial"><button class="btn" id="pwless">−${esc(t('hours', 1))}</button><div id="pwring" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${DAY}" data-a="pick"><svg viewBox="-88 -88 176 176"><circle class="way" r="74"/>${[...Array(12)].map((_, i) => `<circle class="dot" r="1.7" cy="-74" transform="rotate(${i * 30})"/>`).join('')}<circle class="arc" r="74" transform="rotate(-90)"/></svg>${cookie('ckb', 34)}<span id="pwdur"></span></div><button class="btn" id="pwplus">+${esc(t('hours', 1))}</button></div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {
+    ring($('pwring'), drawEnd);
     drawEnd(); drawPower();
     if (W) $('pwno').onclick = () => { buzz(); ask({ t: 'power', do: 'cancel' }); toast(t('kept')); };
     $$('.eat', b).forEach(e => {
