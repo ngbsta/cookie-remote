@@ -653,18 +653,19 @@ end;
 procedure FirstLanguage;
 var
   I: Integer;
-  Name: String;
-  S: AnsiString;
+  Name, S: String;
+  Raw: AnsiString;
 begin
   Name := ExpandConstant('{userappdata}\Cookie Remote\settings.json');
-  if LoadStringFromFile(Name, S) then begin
+  if LoadStringFromFile(Name, Raw) then begin
+    S := UTF8Decode(Raw);      // the favourites in there may have names in any script
     I := Pos('"lang": ""', S);
     if I = 0 then Exit;
     S := Copy(S, 1, I + 8) + ActiveLanguage + Copy(S, I + 9, Length(S));
   end else
     S := '{"lang":"' + ActiveLanguage + '"}';
   ForceDirectories(ExtractFileDir(Name));
-  SaveStringToFile(Name, S, False);
+  SaveStringToFile(Name, UTF8Encode(S), False);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

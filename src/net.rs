@@ -110,8 +110,11 @@ pub fn listen() -> io::Result<Vec<u16>> {
 /// Safari tries https first for an address without a port. Answering "no" at once saves it the wait that a silent firewall causes.
 fn refuse_https() {
     if let Ok(l) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 443)) {
-        let _ = std::thread::Builder::new().name("no-https".into()).stack_size(64 << 10).spawn(move || for s in l.incoming().flatten() {
-            let _ = s.shutdown(std::net::Shutdown::Both);
+        let _ = std::thread::Builder::new().name("no-https".into()).stack_size(64 << 10).spawn(move || for s in l.incoming() {
+            match s {
+                Ok(s) => drop(s.shutdown(std::net::Shutdown::Both)),
+                Err(_) => std::thread::sleep(Duration::from_millis(50)),
+            }
         });
     }
 }
