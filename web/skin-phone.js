@@ -24,4 +24,4 @@ let keysAt = 0; after('typed', open => { const f = () => { pin(); skinSay('size'
 after('fingers', l => skinSay('fingers', l)); after('tapped', q => skinSay('tapped', q)); after('held', (c, q) => skinSay('held', c, q));
 document.addEventListener('visibilitychange', () => skinSay('size')); new MutationObserver(() => skinSay('sheet')).observe($('sheetb'), { childList: true });
 const dress = (n, plain) => change(n, () => { pin(); drawVol(); fitCover(); drawTime(true); few(); skinSay('size'); }, plain);
-on.skin = v => dress(v.v);
+on.skin = v => dress(v.v); letters(() => { few(); pin(); skinSay('film'); });

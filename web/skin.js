@@ -37,6 +37,18 @@ function through(v) {
   };
   kinds.forEach(k => document.addEventListener(k, f, { capture: true, passive: false })); return () => { if (!to) off(); };
 }
+/* Every theme has letters of its own. They are in the page, but not ready before something is written in them, and until then the page stands in borrowed ones,
+   wider or narrower. So those that will be needed are made ready beforehand, one after the other, and whoever has measured the page measures again when some arrive. */
+function letters(again) {
+  const next = () => { const l = [...document.fonts].filter(f => f.status === 'unloaded'), f = l.find(f => /Gabarito/.test(f.family)) || l[0]; if (f) f.load().catch(() => {}).then(() => setTimeout(next, 60)); };
+  document.fonts.addEventListener('loadingdone', () => { if (SKINS[SKIN]) again(); }); setTimeout(next, page.classList.contains('milk') ? 900 : 0);
+}
+/* a picture of a theme that did not come through is asked for again, and nobody sees a broken one meanwhile */
+for (const k of ['error', 'load']) document.addEventListener(k, e => {
+  const i = e.target; if (i.tagName !== 'IMG' || !i.src.includes('/skin/')) return;
+  i.style.visibility = k === 'load' ? '' : 'hidden'; if (k === 'load') return;
+  const n = i.tries = (i.tries || 0) + 1; if (n < 8) setTimeout(() => { i.src = i.src.replace(/(&n=\d+)?$/, '&n=' + n); }, 400 * n);
+}, true);
 /* three buttons with a small picture each, and the name of the one that is worn */
 const skinPick = (b, f) => b.querySelectorAll('.skin').forEach(e => { e.onclick = () => { pickedAt = e; f(e.dataset.look); }; });
 const skinHtml = () => LOOKS.map(k => `<button class="skin s-${k}" role="radio" aria-checked="${k === NEXT}" data-look="${k}" aria-label="${esc(t(k))}" title="${esc(t(k))}"></button>`).join('');

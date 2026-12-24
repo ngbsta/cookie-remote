@@ -125,6 +125,36 @@ def places(pw,c):
                 p.ev("dress('milk')")
             c(f'{name}: {n} keys, each in the same place and of the same size in all themes',not bad,list(bad.items())[:8]); p.close()
 
+def alike(pw,c):
+    """A page that changes its theme ends up as one that was opened in it, to the pixel: letters that were not ready yet, sizes that belong to the old theme, anything left behind."""
+    rest=lambda now,**k: dict(now,play=False,**k); flags=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']
+    PLACES=(('touchpad',None,"go('pad')"),('nothing playing',0,"go('play')"),('film',rest(FILM),"go('play')"),('song',rest(SONG),"go('play')"),('film without a cover',dict(rest(FILM),art=''),"go('play')"),('live stream',dict(rest(FILM),dur=0,art=''),"go('play')"),('shortcuts',None,"go('more')"),('settings',None,"go('pad');settings()"),('power',None,"go('pad');powerSheet()"),('typing',None,"go('pad');openType()"))
+    def shot(p):
+        p.ev("document.querySelectorAll('#ms,#fps').forEach(e=>{e.textContent=''});document.activeElement.style.caretColor='transparent'"); im=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int).copy(); r=p.ev("(()=>{const r=$('vol').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()"); im[max(0,r[1]):r[3],max(0,r[0]):r[2]]=0; return im      # flames never burn twice in the same way
+    with Server(2774) as s:
+        s.set(vol=[45,False,'Samsung TV']); b=pw.chromium.launch(args=flags)
+        for size,safe,how in ((MINI,SAFE,'upright'),(dict(width=812,height=375),SAFEL,'sideways')):
+            bad=[]
+            for name,now,js in PLACES:
+                s.set(now=now or None); want={}
+                def three():
+                    r={}
+                    for n in SKINS: s.wear(n); p=r[n]=Phone(pw,s,size=size,safe=safe,scale=1,lang='de',browser=b); p.g.emulate_media(reduced_motion='reduce'); p.ev("Date.now=()=>1767225620000"); p.on(); p.ev("on.skin=()=>{};store.set('hints',9)"); p.ev(f"void(()=>{{{js}}})()")
+                    return r
+                def ready(l):
+                    for p in l.values(): p.wait(60); p.until("document.fonts.status==='loaded'&&[...document.images].every(i=>i.complete)&&!$('cov').classList.contains('old')")
+                    l['pixel'].wait(1500)
+                l=three(); ready(l); want={n:shot(l[n]) for n in SKINS}; [p.c.close() for p in l.values()]; l=three(); l['milk'].wait(400)
+                for i in (1,2):
+                    for n in SKINS: l[n].ev(f"dress('{SKINS[(SKINS.index(n)+i)%3]}')")
+                    ready(l)
+                    for n in SKINS:
+                        k=SKINS[(SKINS.index(n)+i)%3]; d=int((np.abs(shot(l[n])-want[k]).max(axis=2)>30).sum())
+                        if d>12: bad.append((name,f'{n} to {k}',d))
+                [p.c.close() for p in l.values()]
+            c(f'{how}: a page that changed its theme looks as if it had been opened in it, {len(PLACES)} times 6',not bad,bad)
+        b.close()
+
 def camera(im,k):
     """The window as a phone's camera sees it from the sofa: from the side, a little out of focus, in a dim room, with noise."""
     import cv2
@@ -165,9 +195,10 @@ def room(pw,c):
             p.g.emulate_media(reduced_motion='reduce'); rest=dict(FILM,play=False); see=lambda: np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int)[115:]; p.ev("go('play')")
             for i in (rest,dict(rest,art=''),rest): s.set(now=i); p.wait(1300)
             x=see(); p.ev("skinSay('size')"); p.wait(300); d=int((np.abs(x-see()).max(axis=2)>30).sum()); c(f'{n}: and when a cover comes back',d==0,d); p.close()
+        gone=set(); p=Phone(pw,s,scale=1); p.g.route('**/skin/*.webp*',lambda r: (gone.add(r.request.url.split('?')[0]),r.abort()) if r.request.url.split('?')[0] not in gone else r.continue_()); p.on(); s.set(now=FILM); s.wear('oven'); p.ev("go('play')"); p.wait(300); a=p.ev("[...document.querySelectorAll('.ov-door img')].filter(i=>i.complete&&!i.naturalWidth&&i.style.visibility!=='hidden').length"); t=until(lambda:p.ev("[...document.querySelectorAll('.ov-door img')].every(i=>i.complete&&i.naturalWidth&&i.style.visibility==='')"),6); c('a picture that did not come is asked for again, and no broken one is seen',a==0 and t is not None and len(gone)>8,(a,t,len(gone))); p.close()
 if __name__=='__main__':
     c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
     with sync_playwright() as pw:
-        for f in (both_ways,goes_on,remembers,places,code,rests,room):
+        for f in (both_ways,goes_on,remembers,places,alike,code,rests,room):
             if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw,c)
     c.end()

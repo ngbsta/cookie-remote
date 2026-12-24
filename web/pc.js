@@ -78,4 +78,4 @@ $('langs').addEventListener('keydown', e => {
 let sureT = 0;
 $('forget').onclick = e => { const b = e.target; clearTimeout(sureT); if (b.classList.contains('sure')) { b.classList.remove('sure'); tell({ t: 'newkey' }); return; } b.classList.add('sure'); b.textContent = t('sure'); sureT = setTimeout(() => { b.classList.remove('sure'); render(); }, 3000); };
 $('stars').innerHTML = '<svg>' + [[2.6, 24, 1.2], [18, 6, 1], [31, 12, 1.4], [47, 7, 1], [58, 24, 1.2], [63, 9, .9], [93, 8, 1.3], [97, 38, 1], [60, 58, 1.1], [3, 62, 1], [52, 78, .9], [95, 70, .9]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .2}"/>`).join('') + '</svg>';
-draw(); change(LOOKS.find(k => page.classList.contains(k))); page.dataset.live = 1; connect();
+draw(); change(LOOKS.find(k => page.classList.contains(k))); letters(() => { skinSay('size'); if (st) skinSay('state', st); }); page.dataset.live = 1; connect();
