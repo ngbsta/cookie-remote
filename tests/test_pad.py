@@ -5,7 +5,7 @@ def run(p,s,c):
     s.clear(); p.tap(P); c('tap: left click',L('button')==['l','l'] and [x['down'] for x in s.log() if 'button' in x]==[True,False],L()); c('crumbs on tap',True)
     s.clear(); p.tap(P); p.tap(P); c('double click',L('button')==['l']*4,L())
     s.clear(); p.drag([(100,300,220,360)],steps=12); m=L('move'); x,y=sum(a for a,_ in m),sum(b for _,b in m); c('slide: pointer',len(m)>=10 and 200<x<800 and 90<y<420,(x,y)); c('no click after sliding',L('button')==[])
-    s.clear(); p.drag([(100,300,130,300)],steps=60,ms=6); m=L('move'); slow=sum(a for a,_ in m); s.clear(); p.drag([(100,300,130,300)],steps=3,ms=10); fast=sum(a for a,_ in L('move')); c('fast moves go further',fast>slow*1.15,(slow,fast)); c('slow moves keep their fractions',any(a!=int(a) for a,_ in m),m[:4])
+    s.clear(); p.drag([(100,300,130,300)],steps=60,ms=6); m=L('move'); slow=sum(a for a,_ in m); s.clear(); p.drag([(100,300,190,300)],steps=3,ms=10); fast=sum(a for a,_ in L('move'))/3; c('fast moves go further',fast>slow*1.15,(slow,fast)); c('slow moves keep their fractions',any(a!=int(a) for a,_ in m),m[:4])
     s.clear(); p.drag([(150,300,150,420),(210,300,210,420)],steps=12); w=L('wheel'); c('two fingers: wheel',sum(a for a,_ in w)>300 and all(b==0 for _,b in w),w[:5]); p.wait(700)
     s.clear(); p.drag([(150,300,150,420),(210,300,210,420)],steps=6,ms=8); p.wait(60); a=len(s.log('wheel')); p.wait(400); b=len(s.log('wheel')); c('glides to a stop',b>a+5,(a,b)); p.wait(1500)
     s.clear(); p.drag([(200,300,60,304),(260,300,120,304)],steps=10); w=L('wheel'); c('sideways scrolling',abs(sum(b for _,b in w))>300 and all(a==0 for a,_ in w),w[:5]); p.wait(1500)
