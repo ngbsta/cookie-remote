@@ -652,16 +652,13 @@ end;
 // The language chosen here is the app's first one. If one was chosen there before, that stays.
 procedure FirstLanguage;
 var
-  I: Integer;
   Name, S: String;
   Raw: AnsiString;
 begin
   Name := ExpandConstant('{userappdata}\Cookie Remote\settings.json');
   if LoadStringFromFile(Name, Raw) then begin
     S := UTF8Decode(Raw);      // the favourites in there may have names in any script
-    I := Pos('"lang": ""', S);
-    if I = 0 then Exit;
-    S := Copy(S, 1, I + 8) + ActiveLanguage + Copy(S, I + 9, Length(S));
+    if StringChangeEx(S, '"lang": ""', '"lang": "' + ActiveLanguage + '"', True) = 0 then Exit;
   end else
     S := '{"lang":"' + ActiveLanguage + '"}';
   ForceDirectories(ExtractFileDir(Name));
