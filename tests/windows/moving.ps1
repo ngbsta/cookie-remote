@@ -67,7 +67,8 @@ if ($what -eq 'cancelled') {
 # ---- how it is now ----
 $c = All; Check 'only the new one runs' ($c.Count -eq 1 -and $c[0].Path -eq $here) ($c | ForEach-Object Path | Out-String)
 $port = Port; $x = Phone key $port $was.key; Check 'the phone gets in without pairing again' ($x -eq 'ok') $x
-$now = Kept $new; Check 'language, theme and favourites are there' ($now.lang -eq 'cs' -and ($now.skin -eq $skin) -and ($now.favs | ConvertTo-Json) -eq ($was.favs | ConvertTo-Json) -and $now.favs[0].name -eq $song) "$($now.lang) $($now.skin) $($now.favs[0].name)"
+$own = Phone move $port $was.key 'Living room'; Check 'and gets a key of its own' ($own -match '^\w+\.\w{20,}$') $own; $two = Phone move $port $was.key 'Kitchen'; Start-Sleep 1
+$now = Kept $new; Check 'both are on the list' (($now.devices | ForEach-Object name | Sort-Object) -join ',' -eq 'Kitchen,Living room') ($now.devices | ConvertTo-Json);  Check 'language, theme and favourites are there' ($now.lang -eq 'cs' -and ($now.skin -eq $skin) -and ($now.favs | ConvertTo-Json) -eq ($was.favs | ConvertTo-Json) -and $now.favs[0].name -eq $song) "$($now.lang) $($now.skin) $($now.favs[0].name)"
 Check 'the old settings are untouched' ((Get-Content "$env:APPDATA\$old\settings.json" -Raw) -eq $text) ''
 Check 'one entry in the list of programs that start with Windows, the new one' ((Entry $new) -eq "`"$here`" --tray" -and -not (Entry $old)) "$(Entry $new) / $(Entry $old)"
 Check "switched $(if ($off) { 'off' } else { 'on' }) in Task Manager, as before" ((Switch-Of $new) -eq $before -and -not (Switch-Of $old)) "$(Switch-Of $new) / $(Switch-Of $old)"
@@ -83,6 +84,7 @@ if ($what -eq 'setup-portable') { Check 'the old installation can still be remov
 # ---- the way back ----
 Start-Process $mine '--tray'; Start-Sleep 8; $c = All; Check 'an older one that is opened takes its place, never both' ($c.Count -eq 1 -and $c[0].Path -eq $mine) ($c | ForEach-Object Path | Out-String)
 $x = Phone key (Port) $was.key; Check 'and knows its phones' ($x -eq 'ok') $x; Start-Process $here '--tray'; Start-Sleep 9; $c = All; Check 'and the new one takes over again' ($c.Count -eq 1 -and $c[0].Path -eq $here) ($c | ForEach-Object Path | Out-String)
+$x = (Phone key (Port) $own), (Phone key (Port) $two) -join ' '; Check 'the keys of their own open the door after all of that' ($x -eq 'ok ok') $x
 
 # ---- the end ----
 if ($to -eq 'setup') {

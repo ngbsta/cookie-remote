@@ -56,9 +56,9 @@ fn refuse(mut s: TcpStream, code: u16, why: &str) -> io::Result<()> {
 }
 
 pub fn receive(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> {
-    if session::by_token(q.q("s")).is_none() {
+    let Some(from) = session::by_token(q.q("s")) else {
         return refuse(s, 403, "");
-    }
+    };
     let Ok(size) = q.h("content-length").parse::<u64>() else {
         return refuse(s, 411, "");
     };
@@ -71,8 +71,8 @@ pub fn receive(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> 
     match store(&mut s, first, size, &dir, &name) {
         Ok(p) => {
             let shown = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(name);
-            app().event("file", &[&shown]);
-            plat::notify("file", &shown);
+            app().event("file", &[&shown, &from.name()]);
+            plat::notify("file", &[&shown, &from.name()]);
             reply(&mut s, 200, "application/json", json!({"name": shown}).to_string().as_bytes(), "", true)
         }
         Err(e) => {

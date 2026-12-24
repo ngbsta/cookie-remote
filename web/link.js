@@ -19,6 +19,7 @@ function state(s, reason) {
   $('moon').innerHTML = cookie(s === 'off' || s === 'pair' ? 'ckm' : 'ck', 32);
   $('stt').textContent = s === 'on' ? t('on') : s === 'off' ? t('off') : s === 'pair' ? 'Cookimote' : t('wait');
   $('ms').textContent = '';
+  if (on.state) queueMicrotask(on.state);
   if (s === 'on' || s === 'wait') return;
   const said = { sleep: ['sleepT', 'sleepB'], shut: ['shutT', 'shutB'], key: ['keyT', 'keyB'], gone: ['goneT', 'keyB'], ticket: ['ticketT', 'ticketB'], fake: ['fakeT', 'fakeB'], blocked: ['waitT', ''], oldPc: ['oldT', 'oldPc'], oldPhone: ['oldT', 'oldPhone'] };
   const [a, b] = s === 'slow' ? ['wait', ''] : said[why] || (s === 'pair' ? ['pairT', 'pairB'] : ['offT', 'offB']);

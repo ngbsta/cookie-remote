@@ -97,9 +97,6 @@ impl Media {
     pub fn set_art(&self, v: String, kind: &'static str, data: Vec<u8>) {
         *self.art.get() = Some((v, Arc::new((kind, data))));
     }
-    pub fn volume(&self) -> Option<Volume> {
-        self.last.get().1.clone()
-    }
 
     /// Runs for the life of the program on its own thread.
     pub fn run(&self) {
@@ -107,6 +104,7 @@ impl Media {
         let mut fast = Instant::now();
         let mut said: Option<(Now, Instant)> = None;
         let mut told = Instant::now();
+        let mut silent = false;
         loop {
             let (cmds, hello) = {
                 let mut q = self.q.get();
@@ -156,8 +154,9 @@ impl Media {
                     Some(v) => json!({"t": "vol", "v": v.level, "m": v.mute, "d": v.device}),
                     None => json!({"t": "vol", "v": Value::Null}),
                 });
-                if old_v.map(|o| o.device) != v.map(|v| v.device) {
-                    app().windows_changed();
+                let none = v.is_some_and(|v| v.device.is_empty());
+                if std::mem::replace(&mut silent, none) != none && none {
+                    app().event("no-sound", &[]);
                 }
             }
             let at = Instant::now();

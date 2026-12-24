@@ -2,8 +2,9 @@
 import io, re, socket, threading
 import numpy as np
 from common import *
-from client import Ws, pair
+from client import Ws, join
 from PIL import Image
+BASE="way.src('/x').then(u=>u.split('/x')[0])"      # where the page finds the PC right now, if not where it came from
 from test_player import C as COVER
 VER=re.search(r'^version = "(.*)"',open(ROOT+'/Cargo.toml').read(),re.M)[1]
 c=Check()
@@ -79,7 +80,7 @@ def detours(pw):
 def another(pw):
     """The address the page came from is gone, but the PC still has another one."""
     with Server(2740) as s:
-        w=Wire(2744,2740); p=Phone(pw,s,url=f'http://127.0.0.1:2744/#k={s.key}').on(); s.set(now=dict(src='a',list=[['a','A']],app='A',title='Song',by='',album='',play=True,pos=0,dur=9000000,rate=1.0,seek=True,next=True,prev=True,rates=False,mix=None,loop=None,art=COVER)); w.cut=True; p.until('!live',9000); p.g.wait_for_selector('#app.on',timeout=20000); s.set(clear=1); p.ev("go('pad')"); p.tap((187,300)); p.wait(80); c('the PC is found at its other address',p.ev('base')=='http://127.0.0.1:2740' and s.log('button')==['l','l'],(p.ev('base'),s.log())); p.ev("go('play')"); c('covers come from there too',p.until("app.classList.contains('art')",5000)); p.close()
+        w=Wire(2744,2740); p=Phone(pw,s,url=f'http://127.0.0.1:2744/#k={s.key}').on(); s.set(now=dict(src='a',list=[['a','A']],app='A',title='Song',by='',album='',play=True,pos=0,dur=9000000,rate=1.0,seek=True,next=True,prev=True,rates=False,mix=None,loop=None,art=COVER)); w.cut=True; p.until('!live',9000); p.g.wait_for_selector('#app.on',timeout=20000); s.set(clear=1); p.ev("go('pad')"); p.tap((187,300)); p.wait(80); c('the PC is found at its other address',p.ev(BASE)=='http://127.0.0.1:2740' and s.log('button')==['l','l'],(p.ev(BASE),s.log())); p.ev("go('play')"); c('covers come from there too',p.until("app.classList.contains('art')",5000)); p.close()
 def updated(pw):
     """A page on the home screen stays open for weeks. When the PC has a newer version, it has to fetch the new page."""
     with Server(2745) as s:
@@ -97,7 +98,7 @@ def updated(pw):
         p=Phone(pw,s,url='about:blank'); n[0]=0; p.g.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('off')}})"); p.g.route('**/*',lambda r: always(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(3000); c('nor on a phone that keeps nothing',n[0]<3 and p.ev("app.classList.contains('on')"),(n[0],p.ev('app.className'))); p.close()
         # the address the page came from is gone by the time of the update: there is no new page to be had there, so the old one has to do
         w=Wire(2746,2745); p=Phone(pw,s,url='about:blank'); n[0]=0; p.g.route('**/*',lambda r: always(r) if r.request.resource_type=='document' and not w.cut else r.continue_()); p.g.goto(f'http://127.0.0.1:2746/#k={s.key}'); p.wait(2500); p.ev("store.set('ver','1.0.0')"); w.cut=True; p.wait(6000); ok=False
-        try: p.g.wait_for_selector('#app.on',timeout=14000); ok=p.ev("live&&base")
+        try: p.g.wait_for_selector('#app.on',timeout=14000); ok=p.ev("live&&"+BASE)
         except Exception as e: ok=str(e)[:80]
         c('an update while the old address is gone does not lose the page',ok=='http://127.0.0.1:2745',(ok,p.g.url)); p.close()
 def asleep(pw):
@@ -140,10 +141,10 @@ def crowd(pw):
         c('two who change the same thing at once: every phone ends up with what counts',bad[:2]==[0,0],bad[:2]); c('so does a phone that arrives in that moment',bad[2]==0,bad[2]); [x.close() for x in w]; inside=0; pc=Ws('127.0.0.1',2741,auth=False,path='/pcws?t='+s.info['pc'])
         for i in range(60):      # everybody is told to go while some are just coming in
             def come(k):
-                if k==5: return pc.send('{"t":"newkey"}')
+                if k==5: return pc.send('{"t":"forget"}')
                 try: Ws('127.0.0.1',2741,s.key)
                 except (AssertionError,EOFError,OSError,KeyError): pass
-            all_(come); last(); inside+=s.get()['phones']; s.key=json.load(open(s.home+'/settings.json'))['key']; s.set(guard=1)
+            all_(come); last(); inside+=s.get()['phones']; x,s.key=s.join(); x.close(); s.set(guard=1)
         c('"Forget all" also catches those who are just coming in',inside==0,inside); pc.close()
 def raw(port,m,sec=2):
     x=socket.create_connection(('127.0.0.1',port),timeout=sec); x.sendall(m); d=b''
@@ -165,7 +166,7 @@ def answers(pw):
         # the code on the window opens nothing any more once every phone was told to go
         pc=Ws('127.0.0.1',2736,auth=False,path='/pcws?t='+s.info['pc']); pc.json(); pc.send('{"t":"code"}'); d=None
         while not d: d=(pc.json().get('code') or {}).get('d')
-        pc.send('{"t":"newkey"}'); time.sleep(.3); r,k=pair('127.0.0.1',2736,d); c('"Forget all" takes back a code as well',k is None,r)
+        link=s.link(); pc.send('{"t":"forget"}'); time.sleep(.3); _,r,k=join('127.0.0.1',2736,code=d); s.set(guard=1); _,q,o=join('127.0.0.1',2736,ticket=link.split('#t=')[1]); c('"Forget all" takes back the six digits and the QR code as well',k is None and o is None,(r,q))
 def years(pw):
     """Comes and goes a few hundred times. Nothing may pile up. Large pieces of memory are given back at once here, so that what is left is really in use."""
     with Server(2737,env={'MALLOC_ARENA_MAX':'1','MALLOC_MMAP_THRESHOLD_':'65536'}) as s:

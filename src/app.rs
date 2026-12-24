@@ -193,7 +193,8 @@ impl App {
             let v = crate::pcui::state().to_string();
             w.iter().for_each(|o| o.text(&v));
         }
-        crate::plat::status_changed(self.sessions.get().len());
+        let names: Vec<String> = self.phones().iter().map(|s| s.name()).collect();
+        crate::plat::status_changed(names.join(", "));
     }
     /// Addresses a phone can use, best first: the lasting names, then plain IPs.
     pub fn addresses(&self) -> Vec<String> {

@@ -76,7 +76,7 @@ const way = window.WAY || (() => {
         // not help, and only if the PC still answers where this page came from: elsewhere there would be no page at all.
         const build = v.build || v.ver;
         if (build !== '%BUILD%' && to === location.host && store.get('ver', '') !== build) { store.set('ver', build); if (store.get('ver', '') === build) { location.reload(); return; } }
-        token = hmac(key.s, 'http:' + nonce).slice(0, 32); in_ = true; good = to; base = to === location.host ? '' : 'http://' + to; tries = 0;
+        token = hmac(key.s, 'http:' + nonce).slice(0, 32); in_ = true; good = to; base = to === location.host ? '' : 'http://' + to; tries = 1;      // the next attempt comes after a loss: it already knows that something is wrong
         if (v.addr) store.set('addr', v.addr);
         tell.ready(v, !!(v.new && (how.ticket || how.code)));
       } else if (v.t === 'no') {

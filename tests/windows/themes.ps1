@@ -33,28 +33,37 @@ function Near($a, $b, $d = 4) { $x = [Convert]::ToInt32($a, 16); $y = [Convert]:
 # the colour of the title bar next to its words, and of the page right below it
 function Colours($h) { $b = [T]::Shot($h); $o = [T]::Bar($h); $r = @((Hex $b.GetPixel([int]($b.Width * .55), [int]($o[1] * .5))), (Hex $b.GetPixel($o[0] + 4, $b.Height - $o[0] - 12))); $b.Dispose(); $r }
 function Open { $script:p = Start-Process $exe -PassThru; if (-not (Until { [T]::Window() -ne [IntPtr]::Zero } 40)) { throw 'no window' }; [T]::Window() }
-$bar = [ordered]@{ pixel = '0c0b26'; oven = '1f6d66'; milk = '152151' }; $at = @{ milk = 252; oven = 313; pixel = 374 }
+$bar = [ordered]@{ pixel = '0c0b26'; oven = '1f6d66'; milk = '152151' }; $at = @{ milk = 279; oven = 328; pixel = 377 }      # how far down in the list
+# A theme is chosen in two clicks: the row that opens the list, and a line in it.
+function Choose($h, $n) { [T]::Point($h, 360, 428, $true); Start-Sleep -Milliseconds 400; [T]::Point($h, 293, $at[$n], $true) }
 
 $h = Open; Check 'the page is there' (Until { $c = Colours $h; -not (Near $c[1] $c[0] 1) } 90) ''; Start-Sleep 2; Check 'the window has its size' ([T]::Size($h) -eq '720x585') ([T]::Size($h)); $c = Colours $h; Check 'starts in Milk' (Near $c[0] $bar.milk) ($c -join ' '); $foot = @{ milk = $c[1] }
 $b = [T]::Shot($h); $b.Save("$out\window-first.png"); $b.Dispose()
 foreach ($n in $bar.Keys) {
-  [T]::Point($h, $at[$n], 405, $true); Start-Sleep -Milliseconds 120; $b = [T]::Shot($h); $b.Save("$out\window-$n-changing.png"); $b.Dispose()
+  Choose $h $n; Start-Sleep -Milliseconds 120; $b = [T]::Shot($h); $b.Save("$out\window-$n-changing.png"); $b.Dispose()
   Check "${n}: kept after a click" (Until { (Kept) -eq $n } 5) (Kept); [T]::Point($h, 600, 520, $false); Start-Sleep 2
   $c = Colours $h; $foot[$n] = $c[1]; Check "${n}: the title bar wears it" (Near $c[0] $bar[$n]) ($c -join ' '); $b = [T]::Shot($h); $b.Save("$out\window-$n.png"); $b.Dispose()
 }
 Check 'the page looks different in each' (@($foot.Values | Sort-Object -Unique).Count -eq 3) ($foot.Values -join ' ')
 foreach ($n in 'oven', 'pixel') {
-  $h = [T]::Window(); [T]::Point($h, $at[$n], 405, $true); Until { (Kept) -eq $n } 5 | Out-Null; Stop-Process $script:p; $script:p.WaitForExit()
+  $h = [T]::Window(); Choose $h $n; Until { (Kept) -eq $n } 5 | Out-Null; Stop-Process $script:p; $script:p.WaitForExit()
   $h = Open; $seen = @(); $e = (Get-Date).AddSeconds(5); while ((Get-Date) -lt $e) { $seen += , (Colours $h); Start-Sleep -Milliseconds 25 }
   $milk = @($seen | Where-Object { (Near $_[0] $bar.milk) -or (Near $_[1] $foot.milk 6) }); Check "${n}: opens in it after a restart, not one of $($seen.Count) pictures in Milk" ($milk.Count -eq 0 -and (Near $seen[-1][0] $bar[$n])) (($milk + , $seen[-1] | Select-Object -First 3 | ForEach-Object { $_ -join ' ' }) -join ', ')
 }
 # Phones have their say: what one of them asks for, the other one and this window wear too, and both of them hear of a click in here.
-$key = (Get-Content $settings -Raw | ConvertFrom-Json).key; $port = (Get-NetTCPConnection -State Listen -OwningProcess $script:p.Id | Select-Object -First 1).LocalPort; $was = Kept
+# Two of them were paired with a version that had one key for all, and move over now.
+Stop-Process $script:p; $script:p.WaitForExit(); $j = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json; $j | Add-Member key 'abcdefghijkmnpqrstuvwxyz23' -Force; $j.PSObject.Properties.Remove('shared'); [IO.File]::WriteAllText($settings, ($j | ConvertTo-Json -Depth 9)); $h = Open; Start-Sleep 3
+$key = 'abcdefghijkmnpqrstuvwxyz23'; $port = (Get-NetTCPConnection -State Listen -OwningProcess $script:p.Id | Select-Object -First 1).LocalPort; $was = Kept
 foreach ($n in 'milk', 'oven', 'pixel') {
   $said = python "$PSScriptRoot\phones.py" ask $port $key $n 2>&1 | Out-String; $h = [T]::Window(); $ok = Until { Near (Colours $h)[0] $bar[$n] } 5; $b = [T]::Shot($h); $b.Save("$out\window-$n-by-phone.png"); $b.Dispose()
   Check "${n}: chosen on one phone, worn by the other one and by the title bar" ($ok -and $said.Trim() -eq "$n $n $was" -and (Kept) -eq $n) "$($said.Trim()) / $((Colours $h) -join ' ') / $(Kept)"; $was = $n
 }
 $told = "$out\told.txt"; Remove-Item $told -ErrorAction SilentlyContinue; $q = Start-Process python "`"$PSScriptRoot\phones.py`" hear $port $key `"$told`"" -PassThru -WindowStyle Hidden; Until { (Test-Path $told) -and (Get-Content $told) -eq 'ready' } 15 | Out-Null
-[T]::Point([T]::Window(), $at.milk, 405, $true); Until { (Get-Content $told) -ne 'ready' } 10 | Out-Null; Check 'chosen in the window, told to both phones' ((Get-Content $told) -eq 'milk milk' -and (Kept) -eq 'milk') "$(Get-Content $told) / $(Kept)"
+Choose ([T]::Window()) 'milk'; Until { (Get-Content $told) -ne 'ready' } 10 | Out-Null; Check 'chosen in the window, told to both phones' ((Get-Content $told) -eq 'milk milk' -and (Kept) -eq 'milk') "$(Get-Content $told) / $(Kept)"
+# Each gets a key of its own, which Windows keeps covered: it opens the door after a restart too, and cannot be read in the settings.
+$port = (Get-NetTCPConnection -State Listen -OwningProcess $script:p.Id | Select-Object -First 1).LocalPort; $own = (python "$PSScriptRoot\phones.py" move $port $key 'Living room' 2>&1 | Out-String).Trim(); Check 'a phone of an older version gets a key of its own' ($own -match '^\w+\.\w{20,}$') $own
+Stop-Process $script:p; $script:p.WaitForExit(); $text = Get-Content $settings -Raw -Encoding UTF8; Check 'no key can be read in the settings' (-not $text.Contains($own.Split('.')[1]) -and -not $text.Contains($key) -and $text.Contains('Living room')) ''
+$h = Open; Start-Sleep 3; $port = (Get-NetTCPConnection -State Listen -OwningProcess $script:p.Id | Select-Object -First 1).LocalPort; $x = (python "$PSScriptRoot\phones.py" key $port $own 2>&1 | Out-String).Trim(); Check 'and Windows opens it again after a restart' ($x -eq 'ok') $x
+[T]::Point([T]::Window(), 372, 312, $true); Start-Sleep 1; $b = [T]::Shot([T]::Window()); $b.Save("$out\window-devices.png"); $b.Dispose()
 Stop-Process $script:p; Stop-Process $q -ErrorAction SilentlyContinue
 "$($script:bad) failed"; exit $script:bad

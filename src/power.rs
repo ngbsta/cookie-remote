@@ -95,7 +95,7 @@ impl Power {
                 p.warned = true;
                 drop(g);
                 app().event("timer-soon", &[]);
-                plat::notify("timer-soon", "");
+                plat::notify("timer-soon", &[]);
                 g = self.p.get();
                 continue;
             }

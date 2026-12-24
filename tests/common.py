@@ -24,6 +24,15 @@ class Server:
     def wear(s,n):
         s.win.send(json.dumps({'t':'skin','v':n})); e=time.time()+3
         while s.state.get('skin')!=n and time.time()<e: time.sleep(.02)
+    def until(s,f,sec=3):
+        """Waits until what the window was told fulfils f."""
+        e=time.time()+sec
+        while time.time()<e:
+            try:
+                if f(s.state): return True
+            except (KeyError,IndexError): pass
+            time.sleep(.01)
+        return False
     def link(s):
         """The link to copy, with a fresh ticket in it."""
         n=len(s.log('copy')); s.win.send('{"t":"copy"}'); e=time.time()+3

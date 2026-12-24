@@ -16,10 +16,6 @@ pub use ui::{language_changed, main, notify, quit, skin_changed, status_changed}
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::System::Registry::*;
 
-pub fn screen_ready() -> bool {
-    true
-}
-
 /// Text for Windows: UTF-16 with a zero at the end.
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()

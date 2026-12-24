@@ -21,11 +21,11 @@ function render() {
   if (!st.code && performance.now() - asked > 1500) codeOn = false;
   if (n > had) codeOn = showQr = false;       // someone just connected: that is what they came for
   had = n;
-  pc.className = (on ? 'on' : 'off') + (codeOn ? ' code' : '') + (showQr ? ' qr' : '');
+  pc.className = (on ? 'on' : 'off') + (codeOn ? ' code' : '') + (showQr ? ' qr' : '') + (devsOpen ? ' devs' : '');
   $('head').textContent = on ? t('on') : t(st.paired ? 'idle' : 'first');
   const where = (st.host || (st.addr.find(a => !/\.local/.test(a)) || '').replace('http://', '')) + (st.ports[0] === 80 || !st.host ? '' : ':' + st.ports[0]);
   $('sub').innerHTML = codeOn ? esc(t('codeB', '\u0001')).replace('\u0001', `<b>${esc(where)}</b>`)
-    : on ? st.phones.map(p => esc(who(p.name)) + `<span class="ms">${p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p.live ? `, ${t('looks')}` : '')).join('<br>') : esc(t(st.paired ? 'idleB' : 'firstB'));
+    : on ? here().map(p => `<span class="who"><i>${esc(who(p.name))}</i>` + (p.more ? '' : `<span class="ms">${p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p.live ? `, ${t('looks')}` : '')) + '</span>').join('') : esc(t(st.paired ? 'idleB' : 'firstB'));
   $('copy').textContent = t('copy'); $('copy').hidden = on && !showQr;
   $('code').textContent = codeOn ? t('codeoff') : on ? t(showQr ? 'hide' : 'another') : t('code'); $('code').className = on && !showQr && !codeOn ? 'btn' : 'btn ghost';
   const key = JSON.stringify(st.qr); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(st.qr); }
@@ -34,13 +34,65 @@ function render() {
   a.hidden = !(pow || wall || (!st.host && !on && st.seq > 0 && performance.now() > 4000)); a.className = pow ? 'calm' : '';
   $('alertb').hidden = !(pow || wall); $('alertb').textContent = t(pow ? 'cancel' : 'fix');
   $('alertt').textContent = pow ? '' : t(wall ? 'wall' : 'ip');
-  $('feat').textContent = !st.touch ? t('notouch') : st.sound === '' ? t('nosound') : t('ok') + (st.mons[0] ? `, ${st.mons[0][0]}×${st.mons[0][1]}` : '');
+  devices();
   $('langn').textContent = LANGS[LANG].name; $$('#langs button').forEach(b => b.setAttribute('aria-selected', b.dataset.l === LANG));
   $('auto').classList.toggle('on', st.auto); $('auto').setAttribute('aria-checked', st.auto);
   if (!$('forget').classList.contains('sure')) $('forget').textContent = t('forgetB');
   $('log').innerHTML = st.log.map(e => `<div${BAD.test(e.id) ? ' class="bad"' : ''}><time>${new Date(e.t).toTimeString().slice(0, 5)}</time><span>${esc(t('e:' + e.id, ...e.a.map(e.id === 'timer-on' ? a => duration(+a) : who)))}${e.n > 1 ? ' ×' + e.n : ''}</span></div>`).join('');
   tick(); skinSay('state', st);
 }
+/* Who is connected, in the words under "Connected": four at most, the rest as a number. */
+const here = () => st.phones.length <= 4 ? st.phones : [...st.phones.slice(0, 3), { name: '+' + (st.phones.length - 3), more: true }];
+
+/* ---- the devices: who is paired, who is here right now. Every line keeps its element, so a name that is being typed survives whatever the PC has to tell ---- */
+let devsOpen = false, renaming = '', sureOf = '';
+const lines = {}, RTF = {};
+/* "now", "5 minutes ago", "yesterday", "3 weeks ago", as the language puts it */
+function ago(ms) {
+  const f = RTF[LANG] || (RTF[LANG] = new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' })), s = Math.max(0, (Date.now() - ms) / 1000), day = d => new Date(d).setHours(0, 0, 0, 0), days = Math.round((day(Date.now()) - day(ms)) / 864e5);
+  return s < 60 ? f.format(0, 'second') : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : days < 1 || s < 21600 ? f.format(-Math.floor(s / 3600), 'hour') : days < 7 ? f.format(-days, 'day') : days < 31 ? f.format(-Math.floor(days / 7), 'week') : days < 365 ? f.format(-Math.floor(days / 30.5), 'month') : f.format(-Math.floor(days / 365), 'year');
+}
+function line(d) {
+  const e = document.createElement('div'); e.className = 'dev'; e.dataset.d = d.id;
+  e.innerHTML = `<i class="dk"></i><div class="dn"><b></b><span></span></div><button class="lk sq dr" data-a="rename">${icon('pen', 17)}</button><button class="lk sq dx" data-a="remove">${icon('bin', 18)}</button>`;
+  const r = e.querySelector('.dr'); r.onpointerdown = v => { if (renaming === d.id) v.preventDefault(); }; r.onclick = () => { if (renaming === d.id) e.querySelector('input').blur(); else rename(d.id); }; e.querySelector('b').ondblclick = () => rename(d.id);
+  sure(e.querySelector('.dx'), b => { b.innerHTML = icon('bin', 18); sureOf = ''; warn(); }, () => { sureOf = d.id; warn(); }, () => tell({ t: 'remove', id: d.id }));
+  return lines[d.id] = e;
+}
+/* Phones that still have the key of an older version cannot be told apart from the one that has to go, so they lose it as well. */
+const warn = () => { $('devn').textContent = sureOf && st.late ? t('late') : ''; };
+function devices() {
+  const l = st.devices, box = $('devl'); $('devb').firstChild.textContent = l.length; $('devb').setAttribute('aria-expanded', devsOpen); $('forget').hidden = !l.length;
+  if (!l.length) { box.innerHTML = `<p id="devo">${esc(t('devNone'))}</p>`; for (const k in lines) delete lines[k]; return; }
+  if ($('devo')) $('devo').remove();
+  for (const k in lines) if (!l.some(d => d.id === k)) { lines[k].remove(); delete lines[k]; if (renaming === k) renaming = ''; if (sureOf === k) { sureOf = ''; warn(); } }
+  for (const d of l) {
+    const e = lines[d.id] || line(d), p = st.phones.find(p => p.id === d.id), k = d.tablet ? 'tablet' : 'phone', i = e.querySelector('.dk'); e.classList.toggle('on', d.on);
+    if (i.dataset.k !== k) { i.dataset.k = k; i.innerHTML = icon(k, 22); }
+    const b = e.querySelector('b'), s = e.querySelector('.dn span'); if (b && b.textContent !== d.name) b.textContent = d.name;
+    s.innerHTML = d.on ? esc(t('on')) + `<span class="ms">${p && p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p && p.live ? `, ${t('looks')}` : '') : esc(t('lastOn', ago(d.seen)));
+    e.querySelector('.dr').title = t('rename'); e.querySelector('.dx').title = t('remove'); paint(e);
+  }
+  if (!renaming) l.forEach((d, i) => { if (box.children[i] !== lines[d.id]) box.insertBefore(lines[d.id], box.children[i] || null); }); else for (const d of l) if (!lines[d.id].isConnected) box.append(lines[d.id]);
+}
+/* The name turns into a field where it stands. Enter, the tick that takes the place of the pen, or a click elsewhere keep what was typed, Esc does not. */
+function rename(id) {
+  const b = lines[id].querySelector('b'); if (!b) return;
+  const f = document.createElement('input'); f.maxLength = 30; f.value = b.textContent; f.spellcheck = false; f.setAttribute('aria-label', t('rename')); renaming = id; b.replaceWith(f); f.focus(); f.select(); const pen = lines[id].querySelector('.dr'); pen.innerHTML = icon('check', 18); let over = false;
+  const end = keep => { if (over) return; over = true; const v = f.value.trim(), was = b.textContent; if (keep && v && v !== was) { b.textContent = v; tell({ t: 'rename', id, v }); } f.replaceWith(b); pen.innerHTML = icon('pen', 17); renaming = ''; if (st) devices(); };
+  f.onkeydown = e => { const yes = e.key === 'Enter' && !e.isComposing; if (!yes && e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); end(yes); pen.focus(); }; f.onblur = () => end(true);
+}
+/* A button that asks once more. Without the second click it soon looks as before. */
+function sure(b, calm, ask, go) {
+  let k = 0; const off = () => { clearTimeout(k); b.classList.remove('sure'); calm(b); };
+  b.addEventListener('click', () => { if (b.classList.contains('sure')) { off(); go(); return; } document.querySelectorAll('.sure').forEach(e => e.dispatchEvent(new Event('calm'))); b.classList.add('sure'); b.textContent = t('sure'); ask(); k = setTimeout(off, st.late ? 6000 : 3000); });
+  b.addEventListener('calm', off);
+}
+const showDevs = on => { if (on === devsOpen) return; devsOpen = on; render(); $(on ? 'devx' : 'devb').focus(); if (!on) document.querySelectorAll('#devs .sure').forEach(e => e.dispatchEvent(new Event('calm'))); };
+$('devb').onclick = () => showDevs(true); $('devx').onclick = () => showDevs(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && devsOpen && !renaming) showDevs(false); });
+setInterval(() => { if (devsOpen && st && !document.hidden) devices(); }, 20000);
+
 function tick() {
   if (!st) return;
   const d = performance.now() - at;
@@ -55,7 +107,7 @@ function connect() {
   ws.onmessage = e => {
     ok = true; const v = JSON.parse(e.data);
     if (v.t === 'state') { st = v; at = performance.now(); render(); }
-    if (v.t === 'ms') $$('#sub .ms').forEach((e, i) => { if (v.l[i]) e.textContent = `, ${v.l[i]} ms`; });
+    if (v.t === 'ms') { st.phones.forEach((p, i) => { if (v.l[i]) p.ms = v.l[i]; }); $$('#sub .ms').forEach((e, i) => { if (v.l[i]) e.textContent = `, ${v.l[i]} ms`; }); if (devsOpen) devices(); }
     if (v.t === 'copied') { $('copy').textContent = t(v.ok ? 'copied' : 'notcopied'); setTimeout(() => { $('copy').textContent = t('copy'); }, 1600); }
   };
   ws.onclose = () => { if (ok) setTimeout(connect, 400); else document.body.innerHTML = `<div id="gone" class="sky">${cookie('ckl', 120)}${esc(t('gone'))}</div>`; };
@@ -79,8 +131,7 @@ function drop(list, button, wide) {
 $('langs').innerHTML = Object.entries(LANGS).map(([k, l]) => `<button role="option" lang="${k}" data-l="${k}">${esc(l.name)}</button>`).join('');
 $$('#langs button').forEach(b => { b.onclick = () => { tell({ t: 'lang', v: b.dataset.l }); lists.langs(false); $('lang').focus(); }; });
 drop('langs', 'lang', 2); drop('skins', 'worn', 1);
-let sureT = 0;
-$('forget').onclick = e => { const b = e.target; clearTimeout(sureT); if (b.classList.contains('sure')) { b.classList.remove('sure'); tell({ t: 'newkey' }); return; } b.classList.add('sure'); b.textContent = t('sure'); sureT = setTimeout(() => { b.classList.remove('sure'); render(); }, 3000); };
+sure($('forget'), b => { b.textContent = t('forgetB'); }, () => {}, () => tell({ t: 'forget' }));
 $('stars').innerHTML = '<svg>' + [[2.6, 24, 1.2], [18, 6, 1], [31, 12, 1.4], [47, 7, 1], [58, 24, 1.2], [63, 9, .9], [93, 8, 1.3], [97, 38, 1], [60, 58, 1.1], [3, 62, 1], [52, 78, .9], [95, 70, .9]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .2}"/>`).join('') + '</svg>';
 const themeFile = p => Promise.resolve(p + '?v=%BUILD%');
 draw(); change(THEMES.map(k => k.id).find(k => page.classList.contains(k))); letters(() => { skinSay('size'); if (st) skinSay('state', st); }); page.dataset.live = 1; connect();

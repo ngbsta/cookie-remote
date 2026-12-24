@@ -39,7 +39,7 @@ const T_TRAY: usize = 3;
 
 static HOST_WND: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR: AtomicU32 = AtomicU32::new(0);
-static PHONES: AtomicUsize = AtomicUsize::new(0);
+static PHONES: Mutex<String> = Mutex::new(String::new());
 /// How often the page in the window had to be started again.
 static TRIES: AtomicUsize = AtomicUsize::new(0);
 
@@ -54,7 +54,7 @@ const fn parse(s: &str) -> isize {
 }
 
 fn say(k: &str) -> String {
-    crate::lang::tray(app().lang(), k, "")
+    crate::lang::tray(app().lang(), k, &[])
 }
 
 #[derive(Default)]
@@ -73,8 +73,9 @@ fn post(m: u32, w: usize, l: isize) {
         let _ = unsafe { PostMessageW(Some(host()), m, WPARAM(w), LPARAM(l)) };
     }
 }
-pub fn status_changed(n: usize) {
-    if PHONES.swap(n, Relaxed) != n {
+/// Who is connected, for whoever holds the mouse over the icon.
+pub fn status_changed(names: String) {
+    if std::mem::replace(&mut *PHONES.get(), names.clone()) != names {
         post(M_STATUS, 0, 0);
     }
 }
@@ -84,8 +85,8 @@ pub fn language_changed() {
 pub fn skin_changed() {
     post(M_SKIN, 0, 0);
 }
-pub fn notify(id: &str, arg: &str) {
-    post(M_NOTE, 0, Box::into_raw(Box::new((id.to_string(), arg.to_string()))) as isize);
+pub fn notify(id: &str, args: &[&str]) {
+    post(M_NOTE, 0, Box::into_raw(Box::new((id.to_string(), crate::lang::tray(app().lang(), id, args)))) as isize);
 }
 pub fn quit() {
     post(M_QUIT, 0, 0);
@@ -281,7 +282,8 @@ fn tray(op: NOTIFY_ICON_MESSAGE, note: Option<&str>) {
             to[i] = u;
         }
     };
-    put(&mut d.szTip, &format!("{NAME}, {}", say(if PHONES.load(Relaxed) > 0 { "on" } else { "off" })));
+    let who = PHONES.get().clone();
+    put(&mut d.szTip, &if who.is_empty() { format!("{NAME}, {}", say("off")) } else { format!("{NAME}: {who}") });
     if let Some(t) = note {
         d.uFlags |= NIF_INFO;
         d.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON | NIIF_RESPECT_QUIET_TIME;
@@ -351,8 +353,8 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             }
             M_NOTE => {
                 let n = Box::from_raw(l.0 as *mut (String, String));
-                UI.with(|u| u.borrow_mut().note = n.0.clone());
-                tray(NIM_MODIFY, Some(&crate::lang::tray(app().lang(), &n.0, &n.1)));
+                UI.with(|u| u.borrow_mut().note = n.0);
+                tray(NIM_MODIFY, Some(&n.1));
             }
             M_TRAY => match l.0 as u32 & 0xffff {
                 WM_CONTEXTMENU => menu(h),

@@ -30,13 +30,15 @@ struct Pc {
     touch_error: u32,
     held: Vec<char>,
     fingers: Vec<u32>,
+    /// What the tray icon says.
+    tip: String,
     /// Sleep and shut down are refused.
     tired: bool,
     /// The network card every phone seems to have.
     card: Option<String>,
 }
 
-static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, card: None });
+static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, card: None, tip: String::new() });
 
 impl Pc {
     fn note(&mut self, v: Value) {
@@ -101,14 +103,13 @@ pub fn unseal(s: &str) -> Option<String> {
 pub fn card_of(_: std::net::IpAddr) -> Option<String> {
     PC.get().card.clone()
 }
-pub fn status_changed(_: usize) {}
+pub fn status_changed(names: String) {
+    PC.get().tip = names;
+}
 pub fn language_changed() {}
 pub fn skin_changed() {}
 pub fn touch_ready() -> bool {
     PC.get().touch_error != 1
-}
-pub fn screen_ready() -> bool {
-    true
 }
 pub fn firewall() -> String {
     PC.get().wall.clone()
@@ -130,8 +131,9 @@ pub fn copy(s: &str) -> bool {
 pub fn quit() {
     PC.get().note(json!("quit"));
 }
-pub fn notify(id: &str, arg: &str) {
-    PC.get().note(json!({"notify": id, "arg": arg}));
+pub fn notify(id: &str, args: &[&str]) {
+    let says = crate::lang::tray(app().lang(), id, args);
+    PC.get().note(json!({"notify": id, "says": says}));
 }
 pub fn open(u: &str) -> bool {
     PC.get().note(json!({"open": u}));
@@ -344,7 +346,7 @@ pub fn test(path: &str, q: &Request) -> String {
         if turned { app().monitors_changed() } else { app().windows_changed() }
     }
     let p = PC.get();
-    json!({"log": p.log, "text": p.text, "rest": p.rest, "x": p.x, "y": p.y, "held": p.held.iter().collect::<String>(), "down": p.down, "fingers": p.fingers, "vol": [p.vol.0, p.vol.1], "phones": app().sessions.get().len()}).to_string()
+    json!({"log": p.log, "text": p.text, "rest": p.rest, "x": p.x, "y": p.y, "held": p.held.iter().collect::<String>(), "down": p.down, "fingers": p.fingers, "vol": [p.vol.0, p.vol.1], "tip": p.tip, "phones": app().sessions.get().len()}).to_string()
 }
 
 // ---- the pretend screen ----

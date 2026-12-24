@@ -98,14 +98,27 @@ function bindRows(b) {
 function settings() {
   sheet(() => `<h2>${esc(t('settings'))}</h2>${rowTo('lang', 'tongue', LANGS[LANG].name)}${rowTo('skin', 'worn', themeName(NEXT))}` + (on.extraRows ? on.extraRows() : '') +
     `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div><div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>` +
-    rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') +
+    rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') + (info.me ? rowTo('nameL', 'called', info.me.name) : '') +
     `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(whereText())}</p>`,
   b => {
-    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); }; $('worn').onclick = () => { buzz(); looks(); };
+    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); }; $('worn').onclick = () => { buzz(); looks(); }; if ($('called')) $('called').onclick = () => { buzz(); nameSheet(); };
     slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
     slider($('s2'), () => (S.scroll - 1) / 9, p => { S.scroll = Math.round((1 + p * 9) * 2) / 2; });
   });
 }
+/* ---- what this device is called on the PC. Asked once, right after pairing, with a name that is free: one tap is enough ---- */
+function nameSheet(first) {
+  const keep = () => { const v = $('f1').value.trim(); if (v && v !== info.me.name) { wished = v; ask({ t: 'name', v }); } buzz(); if (first) closeSheet(); else settings(); };
+  sheet(() => `<h2>${esc(t(first ? 'nameT' : 'nameL'))}</h2><p>${esc(t('nameB'))}</p><label class="fld"><input id="f1" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-a="nameL"></label><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => {
+    const f = $('f1'); f.value = info.me.name; f.onfocus = () => setTimeout(() => f.setSelectionRange(0, 99), 0); f.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) keep(); }; $('ok').onclick = keep;
+  }, first && addHint);
+}
+let wished = '';
+on.joined = me => { if (me) nameSheet(true); };
+on.me = v => {
+  info.me = { ...info.me, name: v.name }; if ($('called')) $('called').firstChild.textContent = v.name;
+  if (wished && wished !== v.name) toast(t('nameDup', v.name)); wished = '';
+};
 $('bpw').addEventListener('click', () => { buzz(); powerSheet(); }); $('pwc').addEventListener('click', () => { buzz(); powerSheet(); });
 $('bset').addEventListener('click', () => { buzz(); settings(); });
 $('st').addEventListener('click', settings);

@@ -45,6 +45,9 @@ pub fn start(dir: std::path::PathBuf, old: Option<std::path::PathBuf>) -> std::i
         util::forever("name", 256, local::mdns::run)?;
     }
     a.event("started", &[app::VERSION]);
+    if !plat::touch_ready() {
+        a.event("no-touch", &[]);
+    }
     Ok(ports)
 }
 

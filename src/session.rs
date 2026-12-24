@@ -264,7 +264,7 @@ impl Session {
                 let u = text("u").trim();
                 let web = ["http://", "https://"].iter().any(|p| u.len() > p.len() && u.get(..p.len()).is_some_and(|x| x.eq_ignore_ascii_case(p)));
                 let ok = web && u.len() < 4000 && plat::open(u);
-                app().event(if ok { "link" } else { "open-failed" }, &[clip(u.split('/').nth(2).unwrap_or(u), 60)]);
+                app().event(if ok { "link" } else { "open-failed" }, &[clip(u.split('/').nth(2).unwrap_or(u), 60), &self.name()]);
                 self.out.json(&json!({"t": "opened", "ok": ok, "name": ""}));
             }
             "power" => power::ask(text("do"), v["min"].as_u64().unwrap_or(60)),
