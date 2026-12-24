@@ -21,5 +21,7 @@ with Server(2730,env={'COOKIE_DESK':'/tmp/desk.bgra'}) as s:
     while time.time()-t<6 and not k.ev("!!W"): k.wait(100)
     k.touch('touchend',[]); c('press and hold',k.ev("W&&W.timer")==True); k.wait(1500); k.rest('#pwring'); q=k.ev("(()=>{const r=$('pwring').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,r.width]})()"); f=lambda m:[(q[0]+q[2]*.42*math.sin(m*math.pi/30),q[1]-q[2]*.42*math.cos(m*math.pi/30))]
     k.touch('touchstart',f(0)); [k.touch('touchmove',f(m)) for m in range(1,18)]; k.touch('touchend',[]); k.wait(200); c('ring',k.ev("[wMin,+$('pwring').getAttribute('aria-valuenow')]")==[77,77],k.ev("wMin")); k.shot(OUT+'/wk-ring.png'); k.close()
-    k=Kit(s,url=s.base+'/'); k.wait(600); k.ev("0"); c('unpaired phone',True); k.close()
+    k=Kit(s).on(); k.ev("document.startViewTransition=undefined;0"); s.set(now=N); k.ev("go('play')"); k.wait(1500); was=k.ev('SKIN')      # this build of WebKit cannot film a page, not even an empty one
+    for n in ('oven','pixel','milk','pixel','oven',was): s.wear(n); k.wait(1300); c(f'wears {n}',k.ev("[SKIN,[...document.fonts].every(f=>f.status==='loaded'),[...document.images].every(i=>i.complete&&(i.naturalWidth>0||!i.src))]")==[n,True,True],k.ev("[SKIN,[...document.fonts].map(f=>f.family+' '+f.status),[...document.images].filter(i=>!i.naturalWidth).map(i=>i.src)]")); k.shot(f'{OUT}/wk-wears-{n}.png')
+    k.close(); k=Kit(s,url=s.base+'/'); k.wait(600); k.ev("0"); c('unpaired phone',True); k.close()
 c.end()

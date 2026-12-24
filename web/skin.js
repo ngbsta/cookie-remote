@@ -15,14 +15,16 @@ function wear(n) {
 /* From one theme to the other. Browsers that can keep a picture of the old page let the new one grow out of it, see skins.css. The page itself
    changes in one go and stays in use all the time: no field loses the keyboard, nothing that runs is stopped. */
 let pickedAt = null;      // the button that was pressed for it
+/* A page that dies while it is being filmed is loaded again by the browser, only to die again with the next change. So films that never came to their end are counted, and after two of them the theme changes without one. */
+const films = v => { try { if (v !== undefined) localStorage.films = v; return +localStorage.films || 0; } catch { return 0; } };
 function change(n, then, plain) {      // plain: at once, for a page that has only just found its PC again
   if (!LOOKS.includes(n)) n = 'milk';
   if (n === NEXT) return;
   NEXT = n; const go = () => { if (NEXT === SKIN) return; page.classList.add('still'); wear(NEXT); if (then) then(); void page.offsetWidth; page.classList.remove('still'); };      // in one go: no colour and no size wanders from the old theme to the new one
   const r = pickedAt && pickedAt.isConnected && pickedAt.getBoundingClientRect(); pickedAt = null;
-  if (plain || !document.startViewTransition || document.hidden || !page.dataset.live || matchMedia('(prefers-reduced-motion:reduce)').matches) return go();
+  if (plain || films() > 1 || !document.startViewTransition || document.hidden || !page.dataset.live || matchMedia('(prefers-reduced-motion:reduce)').matches) return go();
   page.style.setProperty('--cx', (r ? r.left + r.width / 2 : innerWidth / 2) + 'px'); page.style.setProperty('--cy', (r ? r.top + r.height / 2 : innerHeight / 2) + 'px');
-  try { const v = document.startViewTransition(go); v.ready.catch(() => {}); v.finished.catch(() => {}).finally(through(v)); } catch { go(); }
+  films(films() + 1); try { const v = document.startViewTransition(go), off = through(v); v.ready.catch(() => {}); v.finished.catch(() => {}).finally(() => { films(0); off(); }); } catch { go(); }
 }
 /* As long as the old picture gives way, browsers let no finger through to the page. The first one that comes ends the change, and gets to what lies under it. */
 function through(v) {

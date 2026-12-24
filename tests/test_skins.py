@@ -85,7 +85,7 @@ def goes_on(pw,c):
         c('a finger that comes in the middle of the change is not lost',all(got),got); p.ev('settings()'); p.wait(500); l=[]
         for n in ('milk','oven','pixel','milk','pixel','oven'): p.tap(f'#sheetb [data-look={n}]'); p.wait(50); l.append(p.ev('NEXT')==n)
         c('one theme after the other, quickly',all(l) and until(lambda:p.ev('SKIN')=='oven' and s.state.get('skin')=='oven') is not None,(l,p.ev('SKIN'))); p.ev('closeSheet()')
-        c('same page, same connection',p.ev('window.__same===1&&ws.__same===1')); c('no page errors',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e],p.errors); p.close()
+        c('films come to their end',until(lambda:p.ev('films()')==0) is not None,p.ev('films()')); c('same page, same connection',p.ev('window.__same===1&&ws.__same===1')); c('no page errors',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e],p.errors); p.close()
 
 def remembers(pw,c):
     """After a restart, after an update from a version without themes, and from the very first picture on."""
@@ -155,6 +155,14 @@ def alike(pw,c):
             c(f'{how}: a page that changed its theme looks as if it had been opened in it, {len(PLACES)} times 6',not bad,bad)
         b.close()
 
+def dies(pw,c):
+    """A page that dies while its change is filmed comes back in the new theme, and after the second time there are no films any more."""
+    with Server(2778) as s:
+        p=Phone(pw,s,scale=1).on(); seen=[]
+        for n in ('oven','pixel','oven'):
+            p.ev("window.__f=0;document.startViewTransition=f=>{window.__f++;f();const never=new Promise(()=>{});return {ready:never,finished:never,skipTransition(){}}};0"); s.wear(n); until(lambda:p.ev('SKIN')==n); seen.append((p.ev('SKIN'),p.ev('window.__f'))); p.g.reload(); p.on()
+        c('a page that dies while it is filmed changes without a film from the third time on',seen==[('oven',1),('pixel',1),('oven',0)] and p.ev('SKIN')=='oven',seen); p.close()
+
 def camera(im,k):
     """The window as a phone's camera sees it from the sofa: from the side, a little out of focus, in a dim room, with noise."""
     import cv2
@@ -199,6 +207,6 @@ def room(pw,c):
 if __name__=='__main__':
     c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
     with sync_playwright() as pw:
-        for f in (both_ways,goes_on,remembers,places,alike,code,rests,room):
+        for f in (both_ways,goes_on,remembers,places,alike,dies,code,rests,room):
             if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw,c)
     c.end()
