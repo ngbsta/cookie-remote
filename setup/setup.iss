@@ -72,8 +72,8 @@ var
   Names, Shas, EnvNames, EnvValues: TArrayOfString;
   Unpacked: array[0..4] of Boolean;
   Work, Report, RunLine: String;
-  Busy, Fetching, Stopped, Done, Installing, Installed, Ran: Boolean;
-  Part, Place, Room: Integer;
+  Busy, Fetching, Asking, Stopped, Done, Installing, Installed, Ran: Boolean;
+  Part, Place, Room, Beat: Integer;
   Job, StopTime: Longword;
 
 function SetEnv(Name, Value: String): Boolean; external 'SetEnvironmentVariableW@kernel32.dll stdcall';
@@ -82,6 +82,8 @@ function SetTimer(Wnd, Id, Ms, Proc: Longword): Longword; external 'SetTimer@use
 function KillTimer(Wnd, Id: Longword): Boolean; external 'KillTimer@user32.dll stdcall';
 function GetSystemMenu(Wnd: Longword; Reset: Boolean): Longword; external 'GetSystemMenu@user32.dll stdcall';
 function EnableMenuItem(Menu, Id, Flags: Longword): Longint; external 'EnableMenuItem@user32.dll stdcall';
+function EnableWindow(Wnd, Enable: Longword): Longword; external 'EnableWindow@user32.dll stdcall';
+function IsWindowEnabled(Wnd: Longword): Longword; external 'IsWindowEnabled@user32.dll stdcall';
 function GetTickCount: Longword; external 'GetTickCount@kernel32.dll stdcall';
 function GetLongPathName(ShortPath, LongPath: String; Size: Longword): Longword; external 'GetLongPathNameW@kernel32.dll stdcall';
 function CreateJobObject(Security, Name: Longword): Longword; external 'CreateJobObjectW@kernel32.dll stdcall';
@@ -192,12 +194,18 @@ begin
 end;
 
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+var
+  Answer: Integer;
 begin
   if Stopped then Confirm := False;
   if not Busy then Exit;
   // Whatever is running has to come to its end first, then NextButtonClick closes the wizard.
   Cancel := False;
-  if Stopped or (MsgBox(SetupMessage(msgExitSetupMessage), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES) then Exit;
+  if Stopped or Asking then Exit;
+  Asking := True;
+  Answer := MsgBox(SetupMessage(msgExitSetupMessage), mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
+  Asking := False;
+  if Answer <> IDYES then Exit;
   Stopped := True;
   StopTime := GetTickCount;
   WizardForm.CancelButton.Enabled := False;
@@ -217,12 +225,15 @@ begin
   Working.SetProgress(Place, 1000);
 end;
 
-// Some parts take very long and say nothing meanwhile. So the bar goes on by itself, ever slower, and never back.
 procedure Tick(Wnd, Msg, Id, Time: Longword);
 begin
+  // Inno Setup takes no clicks while another program runs. Cancel has to work then as well.
+  if not Asking and (IsWindowEnabled(WizardForm.Handle) = 0) then EnableWindow(WizardForm.Handle, 1);
   // A download that hangs ends only when its connection does. Nobody has to watch that.
   if Stopped and WizardForm.Visible and (GetTickCount - StopTime > 1500) then WizardForm.Hide;
-  if Stopped or (Part = 0) then Exit;
+  // Some parts take very long and say nothing meanwhile. So the bar goes on by itself, ever slower, and never back.
+  Beat := Beat + 1;
+  if Stopped or (Part = 0) or (Beat mod 4 <> 0) then Exit;
   if Place < 985 then Place := Place + 1 + (985 - Place) div 160;
   Working.SetProgress(Place, 1000);
 end;
@@ -568,7 +579,7 @@ begin
   Busy := True;
   Msg := '';
   Group(True);
-  Timer := SetTimer(0, 0, 400, CreateCallback(@Tick));
+  Timer := SetTimer(0, 0, 100, CreateCallback(@Tick));
   try
     Make;
     Done := True;
