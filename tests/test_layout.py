@@ -1,5 +1,5 @@
 """Layout: 8 phones, upright and sideways, all languages, every tab, sheet and state.
-python3 test_layout.py [webkit] [mini] [de fr] [2760]: only some phones, some languages, another port (several can run side by side)"""
+python3 test_layout.py [webkit] [oven] [mini] [de fr] [2760]: another theme, only some phones, some languages, another port (several can run side by side)"""
 import sys
 from common import *
 JS=open(os.path.join(HERE,'audit.js')).read(); C='/tmp/ck-cover.jpg'; Q='/tmp/ck-square.png'
@@ -51,11 +51,11 @@ class Frame:
     def ev(s,js): return s.d.execute_script('return ('+js+')') if not js.rstrip().endswith(';0') else s.d.execute_script(js)
     def wait(s,ms): time.sleep(ms/1000)
 def main():
-    a=sys.argv[1:]; kit='webkit' in a; langs=[x for x in a if x in LANGS] or LANGS; port=[int(x) for x in a if len(x)==4 and x.isdigit()] or [2750+kit]; only=[x for x in a if x!='webkit' and x not in LANGS and str(port[0])!=x]; sizes=[x for x in SIZES if not only or any(a in x[0] for a in only)]; c=Check(); seen={}
+    a=sys.argv[1:]; kit='webkit' in a; skin=([x for x in a if x in('milk','oven','pixel')] or ['milk'])[0]; langs=[x for x in a if x in LANGS] or LANGS; port=[int(x) for x in a if len(x)==4 and x.isdigit()] or [2750+kit]; only=[x for x in a if x not in('webkit',skin) and x not in LANGS and str(port[0])!=x]; sizes=[x for x in SIZES if not only or any(a in x[0] for a in only)]; c=Check(); seen={}
     env={'COOKIE_FRAME':'1'}; 
     if os.path.exists('/tmp/desk.bgra'): env['COOKIE_DESK']='/tmp/desk.bgra'
     with Server(port[0],env=env) as s:
-        s.set(vol=[100,False,'Speakers (Realtek High Definition Audio)'])
+        s.wear(skin); s.set(vol=[100,False,'Speakers (Realtek High Definition Audio)'])
         def go(run):
             for z in sizes:
                 for wide in (False,True):

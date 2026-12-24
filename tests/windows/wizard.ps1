@@ -1,6 +1,6 @@
 # Clicks through the setup wizard on a real Windows with a real mouse, takes pictures and checks what is left behind.
 #   wizard.ps1 <Cookie-Remote-Setup.exe> <what> <folder for pictures>
-#   what: full-<language> | dialog | scale | cancel-<stage> | over-<stage> | update | net-<case> | disk-<case> | odd
+#   what: full-<language> | dialog | scale | cancel-<stage> | over-<stage> | update | released | net-<case> | disk-<case> | odd
 param($exe, $what, $out)
 $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
@@ -194,6 +194,14 @@ switch -Wildcard ($what) {
     $name = "M$([char]0xFC)zik $([char]0x97F3)$([char]0x697D) $([char]0x11F)$([char]0x10D)$([char]0x142)"; $set = $script:set -replace '"lang":\s*"sk"', '"lang": ""' -replace '"name":\s*"YouTube"', ('"name": "' + $name + '"')
     [IO.File]::WriteAllText($settings, $set); $p = Begin 'pl'; Start-It; Check 'update with the wizard' (Until { Finished } 500) (Texts (Wizard)); ShotOf 'finished' { Wizard }; Press { Wizard } $script:w.ButtonFinish | Out-Null; Check 'update: it is started again' (Until { Running } 20); Start-Sleep 5; $j = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json; Check 'update: without a choice it takes the one of the setup' ($j.lang -eq 'pl' -and $j.key -eq $was.key) $j.lang; Check 'update: names in any script stay as they were' ($set.Contains($name) -and ($j.favs | ForEach-Object name) -contains $name) (($j.favs | ForEach-Object name) -join ', '); Clean 'update again'
     Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 5; Check 'removed while running, settings kept' (-not (Test-Path $app) -and -not (Running) -and (Test-Path $settings) -and -not (Test-Path $menu) -and -not (Test-Path $desk) -and -not (RunLine) -and -not (Uninstaller))
+  }
+  'released' {      # over the version that is out, as people do it: nothing they had is lost, and a theme stays from then on
+    $new = $exe; $exe = 'C:\released\Cookie-Remote-Setup.exe'; New-Item -ItemType Directory -Force 'C:\released' | Out-Null; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+    Invoke-WebRequest 'https://github.com/ngbsta/cookie-remote/releases/latest/download/Cookie-Remote-Setup.exe' -OutFile $exe -UseBasicParsing; Old; $v = (Get-Item $cr).VersionInfo.ProductVersion; $was = $script:set | ConvertFrom-Json; $exe = $new
+    Check "over ${v}" ((Silent) -eq 0); Clean 'over the release'; Start-Process $cr '--tray'; Start-Sleep 6; $j = Get-Content $settings -Raw | ConvertFrom-Json
+    Check "$((Get-Item $cr).VersionInfo.ProductVersion) after ${v}: phones, favourites and the language stay" ($j.key -eq $was.key -and $j.lang -eq $was.lang -and ($j.favs | ConvertTo-Json) -eq ($was.favs | ConvertTo-Json)) "$($j.lang) $($j.favs.Count)"
+    $ask = { param($n) $port = (Get-NetTCPConnection -State Listen -OwningProcess (Running).Id | Select-Object -First 1).LocalPort; (python "$PSScriptRoot\phones.py" ask $port $j.key $n 2>&1 | Out-String).Trim() }
+    $x = & $ask 'oven'; Check 'it starts in Milk and takes a theme from the phone' ($x -eq 'oven oven milk') $x; Check 'the same setup again' ((Silent) -eq 0); Start-Process $cr '--tray'; Start-Sleep 6; $x = & $ask 'pixel'; Check 'the theme is still there after an update' ($x -eq 'pixel pixel oven') $x
   }
   'net-*' {
     $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"; $old = Get-Content $hosts -Raw; Say ((Get-NetFirewallProfile | ForEach-Object { "$($_.Name) $($_.Enabled)" }) -join ', ')

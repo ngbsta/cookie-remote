@@ -8,7 +8,8 @@ window.audit = function (notch) {
   const clip = e => { const r = [-1e5, -1e5, 1e5, 1e5]; let scroll = false; for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if (c.overflowX !== 'visible' || c.overflowY !== 'visible') { const b = n.getBoundingClientRect(); if (/auto|scroll/.test(c.overflowY)) scroll = true; r[0] = Math.max(r[0], b.left); r[1] = Math.max(r[1], b.top); r[2] = Math.min(r[2], b.right); r[3] = Math.min(r[3], b.bottom); } } return { r, scroll }; };
   const cut = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])], box = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, big = (r, t = 0) => r[2] - r[0] > t && r[3] - r[1] > t;
   const all = [...app.querySelectorAll('*')].filter(e => !e.closest('#sky,#stars,#hz,#plane,#near,#cur,.fd,.ring,svg') && layer(e) && (!open || layer(e) === 'sheet') && (!list || list.contains(e)) && !e.matches('#bub') && shown(e));
-  const texts = [], ctrl = [];
+  const texts = [], ctrl = [], pen = document.createElement('canvas').getContext('2d'), air = {};      // some letters come with more air above and below than their lines have: only the ink counts
+  const ink = st => air[st.font] ||= (() => { pen.font = st.font; const m = pen.measureText('\u00c1\u015eQgj'), z = parseFloat(st.fontSize), a = m.fontBoundingBoxAscent, d = m.fontBoundingBoxDescent; return a + d > z * 1.4 ? [Math.max(0, a - m.actualBoundingBoxAscent), Math.max(0, d - m.actualBoundingBoxDescent)] : [0, 0]; })();
   for (const e of all) {
     const b = box(e); if (!big(b)) continue;
     const c = clip(e), isC = e.matches('button,input,textarea,[role=slider],[role=switch]') && !e.matches('#pad,#vp,#vt') && getComputedStyle(e).pointerEvents !== 'none';
@@ -16,7 +17,7 @@ window.audit = function (notch) {
       if (n.nodeType !== 3 || !n.data.trim()) continue;
       const g = document.createRange(); g.selectNodeContents(n); const st = getComputedStyle(e), soft = st.textOverflow === 'ellipsis' || st.webkitLineClamp !== 'none';
       for (const q of g.getClientRects()) {
-        const r = [q.left, q.top, q.right, q.bottom]; if (!big(r, 1)) continue;
+        const u = ink(st), r = [q.left, q.top + u[0], q.right, q.bottom - u[1]]; if (!big(r, 1)) continue;
         const v = cut(r, cut(c.r, soft ? b : [-1e5, -1e5, 1e5, 1e5])); if (!big(v, 1)) continue;
         if (!soft && !c.scroll && (r[0] < c.r[0] - 1 || r[2] > c.r[2] + 1 || r[1] < c.r[1] - 3 || r[3] > c.r[3] + 3)) say('text cut off', e, JSON.stringify(r.map(Math.round)));
         if (c.scroll && !soft && (r[0] < c.r[0] - 1 || r[2] > c.r[2] + 1)) say('text overflows sideways', e);

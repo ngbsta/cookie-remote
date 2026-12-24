@@ -1,4 +1,4 @@
-"""A picture of every screen, in both orientations and languages: python3 pictures.py <folder> [tr|en|de…] [upright|sideways|pc]"""
+"""A picture of every screen, in both orientations and languages: python3 pictures.py <folder> [tr|en|de…] [upright|sideways|pc] [milk|oven|pixel]"""
 import sys
 from common import *
 from client import Ws
@@ -32,7 +32,7 @@ def phone(pw,s,out,lang,wide):
     s.p.send_signal(19); shot('reconnecting',6900); shot('no connection',9000); p.ev("why='sleep';state('off',why)"); shot('pc asleep',200); p.ev("why='shut';state('off',why)"); shot('pc shut down',200); p.ev("clearTimeout(again);drop();blocked(30)"); shot('too many tries',200); p.ev("clearInterval(bl);why='';state('pair','key')"); shot('key changed',200); s.p.send_signal(18); e=[x for x in p.errors if 'net::' not in x and 'WebSocket' not in x]; print(pre,n[0],'screens',e); p.close()
     p=Phone(pw,s,size=size,safe=dict(top=0,left=50 if wide else 0,bottom=0,right=50 if wide else 0),scale=2,lang=lang,standalone=False).on(); p.ev("settled='ip';addHint()"); shot('add to home screen',2300); p.close()
 def pc(pw,s,out,lang):
-    en=lang=='en'; b=pw.chromium.launch(args=['--no-proxy-server']); g=b.new_page(viewport={'width':720,'height':540},device_scale_factor=2); er=[]; g.on('pageerror',lambda e:er.append(str(e))); n=[0]
+    en=lang=='en'; b=pw.chromium.launch(args=['--no-proxy-server']); g=b.new_page(viewport={'width':720,'height':585},device_scale_factor=2); er=[]; g.on('pageerror',lambda e:er.append(str(e))); n=[0]
     def shot(name,ms=400): g.wait_for_timeout(ms); n[0]+=1; g.screenshot(path=f'{out}/{lang}-pc-{n[0]:02d} {name}.png')
     g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(400); g.click('#lang'); g.click(f'#langs [data-l={lang}]'); shot('first start',700); g.click('#code'); shot('code'); g.click('#code'); s.set(wall='blocked'); shot('firewall',1500); s.set(wall='ok')
     w=Ws('127.0.0.1',s.port,s.key,name='iPhone'); w.send('p1,4'); g.click('#auto'); shot('connected',1200); g.click('#code'); shot('add a phone',900); g.click('#code'); w.send('{"t":"power","do":"timer","min":60}'); shot('timer',900); w.send('{"t":"power","do":"cancel"}'); w2=Ws('127.0.0.1',s.port,s.key,name='iPad'); w2.send('p1,12'); shot('two phones',1200); w.close(); w2.close(); shot('waiting',1500); g.click('#forget'); shot('are you sure',300); print(lang,'pc',n[0],er); b.close()
@@ -41,8 +41,8 @@ def sheet(out,pre,cols,w,to):
     for i,(f,im) in enumerate(zip(fs,ims)): x,y=14+(i%cols)*(w+14),14+(i//cols)*(h+34); o.paste(im.resize((w,h),Image.LANCZOS),(x,y+18)); d.text((x,y+3),f[len(pre):-4],fill='#fff')
     o.save(to); return o.size
 if __name__=='__main__':
-    out=sys.argv[1]; ALL=[f[:-5] for f in os.listdir(os.path.join(ROOT,'web','lang'))]; langs=[a for a in sys.argv[2:] if a in ALL] or ['tr','en']; kinds=[a for a in sys.argv[2:] if a in('upright','sideways','pc')] or ['upright','sideways','pc']; os.makedirs(out,exist_ok=True); Image.open(C).crop((180,0,540,360)).save(Q)
+    out=sys.argv[1]; ALL=[f[:-5] for f in os.listdir(os.path.join(ROOT,'web','lang'))]; langs=[a for a in sys.argv[2:] if a in ALL] or ['tr','en']; kinds=[a for a in sys.argv[2:] if a in('upright','sideways','pc')] or ['upright','sideways','pc']; skin=([a for a in sys.argv[2:] if a in('milk','oven','pixel')] or ['milk'])[0]; os.makedirs(out,exist_ok=True); Image.open(C).crop((180,0,540,360)).save(Q)
     with sync_playwright() as pw:
         for l in langs:
             for k in kinds:
-                with Server(2740,env={'COOKIE_DESK':D} if os.path.exists(D) else {}) as s: pc(pw,s,out,l) if k=='pc' else phone(pw,s,out,l,k=='sideways')
+                with Server(2740,env={'COOKIE_DESK':D} if os.path.exists(D) else {}) as s: s.wear(skin); pc(pw,s,out,l) if k=='pc' else phone(pw,s,out,l,k=='sideways')

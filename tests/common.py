@@ -20,6 +20,10 @@ class Server:
                 while True: s.state=s.win.json()
             except Exception: pass
         threading.Thread(target=drain,daemon=True).start()
+        if os.environ.get('COOKIE_SKIN'): s.wear(os.environ['COOKIE_SKIN'])      # the same test in another theme
+    def wear(s,n):
+        s.win.send(json.dumps({'t':'skin','v':n})); e=time.time()+3
+        while s.state.get('skin')!=n and time.time()<e: time.sleep(.02)
     def get(s,path='/test/get'): return json.loads(OPEN.open(s.base+path,timeout=5).read())
     def set(s,**k): return s.get('/test/set?j='+urllib.parse.quote(json.dumps(k)))
     def clear(s): return s.set(clear=1)

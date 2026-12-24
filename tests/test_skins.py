@@ -1,0 +1,173 @@
+"""Themes: one for everybody, changed from either side while everything goes on, kept by the PC, and every key stays where it always was."""
+import hashlib, io, random
+from common import *
+from client import Ws
+from test_layout import SIZES, side
+from PIL import Image
+import numpy as np
+C='/tmp/ck-cover.jpg'; Image.new('RGB',(640,360),'#c8553d').save(C)
+SKINS=('milk','oven','pixel')
+ONLY=[a for a in sys.argv[1:] if a in [z[0] for z in SIZES]]      # some phones instead of all
+FILM=dict(src='c',list=[['c','Chrome']],app='Chrome',title='Midnight on the Orient',by='Netflix',album='',play=True,pos=2472000,dur=7421000,rate=1.0,seek=True,next=True,prev=True,rates=True,mix=None,loop=None,art=C)
+SONG=dict(FILM,src='s',list=[['s','Spotify'],['c','Chrome']],app='Spotify',title='Slow Boat to the Harbour (Acoustic, 2024 Mix)',by='Shoreline Cinema',album='Night Train',pos=63000,dur=214000,mix=True,loop=1,rates=False)
+def until(f,sec=3):
+    t=time.time()
+    while time.time()-t<sec:
+        if f(): return time.time()-t
+        time.sleep(.01)
+    return None
+def window(b,s,h=585,scale=1):
+    g=b.new_page(viewport=dict(width=720,height=h),device_scale_factor=scale); g.errors=[]; g.on('pageerror',lambda e:g.errors.append(str(e))); g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(500); return g
+def kept(s): return json.load(open(s.home+'/settings.json')).get('skin')
+
+def both_ways(pw,c):
+    """Two phones and the window. Nobody is reloaded, nobody loses the connection."""
+    with Server(2770) as s:
+        b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']); g=window(b,s); A=Phone(pw,s,browser=b).on(); B=Phone(pw,s,size=dict(width=430,height=932),browser=b,lang='tr').on(); every=(lambda js:g.evaluate(js),A.ev,B.ev)
+        for f in every: f("window.__same=1;ws.__same=1")
+        look=lambda: [f("[SKIN,LOOKS.filter(k=>document.documentElement.classList.contains(k))].join()") for f in every]; all_=lambda n: look()==[f'{n},{n}']*3
+        c('starts in Milk',all_('milk') and kept(s) in (None,'milk'),look())
+        for n in ('oven','pixel','milk','pixel'): g.click(f'#skins [data-look={n}]'); t=until(lambda:all_(n)); c(f'window chooses {n}: both phones wear it at once',t is not None and t<.7,(t,look()))
+        c('kept by the PC',kept(s)=='pixel',kept(s))
+        A.ev('settings()'); A.wait(450)
+        for n in ('milk','oven','pixel','oven'): A.tap(f'#sheetb [data-look={n}]'); t=until(lambda:all_(n)); c(f'phone chooses {n}: window and the other phone wear it at once',t is not None and t<.7,(t,look()))
+        c('settings stay open and show the choice',A.ev("app.classList.contains('sheet')") and A.ev("$('sheetb').querySelector('[aria-checked=true]').dataset.look")=='oven' and g.evaluate("document.querySelector('#skins [aria-checked=true]').dataset.look")=='oven'); B.ev('settings()'); B.wait(300); names=lambda: [g.inner_text('#worn')]+[f("document.querySelector('#sheetb .skin-name').textContent") for f in (A.ev,B.ev)]; c('and its name, in the language of each',names()==['Oven','Oven','Fırın'],names()); s.wear('milk'); until(lambda:all_('milk')); c('the name changes along',names()==['Milk','Milk','Süt'],names()); s.wear('oven'); until(lambda:all_('oven')); A.ev('closeSheet()'); B.ev('closeSheet()')
+        R=random.Random(5); bad=[]
+        for i in range(14):      # both sides at the same moment
+            x,y=R.sample(SKINS,2); js=f"ask({{t:'skin',v:'{y}'}});dress('{y}')"
+            if i&1: s.win.send(json.dumps({'t':'skin','v':x})); time.sleep(R.random()*.02); A.ev(js)
+            else: A.ev(js); time.sleep(R.random()*.02); s.win.send(json.dumps({'t':'skin','v':x}))
+            if i%3==0: B.ev(f"ask({{t:'skin',v:'{R.choice(SKINS)}'}})")
+            time.sleep(.15); until(lambda:all_(kept(s))); k=kept(s)
+            if not all_(k): bad.append((x,y,k,look()))
+        c('changed on both sides at the same moment, 14 times: all agree in the end',not bad,bad)
+        for i in range(24): s.win.send(json.dumps({'t':'skin','v':SKINS[i%3]})); time.sleep(.02)
+        s.win.send(json.dumps({'t':'skin','v':'oven'})); c('many changes in a row',until(lambda:all_('oven')) is not None,look())
+        s.win.send(json.dumps({'t':'skin','v':'velvet'})); A.ev("ask({t:'skin',v:'../milk'})"); time.sleep(.3); c('an unknown theme is ignored',all_('oven') and kept(s)=='oven',look())
+        c('no page was loaded again, no connection was lost',[f('window.__same===1&&ws.__same===1') for f in every]==[True]*3)
+        # a phone that comes later, and one that was away
+        D=Phone(pw,s,browser=b); D.on(); c('a phone that comes later wears it',D.ev('SKIN')=='oven'); D.ev("window.__same=1;clearTimeout(again);drop();state('off')"); s.wear('pixel'); D.wait(200); c('without a connection it keeps what it had',D.ev('SKIN')=='oven'); D.ev('connect()'); D.g.wait_for_selector('#app.on'); D.wait(60); c('back again it changes at once, without a new page',D.ev("SKIN+window.__same")=='pixel1',D.ev('SKIN'))
+        c('no page errors',not [e for p in (A,B,D) for e in p.errors if 'net::' not in e and 'WebSocket' not in e]+g.errors,(A.errors,B.errors,D.errors,g.errors)); b.close()
+
+def goes_on(pw,c):
+    """What runs, runs on: the film, the keyboard, the live screen, a file on its way, a finger on the glass."""
+    with Server(2771,env={'COOKIE_DESK':'/tmp/desk.bgra'} if os.path.exists('/tmp/desk.bgra') else {}) as s:
+        p=Phone(pw,s).on(); p.ev("window.__same=1;ws.__same=1"); turn=['oven','pixel','milk']
+        def others(ms=700):
+            for n in turn: s.wear(n); p.wait(ms)
+        s.set(now=FILM); p.ev("go('play')"); p.wait(1200); p.ev("window.__src=$('cov').src;0"); s.clear(); a=p.ev('playPos()'); t=time.time(); others(); d=p.ev('playPos()')-a-(time.time()-t)*1000; c('the film goes on, nothing is sent to it',abs(d)<400 and s.log()==[] and p.ev("P.play&&$('cov').src===window.__src"),(d,s.log()))
+        p.ev("go('pad');openType()"); p.wait(200); s.set(text='',clear=1); ed="(x=>{const e=document.activeElement;e.setRangeText(x,e.value.length,e.value.length,'end');e.dispatchEvent(new InputEvent('input',{inputType:'insertText',data:x,bubbles:true}))})"
+        p.ev(f"window.__blur=0;$('tc').addEventListener('blur',()=>window.__blur++);{ed}('one ')")
+        for i,n in enumerate(turn): s.wear(n); p.wait(120); p.ev(f"{ed}('{i} ')"); p.wait(500)
+        p.wait(200); c('the keyboard stays open and every letter arrives',p.ev("[document.activeElement.id,window.__blur,$('tc').value.replace(/\u200b/g,'').trim()]")==['tc',0,'one 0 1 2'] and s.get()['text']=='one 0 1 2 ',(p.ev("[document.activeElement.id,window.__blur,$('tc').value]"),s.get()['text'])); p.ev('closeType()')
+        p.ev("store.set('hints',9);go('scr')"); s.set(anim=1); p.wait(1500); s.clear(); gaps=[]; last=p.ev('drawn'); t=time.time()
+        for n in turn:
+            s.wear(n); e=time.time()+.9
+            while time.time()<e:
+                p.wait(25); k=p.ev('drawn')
+                if k!=last: last=k; t=time.time()
+                gaps.append(time.time()-t)
+        s.set(anim=0); c('the live screen keeps running',max(gaps)<.5 and p.ev("S.view==='scr'&&$('smsg').hidden") and not [x for x in s.log() if x=='view'],max(gaps)); p.ev("go('more')"); p.wait(200)
+        f=os.urandom(24_000_000)
+        with p.g.expect_file_chooser() as fc: p.g.locator('[data-f=f]').click()
+        fc.value.set_files([{'name':'film.bin','mimeType':'application/octet-stream','buffer':f}])
+        for i in range(9): s.wear(turn[i%3]); p.wait(60)
+        p.until("ups.length===1&&ups[0].s==='ok'",20000); c('a file on its way arrives unchanged',hashlib.md5(open(s.home+'/Downloads/Cookie Remote/film.bin','rb').read()).digest()==hashlib.md5(f).digest())
+        p.ev("go('pad')"); p.wait(900); s.clear(); p.touch('touchStart',[(80,300)]); p.wait(20); n=[]
+        for i in range(1,56):
+            p.touch("touchMove",[(80+i*4,300+i)]); p.wait(16)
+            if i%15==0: s.wear(turn[i//15-1]); n.append(len(s.log('move')))
+        p.touch('touchEnd',[]); l=s.log('move'); n.append(len(l)); c('a finger on its way keeps moving the pointer',len(l)>25 and all(b>a for a,b in zip(n,n[1:])),n)
+        p.touch('touchStart',[(120,300)]); p.wait(700); s.wear('oven'); p.wait(300); down=s.get()['held'] if 'held' in s.get() else None; p.touch('touchEnd',[]); p.wait(200); q=s.log('button'); c('nothing is left pressed',len(q)%2==0,(q,down))
+        got=[]
+        for n in turn:      # the old picture is still on its way out
+            p.wait(700); s.clear(); s.wear(n); p.wait(90); p.drag([(80,300,200,330)],steps=9); got.append(len(s.log('move'))>5); p.wait(700); s.clear(); s.wear(turn[turn.index(n)-1]); p.wait(90); p.tap('#keys [data-k=enter]'); p.wait(80); got.append(s.log('keys')==[[13,-13]])
+        c('a finger that comes in the middle of the change is not lost',all(got),got); p.ev('settings()'); p.wait(500); l=[]
+        for n in ('milk','oven','pixel','milk','pixel','oven'): p.tap(f'#sheetb [data-look={n}]'); p.wait(50); l.append(p.ev('NEXT')==n)
+        c('one theme after the other, quickly',all(l) and until(lambda:p.ev('SKIN')=='oven' and s.state.get('skin')=='oven') is not None,(l,p.ev('SKIN'))); p.ev('closeSheet()')
+        c('same page, same connection',p.ev('window.__same===1&&ws.__same===1')); c('no page errors',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e],p.errors); p.close()
+
+def remembers(pw,c):
+    """After a restart, after an update from a version without themes, and from the very first picture on."""
+    home=tempfile.mkdtemp(prefix='cookie-t-'); old=dict(key='abcdefghijklmnopqrstuvwxyz',lang='de',favs=[dict(name='School',icon='',url='https://example.org')],tray_note=True,paired=True); json.dump(old,open(home+'/settings.json','w'))
+    s=Server(2772,home=home); c('settings of a version without themes: everything is kept, the theme is Milk',s.key==old['key'] and OPEN.open(s.base+'/').read().find(b'class="milk"')>0 and [s.state.get(k) for k in ('lang','paired')]==['de',True],s.state.get('lang')); s.wear('pixel'); time.sleep(.2); j=json.load(open(home+'/settings.json')); c('and still after a theme was chosen',j['skin']=='pixel' and all(j[k]==old[k] for k in ('key','lang','tray_note','paired')) and j['favs'][0]['name']=='School',j); s.p.kill(); s.p.wait()
+    for n in ('pixel','oven'):
+        s=Server(2772,home=home); c(f'{n} after a restart',s.state.get('skin')==n or until(lambda:s.state.get('skin')==n) is not None,s.state.get('skin'))
+        for what,url in (('phone',s.base+'/#k='+s.key),('window',s.base+'/pc?t='+s.info['pc'])):
+            b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']); x=b.new_context(viewport=MINI if what=='phone' else dict(width=720,height=585)); x.add_init_script("window.__seen=[];const f=()=>{const e=document.documentElement;if(e)window.__seen.push([e.className,document.body?getComputedStyle(document.body).backgroundColor:'']);if(window.__seen.length<90)requestAnimationFrame(f)};requestAnimationFrame(f)")
+            g=x.new_page(); g.goto(url); g.wait_for_timeout(1700); l=g.evaluate('window.__seen'); milk=[i for i,v in enumerate(l) if n not in v[0].split() or v[1]=='rgb(18, 28, 70)']; c(f'{what} opens in {n}, not one picture in another theme',len(l)>20 and not milk,(len(l),milk[:5],l[:2])); b.close()
+        s.wear('oven'); time.sleep(.2); s.p.kill(); s.p.wait()
+    shutil.rmtree(home,ignore_errors=True)
+
+BOX="""()=>{const o={};let n={};for(const e of document.querySelectorAll('button,#seek,.vol,#pad,input,textarea,.sl,.sw,#pwring')){const r=e.getBoundingClientRect(),c=getComputedStyle(e);if(!r.width||c.visibility==='hidden'||r.bottom<0||r.top>innerHeight)continue;const k=(e.closest('#more,#sheetb')?'list ':'')+(e.id||e.dataset.k||e.dataset.x||e.dataset.v||e.dataset.do||e.className||e.tagName);n[k]=(n[k]||0)+1;o[k+(n[k]>1?'#'+n[k]:'')]=[r.left,r.top,r.width,r.height].map(v=>Math.round(v*10)/10)}return o}"""
+def places(pw,c):
+    """Every key of the panel, the tabs, the bars and the fields in the same place and of the same size. Words are wider or narrower in other letters, so the little buttons that are as wide as their word may differ in width."""
+    worded=lambda k: k in ('st','tleft','srcb','outb') or k.startswith(('list ','btn'))
+    # The smallest phone has too little room for its words. Sideways they decide how wide a tab is, a long title without a cover pushes the bar down, and the favourites stand in two lines in Milk, half below the panel, but in one in narrower letters.
+    tight={'SE 1':dict(seek=11,tleft=11,srcb=11,outb=11,**{'btn#3':60}),'SE 1 sideways':dict(pad=11,play=11,scr=11,more=11,**{'btn#3':60})}
+    with Server(2773) as s:
+        for name,size,safe in [(z[0]+(' sideways' if w else ''),dict(zip(('width','height'),side(z,w))),dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if w else dict(top=z[3],left=0,bottom=z[4],right=0)) for z in SIZES for w in (False,True) if not ONLY or any(o==z[0] for o in ONLY)]:
+            s.set(now=None,vol=[45,False,'Samsung TV']); p=Phone(pw,s,size=size,safe=safe,scale=1,lang='de').on(); p.ev("document.startViewTransition=undefined;store.set('hints',9)"); out={}; bad={}; n=0
+            for where,now,js in (('touchpad',None,"go('pad')"),('nothing playing',0,"go('play')"),('film',FILM,"0"),('song',SONG,"0"),('film without a cover',dict(FILM,art=''),"0"),('song without a cover',dict(SONG,art=''),"0"),('live stream',dict(FILM,dur=0,art=''),"0"),('shortcuts',None,"go('more')"),('screen',None,"go('scr')"),('typing',None,"go('pad');openType()"),('settings',None,"closeType();settings()"),('power',None,"closeSheet();powerSheet()")):
+                if now is not None: s.set(now=now or None)
+                p.ev(f"void(()=>{{{js}}})()"); p.wait(1300 if where=='screen' else 800); m=None
+                for k in SKINS:
+                    p.ev(f"dress('{k}')"); p.wait(260); p.ev("$('fps').textContent='24 fps'"); a=p.ev(BOX)
+                    if k=='milk': m=a; n+=len(a); continue
+                    if where in('settings','power'): continue      # these are lists of lines, and lines may be higher
+                    for e in set(m)|set(a):
+                        if e not in m or e not in a:
+                            if not e.startswith('list '): bad[where,k,e]='missing'      # lines of a list may be just out of sight
+                            continue
+                        d=[round(y-x,1) for x,y in zip(m[e],a[e])]
+                        if worded(e): d=[0,d[1],0,d[3]] if not e.startswith('list ') else [0]*4
+                        if max(map(abs,d))>tight.get(name,{}).get(e,.6): bad[where,k,e]=d
+                p.ev("dress('milk')")
+            c(f'{name}: {n} keys, each in the same place and of the same size in all themes',not bad,list(bad.items())[:8]); p.close()
+
+def camera(im,k):
+    """The window as a phone's camera sees it from the sofa: from the side, a little out of focus, in a dim room, with noise."""
+    import cv2
+    a=np.asarray(im.convert('RGB'))[...,::-1].copy(); a=cv2.copyMakeBorder(a,*[a.shape[0]//7]*4,cv2.BORDER_CONSTANT,value=(38,30,26)); h,w=a.shape[:2]; r=np.random.RandomState(k); q=np.float32([[0,0],[w,0],[w,h],[0,h]]); m=cv2.getPerspectiveTransform(q,q+np.float32(r.uniform(-.09,.09,(4,2))*[w,h])); a=cv2.warpPerspective(a,m,(w,h),borderValue=(20,20,20)); a=cv2.GaussianBlur(a,(0,0),1.1); return np.clip(a*r.uniform(.45,.8)+r.normal(6,7,a.shape),0,255).astype(np.uint8)
+def code(pw,c):
+    import cv2
+    b=pw.chromium.launch(args=['--no-proxy-server'])
+    with Server(2774) as s:
+        for n in SKINS:
+            s.wear(n)
+            for h,z in ((585,1),(585,1.5),(585,2),(460,2)):
+                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); r=cv2.QRCodeDetector(); plain=r.detectAndDecode(np.asarray(im.convert('RGB'))[...,::-1])[0]; big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[r.detectAndDecode(camera(big,k))[0]==s.info['link'] for k in range(6)]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain==s.info['link'] and sum(seen)>=5,(plain,seen)); g.close()
+    b.close()
+
+COUNT="window.__n=0;for(const k of ['clearRect','putImageData','drawImage','fillRect']){const f=CanvasRenderingContext2D.prototype[k];CanvasRenderingContext2D.prototype[k]=function(...a){window.__n++;return f.apply(this,a)}};0"
+HID="Object.defineProperty(document,'hidden',{get:()=>%s,configurable:true});document.dispatchEvent(new Event('visibilitychange'))"
+# how much of the page still looks like the old theme after each picture that is painted
+RIPPLE="""(js)=>new Promise(done=>{const e=[...document.querySelectorAll('body *')].filter(x=>x.checkVisibility()&&!x.closest('svg,canvas')),snap=()=>e.map(x=>{const c=getComputedStyle(x);return c.color+c.fontSize+c.backgroundColor+c.fontFamily}),was=SKIN,l=[],t=performance.now();const f=()=>{if(SKIN!==was)l.push(snap());if(performance.now()-t<900)requestAnimationFrame(f);else done(l.slice(0,-1).map(s=>s.filter((v,i)=>v!==l[l.length-1][i]).length))};
+if(js)dress(js);else document.querySelector('#skins [aria-checked=false]').click();f()})"""
+def rests(pw,c):
+    """Nobody looks: nothing is drawn. And with "Reduce Motion" the picture stands still."""
+    with Server(2775) as s:
+        for n in ('oven','pixel'):
+            s.wear(n); s.set(now=FILM,vol=[45,False,'TV']); p=Phone(pw,s); p.ev(COUNT); p.on(); p.ev("store.set('hints',9);go('play')"); p.wait(1500); drawn=lambda ms:(p.ev('window.__n=0'),p.wait(ms),p.ev('window.__n'))[2]
+            a=drawn(1000); c(f'{n}: draws while it is looked at',a>20,a); p.ev(HID%'true'); p.wait(300); a=drawn(1500); c(f'{n}: draws nothing while the phone sleeps',a==0,a); p.ev(HID%'false'); p.g.wait_for_selector('#app.on'); p.wait(600); a=drawn(1000); c(f'{n}: goes on afterwards',a>20,a)
+            p.ev("go('scr')"); p.wait(1500); a=p.ev("(()=>{const o=document.getAnimations().filter(a=>a.playState==='running'&&/^ov/.test(a.animationName)&&a.effect.getComputedTiming().iterations===Infinity&&a.effect.target.checkVisibility()).length;return o})()"); q=drawn(1500); c(f'{n}: the scene rests behind the live screen',q<80 and a==0,(q,a))      # pictures of the screen itself are drawn too
+            p.close(); s.set(now=dict(FILM,play=False)); p=Phone(pw,s); p.g.emulate_media(reduced_motion='reduce'); p.on(); same=[]
+            for v in ('play','pad','more'):
+                p.ev(f"go('{v}')"); p.wait(1800); x=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int); p.wait(2600); y=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int); d=np.abs(x-y).max(axis=2); d[150:330,300:]=0; same.append(int((d>24).sum()))      # the time of the connection may change
+            c(f'{n}: stands still with "Reduce Motion"',max(same)==0,same); p.ev("go('play')"); p.wait(1500); see=lambda: np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int)[330:690]; x=see(); p.ev(f"scrub={FILM['dur']}*.95;drawTime()"); p.wait(400); y=see(); p.ev("scrub=null;drawTime()"); p.wait(500); z=see(); far=lambda a,b:int((np.abs(a-b).max(axis=2)>40).sum()); c(f'{n}: and shows at once where the finger on the bar is',far(x,y)>9000 and far(x,z)<900,(far(x,y),far(x,z))); p.ev("go('more')"); t=time.time(); s.wear('milk'); c(f'{n}: and the theme changes without a film',until(lambda:p.ev("SKIN==='milk'&&!document.documentElement.getAnimations({subtree:true}).some(a=>/skin/.test(a.animationName))")) is not None); r=[max(p.ev(RIPPLE,k)) for k in (n,'milk')]; c(f'{n}: and all of the page in one go',max(r)==0,r); p.close()
+        s.wear('milk'); b=pw.chromium.launch(args=['--no-proxy-server']); g=window(b,s); g.emulate_media(reduced_motion='reduce'); r=[max(g.evaluate(RIPPLE,None)) for _ in range(3)]; c('the window too',max(r)==0,r); b.close()
+def room(pw,c):
+    """When the page moves, the picture moves with it: typing with a keyboard that is not on the screen, a cover that goes and comes back."""
+    with Server(2777) as s:
+        for n in ('oven','pixel'):
+            s.wear(n); p=Phone(pw,s,scale=1).on(); p.wait(500); full=lambda: p.ev("Math.abs(document.querySelector('#ov-hob .print svg').getBoundingClientRect().height-$('ov-hob').getBoundingClientRect().height)<1") if n=='oven' else (lambda i,y:bool(i[y-14:y-10,10:360,0].mean()>i[y-14:y-10,10:360,2].mean()+8))(np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int),round(p.ev("$(app.classList.contains('typing')?'type':'deck').getBoundingClientRect().top")))
+            a=full(); p.ev('openType()'); p.wait(700); b=full(); p.ev('closeType()'); p.wait(150); d=full(); c(f'{n}: the picture has the size of its room while typing without a keyboard on the screen',a and b and d,(a,b,d))
+            p.g.emulate_media(reduced_motion='reduce'); rest=dict(FILM,play=False); see=lambda: np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int)[115:]; p.ev("go('play')")
+            for i in (rest,dict(rest,art=''),rest): s.set(now=i); p.wait(1300)
+            x=see(); p.ev("skinSay('size')"); p.wait(300); d=int((np.abs(x-see()).max(axis=2)>30).sum()); c(f'{n}: and when a cover comes back',d==0,d); p.close()
+if __name__=='__main__':
+    c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
+    with sync_playwright() as pw:
+        for f in (both_ways,goes_on,remembers,places,code,rests,room):
+            if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw,c)
+    c.end()

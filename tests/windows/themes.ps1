@@ -1,0 +1,60 @@
+# Opens the finished program on a real Windows, chooses every theme with a real mouse, takes pictures, and checks the frame, the page and what is kept.
+#   themes.ps1 <Cookie Remote.exe> <folder for pictures>
+param($exe, $out)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing @"
+using System; using System.Drawing; using System.Threading; using System.Runtime.InteropServices;
+public class T {
+ struct P { public int X, Y; } struct Q { public int L, T, R, B; }
+ [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);
+ [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
+ [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref P p); [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Q r); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Q r);
+ [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+ public static IntPtr Window() { var h = FindWindow("CookieRemoteWindow", null); return h != IntPtr.Zero && IsWindowVisible(h) ? h : IntPtr.Zero; }
+ public static double Scale(IntPtr h) { return GetDpiForWindow(h) / 96.0; }
+ public static string Size(IntPtr h) { Q q; GetClientRect(h, out q); return Math.Round(q.R / Scale(h)) + "x" + Math.Round(q.B / Scale(h)); }
+ // In points of the page.
+ public static void Point(IntPtr h, double x, double y, bool press) { var p = new P(); p.X = (int)(x * Scale(h)); p.Y = (int)(y * Scale(h)); ClientToScreen(h, ref p); SetForegroundWindow(h); SetWindowPos(h, (IntPtr)(-1), 0, 0, 0, 0, 3); Thread.Sleep(80);
+  SetCursorPos(p.X, p.Y); if (press) { Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(50); mouse_event(4, 0, 0, 0, IntPtr.Zero); } }
+ public static Bitmap Shot(IntPtr h) { Q q; GetWindowRect(h, out q); var b = new Bitmap(q.R - q.L, q.B - q.T); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(q.L, q.T, 0, 0, b.Size); return b; }
+ public static int[] Bar(IntPtr h) { var p = new P(); ClientToScreen(h, ref p); Q q; GetWindowRect(h, out q); return new[] { p.X - q.L, p.Y - q.T }; }
+}
+"@
+[T]::SetThreadDpiAwarenessContext([IntPtr](-4)) | Out-Null
+New-Item -ItemType Directory -Force $out | Out-Null
+$script:bad = 0; $settings = "$env:APPDATA\Cookie Remote\settings.json"
+function Check($name, $ok, $info) { if ($ok) { "ok    $name" } else { "FAIL  $name  $info"; $script:bad++ } }
+function Until($cond, $sec = 30) { $e = (Get-Date).AddSeconds($sec); do { if (& $cond) { return $true }; Start-Sleep -Milliseconds 50 } while ((Get-Date) -lt $e); $false }
+function Kept { try { (Get-Content $settings -Raw | ConvertFrom-Json).skin } catch { '' } }
+function Hex($c) { '{0:x2}{1:x2}{2:x2}' -f $c.R, $c.G, $c.B }
+function Near($a, $b, $d = 4) { $x = [Convert]::ToInt32($a, 16); $y = [Convert]::ToInt32($b, 16); -not (0, 8, 16 | Where-Object { [math]::Abs((($x -shr $_) -band 255) - (($y -shr $_) -band 255)) -gt $d }) }
+# the colour of the title bar next to its words, and of the page right below it
+function Colours($h) { $b = [T]::Shot($h); $o = [T]::Bar($h); $r = @((Hex $b.GetPixel([int]($b.Width * .55), [int]($o[1] * .5))), (Hex $b.GetPixel($o[0] + 4, $b.Height - $o[0] - 12))); $b.Dispose(); $r }
+function Open { $script:p = Start-Process $exe -PassThru; if (-not (Until { [T]::Window() -ne [IntPtr]::Zero } 40)) { throw 'no window' }; [T]::Window() }
+$bar = [ordered]@{ pixel = '0c0b26'; oven = '1f6d66'; milk = '152151' }; $at = @{ milk = 252; oven = 313; pixel = 374 }
+
+$h = Open; Check 'the page is there' (Until { $c = Colours $h; -not (Near $c[1] $c[0] 1) } 90) ''; Start-Sleep 2; Check 'the window has its size' ([T]::Size($h) -eq '720x585') ([T]::Size($h)); $c = Colours $h; Check 'starts in Milk' (Near $c[0] $bar.milk) ($c -join ' '); $foot = @{ milk = $c[1] }
+$b = [T]::Shot($h); $b.Save("$out\window-first.png"); $b.Dispose()
+foreach ($n in $bar.Keys) {
+  [T]::Point($h, $at[$n], 405, $true); Start-Sleep -Milliseconds 120; $b = [T]::Shot($h); $b.Save("$out\window-$n-changing.png"); $b.Dispose()
+  Check "${n}: kept after a click" (Until { (Kept) -eq $n } 5) (Kept); [T]::Point($h, 600, 520, $false); Start-Sleep 2
+  $c = Colours $h; $foot[$n] = $c[1]; Check "${n}: the title bar wears it" (Near $c[0] $bar[$n]) ($c -join ' '); $b = [T]::Shot($h); $b.Save("$out\window-$n.png"); $b.Dispose()
+}
+Check 'the page looks different in each' (@($foot.Values | Sort-Object -Unique).Count -eq 3) ($foot.Values -join ' ')
+foreach ($n in 'oven', 'pixel') {
+  $h = [T]::Window(); [T]::Point($h, $at[$n], 405, $true); Until { (Kept) -eq $n } 5 | Out-Null; Stop-Process $script:p; $script:p.WaitForExit()
+  $h = Open; $seen = @(); $e = (Get-Date).AddSeconds(5); while ((Get-Date) -lt $e) { $seen += , (Colours $h); Start-Sleep -Milliseconds 25 }
+  $milk = @($seen | Where-Object { (Near $_[0] $bar.milk) -or (Near $_[1] $foot.milk 6) }); Check "${n}: opens in it after a restart, not one of $($seen.Count) pictures in Milk" ($milk.Count -eq 0 -and (Near $seen[-1][0] $bar[$n])) (($milk + , $seen[-1] | Select-Object -First 3 | ForEach-Object { $_ -join ' ' }) -join ', ')
+}
+# Phones have their say: what one of them asks for, the other one and this window wear too, and both of them hear of a click in here.
+$key = (Get-Content $settings -Raw | ConvertFrom-Json).key; $port = (Get-NetTCPConnection -State Listen -OwningProcess $script:p.Id | Select-Object -First 1).LocalPort; $was = Kept
+foreach ($n in 'milk', 'oven', 'pixel') {
+  $said = python "$PSScriptRoot\phones.py" ask $port $key $n 2>&1 | Out-String; $h = [T]::Window(); $ok = Until { Near (Colours $h)[0] $bar[$n] } 5; $b = [T]::Shot($h); $b.Save("$out\window-$n-by-phone.png"); $b.Dispose()
+  Check "${n}: chosen on one phone, worn by the other one and by the title bar" ($ok -and $said.Trim() -eq "$n $n $was" -and (Kept) -eq $n) "$($said.Trim()) / $((Colours $h) -join ' ') / $(Kept)"; $was = $n
+}
+$told = "$out\told.txt"; Remove-Item $told -ErrorAction SilentlyContinue; $q = Start-Process python "`"$PSScriptRoot\phones.py`" hear $port $key `"$told`"" -PassThru -WindowStyle Hidden; Until { (Test-Path $told) -and (Get-Content $told) -eq 'ready' } 15 | Out-Null
+[T]::Point([T]::Window(), $at.milk, 405, $true); Until { (Get-Content $told) -ne 'ready' } 10 | Out-Null; Check 'chosen in the window, told to both phones' ((Get-Content $told) -eq 'milk milk' -and (Kept) -eq 'milk') "$(Get-Content $told) / $(Kept)"
+Stop-Process $script:p; Stop-Process $q -ErrorAction SilentlyContinue
+"$($script:bad) failed"; exit $script:bad

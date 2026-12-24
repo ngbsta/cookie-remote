@@ -6,7 +6,7 @@ JS=open(os.path.join(HERE,'audit.js')).read(); ALL=sorted(f[:-5] for f in os.lis
 c=Check(); seen={}
 with sync_playwright() as pw:
     b=pw.chromium.launch(args=['--no-proxy-server'])
-    for size in ((720,540),(720,470),(660,440)):
+    for size in ((720,585),(720,540),(720,470),(660,440)):
         with Server(2780) as s:
             g=b.new_page(viewport=dict(width=size[0],height=size[1]),device_scale_factor=2); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(300)
             def look(name,ms=700):
@@ -15,7 +15,7 @@ with sync_playwright() as pw:
                 if OUT: g.screenshot(path=f'{OUT}/pc-{size[1]}-{lang}-{name}.png')
             for lang in LANGS:
                 g.click('#lang'); look('languages',150); g.click(f'#langs [data-l={lang}]'); look('first')
-                if lang==LANGS[0] and size[1]>500:
+                if lang==LANGS[0] and size[1]>550:
                     import cv2; g.locator('#qr').screenshot(path='/tmp/qr.png'); d=cv2.QRCodeDetector().detectAndDecode(cv2.imread('/tmp/qr.png'))[0]; c('QR code reads correctly',d==s.info['link'],(d,s.info['link'])); c('QR carries the key behind the #','/#k='+s.key in d)
                 g.click('#code'); look('code'); c('code has six digits',len(g.inner_text('#dig').replace(' ',''))==6) if size[1]>500 else 0; g.click('#code'); s.set(wall='blocked'); look('firewall',1200); s.set(wall='ok')
                 w=Ws('127.0.0.1',s.port,s.key,name='iPhone'); w.send('p1,4'); look('connected',900); g.click('#code'); look('add a phone'); g.click('#code'); w.send('{"t":"power","do":"timer","min":60}'); look('countdown'); w.send('{"t":"power","do":"cancel"}')
