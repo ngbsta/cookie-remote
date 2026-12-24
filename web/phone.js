@@ -81,7 +81,7 @@ function slider(e, get, set) {
   e.addEventListener('mousedown', v => { at(v.clientX); const m = w => at(w.clientX), u = () => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); save(); }; addEventListener('mousemove', m); addEventListener('mouseup', u); });
 }
 const rowSw = (k, w, small) => `<div class="row"><span>${esc(t(w))}${small ? `<small>${esc(t(small))}</small>` : ''}</span><button class="sw${S[k] ? ' on' : ''}" role="switch" aria-checked="${!!S[k]}" data-s="${k}" data-a="${w}"></button></div>`;
-const rowSeg = (k, w, list) => `<div class="row"><span>${esc(t(w))}</span><div class="seg" data-g="${k}">${list.map(([v, n]) => `<button data-n="${v}"${String(S[k]) === String(v) ? ' class="on"' : ''}>${esc(n)}</button>`).join('')}</div></div>`;
+const rowSeg = (k, w, list, now = S[k]) => `<div class="row"><span>${esc(t(w))}</span><div class="seg" data-g="${k}">${list.map(([v, n]) => `<button data-n="${v}"${String(now) === String(v) ? ' class="on"' : ''}>${esc(n)}</button>`).join('')}</div></div>`;
 function bindRows(b) {
   $$('.sw', b).forEach(e => e.addEventListener('click', () => { const k = e.dataset.s; S[k] = !S[k]; save(); e.classList.toggle('on', S[k]); e.setAttribute('aria-checked', S[k]); buzz(); if (on.setting) on.setting(k); }));
   $$('.seg', b).forEach(e => $$('button', e).forEach(x => x.addEventListener('click', () => {

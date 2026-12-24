@@ -245,17 +245,18 @@ on.view = (v, old) => {
     try { const d = document.documentElement; if (d.requestFullscreen && !standalone && !document.fullscreenElement) d.requestFullscreen().catch(() => {}); } catch (e) {}
   } else if (streaming) { streaming = false; ask({ t: 'view', on: false }); awake(false); cur = null; drawCursor(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} }
 };
-on.info = () => { if (S.mon >= (info.mons || []).length) S.mon = 0; if (S.mon) ask({ t: 'mon', i: S.mon }); showMode(); if (S.view === 'scr') { drawn = 0; waiting(); measure(); sendView(true); } };
-/* A TV was plugged in or out, or a monitor changed its size, while this phone was connected. */
+on.info = () => { if (S.mon) ask({ t: 'mon', i: S.mon }); showMode(); if (S.view === 'scr') { drawn = 0; waiting(); measure(); sendView(true); } };
+/* A TV was plugged in or out, or a monitor changed its size, while this phone was connected. The choice stays: as long as that monitor
+   is gone, phone and PC both take the main one instead. */
 on.mons = v => {
-  const a = mon(); info.mons = v.l; if (S.mon >= v.l.length) S.mon = 0;
+  const a = mon(); info.mons = v.l;
   const b = mon(); if (S.view !== 'scr' || (a.w === b.w && a.h === b.h && a.name === b.name)) return;
   Z.z = 1; cur = null; drawn = 0; waiting(); measure(); sendView(true);
 };
 on.setting = k => { if (k === 'touch') showMode(); if (k === 'quality') sendView(true); if (k === 'mon') { ask({ t: 'mon', i: S.mon }); Z.z = 1; cur = null; measure(); sendView(true); } };
 on.fit = () => { if (S.view === 'scr') measure(); };
 on.typed = () => { if (S.view === 'scr') requestAnimationFrame(measure); };
-on.extraRows = () => rowSeg('quality', 'quality', [[0, t('q0')], [1, t('q1')], [2, t('q2')]]) + ((info.mons || []).length > 1 ? rowSeg('mon', 'monitor', info.mons.map((m, i) => [i, String(i + 1)])) : '') + `<div class="row"><span>${esc(t('how'))}<small>${esc(t('howB'))}</small></span></div>` + `<div class="seg wideseg" data-g="touch"><button data-n="true"${S.touch ? ' class="on"' : ''}>${esc(t('asTouch'))}</button><button data-n="false"${S.touch ? '' : ' class="on"'}>${esc(t('asPad'))}</button></div>`;
+on.extraRows = () => rowSeg('quality', 'quality', [[0, t('q0')], [1, t('q1')], [2, t('q2')]]) + ((info.mons || []).length > 1 ? rowSeg('mon', 'monitor', info.mons.map((m, i) => [i, String(i + 1)]), info.mons.indexOf(mon())) : '') + `<div class="row"><span>${esc(t('how'))}<small>${esc(t('howB'))}</small></span></div>` + `<div class="seg wideseg" data-g="touch"><button data-n="true"${S.touch ? ' class="on"' : ''}>${esc(t('asTouch'))}</button><button data-n="false"${S.touch ? '' : ' class="on"'}>${esc(t('asPad'))}</button></div>`;
 addEventListener('orientationchange', () => setTimeout(() => { if (S.view === 'scr') measure(); }, 250));
 document.addEventListener('visibilitychange', () => { if (S.view !== 'scr') return; if (document.hidden) { if (live) ask({ t: 'view', on: false }); } else { awake(true); lastView = ''; if (live) sendView(true); } });
 $('xout').addEventListener('click', () => { buzz(); go(from === 'scr' ? 'pad' : from); });

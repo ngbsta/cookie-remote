@@ -36,6 +36,7 @@ def monitors(pw):
         s.set(mons=[A,B]); p.wait(500); c('a TV that is plugged in shows up on a phone that is already connected',p.ev('info.mons.length')==2 and p.ev(row)=='1,2',(p.ev('info.mons.length'),p.ev(row))); p.ev('closeSheet()')
         p.ev("info.mons.length>1||(info.mons=[{w:1920,h:1080,name:'Desk',main:true},{w:1280,h:1024,name:'TV'}])"); p.ev("S.mon=1;on.setting('mon')"); p.wait(1200); n=p.ev('drawn'); s.set(anim=1); p.wait(700); a=p.ev('drawn')-n
         s.set(mons=[A]); p.wait(1500); n=p.ev('drawn'); p.wait(900); b=p.ev('drawn')-n; s.set(anim=0); c('the monitor being watched is unplugged: the picture goes on with the other one',a>10 and b>10,(a,b)); c('in its shape',abs(p.ev('pw/ph')-16/9)<.02,p.ev('pw/ph'))
+        s.set(mons=[A,B]); p.wait(1500); s.set(clear=1); x,y=p.ev('[Z.x+pw*.5,Z.y+ph*.5]'); p.tap((x,y)); p.wait(100); l=s.log('touch'); c('it is plugged in again: back to it, and picture and fingers mean the same monitor',abs(p.ev('pw/ph')-1.25)<.02 and l and abs(l[0][0][1]-2560)<4 and abs(l[0][0][2]-512)<4,(p.ev('pw/ph'),l[:1])); p.ev("S.mon=0;on.setting('mon')"); p.wait(300)
         s.set(mons=[[0,0,1280,1024,'Desk']]); p.wait(1500); s.set(clear=1); x,y=p.ev('[Z.x+pw*.5,Z.y+ph*.5]'); p.tap((x,y)); p.wait(100); l=s.log('touch'); c('a new resolution: picture and fingers follow',abs(p.ev('pw/ph')-1.25)<.02 and l and abs(l[0][0][1]-640)<4 and abs(l[0][0][2]-512)<4,(p.ev('pw/ph'),l[:1]))
         s.set(mons=[A,B,D]); p.wait(500); w=Ws('127.0.0.1',s.port,s.key,name='Second'); w.send('{"t":"mon","i":2}'); w.send('{"t":"view","on":true,"v":1,"r":[0,0,1,1],"w":400,"h":300,"q":0}'); w.s.settimeout(.2)
         def last(sec=1.2):
@@ -89,6 +90,12 @@ def updated(pw):
         p=Phone(pw,s,url='about:blank'); n[0]=0
         def always(r): f=r.fetch(); n[0]+=1; r.fulfill(response=f,body=f.text().replace(VER,'0.9.9'))
         p.g.route('**/*',lambda r: always(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(3000); c('and does not go round in circles if that changes nothing',n[0]==2 and p.ev("app.classList.contains('on')"),(n[0],p.ev('app.className'))); p.close()
+        p=Phone(pw,s,url='about:blank'); n[0]=0; p.g.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('off')}})"); p.g.route('**/*',lambda r: always(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(3000); c('nor on a phone that keeps nothing',n[0]<3 and p.ev("app.classList.contains('on')"),(n[0],p.ev('app.className'))); p.close()
+        # the address the page came from is gone by the time of the update: there is no new page to be had there, so the old one has to do
+        w=Wire(2746,2745); p=Phone(pw,s,url='about:blank'); n[0]=0; p.g.route('**/*',lambda r: always(r) if r.request.resource_type=='document' and not w.cut else r.continue_()); p.g.goto(f'http://127.0.0.1:2746/#k={s.key}'); p.wait(2500); p.ev("store.set('ver','1.0.0')"); w.cut=True; p.wait(6000); ok=False
+        try: p.g.wait_for_selector('#app.on',timeout=14000); ok=p.ev("live&&base")
+        except Exception as e: ok=str(e)[:80]
+        c('an update while the old address is gone does not lose the page',ok=='http://127.0.0.1:2745',(ok,p.g.url)); p.close()
 def asleep(pw):
     """The PC stops for longer than a connection lives, and goes on."""
     with Server(2735) as s:
