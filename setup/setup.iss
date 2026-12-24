@@ -35,7 +35,7 @@ WizardImageBackColor=#131d45
 WizardSmallImageBackColor=#131d45
 WizardImageFile=wizard-202.png,wizard-336.png,wizard-534.png
 WizardSmallImageFile=small-58.png,small-92.png,small-147.png
-ShowLanguageDialog=yes
+ShowLanguageDialog=no
 
 #include "languages.iss"
 
@@ -45,6 +45,7 @@ Name: autostart; Description: {cm:AutoStart}; Flags: unchecked
 
 [Files]
 Source: cookie-remote-source.zip; Flags: dontcopy
+Source: small-92.png; Flags: dontcopy
 Source: {code:Built}; DestDir: {app}; DestName: Cookie Remote.exe; Flags: external ignoreversion
 
 [Icons]
@@ -99,6 +100,7 @@ function GetCurrentProcessId: Longint; external 'GetCurrentProcessId@kernel32.dl
 function OpenProcess(Rights: Longword; Inherit: Boolean; Id: Longint): Longword; external 'OpenProcess@kernel32.dll stdcall';
 function TerminateProcess(Process, Code: Longword): Boolean; external 'TerminateProcess@kernel32.dll stdcall';
 function WaitForSingleObject(Handle, Ms: Longword): Longword; external 'WaitForSingleObject@kernel32.dll stdcall';
+function ShellExecute(Wnd: Longword; Verb, Name, Params, Folder: String; Show: Longint): Longword; external 'ShellExecuteW@shell32.dll stdcall';
 function CloseHandle(Handle: Longword): Boolean; external 'CloseHandle@kernel32.dll stdcall';
 
 function Built(Param: String): String;
@@ -676,6 +678,106 @@ begin
   if CurStep = ssPostInstall then begin
     Installed := True;
     FirstLanguage;
+  end;
+end;
+
+// ---- the first window ----
+// Inno Setup's own one keeps the language of Windows, whatever is chosen in it. This one speaks the chosen language at once.
+var
+  First: TSetupForm;
+  FirstText: TNewStaticText;
+  FirstBox: TNewComboBox;
+  FirstOK, FirstCancel: TNewButton;
+  Codes: TArrayOfString;
+  Again: Boolean;
+
+procedure FirstSpeak(Sender: TObject);
+var
+  I: Integer;
+  T: TArrayOfString;
+begin
+  I := FirstBox.ItemIndex;
+  T := ['Výběr jazyka průvodce instalací', 'Setup-Sprache auswählen', 'Select Setup Language', 'Seleccione el Idioma de la Instalación', 'Langue de l''assistant d''installation', 'Język instalacji', 'Výber jazyka Sprievodcu inštaláciou', 'Kurulum Yardımcısı dilini seçin'];
+  First.Caption := T[I];
+  T := ['Zvolte jazyk, který se má použít během instalace.', 'Wählen Sie die Sprache aus, die während der Installation benutzt werden soll:', 'Select the language to use during the installation.', 'Seleccione el idioma a utilizar durante la instalación.', 'Veuillez sélectionner la langue qui sera utilisée par l''assistant d''installation.', 'Wybierz język używany podczas instalacji:', 'Zvoľte jazyk, ktorý sa má použiť pri inštalácii.', 'Kurulum süresince kullanılacak dili seçin.'];
+  FirstText.Caption := T[I];
+  T := ['OK', 'OK', 'OK', 'Aceptar', 'OK', 'OK', 'OK', 'Tamam'];
+  FirstOK.Caption := T[I];
+  T := ['Zrušit', 'Abbrechen', 'Cancel', 'Cancelar', 'Annuler', 'Anuluj', 'Zrušiť', 'İptal'];
+  FirstCancel.Caption := T[I];
+end;
+
+// Setup reads its texts only once, when it starts. In another language it has to start again. Exec refuses that to rule out endless
+// rounds. Here there is only one: with /LANG this window does not come.
+procedure FirstDone(Sender: TObject);
+var
+  I: Integer;
+  S, P: String;
+begin
+  if Codes[FirstBox.ItemIndex] = ActiveLanguage then Exit;
+  S := '/LANG=' + Codes[FirstBox.ItemIndex];
+  for I := 1 to ParamCount do begin
+    P := ParamStr(I);
+    if (Pos('/SL5=', Uppercase(P)) <> 1) and (Pos('/SPAWNWND=', Uppercase(P)) <> 1) and (Pos('/NOTIFYWND=', Uppercase(P)) <> 1) then S := S + ' "' + P + '"';
+  end;
+  Again := ShellExecute(First.Handle, 'open', ExpandConstant('{srcexe}'), S, ExpandConstant('{src}'), SW_SHOWNORMAL) > 32;
+  Log('Again with ' + S + ': ' + IntToStr(Ord(Again)));
+end;
+
+function InitializeSetup: Boolean;
+var
+  Icon: TBitmapImage;
+  I: Integer;
+  T: TArrayOfString;
+begin
+  Result := True;
+  if WizardSilent or (ExpandConstant('{param:LANG|}') <> '') then Exit;
+  First := CreateCustomForm(ScaleX(360), ScaleY(134), True, True);
+  try
+    First.ClientWidth := ScaleX(360);      // it would grow otherwise
+    First.ClientHeight := ScaleY(134);
+    Icon := TBitmapImage.Create(First);
+    Icon.Parent := First;
+    Icon.SetBounds(ScaleX(12), ScaleY(12), ScaleX(34), ScaleY(34));
+    Icon.Stretch := True;
+    Icon.BackColor := clNone;
+    ExtractTemporaryFile('small-92.png');
+    Icon.PngImage.LoadFromFile(ExpandConstant('{tmp}\small-92.png'));
+    FirstText := TNewStaticText.Create(First);
+    FirstText.Parent := First;
+    FirstText.AutoSize := False;
+    FirstText.WordWrap := True;
+    FirstText.SetBounds(ScaleX(62), ScaleY(12), First.ClientWidth - ScaleX(74), ScaleY(36));
+    FirstBox := TNewComboBox.Create(First);
+    FirstBox.Parent := First;
+    FirstBox.Style := csDropDownList;
+    FirstBox.DropDownCount := 16;
+    FirstBox.SetBounds(ScaleX(62), ScaleY(58), First.ClientWidth - ScaleX(74), FirstBox.Height);
+    FirstCancel := TNewButton.Create(First);
+    FirstCancel.Parent := First;
+    FirstCancel.SetBounds(First.ClientWidth - ScaleX(92), First.ClientHeight - ScaleY(35), ScaleX(80), ScaleY(24));
+    FirstCancel.ModalResult := mrCancel;
+    FirstCancel.Cancel := True;
+    FirstOK := TNewButton.Create(First);
+    FirstOK.Parent := First;
+    FirstOK.SetBounds(FirstCancel.Left - ScaleX(88), FirstCancel.Top, FirstCancel.Width, FirstCancel.Height);
+    FirstOK.ModalResult := mrOk;
+    FirstOK.Default := True;
+    FirstOK.OnClick := @FirstDone;
+    Codes := ['cs', 'de', 'en', 'es', 'fr', 'pl', 'sk', 'tr'];
+    T := ['Čeština', 'Deutsch', 'English', 'Español', 'Français', 'Polski', 'Slovenčina', 'Türkçe'];
+    for I := 0 to GetArrayLength(Codes) - 1 do begin
+      FirstBox.Items.Add(T[I]);
+      if Codes[I] = ActiveLanguage then FirstBox.ItemIndex := I;
+    end;
+    FirstBox.OnChange := @FirstSpeak;
+    FirstSpeak(nil);
+    First.Position := poScreenCenter;
+    First.ActiveControl := FirstBox;
+    Result := First.ShowModal = mrOk;
+    if Again then Result := False;
+  finally
+    First.Free;
   end;
 end;
 

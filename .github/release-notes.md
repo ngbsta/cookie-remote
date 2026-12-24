@@ -13,3 +13,4 @@ New in 1.1:
 - A TV or monitor that is plugged in or out reaches the phone at once, and the live picture goes on.
 - The phone comes back sooner to a PC with several network addresses, and fetches the new page by itself after an update.
 - Settings survive a file that is busy, a full disk is named as such, favourites can be addresses at home, and a slow player no longer gets the same button twice.
+- 1.1.1: the first window of the setup speaks the chosen language at once.

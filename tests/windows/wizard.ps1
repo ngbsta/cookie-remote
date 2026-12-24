@@ -29,6 +29,7 @@ public class W {
   for (int i = 0; i < 4 && WindowFromPoint(p) != h; i++) { SetForegroundWindow(top); if (i > 0) SetWindowPos(top, (IntPtr)(-1), 0, 0, 0, 0, 3); Thread.Sleep(150); }
   if (WindowFromPoint(p) != h) return "covered by " + One(GetAncestor(WindowFromPoint(p), 2)).C; SetCursorPos(x, y); Thread.Sleep(40); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(60); mouse_event(4, 0, 0, 0, IntPtr.Zero); return null; }
  public static IntPtr Host() { var c = new Wc(); c.p = keep; c.n = "CookieRemoteHost"; RegisterClass(ref c); return CreateWindowEx(0, "CookieRemoteHost", "", 0, 0, 0, 0, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); }
+ public static long Front() { return (long)GetForegroundWindow(); }
  // How long a window takes to answer anything at all, in ms.
  public static long Answer(long w) { IntPtr z; var c = System.Diagnostics.Stopwatch.StartNew(); SendMessageTimeout((IntPtr)w, 0, IntPtr.Zero, null, 0, 20000, out z); return c.ElapsedMilliseconds; }
  static long Read(IntPtr h, long a) { var b = new byte[8]; ReadProcessMemory(h, (IntPtr)a, b, (IntPtr)8, IntPtr.Zero); return BitConverter.ToInt64(b, 0); }
@@ -141,17 +142,24 @@ switch -Wildcard ($what) {
     Clean 'after removing'; Untouched 'after removing'
   }
   'dialog' {
-    $box = { [W]::Kids((Find 'TSelectLanguageForm').H) | Where-Object C -like '*ComboBox*' }; $open = { $script:p = Start-Process $exe -PassThru; Until { Find 'TSelectLanguageForm' } 30 | Out-Null; Start-Sleep -Milliseconds 800 }; $en = Words 'en'
-    & $open; ShotOf 'language' { Find 'TSelectLanguageForm' }; $c = & $box; $count = [W]::SendMessage([IntPtr]$c.H, 0x146, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32(); Check 'eight languages to choose from' ($count -eq 8) $count; Check 'the one of Windows is selected' ($c.T -eq 'English') "$($c.T), Windows: $((Get-UICulture).Name)"
-    Press { Find 'TSelectLanguageForm' } $en.ButtonCancel | Out-Null; Check 'Cancel in the dialog closes setup' (Gone $script:p 15); Clean 'after the dialog'; Untouched 'after the dialog'
+    $box = { [W]::Kids((Find 'TSetupForm').H) | Where-Object C -like '*ComboBox*' }; $open = { $script:p = Start-Process $exe -PassThru; Until { Find 'TSetupForm' } 30 | Out-Null; Start-Sleep -Milliseconds 800 }; $en = Words 'en'
+    & $open; $c = & $box; $count = [W]::SendMessage([IntPtr]$c.H, 0x146, [IntPtr]::Zero, [IntPtr]::Zero).ToInt32(); Check 'eight languages to choose from' ($count -eq 8) $count; Check 'the one of Windows is selected' ($c.T -eq 'English') "$($c.T), Windows: $((Get-UICulture).Name)"
+    Press { Find 'TSetupForm' } $en.ButtonCancel | Out-Null; Check 'Cancel in the dialog closes setup' (Gone $script:p 15); Clean 'after the dialog'; Untouched 'after the dialog'
+    $order = 'cs', 'de', 'en', 'es', 'fr', 'pl', 'sk', 'tr'
     for ($i = 0; $i -lt 8; $i++) {
-      & $open; $cb = [IntPtr](& $box).H; [W]::SendMessage($cb, 0x14E, [IntPtr]$i, [IntPtr]::Zero) | Out-Null; [W]::SendMessage([W]::GetParent($cb), 0x111, [IntPtr](1 * 65536), $cb) | Out-Null; Start-Sleep -Milliseconds 300; $name = (& $box).T; Press { Find 'TSelectLanguageForm' } $en.ButtonOK | Out-Null; Until { Wizard } 20 | Out-Null; Start-Sleep 1
-      $x = Texts (Wizard); $hit = $file.Keys | Where-Object { $x.Contains((Words $_).WelcomeLabel1.Replace('[name]', 'Cookie Remote')) }; Check "'$name' leads to a wizard of its own: $hit" (@($hit).Count -eq 1) "$hit"; $script:w = Words $hit; Cancel "first page $hit" $script:p 'button' $true }
+      $l = $order[$i]; $w = Words $l; & $open; $cb = [IntPtr](& $box).H; [W]::SendMessage($cb, 0x14E, [IntPtr]$i, [IntPtr]::Zero) | Out-Null; [W]::SendMessage([W]::GetParent($cb), 0x111, [IntPtr](1 * 65536), $cb) | Out-Null; Start-Sleep -Milliseconds 300; $k = Find 'TSetupForm'; $name = (& $box).T; ShotOf "language-$l" { Find 'TSetupForm' }
+      Check "the first window speaks $l at once" ($k.T -eq $w.SelectLanguageTitle -and (Texts $k).Contains($w.SelectLanguageLabel) -and ((Buttons $k | ForEach-Object T | Sort-Object) -join ',') -eq (($w.ButtonOK, $w.ButtonCancel | Sort-Object) -join ',')) "$($k.T) | $(Texts $k) | $((Buttons $k | ForEach-Object T) -join ',')"
+      Press { Find 'TSetupForm' } $w.ButtonOK | Out-Null; Until { Wizard } 20 | Out-Null; Start-Sleep 1; Check "only one window $l" (-not (Find 'TSetupForm')) ''; Check "it is in front $l" ([W]::Front() -eq (Wizard).H) ''
+      $x = Texts (Wizard); $hit = $file.Keys | Where-Object { $x.Contains((Words $_).WelcomeLabel1.Replace('[name]', 'Cookie Remote')) }; Check "'$name' leads to its own wizard: $hit" ("$hit" -eq $l) "$hit"; $script:w = $w
+      $p = Get-Process -Id (Wizard).P; Cancel "first page $l" $p 'button' $true }
     Untouched 'after all of them'
     foreach ($l in $file.Keys) { $p = Begin $l; $w = $script:w; $q = Start-Process $exe "/LANG=$l" -PassThru; Until { Question } 15 | Out-Null; ShotOf "second-$l" { Question }; $x = (Texts (Question)) -replace '\s+', ' '; Check "a second setup says so: $l" ($x.Contains(($w.SetupAppRunningError -replace '\s+', ' ')) -and $x.Contains((Plain $w.ButtonOK)) -and $x.Contains((Plain $w.ButtonCancel))) $x; Press { Question } $w.ButtonCancel | Out-Null; Until { $q.HasExited } 10 | Out-Null; Cancel "one after two $l" $p 'button' $true }
   }
   'scale' {      # the usual size of a notebook's screen: 1920 x 1080 at 150 %
     Say "size: $([W]::Size(1920, 1080))"; Start-Sleep 2; foreach ($s in 0, 1, 2, 3) { Say ([W]::Scale($s)); Start-Sleep 3; $p = Begin 'en'; $dpi = [W]::GetDpiForWindow([IntPtr](Wizard).H); Say "dpi $dpi"; Press { Wizard } $script:w.ButtonCancel | Out-Null; Until { Question } 10 | Out-Null; Press { Question } $script:w.ButtonYes | Out-Null; Gone $p 15 | Out-Null; if ($dpi -ge 144) { break } }
+    $p = Start-Process $exe -PassThru; Until { Find 'TSetupForm' } 30 | Out-Null; Start-Sleep 1; $cb = [IntPtr]([W]::Kids((Find 'TSetupForm').H) | Where-Object C -like '*ComboBox*').H
+    for ($i = 0; $i -lt 8; $i++) { [W]::SendMessage($cb, 0x14E, [IntPtr]$i, [IntPtr]::Zero) | Out-Null; [W]::SendMessage([W]::GetParent($cb), 0x111, [IntPtr](1 * 65536), $cb) | Out-Null; Start-Sleep -Milliseconds 300; ShotOf "language-$i" { Find 'TSetupForm' } }
+    Press { Find 'TSetupForm' } (Words 'tr').ButtonCancel | Out-Null; Check 'Cancel closes the first window' (Gone $p 15)
     foreach ($l in $file.Keys) { $p = Begin $l; Pages "-$l"; Cancel "ready $l" $p 'button' $true }; Untouched 'scale'
   }
   'cancel-*' {
