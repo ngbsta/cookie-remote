@@ -166,6 +166,23 @@ def alike(pw,c):
                 g.close(); w and w.close()
         c('and so does the window',not bad,bad); b.close()
 
+def turns(pw,c):
+    """A phone that is turned shows what one that was held like that from the start shows."""
+    side_=(dict(width=812,height=375),SAFEL); up=(MINI,SAFE)
+    def shot(p): p.ev("document.querySelectorAll('#ms,#fps').forEach(e=>{e.textContent=''})"); im=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int).copy(); r=p.ev("(()=>{const r=$('vol').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()"); im[max(0,r[1]):r[3],max(0,r[0]):r[2]]=0; return im
+    with Server(2779) as s:
+        s.set(vol=[45,False,'Samsung TV']); b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks'])
+        def opened(z,js): p=Phone(pw,s,size=z[0],safe=z[1],scale=1,lang='de',browser=b); p.g.emulate_media(reduced_motion='reduce'); p.ev("Date.now=()=>1767225620000"); p.on(); p.ev("store.set('hints',9)"); p.ev(f"void(()=>{{{js}}})()"); return p
+        for n in ('oven','pixel'):
+            s.wear(n); bad=[]
+            for name,now,js in (('touchpad',None,"go('pad')"),('film',dict(FILM,play=False),"go('play')"),('song',dict(SONG,play=False),"go('play')"),('nothing playing',0,"go('play')"),('shortcuts',None,"go('more')"),('power',None,"go('pad');powerSheet()")):
+                s.set(now=now or None)
+                for a,z in ((up,side_),(side_,up)):
+                    p=opened(a,js); q=opened(z,js); p.wait(900); p.cdp.send('Emulation.setSafeAreaInsetsOverride',{'insets':z[1]}); p.g.set_viewport_size(z[0]); p.ev("dispatchEvent(new Event('resize'));0"); p.wait(1500); d=int((np.abs(shot(p)-shot(q)).max(axis=2)>30).sum()); p.c.close(); q.c.close()
+                    if d>500: bad.append((name,'to sideways' if z is side_ else 'to upright',d))      # a few stars may stand elsewhere
+            c(f'{n}: a phone that is turned looks as if it had been held like that all the time',not bad,bad)
+        b.close()
+
 def dies(pw,c):
     """A page that dies while its change is filmed comes back in the new theme, and after the second time there are no films any more."""
     with Server(2778) as s:
@@ -218,6 +235,6 @@ def room(pw,c):
 if __name__=='__main__':
     c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
     with sync_playwright() as pw:
-        for f in (both_ways,goes_on,remembers,places,alike,dies,code,rests,room):
+        for f in (both_ways,goes_on,remembers,places,alike,turns,dies,code,rests,room):
             if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw,c)
     c.end()

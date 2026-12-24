@@ -17,7 +17,7 @@ function size() {
   } chase.dark = out && !pair; chase.asleep = out && !pair;
   cv.style.width = chase.w * U + 'px'; cv.style.height = chase.h * U + 'px';
   const box = r($('hint')), bar = [$('bpw'), $('bset')].map(r), a = r($('st')); chase.calm = [{ left: 18, top: 0, right: 96, bottom: 44 }, { left: w - 104, top: 0, right: w - 14, bottom: 44 }, ...bar, ...pair ? ['lostt', 'lostb', 'codef'].map(i => r($(i))) : [], { left: a.left, top: a.top, right: a.right + 70, bottom: a.bottom }, S.view === 'pad' ? box : r($('tabs')), S.view === 'more' && !out ? { left: 0, top: top - 34, right: w, bottom: h } : r($('tabs'))].map(b => [b.left / U - 3, b.top / U - 3, b.right / U + 3, b.bottom / U + 3]);
-  if (pad) pad.size(); if (vols.length) vol();
+  if (pad) pad.size(); if (vols.length) vol(); ring();
   wake2();
 }
 /* what the film is doing, told to the scene */
@@ -71,11 +71,11 @@ function on_() {
 }
 function off() { $('ttl').classList.remove('px-far'); clearTimeout(timer); timer = 0; if (cv) cv.remove(); cv = chase = null; if (pad) pad.off(); pad = null; vols.splice(0).forEach(c => c.remove()); if (dial) dial.disconnect(); dial = null; const q = document.getElementById('px-ring'); if (q) q.remove(); page.style.removeProperty('--u'); }
 /* ---- the timer: one stone for each minute, every fifth a little larger ---- */
-let dial = null;
+let dial = null, ring = () => {};
 function sheet_() {
   const e = $('pwring'); if (!e || e.querySelector('#px-ring')) return; const c = document.createElement('canvas'); c.id = 'px-ring'; e.insertBefore(c, e.firstChild); if (dial) dial.disconnect();
-  const show = () => {
-    const d = e.clientWidth, n = Math.floor(d / U), x = (c.width = c.height = n, c.getContext('2d')), v = +e.getAttribute('aria-valuenow'), m = v % 60, more = v >= 60, R = n * .4205, z = (a, b, s, f) => { x.fillStyle = f; x.fillRect(Math.round(a - s / 2), Math.round(b - s / 2), s, s); }; c.style.width = c.style.height = n * U + 'px';
+  const show = ring = () => {
+    if (!e.isConnected) return; const d = e.clientWidth, n = Math.floor(d / U), x = (c.width = c.height = n, c.getContext('2d')), v = +e.getAttribute('aria-valuenow'), m = v % 60, more = v >= 60, R = n * .4205, z = (a, b, s, f) => { x.fillStyle = f; x.fillRect(Math.round(a - s / 2), Math.round(b - s / 2), s, s); }; c.style.width = c.style.height = n * U + 'px';
     for (let Y = 0; Y < n; Y++) for (let X = 0; X < n; X++) { const q = Math.hypot(X + .5 - n / 2, Y + .5 - n / 2); if (Math.abs(q - R) < 4.6) { x.fillStyle = Math.abs(q - R) > 3.6 ? '#4a3390' : '#120a28'; x.fillRect(X, Y, 1, 1); } }
     for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2, on = i < m || i === 0 && m; z(n / 2 + Math.sin(a) * R, n / 2 - Math.cos(a) * R, n < 78 ? 2 : 3, on ? i % 5 ? '#ffb44a' : '#fff4dc' : more ? i % 5 ? '#7d60d4' : '#b9a6f2' : i % 5 ? '#4a3390' : '#7d60d4'); }
   };
