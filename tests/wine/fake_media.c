@@ -42,9 +42,10 @@ static HRESULT WINAPI sId(Obj*o,void**h) { return str(S[o->i].s[0],h); }
 static HRESULT WINAPI sProp(Obj*o,Obj**r) { Obj*p=mk(17); p->i=o->i; p->v[6]=pT; p->v[8]=pE; p->v[9]=pA; p->v[10]=pL; p->v[15]=pC; return op(r,rObj,p,0,S[o->i].slow?S[o->i].slow:20); }
 static HRESULT WINAPI sTime(Obj*o,Obj**r) { Obj*t=mk(12); t->i=o->i; t->v[6]=zero; t->v[7]=tEnd; t->v[8]=zero; t->v[9]=tEnd; t->v[10]=tPos; t->v[11]=tAt; *r=t; return S_OK; }
 static HRESULT WINAPI sInfo(Obj*o,Obj**r) { Obj*p=mk(12); p->i=o->i; p->v[6]=iCtl; p->v[7]=iSt; p->v[9]=iRep; p->v[10]=iRate; p->v[11]=iShuf; *r=p; return S_OK; }
-static HRESULT WINAPI aTog(Obj*o,Obj**r) { say("play/pause %.0f",o->i); S[o->i].play^=1; return op(r,rB,0,1,10); } static HRESULT WINAPI aNext(Obj*o,Obj**r) { say("next %.0f",o->i); return op(r,rB,0,1,10); } static HRESULT WINAPI aPrev(Obj*o,Obj**r) { say("previous %.0f",o->i); return op(r,rB,0,1,10); }
+#define TIME (S[o->i].slow?S[o->i].slow:10)
+static HRESULT WINAPI aTog(Obj*o,Obj**r) { say("play/pause %.0f",o->i); S[o->i].play^=1; return op(r,rB,0,1,TIME); } static HRESULT WINAPI aNext(Obj*o,Obj**r) { say("next %.0f",o->i); return op(r,rB,0,1,TIME); } static HRESULT WINAPI aPrev(Obj*o,Obj**r) { say("previous %.0f",o->i); return op(r,rB,0,1,TIME); }
 static HRESULT WINAPI aRep(Obj*o,int m,Obj**r) { say("repeat %.0f",m); S[o->i].rep=m; return op(r,rB,0,1,10); } static HRESULT WINAPI aRate(Obj*o,double m,Obj**r) { say("speed %.2f",m); return op(r,rB,0,1,10); } static HRESULT WINAPI aShuf(Obj*o,BYTE m,Obj**r) { say("shuffle %.0f",m); S[o->i].shuf=m; return op(r,rB,0,1,10); }
-static HRESULT WINAPI aPos(Obj*o,LONGLONG t,Obj**r) { say("seek %.0f",t/10000000.0); S[o->i].pos=(int)(t/10000000); stamp=now(); return op(r,rB,0,1,10); }
+static HRESULT WINAPI aPos(Obj*o,LONGLONG t,Obj**r) { say("seek %.0f",t/10000000.0); S[o->i].pos=(int)(t/10000000); stamp=now(); return op(r,rB,0,1,TIME); }
 static Obj *ses(int i) { Obj*s=mk(31); s->i=i; s->v[6]=sId; s->v[7]=sProp; s->v[8]=sTime; s->v[9]=sInfo; s->v[16]=aNext; s->v[17]=aPrev; s->v[20]=aTog; s->v[21]=aRep; s->v[22]=aRate; s->v[23]=aShuf; s->v[24]=aPos; return s; }
 // ---- all sessions
 static HRESULT WINAPI lAt(Obj*o,UINT i,Obj**r) { if((int)i>=o->i) return 0x8000000B; *r=ses(i); return S_OK; } static HRESULT WINAPI lN(Obj*o,UINT*r) { *r=o->i; return S_OK; }

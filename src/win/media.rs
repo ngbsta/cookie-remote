@@ -63,6 +63,15 @@ macro_rules! wait {
     }};
 }
 
+/// Asks a player to do something. One that is slow to answer was asked all the same: only a clear no may lead to
+/// the media key being pressed as well, or it would play and pause in one go.
+macro_rules! ask {
+    ($op:expr) => {{
+        let t = Instant::now();
+        wait!($op, 900).unwrap_or(t.elapsed() >= Duration::from_millis(900))
+    }};
+}
+
 pub struct Player {
     man: Option<Manager>,
     tried: Option<Instant>,
@@ -257,11 +266,11 @@ impl Player {
             _ => {}
         }
         let Some((s, _)) = self.current() else { return false };
-        let place = |ms: i64| wait!(s.TryChangePlaybackPositionAsync(ms.max(0) * 10_000), 900).unwrap_or(false);
+        let place = |ms: i64| ask!(s.TryChangePlaybackPositionAsync(ms.max(0) * 10_000));
         match c {
-            Cmd::Toggle => wait!(s.TryTogglePlayPauseAsync(), 900).unwrap_or(false),
-            Cmd::Next => wait!(s.TrySkipNextAsync(), 900).unwrap_or(false),
-            Cmd::Prev => wait!(s.TrySkipPreviousAsync(), 900).unwrap_or(false),
+            Cmd::Toggle => ask!(s.TryTogglePlayPauseAsync()),
+            Cmd::Next => ask!(s.TrySkipNextAsync()),
+            Cmd::Prev => ask!(s.TrySkipPreviousAsync()),
             Cmd::Seek(ms) => {
                 let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map(|t| t.Duration / 10_000).unwrap_or(0);
                 place(ms + start);

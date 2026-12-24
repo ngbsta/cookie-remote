@@ -17,8 +17,8 @@ sound) # a pretend speaker
   $R reg add 'HKCU\Software\Wine\Drivers' /v Audio /t REG_SZ /d pulse /f >/dev/null 2>&1; $R "C:\\Cookie Remote.exe" --tray >/tmp/wout.txt 2>&1 & sleep 7; timeout 40 python3 "$H/sound.py"
   $R reg delete 'HKCU\Software\Wine\Drivers' /v Audio /f >/dev/null 2>&1; kill $A;;
 media) # pretend players
-  x86_64-w64-mingw32-gcc -shared -O1 -w -o "$W/media.dll" "$H/fake_media.c" -luuid -lole32; K='HKLM\Software\Microsoft\WindowsRuntime\ActivatableClassId'; for c in Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager Windows.Storage.Streams.DataReader; do $R reg add "$K\\$c" /v DllPath /t REG_SZ /d 'C:\media.dll' /f >/dev/null 2>&1; done
-  python3 "$H/media.py" once; $R "C:\\Cookie Remote.exe" --tray >/tmp/wout.txt 2>&1 & sleep 5; timeout 100 python3 "$H/media.py"
+  x86_64-w64-mingw32-gcc -shared -O1 -w -o "$W/media.dll" "$H/fake_media.c" -luuid -lole32; K='HKLM\Software\Microsoft\WindowsRuntime\ActivatableClassId'; x86_64-w64-mingw32-gcc -O1 -w -o "$W/mediakeys.exe" "$H/mediakeys.c"; for c in Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager Windows.Storage.Streams.DataReader; do $R reg add "$K\\$c" /v DllPath /t REG_SZ /d 'C:\media.dll' /f >/dev/null 2>&1; done
+  python3 "$H/media.py" once; $R "C:\\mediakeys.exe" >/dev/null 2>&1 & $R "C:\\Cookie Remote.exe" --tray >/tmp/wout.txt 2>&1 & sleep 5; timeout 100 python3 "$H/media.py"; $R taskkill /im mediakeys.exe /f >/dev/null 2>&1
   for c in Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager Windows.Storage.Streams.DataReader; do $R reg delete "$K\\$c" /f >/dev/null 2>&1; done;;
 firewall) # what the Fix button does with an administrator's rights
   x86_64-w64-mingw32-gcc -shared -O1 -w -o "$W/fw.dll" "$H/fake_firewall.c" -luuid -loleaut32; K='HKLM\Software\Classes\CLSID'; for c in E2B3C97F-6AE1-41AC-817A-F6F92166D7DD 2C5BC43E-3369-4C33-AB0C-BE9469677AF4; do $R reg add "$K\\{$c}\\InprocServer32" /ve /t REG_SZ /d 'C:\fw.dll' /f >/dev/null 2>&1; done
