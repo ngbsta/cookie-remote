@@ -107,7 +107,7 @@ def asleep(pw):
 def awake(pw):
     """The PC was asked to sleep and cannot, as some desktops do."""
     with Server(2738) as s:
-        s.set(tired=True); p=Phone(pw,s).on(); p.ev("window.first=ws;ask({t:'power',do:'sleep'})"); p.until("$('toast').classList.contains('bad')",12000); t=p.ev("$('toast').textContent"); p.wait(2500); c('a PC that cannot sleep: the phone says so and stays connected',t=='Windows refused that' and p.ev('live&&ws===first'),(t,p.ev('live'),p.ev('ws===first'))); p.close()
+        s.set(tired=True); p=Phone(pw,s).on(); p.ev("window.first=visits;ask({t:'power',do:'sleep'})"); p.until("$('toast').classList.contains('bad')",12000); t=p.ev("$('toast').textContent"); p.wait(2500); c('a PC that cannot sleep: the phone says so and stays connected',t=='Windows refused that' and p.ev('live&&visits===first'),(t,p.ev('live'),p.ev('visits===first'))); p.close()
 def crowd(pw):
     """Phones that come and go in the same moment. The window has to end up with the newest state, not with one that was overtaken on its way."""
     with Server(2741) as s:

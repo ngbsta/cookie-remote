@@ -54,7 +54,7 @@ if ($what -eq 'cancelled') {
   $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /LANG=pl' -PassThru; Check 'it compiles' (Until { @(Get-Process rustc -ErrorAction SilentlyContinue).Count -gt 1 } 200) ''; Start-Sleep 5
   Get-Process | Where-Object { $_.Name -like 'Cookimote-Setup*' } | Stop-Process -Force; Start-Sleep 3
   Check 'the older one runs on' ((All).Count -eq 1 -and (All)[0].Id -eq $id -and (All)[0].Path -eq $there) ((All) | Out-String)
-  Check 'and is as it was' ((Entry $old) -and -not (Entry $new) -and (Listed).Count -eq 1 -and (Test-Path "$desk\$old.lnk") -and -not (Test-Path "$programs\$new") -and (Get-Content "$env:APPDATA\$old\settings.json" -Raw) -eq $text) ''
+  Check 'and is as it was' ((Entry $old) -and -not (Entry $new) -and @(Listed).Count -eq 1 -and (Test-Path "$desk\$old.lnk") -and -not (Test-Path "$programs\$new") -and (Get-Content "$env:APPDATA\$old\settings.json" -Raw) -eq $text) ''
   # The settings cannot be read at the moment in which the new one starts for the first time. It must not begin with empty ones.
   $f = [IO.File]::Open("$env:APPDATA\$old\settings.json", 'Open', 'Read', 'None'); Start-Process $next '--tray'; Start-Sleep 9
   $k = Kept $new; Check 'while the old settings are locked, none are made up' (-not $k.key -and -not $k.devices) ($k | Out-String); $f.Close()
@@ -72,7 +72,7 @@ Check 'the old settings are untouched' ((Get-Content "$env:APPDATA\$old\settings
 Check 'one entry in the list of programs that start with Windows, the new one' ((Entry $new) -eq "`"$here`" --tray" -and -not (Entry $old)) "$(Entry $new) / $(Entry $old)"
 Check "switched $(if ($off) { 'off' } else { 'on' }) in Task Manager, as before" ((Switch-Of $new) -eq $before -and -not (Switch-Of $old)) "$(Switch-Of $new) / $(Switch-Of $old)"
 if ($to -eq 'setup') {
-  $l = Listed; Check 'one line in the list of apps' ($l.Count -eq 1 -and $l[0].DisplayName -like "$new*" -and $l[0].InstallLocation.TrimEnd('\') -eq "$programs\$new") ($l | Out-String)
+  $l = @(Listed); Check 'one line in the list of apps' ($l.Count -eq 1 -and $l[0].DisplayName -like "$new*" -and $l[0].InstallLocation.TrimEnd('\') -eq "$programs\$new") ($l | Out-String)
   Check 'nothing of the old installation is left' (-not (Test-Path "$programs\$old") -and -not (Test-Path "$menu\$old.lnk") -and -not (Test-Path "$desk\$old.lnk")) "$(Test-Path "$programs\$old") $(Test-Path "$menu\$old.lnk") $(Test-Path "$desk\$old.lnk")"
   Check 'the new shortcuts are there' ((Test-Path "$menu\$new.lnk") -and ($from -ne 'setup' -or (Test-Path "$desk\$new.lnk"))) ''
 }

@@ -23,7 +23,7 @@ pub struct Config {
     pub devices: Vec<Device>,
     /// One of the languages in lang.rs, or empty as long as nobody chose one.
     pub lang: String,
-    /// The theme of the pages, one of SKINS. All phones and the window wear the same.
+    /// The theme of the pages, see themes.rs. All phones and the window wear the same.
     pub skin: String,
     pub favs: Vec<Fav>,
     /// The "still running in the tray" note is shown only once.
@@ -42,7 +42,7 @@ impl Default for Config {
             shared: None,
             devices: Vec::new(),
             lang: String::new(),
-            skin: SKINS[0].into(),
+            skin: String::new(),
             favs: vec![f("YouTube", "https://www.youtube.com"), f("Netflix", "https://www.netflix.com"), f("Steam", "steam://open/main")],
             tray_note: false,
             paired: false,
@@ -52,12 +52,6 @@ impl Default for Config {
 }
 
 pub const MAX_FAVS: usize = 12;
-/// The first one is the page without a skin.
-pub const SKINS: [&str; 3] = ["milk", "oven", "pixel"];
-
-pub fn known_skin(n: &str) -> Option<&'static str> {
-    SKINS.into_iter().find(|s| *s == n)
-}
 
 /// Another program may hold on to the file for a moment: keep trying for a while. A file that is not there is no reason to wait.
 pub fn patient<T>(f: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
@@ -109,9 +103,7 @@ impl Config {
         if crate::lang::known(&c.lang).is_none() {
             c.lang.clear();
         }
-        if known_skin(&c.skin).is_none() {
-            c.skin = SKINS[0].into();
-        }
+        c.skin = crate::themes::or_first(&c.skin).id.clone();
         c.favs = clean_favs(c.favs);
         c
     }

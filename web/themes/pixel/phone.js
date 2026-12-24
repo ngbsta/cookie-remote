@@ -82,4 +82,4 @@ function sheet_() {
   dial = new MutationObserver(show); dial.observe(e, { attributes: true, attributeFilter: ['aria-valuenow'] }); show();
 }
 let slid = false; const time = () => { if (calmly() && (scrub !== null) !== slid) { slid = !slid; wake2(); } };      // with "Reduce Motion" the scene looks once a second, but a finger on the bar does not wait
-return { bar: '#120a28', marks, sheet: sheet_, on: on_, off, size, film, vol, time, fingers: l => pad && pad.fingers(l), tapped: q => pad && pad.tapped(q), held: (c, q) => pad && pad.held(c, q) };
+return { marks, sheet: sheet_, on: on_, off, size, film, vol, time, fingers: l => pad && pad.fingers(l), tapped: q => pad && pad.tapped(q), held: (c, q) => pad && pad.held(c, q) };

@@ -44,12 +44,12 @@ function bindFavs(b, short) {
 }
 function drawMore() { const e = $('more'), y = e.scrollTop; e.innerHTML = moreHtml(); bindMore(e); e.scrollTop = y; }
 on.favs2 = () => { const f = $('more').querySelector('.fv'); if (f) { f.innerHTML = favHtml(); bindFavs($('more')); } else drawMore(); };
-on.moreSheet = () => { editing = false; sheet(moreHtml(true), b => bindMore(b, true)); };
+on.moreSheet = () => { editing = false; sheet(() => moreHtml(true), b => bindMore(b, true)); };
 on.language = () => { drawMore(); drawPower(); showMode(); };
 
 function editFav(i) {
   const l = [...(info.favs || [])], f = i < 0 ? { name: '', url: '', icon: '' } : l[i], put = v => { info.favs = v; ask({ t: 'favs', l: v }); on.favs(); closeSheet(); };
-  sheet(`<h2>${esc(t(i < 0 ? 'favNew' : 'favEdit'))}</h2><div class="fld2"><label class="fld"><span>${esc(t('fName'))}</span><input id="f1" maxlength="24" autocomplete="off"></label><label class="fld"><span>${esc(t('fIcon'))}</span><input id="f3" maxlength="8" autocomplete="off" autocorrect="off"></label></div><label class="fld"><span>${esc(t('fUrl'))}</span><input id="f2" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(t('fUrlP'))}"></label>
+  sheet(() => `<h2>${esc(t(i < 0 ? 'favNew' : 'favEdit'))}</h2><div class="fld2"><label class="fld"><span>${esc(t('fName'))}</span><input id="f1" maxlength="24" autocomplete="off"></label><label class="fld"><span>${esc(t('fIcon'))}</span><input id="f3" maxlength="8" autocomplete="off" autocorrect="off"></label></div><label class="fld"><span>${esc(t('fUrl'))}</span><input id="f2" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(t('fUrlP'))}"></label>
     <div class="acts">${i < 0 ? '' : `<button class="btn bad" id="fd">${esc(t('del'))}</button><button class="btn sq" id="fl" data-a="earlier"${i ? '' : ' disabled'}>${icon('left', 22)}</button><button class="btn sq" id="fr" data-a="later"${i < l.length - 1 ? '' : ' disabled'}>${icon('right', 22)}</button>`}<button class="btn main" id="fs">${esc(t('saveF'))}</button></div>`, () => {
     $('f1').value = f.name; $('f2').value = f.url; $('f3').value = f.icon || '';
     const get = () => ({ name: $('f1').value.trim(), url: $('f2').value.trim(), icon: $('f3').value.trim() });
@@ -130,10 +130,10 @@ function ring(e, set) {
   show();
 }
 function powerSheet() {
-  const at = when('at', new Date(Date.now() + wLeft())), hold = `<small>${esc(t('hold'))}</small>`;
-  sheet(`<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(at)}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : ''}
-    <div class="eats"><button class="eat" data-do="sleep">${cookie('ch0', 54)}<span><b>${esc(t('sleep'))}</b>${hold}</span></button><button class="eat" data-do="off">${cookie('ch0', 54)}<span><b>${esc(t('shut'))}</b>${hold}</span></button>
-    <div class="timer"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwend"></b>${hold}</span></button><div class="dial"><button class="btn" id="pwless">−${esc(t('hours', 1))}</button><div id="pwring" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${DAY}" data-a="pick"><svg viewBox="-88 -88 176 176"><circle class="way" r="74"/>${[...Array(12)].map((_, i) => `<circle class="dot" r="1.7" cy="-74" transform="rotate(${i * 30})"/>`).join('')}<circle class="arc" r="74" transform="rotate(-90)"/></svg>${cookie('ckb', 34)}<span id="pwdur"></span></div><button class="btn" id="pwplus">+${esc(t('hours', 1))}</button></div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {
+  const hold = () => `<small>${esc(t('hold'))}</small>`;
+  sheet(() => `<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(when('at', new Date(Date.now() + wLeft())))}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : ''}
+    <div class="eats"><button class="eat" data-do="sleep">${cookie('ch0', 54)}<span><b>${esc(t('sleep'))}</b>${hold()}</span></button><button class="eat" data-do="off">${cookie('ch0', 54)}<span><b>${esc(t('shut'))}</b>${hold()}</span></button>
+    <div class="timer"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwend"></b>${hold()}</span></button><div class="dial"><button class="btn" id="pwless">−${esc(t('hours', 1))}</button><div id="pwring" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${DAY}" data-a="pick"><svg viewBox="-88 -88 176 176"><circle class="way" r="74"/>${[...Array(12)].map((_, i) => `<circle class="dot" r="1.7" cy="-74" transform="rotate(${i * 30})"/>`).join('')}<circle class="arc" r="74" transform="rotate(-90)"/></svg>${cookie('ckb', 34)}<span id="pwdur"></span></div><button class="btn" id="pwplus">+${esc(t('hours', 1))}</button></div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {
     ring($('pwring'), drawEnd);
     drawEnd(); drawPower();
     if (W) $('pwno').onclick = () => { buzz(); ask({ t: 'power', do: 'cancel' }); toast(t('kept')); };

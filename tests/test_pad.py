@@ -32,7 +32,7 @@ def run(p,s,c):
     s.clear(); p.tap('#bplay'); c('play',L('media')==['Toggle'] ,L()); c('media key when nothing plays',L('keys')==[[179,-179]],L('keys'))
     # nothing may stay pressed
     x,y=p.mid('#clicks [data-b=l]'); p.touch('touchStart',[(x,y)]); p.wait(60); a=s.get()['held']; p.ev("on.away()"); p.wait(80); c('Left is let go when the phone locks',(a,s.get()['held'])==('l',''),(a,s.get()['held'])); p.touch('touchEnd',[])
-    p.drag([(120,300,240,340)],steps=6,hold=720,end=False); a=s.get()['held']; p.ev("ws.onclose=null;ws.close();lost()"); p.wait(300); c('drag is let go when the connection drops',(a,s.get()['held'])==('l',''),(a,s.get()['held'])); p.touch('touchEnd',[]); p.g.wait_for_selector('#app.on',timeout=5000); p.wait(200)
+    p.drag([(120,300,240,340)],steps=6,hold=720,end=False); a=s.get()['held']; p.ev("way.close();lost()"); p.wait(300); c('drag is let go when the connection drops',(a,s.get()['held'])==('l',''),(a,s.get()['held'])); p.touch('touchEnd',[]); p.g.wait_for_selector('#app.on',timeout=5000); p.wait(200)
     s.clear(); p.tap('#keys [data-k=left]'); c('works after reconnecting',L('keys')==[[37,-37]],L())
     c('delay shows',(p.wait(1300),'ms' in p.ev("$('ms').textContent"))[1],p.ev("$('ms').textContent")); c('help text goes at the first touch',p.ev("getComputedStyle($('hint')).opacity")=='0')
     c('no page errors',all('net::' in e or 'WebSocket' in e for e in p.errors),p.errors)

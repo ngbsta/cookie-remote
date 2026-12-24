@@ -1,5 +1,27 @@
-//! Puts the icon, the version and the manifest into the exe.
+//! Puts the themes, the icon, the version and the manifest into the exe.
 use std::{env, fs, path::Path, process::Command};
+
+/// Every folder under web/themes with everything in it, except what is only there to be read.
+fn themes() {
+    let list = |d: &Path| {
+        let mut l: Vec<_> = fs::read_dir(d).unwrap().map(|e| e.unwrap().path()).collect();
+        l.sort();
+        l
+    };
+    let name = |p: &Path| p.file_name().unwrap().to_str().unwrap().to_string();
+    let mut o = String::from("&[");
+    for t in list(&env::current_dir().unwrap().join("web").join("themes")).iter().filter(|t| t.is_dir()) {
+        o += &format!("({:?}, &[", name(t));
+        for f in list(t) {
+            let inside: Vec<_> = if f.is_dir() { list(&f).into_iter().map(|p| (format!("{}/{}", name(&f), name(&p)), p)).collect() } else { vec![(name(&f), f.clone())] };
+            for (n, p) in inside.iter().filter(|x| !x.0.ends_with(".txt") && !x.0.ends_with(".md")) {
+                o += &format!("({n:?}, include_bytes!({:?}) as &[u8]),", p.to_str().unwrap());
+            }
+        }
+        o += "]),";
+    }
+    fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("themes.rs"), o + "]").unwrap();
+}
 
 fn main() {
     println!("cargo:rerun-if-changed=assets/cookie.ico");
@@ -7,6 +29,7 @@ fn main() {
     println!("cargo:rerun-if-changed=web");
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
     println!("cargo:rustc-env=BUILD_ID={now}");
+    themes();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }

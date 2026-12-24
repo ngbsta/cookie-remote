@@ -16,7 +16,7 @@ function render() {
   if (!st) return;
   LANG = st.lang; document.documentElement.lang = LANG; paint();
   change(st.skin, () => skinSay('state', st));
-  if ($('skins').lang !== LANG) { $('skins').lang = LANG; $('worn').textContent = t(NEXT); $('skins').innerHTML = skinHtml(); skinPick($('skins'), v => tell({ t: 'skin', v })); }
+  if ($('skins').lang !== LANG) { $('skins').lang = LANG; $('skins').innerHTML = lookList(''); lookPick($('skins'), v => { tell({ t: 'skin', v }); lists.skins(false); $('worn').focus(); }); $('worn').firstChild.textContent = themeName(NEXT); }
   const n = st.phones.length, on = n > 0;
   if (!st.code && performance.now() - asked > 1500) codeOn = false;
   if (n > had) codeOn = showQr = false;       // someone just connected: that is what they came for
@@ -65,17 +65,22 @@ $('code').onclick = () => { const on = st.phones.length > 0; if (codeOn) codeOn 
 $('auto').onclick = () => tell({ t: 'auto', v: !st.auto });
 $('inbox').onclick = () => tell({ t: 'inbox' });
 $('alertb').onclick = () => tell({ t: st.power ? 'cancel' : 'wall' });
-/* The list of languages opens above its button and closes with a choice, Esc or a click anywhere else. */
+/* A list opens above its button and closes with a choice, Esc or a click anywhere else. The arrows go through it: `wide` is how many stand side by side. */
+const lists = {};
+function drop(list, button, wide) {
+  const l = $(list), b = $(button), open = on => { l.hidden = !on; b.setAttribute('aria-expanded', on); if (on) { const now = l.querySelector('[aria-selected=true],[aria-checked=true]'); now.scrollIntoView({ block: 'nearest' }); now.focus(); } };
+  b.onclick = () => open(l.hidden); lists[list] = open;
+  addEventListener('pointerdown', e => { if (!l.hidden && !l.contains(e.target) && !b.contains(e.target)) open(false); });
+  l.addEventListener('keydown', e => {
+    const all = $$('button', l), i = all.indexOf(document.activeElement), n = { ArrowDown: wide, ArrowUp: -wide, ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (n) { e.preventDefault(); (all[i + n] || all[i]).focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); open(false); b.focus(); }
+  });
+}
 $('langs').innerHTML = Object.entries(LANGS).map(([k, l]) => `<button role="option" lang="${k}" data-l="${k}">${esc(l.name)}</button>`).join('');
-const langs = on => { $('langs').hidden = !on; $('lang').setAttribute('aria-expanded', on); if (on) $('langs').querySelector('[aria-selected=true]').focus(); };
-$('lang').onclick = () => langs($('langs').hidden);
-$$('#langs button').forEach(b => { b.onclick = () => { tell({ t: 'lang', v: b.dataset.l }); langs(false); $('lang').focus(); }; });
-addEventListener('pointerdown', e => { if (!$('langs').hidden && !e.target.closest('#langs,#lang')) langs(false); });
-$('langs').addEventListener('keydown', e => {
-  const l = $$('#langs button'), i = l.indexOf(document.activeElement), n = { ArrowDown: 2, ArrowUp: -2, ArrowRight: 1, ArrowLeft: -1 }[e.key];
-  if (n) { e.preventDefault(); (l[i + n] || l[i]).focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); langs(false); $('lang').focus(); }
-});
+$$('#langs button').forEach(b => { b.onclick = () => { tell({ t: 'lang', v: b.dataset.l }); lists.langs(false); $('lang').focus(); }; });
+drop('langs', 'lang', 2); drop('skins', 'worn', 1);
 let sureT = 0;
 $('forget').onclick = e => { const b = e.target; clearTimeout(sureT); if (b.classList.contains('sure')) { b.classList.remove('sure'); tell({ t: 'newkey' }); return; } b.classList.add('sure'); b.textContent = t('sure'); sureT = setTimeout(() => { b.classList.remove('sure'); render(); }, 3000); };
 $('stars').innerHTML = '<svg>' + [[2.6, 24, 1.2], [18, 6, 1], [31, 12, 1.4], [47, 7, 1], [58, 24, 1.2], [63, 9, .9], [93, 8, 1.3], [97, 38, 1], [60, 58, 1.1], [3, 62, 1], [52, 78, .9], [95, 70, .9]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .2}"/>`).join('') + '</svg>';
-draw(); change(LOOKS.find(k => page.classList.contains(k))); letters(() => { skinSay('size'); if (st) skinSay('state', st); }); page.dataset.live = 1; connect();
+const themeFile = p => Promise.resolve(p + '?v=%BUILD%');
+draw(); change(THEMES.map(k => k.id).find(k => page.classList.contains(k))); letters(() => { skinSay('size'); if (st) skinSay('state', st); }); page.dataset.live = 1; connect();

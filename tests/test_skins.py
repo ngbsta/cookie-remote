@@ -18,20 +18,22 @@ def until(f,sec=3):
     return None
 def window(b,s,h=585,scale=1):
     g=b.new_page(viewport=dict(width=720,height=h),device_scale_factor=scale); g.errors=[]; g.on('pageerror',lambda e:g.errors.append(str(e))); g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(500); return g
+# a page that was not loaded again, with the connection it had: the phone counts them, the window has just the one
+MARK="typeof visits==='undefined'?ws.__same=1:window.__same=visits"; STAYED="typeof visits==='undefined'?ws.__same===1:window.__same===visits"
 def kept(s): return json.load(open(s.home+'/settings.json')).get('skin')
 
 def both_ways(pw,c):
     """Two phones and the window. Nobody is reloaded, nobody loses the connection."""
     with Server(2770) as s:
         b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']); g=window(b,s); A=Phone(pw,s,browser=b).on(); B=Phone(pw,s,size=dict(width=430,height=932),browser=b,lang='tr').on(); every=(lambda js:g.evaluate(js),A.ev,B.ev)
-        for f in every: f("window.__same=1;ws.__same=1")
-        look=lambda: [f("[SKIN,LOOKS.filter(k=>document.documentElement.classList.contains(k))].join()") for f in every]; all_=lambda n: look()==[f'{n},{n}']*3
+        for f in every: f(MARK)
+        look=lambda: [f("[SKIN,THEMES.map(k=>k.id).filter(k=>document.documentElement.classList.contains(k))].join()") for f in every]; all_=lambda n: look()==[f'{n},{n}']*3
         c('starts in Milk',all_('milk') and kept(s) in (None,'milk'),look())
-        for n in ('oven','pixel','milk','pixel'): g.click(f'#skins [data-look={n}]'); t=until(lambda:all_(n)); c(f'window chooses {n}: both phones wear it at once',t is not None and t<.7,(t,look()))
+        for n in ('oven','pixel','milk','pixel'): g.click('#worn'); g.click(f'#skins [data-look={n}]'); t=until(lambda:all_(n)); c(f'window chooses {n}: both phones wear it at once',t is not None and t<.7,(t,look()))
         c('kept by the PC',kept(s)=='pixel',kept(s))
-        A.ev('settings()'); A.wait(450)
+        A.ev('settings()'); A.wait(450); A.tap('#worn'); A.wait(300)
         for n in ('milk','oven','pixel','oven'): A.tap(f'#sheetb [data-look={n}]'); t=until(lambda:all_(n)); c(f'phone chooses {n}: window and the other phone wear it at once',t is not None and t<.7,(t,look()))
-        c('settings stay open and show the choice',A.ev("app.classList.contains('sheet')") and A.ev("$('sheetb').querySelector('[aria-checked=true]').dataset.look")=='oven' and g.evaluate("document.querySelector('#skins [aria-checked=true]').dataset.look")=='oven'); B.ev('settings()'); B.wait(300); names=lambda: [g.inner_text('#worn')]+[f("document.querySelector('#sheetb .skin-name').textContent") for f in (A.ev,B.ev)]; c('and its name, in the language of each',names()==['Oven','Oven','Fırın'],names()); s.wear('milk'); until(lambda:all_('milk')); c('the name changes along',names()==['Milk','Milk','Süt'],names()); s.wear('oven'); until(lambda:all_('oven')); A.ev('closeSheet()'); B.ev('closeSheet()')
+        c('the list stays open and shows the choice',A.ev("app.classList.contains('sheet')") and A.ev("$('sheetb').querySelector('[aria-checked=true]').dataset.look")=='oven' and g.evaluate("document.querySelector('#skins [aria-checked=true]').dataset.look")=='oven'); A.ev('settings()'); B.ev('settings()'); B.wait(300); names=lambda: [g.inner_text('#worn')]+[f("document.querySelector('#sheetb #worn').textContent") for f in (A.ev,B.ev)]; c('and its name, in the language of each',names()==['Oven','Oven','Fırın'],names()); s.wear('milk'); until(lambda:all_('milk')); c('the name changes along',names()==['Milk','Milk','Süt'],names()); s.wear('oven'); until(lambda:all_('oven')); A.ev('closeSheet()'); B.ev('closeSheet()')
         R=random.Random(5); bad=[]
         for i in range(14):      # both sides at the same moment
             x,y=R.sample(SKINS,2); js=f"ask({{t:'skin',v:'{y}'}});dress('{y}')"
@@ -44,15 +46,15 @@ def both_ways(pw,c):
         for i in range(24): s.win.send(json.dumps({'t':'skin','v':SKINS[i%3]})); time.sleep(.02)
         s.win.send(json.dumps({'t':'skin','v':'oven'})); c('many changes in a row',until(lambda:all_('oven')) is not None,look())
         s.win.send(json.dumps({'t':'skin','v':'velvet'})); A.ev("ask({t:'skin',v:'../milk'})"); time.sleep(.3); c('an unknown theme is ignored',all_('oven') and kept(s)=='oven',look())
-        c('no page was loaded again, no connection was lost',[f('window.__same===1&&ws.__same===1') for f in every]==[True]*3)
+        c('no page was loaded again, no connection was lost',[f(STAYED) for f in every]==[True]*3)
         # a phone that comes later, and one that was away
-        D=Phone(pw,s,browser=b); D.on(); c('a phone that comes later wears it',D.ev('SKIN')=='oven'); D.ev("window.__same=1;clearTimeout(again);drop();state('off')"); s.wear('pixel'); D.wait(200); c('without a connection it keeps what it had',D.ev('SKIN')=='oven'); D.ev('connect()'); D.g.wait_for_selector('#app.on'); D.wait(60); c('back again it changes at once, without a new page',D.ev("SKIN+window.__same")=='pixel1',D.ev('SKIN'))
+        D=Phone(pw,s,browser=b); D.on(); c('a phone that comes later wears it',D.ev('SKIN')=='oven'); D.ev("window.__same=1;clearTimeout(again);drop();state('off');0"); s.wear('pixel'); D.wait(200); c('without a connection it keeps what it had',D.ev('SKIN')=='oven'); D.ev('connect()'); D.g.wait_for_selector('#app.on'); D.wait(60); c('back again it changes at once, without a new page',D.ev("SKIN+window.__same")=='pixel1',D.ev('SKIN'))
         c('no page errors',not [e for p in (A,B,D) for e in p.errors if 'net::' not in e and 'WebSocket' not in e]+g.errors,(A.errors,B.errors,D.errors,g.errors)); b.close()
 
 def goes_on(pw,c):
     """What runs, runs on: the film, the keyboard, the live screen, a file on its way, a finger on the glass."""
     with Server(2771,env={'COOKIMOTE_DESK':'/tmp/desk.bgra'} if os.path.exists('/tmp/desk.bgra') else {}) as s:
-        p=Phone(pw,s).on(); p.ev("window.__same=1;ws.__same=1"); turn=['oven','pixel','milk']
+        p=Phone(pw,s).on(); p.ev(MARK); turn=['oven','pixel','milk']
         def others(ms=700):
             for n in turn: s.wear(n); p.wait(ms)
         s.set(now=FILM); p.ev("go('play')"); p.wait(1200); p.ev("window.__src=$('cov').src;0"); s.clear(); a=p.ev('playPos()'); t=time.time(); others(); d=p.ev('playPos()')-a-(time.time()-t)*1000; c('the film goes on, nothing is sent to it',abs(d)<400 and s.log()==[] and p.ev("P.play&&$('cov').src===window.__src"),(d,s.log()))
@@ -82,15 +84,15 @@ def goes_on(pw,c):
         got=[]
         for n in turn:      # the old picture is still on its way out
             p.wait(700); s.clear(); s.wear(n); p.wait(90); p.drag([(80,300,200,330)],steps=9); got.append(len(s.log('move'))>5); p.wait(700); s.clear(); s.wear(turn[turn.index(n)-1]); p.wait(90); p.tap('#keys [data-k=enter]'); p.wait(80); got.append(s.log('keys')==[[13,-13]])
-        c('a finger that comes in the middle of the change is not lost',all(got),got); p.ev('settings()'); p.wait(500); l=[]
+        c('a finger that comes in the middle of the change is not lost',all(got),got); p.ev('looks()'); p.wait(500); l=[]
         for n in ('milk','oven','pixel','milk','pixel','oven'): p.tap(f'#sheetb [data-look={n}]'); p.wait(50); l.append(p.ev('NEXT')==n)
         c('one theme after the other, quickly',all(l) and until(lambda:p.ev('SKIN')=='oven' and s.state.get('skin')=='oven') is not None,(l,p.ev('SKIN'))); p.ev('closeSheet()')
-        c('films come to their end',until(lambda:p.ev('films()')==0) is not None,p.ev('films()')); c('same page, same connection',p.ev('window.__same===1&&ws.__same===1')); c('no page errors',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e],p.errors); p.close()
+        c('films come to their end',until(lambda:p.ev('films()')==0) is not None,p.ev('films()')); c('same page, same connection',p.ev(STAYED)); c('no page errors',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e],p.errors); p.close()
 
 def remembers(pw,c):
     """After a restart, after an update from a version without themes, and from the very first picture on."""
     home=tempfile.mkdtemp(prefix='cookimote-t-'); old=dict(key='abcdefghijklmnopqrstuvwxyz',lang='de',favs=[dict(name='School',icon='',url='https://example.org')],tray_note=True,paired=True); json.dump(old,open(home+'/settings.json','w'))
-    s=Server(2772,home=home); c('settings of a version without themes: everything is kept, the theme is Milk',s.key==old['key'] and OPEN.open(s.base+'/').read().find(b'class="milk"')>0 and [s.state.get(k) for k in ('lang','paired')]==['de',True],s.state.get('lang')); s.wear('pixel'); time.sleep(.2); j=json.load(open(home+'/settings.json')); c('and still after a theme was chosen',j['skin']=='pixel' and all(j[k]==old[k] for k in ('key','lang','tray_note','paired')) and j['favs'][0]['name']=='School',j); s.p.kill(); s.p.wait()
+    s=Server(2772,home=home); c('settings of a version without themes: everything is kept, the theme is Milk',OPEN.open(s.base+'/').read().find(b'class="milk"')>0 and s.state.get('lang')=='de' and s.state.get('paired'),s.state.get('lang')); s.wear('pixel'); time.sleep(.2); j=json.load(open(home+'/settings.json')); w=Ws('127.0.0.1',s.port,old['key']); c('and still after a theme was chosen',j['skin']=='pixel' and j['lang']=='de' and j['tray_note'] and j['favs'][0]['name']=='School' and w.info['skin']=='pixel',j); w.close(); s.p.kill(); s.p.wait()
     for n in ('pixel','oven'):
         s=Server(2772,home=home); c(f'{n} after a restart',s.state.get('skin')==n or until(lambda:s.state.get('skin')==n) is not None,s.state.get('skin'))
         for what,url in (('phone',s.base+'/#k='+s.key),('window',s.base+'/pc?t='+s.info['pc'])):
@@ -107,7 +109,7 @@ def places(pw,c):
     tight={'SE 1':dict(seek=11,tleft=11,srcb=11,outb=11,**{'btn#3':60}),'SE 1 sideways':dict(pad=11,play=11,scr=11,more=11,**{'btn#3':60})}
     with Server(2773) as s:
         for name,size,safe in [(z[0]+(' sideways' if w else ''),dict(zip(('width','height'),side(z,w))),dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if w else dict(top=z[3],left=0,bottom=z[4],right=0)) for z in SIZES for w in (False,True) if not ONLY or any(o==z[0] for o in ONLY)]:
-            s.set(now=None,vol=[45,False,'Samsung TV']); p=Phone(pw,s,size=size,safe=safe,scale=1,lang='de').on(); p.ev("document.startViewTransition=undefined;store.set('hints',9)"); out={}; bad={}; n=0
+            s.set(now=None,vol=[45,False,'Samsung TV']); p=Phone(pw,s,size=size,safe=safe,scale=1,lang='de').on(); p.ev("document.startViewTransition=undefined;store.set('hints',9)"); p.ev('Promise.all(THEMES.map(k=>bring(k.id)))'); out={}; bad={}; n=0
             for where,now,js in (('touchpad',None,"go('pad')"),('nothing playing',0,"go('play')"),('film',FILM,"0"),('song',SONG,"0"),('film without a cover',dict(FILM,art=''),"0"),('song without a cover',dict(SONG,art=''),"0"),('live stream',dict(FILM,dur=0,art=''),"0"),('shortcuts',None,"go('more')"),('screen',None,"go('scr')"),('typing',None,"go('pad');openType()"),('settings',None,"closeType();settings()"),('power',None,"closeSheet();powerSheet()")):
                 if now is not None: s.set(now=now or None)
                 p.ev(f"void(()=>{{{js}}})()"); p.wait(1300 if where=='screen' else 800); m=None
@@ -144,7 +146,7 @@ def alike(pw,c):
                     for n in SKINS: s.wear(n); p=r[n]=Phone(pw,s,size=size,safe=safe,scale=1,lang='de',browser=b); p.g.emulate_media(reduced_motion='reduce'); p.ev("Date.now=()=>1767225620000"); p.on(); p.ev("on.skin=()=>{};store.set('hints',9)"); p.ev(f"void(()=>{{{js}}})()")
                     return r
                 def ready(l):
-                    for p in l.values(): p.wait(60); p.until("document.fonts.status==='loaded'&&[...document.images].every(i=>i.complete)&&!$('cov').classList.contains('old')")
+                    for p in l.values(): p.wait(60); p.until("SKIN===NEXT&&document.fonts.status==='loaded'&&[...document.images].every(i=>i.complete)&&!$('cov').classList.contains('old')")
                     l['pixel'].wait(1500)
                 l=three(); ready(l); want={n:shot(l[n]) for n in SKINS}; [p.c.close() for p in l.values()]; l=three(); l['milk'].wait(400)
                 for i in (1,2):
@@ -233,10 +235,46 @@ def room(pw,c):
             p.g.emulate_media(reduced_motion='reduce'); rest=dict(FILM,play=False); see=lambda: np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int)[115:]; p.ev("go('play')")
             for i in (rest,dict(rest,art=''),rest): s.set(now=i); p.wait(1300)
             x=see(); p.ev("skinSay('size')"); p.wait(300); d=int((np.abs(x-see()).max(axis=2)>30).sum()); c(f'{n}: and when a cover comes back',d==0,d); p.close()
-        gone=set(); p=Phone(pw,s,scale=1); p.g.route('**/skin/*.webp*',lambda r: (gone.add(r.request.url.split('?')[0]),r.abort()) if r.request.url.split('?')[0] not in gone else r.continue_()); p.on(); s.set(now=FILM); s.wear('oven'); p.ev("go('play')"); p.wait(300); a=p.ev("[...document.querySelectorAll('.ov-door img')].filter(i=>i.complete&&!i.naturalWidth&&i.style.visibility!=='hidden').length"); t=until(lambda:p.ev("[...document.querySelectorAll('.ov-door img')].every(i=>i.complete&&i.naturalWidth&&i.style.visibility==='')"),6); c('a picture that did not come is asked for again, and no broken one is seen',a==0 and t is not None and len(gone)>8,(a,t,len(gone))); p.close()
+        gone=set(); p=Phone(pw,s,scale=1); p.g.route('**/theme/*/pics/*',lambda r: (gone.add(r.request.url.split('?')[0]),r.abort()) if r.request.url.split('?')[0] not in gone else r.continue_()); p.on(); s.set(now=FILM); s.wear('oven'); p.ev("go('play')"); p.wait(300); a=p.ev("[...document.querySelectorAll('.ov-door img')].filter(i=>i.complete&&!i.naturalWidth&&i.style.visibility!=='hidden').length"); t=until(lambda:p.ev("[...document.querySelectorAll('.ov-door img')].every(i=>i.complete&&i.naturalWidth&&i.style.visibility==='')"),6); c('a picture that did not come is asked for again, and no broken one is seen',a==0 and t is not None and len(gone)>8,(a,t,len(gone))); p.close()
+
+def folders(pw,c):
+    """A theme is a folder and nothing else. Whatever it lacks is taken from the first one. And the list copes with a dozen."""
+    web=tempfile.mkdtemp(prefix='cookimote-web-')+'/web'; shutil.copytree(ROOT+'/web',web); T=web+'/themes/'; os.mkdir(T+'mint'); os.mkdir(T+'mint/pics')
+    put=lambda n,x: open(T+'mint/'+n,'w').write(x); put('theme.json',json.dumps({'name':{'en':'Mint','tr':'Nane'},'place':4,'bar':'#0b3b2e','frame':['#0b3b2e']}))
+    put('both.css','html.mint body{background:#0b3b2e}html.mint #sheet,html.mint #deck::before,html.mint #land{background:#0f4a3a}html.mint .t,html.mint .k{background:#176a53 url(pics/leaf.webp) 50% 50%/12px no-repeat}'); put('phone.js',"let e=null;\nreturn{on(){e=document.createElement('img');e.id='leaf';e.src=picture('leaf');$('sky').append(e)},off(){if(e)e.remove();e=null}}")
+    Image.new('RGB',(24,24),'#9fe8c9').save(T+'mint/pics/leaf.webp'); quiet="document.startViewTransition=undefined;store.set('hints',9);0"
+    PLACES=("go('pad')","go('play')","go('more')","settings()","looks()","closeSheet();powerSheet()","closeSheet();go('pad');openType()","closeType();go('scr')"); FILMS=[None,FILM]
+    def see(p,mask=True): p.ev(QUIET); im=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int).copy(); return im
+    with Server(2776,live=False,env={'COOKIMOTE_WEB':web}) as s:
+        b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']); p=Phone(pw,s,browser=b,scale=1).on(); g=window(b,s); p.ev(quiet); names=lambda f:f("[...document.querySelectorAll('.look')].map(e=>e.textContent).join()")
+        p.ev('looks()'); p.wait(300); c('a folder more, and it can be chosen on both sides',names(p.ev)==names(g.evaluate)=='Milk,Oven,Pixel,Mint',(names(p.ev),names(g.evaluate))); p.tap('#sheetb [data-look=mint]'); t=until(lambda:p.ev('SKIN')=='mint' and g.evaluate('SKIN')=='mint'); g.wait_for_timeout(300)
+        c('it is worn on both sides, with its colours, its code and its picture',t is not None and p.ev("getComputedStyle(document.body).backgroundColor+$('leaf').naturalWidth+document.querySelector('meta[name=theme-color]').content")=='rgb(11, 59, 46)24#0b3b2e' and g.evaluate("getComputedStyle($('land')).backgroundColor")=='rgb(15, 74, 58)',(t,p.ev("getComputedStyle(document.body).backgroundColor")))
+        c('its key picture is found from its styles too','/theme/mint/pics/leaf.webp' in p.ev("getComputedStyle(document.querySelector('.k')).backgroundImage")); bad=[]
+        for now in FILMS:
+            s.set(now=now)
+            for js in PLACES: p.ev(f"void(()=>{{{js}}})()"); p.wait(350); bad+=[] if p.ev("SKIN==='mint'&&!!$('leaf')") else [js]
+        c('it goes through all pages',not bad and not [e for e in p.errors if 'net::' not in e]+g.errors,(bad,p.errors,g.errors)); s.wear('milk'); until(lambda:p.ev('SKIN')=='milk'); c('and leaves nothing behind',not p.ev("!!$('leaf')")); p.c.close()
+        # less and less of it
+        for f in ('phone.js','both.css','pics/leaf.webp'): os.remove(T+'mint/'+f)
+        s.set(now=dict(FILM,play=False),vol=[45,False,'TV']); bad=[]; x=Phone(pw,s,browser=b,scale=1).on(); s.wear('mint'); y=Phone(pw,s,browser=b,scale=1).on(); y.ev('SKIN'); [q.ev("on.skin=()=>{};document.startViewTransition=undefined;store.set('hints',9);dress('milk')" if q is x else quiet) for q in (x,y)]; x.wait(300)
+        for js in PLACES[:5]:
+            for q in (x,y): q.ev(f"void(()=>{{{js}}})()")
+            y.wait(1300)
+            if js=='looks()': [q.ev("document.querySelectorAll('.look .i').forEach(e=>e.remove())") for q in (x,y)]
+            if js=='settings()': [q.ev("$('worn').textContent=''") for q in (x,y)]
+            d=int((np.abs(see(x)-see(y)).max(axis=2)>30).sum()); bad+=[(js,d)] if d else []
+        c('a folder with nothing but a name looks like Milk, point by point',y.ev('SKIN')=='mint' and x.ev('SKIN')=='milk' and not bad,(bad,x.ev('SKIN'),y.ev('SKIN'))); x.c.close(); y.c.close(); g.close()
+        # a dozen
+        for i in range(8): os.mkdir(T+f'more-{i}'); open(T+f'more-{i}/theme.json','w').write(json.dumps({'name':{'en':f'Theme with a longer name {i}'},'place':10+i}))
+        for size,safe,how in ((MINI,SAFE,'upright'),(dict(width=812,height=375),SAFEL,'sideways')):
+            p=Phone(pw,s,browser=b,scale=1,size=size,safe=safe).on(); p.ev(quiet); p.ev('looks()'); p.wait(500); r=p.ev("(()=>{const l=[...document.querySelectorAll('.look')],b=$('sheetb');b.scrollTop=9999;const e=l[11].getBoundingClientRect();return [l.length,b.scrollHeight>b.clientHeight,e.top>0&&e.bottom<=innerHeight,l.every(x=>x.scrollWidth<=x.clientWidth&&x.offsetHeight===l[0].offsetHeight)]})()"); p.tap('#sheetb [data-look=more-7]'); t=until(lambda:p.ev('SKIN')=='more-7'); c(f'twelve themes, {how}: the list slides and the last one can be chosen',r==[12,True,True,True] and t is not None,(r,p.ev('SKIN'))); s.wear('milk'); p.c.close()
+        for h in (585,460):
+            g=window(b,s,h); g.click('#worn'); g.wait_for_timeout(200); r=g.evaluate("(()=>{const l=[...document.querySelectorAll('#skins .look')],b=$('skins'),q=b.getBoundingClientRect();b.scrollTop=9999;const e=l[11].getBoundingClientRect();return [l.length,b.scrollHeight>b.clientHeight,q.top>=0&&q.right<=innerWidth&&e.bottom<=q.bottom&&e.top>=q.top,l.every(x=>x.scrollWidth<=x.clientWidth)]})()"); g.keyboard.press('ArrowUp'); [g.keyboard.press('ArrowDown') for _ in range(12)]; g.keyboard.press('Enter'); t=until(lambda:g.evaluate('SKIN')=='more-7'); c(f'twelve themes in a window {h} high: the list slides, also with the arrow keys',r==[12,True,True,True] and t is not None and g.evaluate("$('skins').hidden&&document.activeElement.id")=='worn',(r,g.evaluate('SKIN'))); s.wear('milk'); g.close()
+        b.close()
+    shutil.rmtree(web[:-4],ignore_errors=True); c('and none of these are in what is published',sorted(os.listdir(ROOT+'/web/themes'))==['README.md','milk','oven','pixel'],os.listdir(ROOT+'/web/themes'))
 if __name__=='__main__':
     c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
     with sync_playwright() as pw:
-        for f in (both_ways,goes_on,remembers,places,alike,turns,dies,code,rests,room):
+        for f in (both_ways,goes_on,remembers,places,alike,turns,dies,code,rests,room,folders):
             if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw,c)
     c.end()

@@ -1,0 +1,12 @@
+/* ---- choosing a theme: a small picture of what one gets, and its name. The pictures have 208×136 points, which is what they get on most phones ---- */
+.look i{flex:none;width:69.333px;height:45.333px;border-radius:10px;background-size:cover;background-position:50% 50%;box-shadow:0 0 0 1px #00000073,0 1px 3px #00000066}
+.look:not([aria-checked=true]) .i{visibility:hidden}
+
+/* A shade of the small broken cookie had the same name as the delay next to "Connected", so the delay was never seen and the shade was lost. The page stays as it was, and a theme can have both back. */
+#ms{width:0;overflow:hidden;visibility:hidden}#ws stop{stop-opacity:0}
+.still,.still *,.still *::before,.still *::after{transition:none!important}
+/* The change from one theme to another, for a theme that brings none of its own: it comes like the night. */
+::view-transition{pointer-events:none}
+::view-transition-old(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){animation:skinfade .5s ease-in-out both;mix-blend-mode:normal}
+@keyframes skinfade{0%{opacity:0}}

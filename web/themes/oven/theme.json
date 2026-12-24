@@ -1,0 +1,7 @@
+{
+  "name": {"cs": "Trouba", "de": "Ofen", "en": "Oven", "es": "Horno", "fr": "Four", "pl": "Piekarnik", "sk": "Rúra", "tr": "Fırın"},
+  "place": 2,
+  "bar": "#1f6d66",
+  "letters": {"Corben": "corben.woff2", "Jost": "jost.woff2", "Caveat": "caveat.woff2"},
+  "frame": ["#1f6d66", "#2f8178", "#f8ebcd"]
+}

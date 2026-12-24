@@ -105,7 +105,11 @@ impl App {
         let _turn = TURN.get();
         if self.late.load(Ordering::Relaxed) {
             match settings(&self.dir, self.old.as_deref()) {
-                Ok((c, _)) => *self.cfg.get() = c,
+                Ok((mut c, _)) => {
+                    let mut now = self.cfg.get();
+                    c.devices.append(&mut now.devices);
+                    *now = c;
+                }
                 Err(e) => return self.events.add("late", &[&e.to_string()]),
             }
             self.late.store(false, Ordering::Relaxed);
@@ -118,13 +122,23 @@ impl App {
     pub fn lang(&self) -> &'static str {
         crate::lang::known(&self.cfg.get().lang).unwrap_or_else(crate::plat::system_lang)
     }
-    pub fn skin(&self) -> &'static str {
-        crate::config::known_skin(&self.cfg.get().skin).unwrap_or(crate::config::SKINS[0])
+    pub fn skin(&self) -> String {
+        crate::themes::or_first(&self.cfg.get().skin).id.clone()
+    }
+    /// Another language, chosen on a phone or in the window: from now on everything speaks it.
+    pub fn speak(&self, l: &str) {
+        let Some(l) = crate::lang::known(l) else { return };
+        if std::mem::replace(&mut self.cfg.get().lang, l.into()) == l {
+            return;
+        }
+        self.save();
+        self.tell_phones(|| json!({"t": "lang", "v": self.cfg.get().lang}));
+        self.windows_changed();
+        crate::plat::language_changed();
     }
     /// Another theme, chosen on a phone or in the window: from now on everyone wears it.
     pub fn wear(&self, n: &str) {
-        let Some(n) = crate::config::known_skin(n) else { return };
-        if std::mem::replace(&mut self.cfg.get().skin, n.into()) == n {
+        if !crate::themes::known(n) || std::mem::replace(&mut self.cfg.get().skin, n.into()) == n {
             return;
         }
         self.save();
@@ -210,7 +224,7 @@ impl App {
         json!({
             "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "build": BUILD, "addr": self.addresses(), "mons": self.monitors(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(),
-            // Only if someone chose it: a phone without a choice of its own then starts in it too.
+            // Empty until somebody chose one. As long as that is so, every device speaks its own.
             "lang": self.cfg.get().lang, "skin": self.skin(),
         })
     }

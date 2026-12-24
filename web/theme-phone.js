@@ -23,8 +23,12 @@ for (const k of ['view', 'state', 'fit']) after(k, () => { pin(); skinSay('size'
 let keysAt = 0; after('typed', open => { const f = () => { pin(); skinSay('size'); }; clearTimeout(keysAt); if (open) keysAt = setTimeout(f, 450); else f(); });
 after('fingers', l => skinSay('fingers', l)); after('tapped', q => skinSay('tapped', q)); after('held', (c, q) => skinSay('held', c, q));
 document.addEventListener('visibilitychange', () => skinSay('size')); new MutationObserver(() => skinSay('sheet')).observe($('sheetb'), { childList: true });
+const themeFile = p => way.keep(p);
 const dress = (n, plain) => change(n, () => { pin(); drawVol(); fitCover(); drawTime(true); few(); skinSay('size'); }, plain);
-/* The Oven's pictures come from the PC, once for every version. They are fetched in a quiet moment, so they are there when somebody chooses it. */
-const ahead = async () => { for (const n of '%PICS%'.split(' ')) { while (document.hidden || !live) await new Promise(r => setTimeout(r, 2000)); await new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = `/skin/${n}.webp?v=%BUILD%`; }); } };
-setTimeout(ahead, 3000);
+/* The list of themes. A choice shows at once, and the list stays for the next one. At home the others are fetched as soon as somebody looks at it,
+   so they are there with the tap. */
+function looks() {
+  sheet(() => `<h2>${esc(t('skin'))}</h2><div class="looks" role="radiogroup" data-a="skin">${lookList(' pick')}</div>`, b => lookPick(b, v => { buzz(); ask({ t: 'skin', v }); dress(v); }));
+  if (way.home) (async () => { for (const k of THEMES) if (app.classList.contains('sheet') && $('sheetb').querySelector('.looks')) try { await bring(k.id); } catch (e) {} })();
+}
 on.skin = v => dress(v.v); letters(() => { few(); pin(); skinSay('film'); });

@@ -249,6 +249,7 @@ impl Session {
                     self.out.json(&json!({"t": "opened", "ok": ok, "name": f.name}));
                 }
             }
+            "lang" => app().speak(text("v")),
             "skin" => app().wear(text("v")),
             "name" => app().rename(&self.device, text("v")),
             "favs" => {

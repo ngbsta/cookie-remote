@@ -94,11 +94,7 @@ pub fn quit() {
 /// What is around the page wears the theme too: the title bar, the line around the window and the letters.
 pub(super) fn frame() -> [COLORREF; 3] {
     let c = |rgb: u32| COLORREF((rgb & 0xff) << 16 | rgb & 0xff00 | rgb >> 16);
-    match app().skin() {
-        "oven" => [c(0x1f_6d66), c(0x2f_8178), c(0xf8_ebcd)],
-        "pixel" => [c(0x0c_0b26), c(0x4a_3390), c(0xff_f4dc)],
-        _ => [c(0x15_2151), c(0x2a_3a72), c(0xaa_b8de)],
-    }
+    crate::themes::or_first(&app().skin()).frame().map(c)
 }
 fn paint_frame(h: HWND) {
     let [bar, line, text] = frame();

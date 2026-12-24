@@ -7,6 +7,9 @@ Nothing is released before all of that: release.yml only looks at main and v*. A
 
 ## State
 - [x] A name: code, setup, tests written. To do: new pictures in the README at the end (docs/window.png still shows the old name in the list of events).
+- [ ] B devices: connection layer split (src/link.rs, src/local, src/session.rs, src/devices.rs; web/host.js, way.js, crypto.js, link.js), protocol version 3, a key for every device. In work: the lists, names and texts on both sides, tests.
+- [x] Themes: every theme is a folder under web/themes (src/themes.rs, web/theme.js, web/themes/README.md), and one row opens the list of them on the phone and in the window. Tests: test_skins.py, also with a folder more and with twelve.
+- [x] Asked for later, belongs to 3.0 too: a language chosen on a phone changes the window and every phone, exactly as a theme does. The PC keeps the choice. Tested in all eight languages, both ways (test_language.py). Still to be looked at on a real Windows: the menu of the tray icon follows.
 
 ## Decisions
 - The repository was renamed to cookimote before this work began.
@@ -16,3 +19,5 @@ Nothing is released before all of that: release.yml only looks at main and v*. A
 - A: cookie.local is found and claimed by the same rules as before (cookie2.local if another PC at home has it), next to cookimote.local.
 - A: setup installs next to the old folder (...\Programs\Cookimote), keeps the AppId, and clears the old exe, shortcuts, start entry and uninstaller only after everything went well. A folder chosen by hand stays.
 - A: the firewall state "closed" is new: no rule at all for this exe, which keeps phones out just as well. The window offers the fix after a few seconds.
+- Themes: a page comes with the theme that is worn and knows only name, colour and small picture of the others. They are fetched when somebody opens the list or the PC changes, so a theme that is not worn costs nothing.
+- Language: a phone that had chosen one of its own before 3.0 passes it on if nobody has chosen one on the PC. If somebody has, that one counts for everybody, as with the theme.

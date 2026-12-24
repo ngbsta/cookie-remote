@@ -1,13 +1,13 @@
 /* ---- the connection: whether it is there, and what goes to and fro ----
    How it comes about is the business of the way (way.js). What the PC says is heard by whoever has put a handler into "on". */
 const SPEAKS = 3;      // the language both ends speak, see docs/protocol.md
-const S = Object.assign({ lang: '', view: 'pad', speed: 1.8, scroll: 4, natural: true, glide: true, buzz: true, corr: true, quality: 1, touch: true, mon: 0 }, store.get('s', {}));
+const S = Object.assign({ view: 'pad', speed: 1.8, scroll: 4, natural: true, glide: true, buzz: true, corr: true, quality: 1, touch: true, mon: 0 }, store.get('s', {}));
 /* Before 1.1 a finger sliding over Aa was enough to switch autocorrect off for good, without a word about it. So it starts out on again, once. */
 if (!(S.v >= 2)) { S.v = 2; S.corr = true; }
 const save = () => store.set('s', S);
 const app = $('app');
 
-let live = false, info = { mons: [], favs: [], addr: [] }, rtt = 0, again = 0, tries = 0, heard = 0, seq = 0, sent = {}, why = '', slow = 0;
+let live = false, visits = 0, info = { mons: [], favs: [], addr: [] }, rtt = 0, again = 0, tries = 0, heard = 0, seq = 0, sent = {}, why = '', slow = 0;
 const on = {};               // message type -> handler, filled in by the other files
 const now = () => performance.now();
 function send(m) { if (live) way.send(m); }
@@ -46,7 +46,7 @@ function connect() {
   drop();
   way.open({
     ready(v, fresh) {
-      info = v; live = true; heard = now(); tries = 0; rtt = 0; sent = {};
+      info = v; live = true; visits++; heard = now(); tries = 0; rtt = 0; sent = {};
       clearTimeout(slow); label($('codee')); state('on'); ping();
       if (on.live) on.live(v);
       if (fresh && on.joined) on.joined(v.me);

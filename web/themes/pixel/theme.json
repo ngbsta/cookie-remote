@@ -1,0 +1,9 @@
+{
+  "name": {"cs": "Pixel", "de": "Pixel", "en": "Pixel", "es": "Píxel", "fr": "Pixel", "pl": "Piksel", "sk": "Pixel", "tr": "Piksel"},
+  "place": 3,
+  "bar": "#120a28",
+  "letters": {"Jersey 10": "jersey10.woff2", "Jersey 15": "jersey15.woff2", "Jersey 20": "jersey20.woff2"},
+  "phone": ["both.css", "phone.css", "engine.js", "icons.js", "cast.js", "city.js", "chase.js", "marks.js", "yard.js", "phone.js"],
+  "frame": ["#0c0b26", "#4a3390", "#fff4dc"],
+  "window": ["both.css", "window.css", "engine.js", "icons.js", "cast.js", "city.js", "chase.js", "marks.js", "window.js"]
+}

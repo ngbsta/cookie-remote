@@ -262,7 +262,7 @@ pub fn reply(s: &mut impl Write, code: u16, kind: &str, body: &[u8], extra: &str
     s.write_all(&o)
 }
 
-const RULES: &str = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: http:; media-src data: blob:; font-src data:; worker-src blob:; connect-src *; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\nCache-Control: no-cache\r\nVary: Accept-Encoding\r\n";
+const RULES: &str = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob: http:; media-src data: blob:; font-src data:; worker-src blob:; connect-src *; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\nCache-Control: no-cache\r\nVary: Accept-Encoding\r\n";
 
 fn page(s: &mut impl Write, q: &Request, p: &pages::Page) -> io::Result<()> {
     let head = format!("{RULES}ETag: {}\r\n", p.etag);
@@ -284,13 +284,14 @@ fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
     match q.path.as_str() {
         "/" => page(s, q, &pages::phone()),
         "/pc" if q.ip.is_loopback() && same(q.q("t"), &app().pc_token) => page(s, q, &pages::pc()),
-        // Lets a phone that came in by IP check that the lasting name leads to this same PC.
-        "/id" => reply(s, 200, "application/json", json!({"app": NAME, "id": app().run, "host": *app().host.get()}).to_string().as_bytes(), "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n", false),
+        // Lets a phone that came in by IP find a lasting name, and check that it leads to this same PC.
+        "/id" => reply(s, 200, "application/json", json!({"app": NAME, "id": app().run, "names": app().addresses().iter().filter(|a| a.contains(".local")).collect::<Vec<_>>()}).to_string().as_bytes(), "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n", false),
         "/favicon.ico" | "/icon-48.png" => reply(s, 200, "image/png", pages::ICON_48, DAY, false),
         "/icon-512.png" => reply(s, 200, "image/png", pages::TILE_512, DAY, false),
         p if p.starts_with("/apple-touch-icon") => reply(s, 200, "image/png", pages::TILE_180, DAY, false),
-        p if p.starts_with("/skin/") => match pages::picture(&p[6..]) {
-            Some(b) => reply(s, 200, "image/webp", &b, "Cache-Control: max-age=31536000, immutable\r\n", false),
+        p if p.starts_with("/theme/") => match pages::theme(&p[7..]) {
+            // The address has the build in it, so whatever is kept under it stays right.
+            Some((kind, b)) => reply(s, 200, kind, &b, "Cache-Control: max-age=31536000, immutable\r\n", false),
             None => reply(s, 404, "text/plain", b"", "", false),
         },
         "/art" if session::by_token(q.q("s")).is_some() => match app().media.art(q.q("v")) {

@@ -70,14 +70,7 @@ pub fn run(s: TcpStream, rest: Vec<u8>) -> io::Result<()> {
 fn command(v: &Value, out: &Outbox) {
     let a = app();
     match v["t"].as_str().unwrap_or("") {
-        "lang" => {
-            if let Some(l) = v["v"].as_str().and_then(crate::lang::known) {
-                a.cfg.get().lang = l.into();
-                a.save();
-                a.tell_phones(|| json!({"t": "lang", "v": a.cfg.get().lang}));
-                plat::language_changed();
-            }
-        }
+        "lang" => return a.speak(v["v"].as_str().unwrap_or_default()),
         "skin" => return a.wear(v["v"].as_str().unwrap_or_default()),
         "auto" => {
             if !plat::set_autostart(v["v"].as_bool().unwrap_or(false)) {

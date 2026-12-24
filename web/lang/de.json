@@ -4,10 +4,7 @@
     "hours": "%1 h",
     "mins": "%1 min",
     "secs": "%1 s",
-    "skin": "Design",
-    "milk": "Milch",
-    "oven": "Ofen",
-    "pixel": "Pixel"
+    "skin": "Design"
   },
   "phone": {
     "pad": "Touchpad",

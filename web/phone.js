@@ -51,12 +51,16 @@ function go(v) {
 $$('#tabs button').forEach(b => b.addEventListener('click', () => { buzz(); go(b.dataset.v); }));
 
 /* ---- sheet: comes up from below, goes away with a tap outside or a pull down ---- */
-let sheetGone = null;
-function sheet(html, ready, gone) {
+let sheetGone = null, sheetFill = null;
+function sheet(make, ready, gone) {      // make() gives what stands in it, ready(b) brings it to life
   closeType(); sheetGone = null;
-  const b = $('sheetb'); b.innerHTML = html; draw(b); paint(b); b.scrollTop = 0;
-  if (ready) ready(b);
-  sheetGone = gone || null; app.classList.add('sheet');
+  const b = $('sheetb'); sheetFill = () => { b.innerHTML = make(); draw(b); paint(b); if (ready) ready(b); };
+  sheetFill(); b.scrollTop = 0; sheetGone = gone || null; app.classList.add('sheet');
+}
+/* The open sheet once more, because the language has changed: at the place where it was, and with what has been typed into it. */
+function sheetAnew() {
+  const b = $('sheetb'), y = b.scrollTop, typed = $$('input,textarea', b).map(e => [e.id, e.value]);
+  sheetFill(); for (const [k, v] of typed) if ($(k)) $(k).value = v; b.scrollTop = y;
 }
 function closeSheet() { if (!app.classList.contains('sheet')) return; if ($('sheetb').contains(document.activeElement)) document.activeElement.blur(); app.classList.remove('sheet'); $('sheet').style.removeProperty('--dy'); const f = sheetGone; sheetGone = null; if (f) f(); }
 $('veil').addEventListener('click', closeSheet);
@@ -82,6 +86,8 @@ function slider(e, get, set) {
 }
 const rowSw = (k, w, small) => `<div class="row"><span>${esc(t(w))}${small ? `<small>${esc(t(small))}</small>` : ''}</span><button class="sw${S[k] ? ' on' : ''}" role="switch" aria-checked="${!!S[k]}" data-s="${k}" data-a="${w}"></button></div>`;
 const rowSeg = (k, w, list, now = S[k]) => `<div class="row"><span>${esc(t(w))}</span><div class="seg" data-g="${k}">${list.map(([v, n]) => `<button data-n="${v}"${String(now) === String(v) ? ' class="on"' : ''}>${esc(n)}</button>`).join('')}</div></div>`;
+/* a row that leads to a list of its own, with what is chosen there */
+const rowTo = (w, id, now) => `<div class="row"><span>${esc(t(w))}</span><button class="btn to" id="${id}"><span>${esc(now)}</span>${icon('right', 18)}</button></div>`;
 function bindRows(b) {
   $$('.sw', b).forEach(e => e.addEventListener('click', () => { const k = e.dataset.s; S[k] = !S[k]; save(); e.classList.toggle('on', S[k]); e.setAttribute('aria-checked', S[k]); buzz(); if (on.setting) on.setting(k); }));
   $$('.seg', b).forEach(e => $$('button', e).forEach(x => x.addEventListener('click', () => {
@@ -90,13 +96,12 @@ function bindRows(b) {
   })));
 }
 function settings() {
-  const extra = on.extraRows ? on.extraRows() : '';
-  sheet(`<h2>${esc(t('settings'))}</h2>` + `<div class="row"><span>${esc(t('lang'))}</span><button class="btn" id="tongue">${esc(LANGS[LANG].name)}${icon('right', 18)}</button></div><div class="row"><span>${esc(t('skin'))}<small class="skin-name">${esc(t(NEXT))}</small></span><div class="skins" role="radiogroup" data-a="skin">${skinHtml()}</div></div>` + extra +
+  sheet(() => `<h2>${esc(t('settings'))}</h2>${rowTo('lang', 'tongue', LANGS[LANG].name)}${rowTo('skin', 'worn', themeName(NEXT))}` + (on.extraRows ? on.extraRows() : '') +
     `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div><div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>` +
     rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') +
     `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(whereText())}</p>`,
   b => {
-    bindRows(b); skinPick(b, v => { buzz(); ask({ t: 'skin', v }); dress(v); }); $('tongue').onclick = () => { buzz(); tongues(); };
+    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); }; $('worn').onclick = () => { buzz(); looks(); };
     slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
     slider($('s2'), () => (S.scroll - 1) / 9, p => { S.scroll = Math.round((1 + p * 9) * 2) / 2; });
   });
@@ -105,11 +110,12 @@ $('bpw').addEventListener('click', () => { buzz(); powerSheet(); }); $('pwc').ad
 $('bset').addEventListener('click', () => { buzz(); settings(); });
 $('st').addEventListener('click', settings);
 
-/* ---- language: the one chosen on this phone, else the one chosen on the PC, else the phone's own ---- */
+/* ---- language: like the theme there is one for everybody, chosen here, on another phone or in the window, and the PC keeps it. Until
+   somebody chooses, every device speaks its own ---- */
 function tongues() {
-  sheet(`<h2>${esc(t('lang'))}</h2><div class="tongues">${Object.entries(LANGS).map(([k, l]) => `<button class="pick" lang="${k}" data-n="${k}">${esc(l.name)}${k === LANG ? icon('check', 22) : ''}</button>`).join('')}</div>`, b => $$('.pick', b).forEach(e => { e.onclick = () => { buzz(); S.lang = e.dataset.n; save(); language(); settings(); }; }));
+  sheet(() => `<h2>${esc(t('lang'))}</h2><div class="tongues">${Object.entries(LANGS).map(([k, l]) => `<button class="pick" lang="${k}" data-n="${k}">${esc(l.name)}${k === LANG ? icon('check', 22) : ''}</button>`).join('')}</div>`, b => $$('.pick', b).forEach(e => { e.onclick = () => { buzz(); ask({ t: 'lang', v: e.dataset.n }); on.lang({ v: e.dataset.n }); settings(); }; }));
 }
-on.lang = v => { store.set('pclang', v.v); if (!S.lang) language(); };
+on.lang = v => { store.set('pclang', v.v); language(); };
 function language() {
   LANG = [S.lang, store.get('pclang', ''), ...(navigator.languages || [navigator.language]).map(l => l.slice(0, 2).toLowerCase())].find(l => LANGS[l]) || 'en';
   document.documentElement.lang = LANG; paint(); showCorr(); drawVol();
@@ -117,6 +123,7 @@ function language() {
   state(c, why); $('ms').textContent = m; if (c === 'off' && why === 'blocked') showBlocked();
   if (P) on.now({ ...P, on: true, pos: playPos() });
   if (on.language) on.language();
+  if (app.classList.contains('sheet')) sheetAnew();
 }
 
 /* The address this page has, or the lasting one of the PC where an icon still leads to an older name of it. */
@@ -125,7 +132,7 @@ const whereText = () => { const ip = /^\d+(\.\d+){3}(:|$)/.test(way.where()), la
 /* ---- add to home screen ---- */
 on.settled = how => {
   const seen = store.get('add', 0);
-  if (host.home) { if (how === 'icon' && seen < 3) { store.set('add', 3); sheet(`<h2>${esc(t('reT'))}</h2><p>${esc(t('reB'))}</p><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; }); } return; }
+  if (host.home) { if (how === 'icon' && seen < 3) { store.set('add', 3); sheet(() => `<h2>${esc(t('reT'))}</h2><p>${esc(t('reB'))}</p><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; }); } return; }
   addHint();
 };
 function addHint() {
@@ -133,10 +140,11 @@ function addHint() {
   setTimeout(() => {
     if (!live || app.classList.contains('sheet') || typing()) return;
     store.set('add', 1);
-    sheet(`<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="share 24"></span>${esc(t('add1'))}</li><li><span data-i="addbox 24"></span>${esc(t('add2'))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; });
+    sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="share 24"></span>${esc(t('add1'))}</li><li><span data-i="addbox 24"></span>${esc(t('add2'))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; });
   }, 1600);
 }
 on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
+  if (S.lang) { if (!v.lang) ask({ t: 'lang', v: v.lang = S.lang }); delete S.lang; save(); }      // until 3.0 every phone had a language of its own. It counts if nobody has chosen one on the PC
   if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); };
 
 /* ---- the keyboard covers part of the page: fit into what is left ---- */
@@ -155,4 +163,4 @@ document.addEventListener('touchstart', () => {}, { passive: true });   // witho
 
 /* ---- start ---- */
 $('stars').innerHTML = '<svg>' + [[11, 3, 1.3], [26, 23, 1], [90, 4, 1.2], [74, 27, 1.5], [55, 2.5, 1], [33, 22, .9], [92, 35, 1.1], [7, 34, 1.2], [66, 33, .9], [12, 50, 1.1], [91, 49, 1], [50, 29, .8], [6, 61, .9], [95, 62, .8]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .16}"/>`).join('') + '</svg>';
-draw(); bindKeys($('deck')); bindKeys($('strip')); language(); go(S.view); dress(LOOKS.find(k => page.classList.contains(k))); page.dataset.live = 1; seen(); connect();
+draw(); bindKeys($('deck')); bindKeys($('strip')); language(); go(S.view); dress(THEMES.map(k => k.id).find(k => page.classList.contains(k))); page.dataset.live = 1; seen(); connect();

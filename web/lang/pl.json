@@ -4,10 +4,7 @@
     "hours": "%1 h",
     "mins": "%1 min",
     "secs": "%1 s",
-    "skin": "Motyw",
-    "milk": "Mleko",
-    "oven": "Piekarnik",
-    "pixel": "Piksel"
+    "skin": "Motyw"
   },
   "phone": {
     "pad": "Touchpad",

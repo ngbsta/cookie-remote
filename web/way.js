@@ -3,6 +3,7 @@
      open(tell)              one attempt. tell.ready(info), then tell.text(string) and tell.frame(buffer); tell.lost() or tell.refused(why, more)
      close(), send(string)
      src(path)               an address an <img> can show, as a promise
+     keep(path)              the same for what never changes: files of the themes. Good for as long as the page is there
      get(path)               the bytes behind a path, as a promise
      put(file, name, how)    sends a file, how(0…1) hears how far it is; promises the name it got, or fails with { why }
      paired()                whether there is a key to come in with
@@ -25,13 +26,12 @@ const way = window.WAY || (() => {
     const l = [...new Set([location.host, ...store.get('addr', []).map(a => a.replace('http://', ''))])].filter(x => x !== good);
     return n < 2 || n % 2 || !l.length ? good : l[(n / 2 - 1) % l.length];
   }
-  /* The lasting address, if this page has another one and that one leads to this same PC. */
+  /* A lasting address of this same PC, if this page does not have one yet. */
   async function lasting(ms) {
-    const ask = async a => { const c = new AbortController(), k = setTimeout(() => c.abort(), ms); try { return await (await fetch(a + '/id', { cache: 'no-store', signal: c.signal })).json(); } finally { clearTimeout(k); } };
-    try {
-      const here = await ask(location.origin); if (!here.host || here.host === location.hostname) return '';
-      const a = 'http://' + here.host + (location.port ? ':' + location.port : ''); return (await ask(a)).id === here.id ? a : '';
-    } catch (e) { return ''; }
+    const ask = async a => { const c = new AbortController(), k = setTimeout(() => c.abort(), ms); try { return await (await fetch(a + '/id', { cache: 'no-store', signal: c.signal })).json(); } catch (e) { return {}; } finally { clearTimeout(k); } };
+    const here = await ask(location.origin), l = here.names || []; if (l.includes(location.origin)) return '';
+    for (const a of l) if ((await ask(a)).id === here.id) return a;
+    return '';
   }
   function keep(k) {
     store.set('own', k.d + '.' + k.s); keys = [{ own: k }];
@@ -94,6 +94,7 @@ const way = window.WAY || (() => {
     paired: () => keys.length > 0,
     code(d) { keys = [{ code: d }, ...keys.filter(k => !k.code)]; },
     src: p => Promise.resolve(url(p)),
+    keep: p => Promise.resolve(base + p + '?v=%BUILD%'),
     get: p => fetch(url(p)).then(r => r.ok ? r.arrayBuffer() : Promise.reject({ why: r.status })),
     put: (file, name, how) => new Promise((ok, bad) => {
       const x = new XMLHttpRequest(); x.open('POST', url('/up?n=' + encodeURIComponent(name)));

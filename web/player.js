@@ -86,13 +86,13 @@ press($('bloop'), () => { buzz(); if (!P) return; P.loop = { 0: 2, 2: 1, 1: 0 }[
 press($('brate'), () => { buzz(); if (!P) return; const r = [1, 1.25, 1.5, 1.75, 2, .5, .75], n = r[(r.indexOf(P.rate) + 1) % r.length]; P.pos = playPos(); pAt = now(); P.rate = n; showRate(); act('Prate,' + n); });
 on.toggled = () => { if (!P) return; P.pos = playPos(); pAt = now(); P.play = !P.play; $('bplay').innerHTML = icon(P.play ? 'pause' : 'play', 32); $('pl').classList.toggle('run', P.play); drawTime(true); };
 $('tleft').addEventListener('click', () => { showTotal = !showTotal; store.set('total', showTotal); drawTime(); });
-$('srcb').addEventListener('click', () => { buzz(); if (!P) return; sheet(`<h2>${esc(t('sources'))}</h2>` + P.list.map(([i, n]) => `<button class="pick" data-n="${esc(i)}">${esc(n)}${i === P.src ? icon('check', 22) : ''}</button>`).join(''), b => $$('.pick', b).forEach(x => { x.onclick = () => { buzz(); send('Psrc,' + x.dataset.n); closeSheet(); }; })); });
+$('srcb').addEventListener('click', () => { buzz(); if (!P) return; const l = P.list; sheet(() => `<h2>${esc(t('sources'))}</h2>` + l.map(([i, n]) => `<button class="pick" data-n="${esc(i)}">${esc(n)}${P && i === P.src ? icon('check', 22) : ''}</button>`).join(''), b => $$('.pick', b).forEach(x => { x.onclick = () => { buzz(); send('Psrc,' + x.dataset.n); closeSheet(); }; })); });
 let outsAt = 0, outAt = 0;       // the list goes to every phone; only the one that asked opens it
 const askOuts = () => { buzz(); outsAt = now(); act('Pouts'); };
 $('outb').addEventListener('click', askOuts);
 on.outs = v => {
   if (now() - outsAt > 4000) return; outsAt = 0;
-  sheet(`<h2>${esc(t('outNo'))}</h2>` + (v.l.map(([i, n]) => `<button class="pick" data-n="${esc(i)}"><span>${esc(outName(n))}</span>${i === v.cur ? icon('check', 22) : ''}</button>`).join('') || `<p>${esc(t('outNone'))}</p>`), b => $$('.pick', b).forEach(x => { x.onclick = () => { buzz(); outAt = now(); if (x.dataset.n !== v.cur) act('Pout,' + x.dataset.n); closeSheet(); }; }));
+  sheet(() => `<h2>${esc(t('outNo'))}</h2>` + (v.l.map(([i, n]) => `<button class="pick" data-n="${esc(i)}"><span>${esc(outName(n))}</span>${i === v.cur ? icon('check', 22) : ''}</button>`).join('') || `<p>${esc(t('outNone'))}</p>`), b => $$('.pick', b).forEach(x => { x.onclick = () => { buzz(); outAt = now(); if (x.dataset.n !== v.cur) act('Pout,' + x.dataset.n); closeSheet(); }; }));
 };
 on.outbad = () => { if (now() - outAt < 4000) toast(t('outBad'), true); };
 on.volume = () => { $('outb').innerHTML = icon('out', 19) + `<span>${esc(outName(V.d) || t('outNo'))}</span>`; $('outb').setAttribute('aria-label', t('out')); };

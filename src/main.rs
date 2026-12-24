@@ -20,6 +20,7 @@ mod pcui;
 mod power;
 mod session;
 mod stream;
+mod themes;
 mod tiles;
 mod touch;
 mod util;
