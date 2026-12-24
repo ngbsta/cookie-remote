@@ -111,6 +111,7 @@ begin
   Loading.ShowBaseNameInsteadOfUrl := True;
   Loading.AbortButton.Visible := False;      // Cancel does that and more
   Working := CreateOutputProgressPage(CustomMessage('Compiling'), CustomMessage('CompilingSub'));
+  WizardForm.DiskSpaceLabel.Visible := False;      // it only knows of the finished app, the first page says what is needed
   Lines := TStringList.Create;
   Names := ['gcc', 'rustc', 'cargo', 'rust-std', 'rust-mingw'];
   Shas := ['5c7dce6762be3e0dba648a9317790444c0e2f1ef3e677315c115727d7a549539', 'd22d212fae56034ed225dc690816add8c5c66e79ef9b1bf2099487abec7a7e35',
@@ -181,9 +182,10 @@ begin
   SetArrayLength(EnvValues, 0);
 end;
 
-// These pages come without a Cancel button.
-procedure AllowCancel;
+// The pages that show the progress come without a Cancel button.
+procedure CurPageChanged(CurPageID: Integer);
 begin
+  if not Busy then Exit;
   WizardForm.CancelButton.Visible := True;
   WizardForm.CancelButton.Enabled := not Stopped;
   EnableMenuItem(GetSystemMenu(WizardForm.Handle, False), $F060, 0);
@@ -225,6 +227,35 @@ begin
   Working.SetProgress(Place, 1000);
 end;
 
+// The window lives on meanwhile, and Cancel is heard.
+procedure Pause(Ms: Integer);
+var
+  I: Integer;
+begin
+  for I := 1 to Ms div 50 do begin
+    if Busy then Working.SetProgress(Place, 1000);
+    Sleep(50);
+  end;
+end;
+
+// Folder by folder for the same reason, as these are thousands of files.
+procedure Sweep(const Folder: String);
+var
+  Found: TFindRec;
+begin
+  if FindFirst(Folder + '\*', Found) then
+    try
+      repeat
+        if ((Found.Attributes and (FILE_ATTRIBUTE_DIRECTORY or FILE_ATTRIBUTE_REPARSE_POINT)) = FILE_ATTRIBUTE_DIRECTORY) and (Found.Name <> '.') and (Found.Name <> '..') then
+          Sweep(Folder + '\' + Found.Name);
+      until not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+  DelTree(Folder, True, True, True);
+  if Busy then Working.SetProgress(Place, 1000);
+end;
+
 // Programs that were just stopped, and scanners, may hold on to files for a moment.
 procedure Clear(const Folder: String);
 var
@@ -232,8 +263,8 @@ var
 begin
   for I := 1 to 40 do begin
     if (Folder = '') or not DirExists(Folder) then Break;
-    if I > 1 then Sleep(250);
-    DelTree(Folder, True, True, True);
+    if I > 1 then Pause(250);
+    Sweep(Folder);
   end;
 end;
 
@@ -268,6 +299,7 @@ procedure ChooseWorkFolder;
 var
   I, N, Code: Integer;
   Temp, Name: String;
+  Plain: Boolean;
   Found: TFindRec;
 begin
   Temp := GetEnv('TEMP');
@@ -280,25 +312,32 @@ begin
   ClearOld(Temp);
   ExtractTemporaryFile('cookie-remote-source.zip');
   Name := Temp + 'cookie-remote-setup';
+  Plain := True;
   for I := 1 to Length(Name) do
-    if (Name[I] <= ' ') or (Name[I] > '~') or (Name[I] = '&') then begin
-      Name := ExpandConstant('{commonappdata}\cookie-remote-setup');
-      Clear(Name);
-      if not CreateDir(Name) or not Exec(ExpandConstant('{sys}\icacls.exe'), Name + ' /inheritance:r /grant *S-1-3-4:(OI)(CI)F', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-        RaiseException(Name);
-      if FindFirst(Name + '\*', Found) then
-        try
-          repeat
-            if (Found.Name <> '.') and (Found.Name <> '..') then RaiseException(Name);
-          until not FindNext(Found);
-        finally
-          FindClose(Found);
-        end;
-      Work := Name;
-      Exit;
-    end;
-  Clear(Name);
+    if (Name[I] <= ' ') or (Name[I] > '~') or (Name[I] = '&') then Plain := False;
+  if not Plain then Name := ExpandConstant('{commonappdata}\cookie-remote-setup');
+  if DirExists(Name) then begin
+    Show('Cleaning', '');
+    Working.Show;
+    Clear(Name);
+    Working.Hide;
+    GoOn;
+  end;
   if not CreateDir(Name) then RaiseException(Name + ' (os error 32)');
+  if not Plain then begin
+    if not Exec(ExpandConstant('{sys}\icacls.exe'), Name + ' /inheritance:r /grant *S-1-3-4:(OI)(CI)F', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then begin
+      RemoveDir(Name);
+      RaiseException(Name);
+    end;
+    if FindFirst(Name + '\*', Found) then
+      try
+        repeat
+          if (Found.Name <> '.') and (Found.Name <> '..') then RaiseException(Name);
+        until not FindNext(Found);
+      finally
+        FindClose(Found);
+      end;
+  end;
   Work := Name;
 end;
 
@@ -354,14 +393,9 @@ begin
     if not Unpacked[I] then Loading.Add(Url, Archive(I), Shas[I]);
   end;
   Loading.Show;
-  AllowCancel;
   Fetching := True;
-  try
-    Loading.Download;
-    Fetching := False;
-  finally
-    if not Stopped then Loading.Hide;
-  end;
+  Loading.Download;
+  Fetching := False;
 end;
 
 function OnUnpack(const ArchiveName, FileName: String; const Progress, ProgressMax: Int64): Boolean;
@@ -401,7 +435,7 @@ end;
 
 procedure Compile;
 var
-  I, J: Integer;
+  I: Integer;
   Clean: TArrayOfString;
 begin
   ExtractArchive(ExpandConstant('{tmp}\cookie-remote-source.zip'), Work + '\app', '', True, nil);
@@ -424,11 +458,7 @@ begin
     // A scanner that just looked at a new file is a matter of seconds, and what is compiled stays compiled.
     if (I = 3) or (Cause('') <> 'Held') then RaiseException(Lines[Lines.Count - 1]);
     Lines.Clear;
-    for J := 1 to 40 do begin
-      GoOn;
-      Working.SetProgress(Place, 1000);
-      Sleep(50);
-    end;
+    Pause(2000);
   end;
   Part := 0;
 end;
@@ -471,7 +501,6 @@ begin
   Working.SetText(CustomMessage('Unpacking'), '');
   Working.SetProgress(0, 1000);
   Working.Show;
-  AllowCancel;
   ForceDirectories(Work + '\rust');
   ForceDirectories(Work + '\app');
   ForceDirectories(Work + '\tmp');
@@ -533,8 +562,8 @@ var
   Timer: Longword;
   Msg: String;
 begin
-  Result := True;
-  if (CurPageID <> wpReady) or Done then Exit;
+  Result := not Busy;
+  if Busy or (CurPageID <> wpReady) or Done then Exit;
   Busy := True;
   Msg := '';
   Group(True);
@@ -554,9 +583,9 @@ begin
   end;
   KillTimer(0, Timer);
   Group(False);
-  Loading.Hide;
-  Working.Hide;
   Busy := False;
+  Working.Hide;      // each of them goes back to the page from which it was shown
+  Loading.Hide;
   Result := Done;
   if Stopped then begin
     if WizardForm.Visible then WizardForm.Close else PostMessage(0, $12, 0, 0);
