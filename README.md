@@ -45,11 +45,13 @@ If it is blocked without a message, right-click the zip, open **Properties**, ti
 
 **Player:** Drag the cookie to seek. Move your finger away from the bar for finer steps.
 
-**Screen:** Your finger touches the PC. Pinch to zoom, tap with two fingers to right-click. The white button in the middle (Touch / Pointer) switches to using the screen as a touchpad. The phone does not lock itself while this tab is open.
+**Screen:** Your finger touches the PC. Pinch to zoom, tap with two fingers to right-click. The light button in the middle (Touch / Pointer) switches to using the screen as a touchpad. The phone does not lock itself while this tab is open.
 
 **Shortcuts:** Favourites (change them with Edit; an address, a program or something like `steam://…` works), sending photos, files, text and links, window and browser shortcuts.
 
 **Sleep and shut down:** From the power button at the top. Hold until the cookie is gone. After that you have 8 seconds to cancel. To shut down later, turn the cookie round the ring, where one round is an hour, and hold the button above it; it can be cancelled until the time is up.
+
+**Theme:** Milk, Oven or Pixel, in the window on the PC or in the phone's settings. The PC and every phone wear the same one and change together.
 
 **Language:** Choose it in the window on the PC. The phone takes the same one, unless you choose another one for it in its own settings.
 
@@ -82,4 +84,4 @@ To remove it after using the setup, uninstall it in Windows' list of installed a
 
 ## Building from source
 
-On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookie-remote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The font is Gabarito, under the SIL Open Font License (`web/GABARITO-OFL.txt`).
+On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookie-remote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The fonts are Gabarito for Milk, Corben, Jost and Caveat for Oven, and Jersey for Pixel, all under the SIL Open Font License (`web/GABARITO-OFL.txt` and `web/skins/fonts`).
