@@ -19,6 +19,8 @@ sk.WelcomeLabel2=Telefón sa stane touchpadom, klávesnicou, ovládačom prehrá
 pl.WelcomeLabel2=Telefon staje się touchpadem, klawiaturą, pilotem odtwarzacza i ekranem na żywo tego komputera.%n%n[name] zostanie skompilowany na tym komputerze. Potrzebne kompilatory (około 250 MB) zostaną pobrane, a na końcu usunięte. Trwa to kilka minut i wymaga w tym czasie 3 GB wolnego miejsca.
 fr.WelcomeLabel2=Votre téléphone devient le touchpad, le clavier, la télécommande du lecteur et l'écran en direct de ce PC.%n%n[name] est compilé sur ce PC. Les compilateurs nécessaires (environ 250 Mo) sont téléchargés, puis supprimés à la fin. Cela prend quelques minutes et demande 3 Go d'espace libre pendant ce temps.
 es.WelcomeLabel2=Su teléfono se convierte en el touchpad, el teclado, el mando del reproductor y la pantalla en vivo de este PC.%n%n[name] se compila en este PC. Para ello se descargan los compiladores (unos 250 MB), que se eliminan al terminar. Tarda unos minutos y mientras tanto necesita 3 GB de espacio libre.
+; one word is misspelled in Inno Setup's own file
+tr.SelectDirBrowseLabel=İlerlemek için Sonraki üzerine tıklayın. Farklı bir klasör seçmek için Göz at üzerine tıklayın.
 tr.ReadyLabel2a=Kuruluma başlamak için Kur üzerine, ayarları gözden geçirip değiştirmek için Önceki üzerine tıklayın.
 tr.ReadyLabel2b=Kuruluma başlamak için Kur üzerine tıklayın.
 sk.ReadyLabel2a=Pokračujte v inštalácii kliknutím na tlačidlo "Inštalovať". Ak chcete zmeniť niektoré nastavenia inštalácie, kliknite na tlačidlo "Späť".
