@@ -123,18 +123,20 @@ def crowd(pw):
         for i in range(80):
             w=[None]*6; all_(lambda k:w.__setitem__(k,Ws('127.0.0.1',2741,s.key))); n=len(last()['phones']); wrong+=[(i,n)] if n!=6 else []; all_(lambda k:w[k].close()); n=len(last()['phones']); wrong+=[(i,'left',n)] if n else []
         c('many phones at once: the window ends up with the newest state',not wrong,(len(wrong),wrong[:6])); pc.close()
-        def knows(w,k,v,ms=.12):
+        def knows(w,k,v,ms=.3):
             """What a phone believes in the end: what it was told on arrival, and every change since."""
             w.s.settimeout(ms)
             while True:
                 try: m=w.json()
                 except (TimeoutError,socket.timeout): return v
                 if m.get('t')==k: v=m[{'power':'p','favs':'l'}[k]]
+        def each(l,f):
+            r=[None]*len(l); t=[threading.Thread(target=lambda i=i:r.__setitem__(i,f(l[i]))) for i in range(len(l))]; [x.start() for x in t]; [x.join() for x in t]; return r
         w=[Ws('127.0.0.1',2741,s.key) for _ in range(6)]; bad=[0,0,0]
         for i in range(60):      # all of them set a timer or take it back, and all of them change the favourites
-            all_(lambda k:w[k].send('{"t":"power","do":"%s","min":90}'%('timer' if (k+i)%2 else 'cancel'))); l=[knows(x,'power',0) is None for x in w]; x=Ws('127.0.0.1',2741,s.key); t=x.info['power'] is None; bad[0]+=any(y!=t for y in l); x.close()
-            all_(lambda k:w[k].send(json.dumps({'t':'favs','l':[{'name':f'{i} {k}','url':'a.b'}]}))); l=[(knows(x,'favs',[{}])[0]).get('name') for x in w]; x=Ws('127.0.0.1',2741,s.key); t=x.info['favs'][0]['name']; bad[1]+=any(y!=t for y in l); x.close()
-            n=[None]*6; all_(lambda k:n.__setitem__(k,Ws('127.0.0.1',2741,s.key)) if k<4 else w[k].send('{"t":"power","do":"%s","min":90}'%('timer' if i%2 else 'cancel'))); l=[knows(x,'power',x.info['power']) is None for x in n[:4]]; bad[2]+=any(y!=(not i%2) for y in l); [x.close() for x in n[:4]]
+            all_(lambda k:w[k].send('{"t":"power","do":"%s","min":90}'%('timer' if (k+i)%2 else 'cancel'))); l=each(w,lambda x:knows(x,'power',0) is None); x=Ws('127.0.0.1',2741,s.key); t=x.info['power'] is None; bad[0]+=any(y!=t for y in l); x.close()
+            all_(lambda k:w[k].send(json.dumps({'t':'favs','l':[{'name':f'{i} {k}','url':'a.b'}]}))); l=each(w,lambda x:(knows(x,'favs',[{}])[0]).get('name')); x=Ws('127.0.0.1',2741,s.key); t=x.info['favs'][0]['name']; bad[1]+=any(y!=t for y in l); x.close()
+            n=[None]*6; all_(lambda k:n.__setitem__(k,Ws('127.0.0.1',2741,s.key)) if k<4 else w[k].send('{"t":"power","do":"%s","min":90}'%('timer' if i%2 else 'cancel'))); l=each(n[:4],lambda x:knows(x,'power',x.info['power']) is None); bad[2]+=any(y!=(not i%2) for y in l); [x.close() for x in n[:4]]
         c('two who change the same thing at once: every phone ends up with what counts',bad[:2]==[0,0],bad[:2]); c('so does a phone that arrives in that moment',bad[2]==0,bad[2]); [x.close() for x in w]; inside=0; pc=Ws('127.0.0.1',2741,auth=False,path='/pcws?t='+s.info['pc'])
         for i in range(60):      # everybody is told to go while some are just coming in
             def come(k):

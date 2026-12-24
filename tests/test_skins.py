@@ -125,12 +125,14 @@ def places(pw,c):
                 p.ev("dress('milk')")
             c(f'{name}: {n} keys, each in the same place and of the same size in all themes',not bad,list(bad.items())[:8]); p.close()
 
+# what changes by itself: the delay, the pictures a second, the caret
+QUIET="(()=>{if(document.getElementById('quiet'))return;const e=document.createElement('style');e.id='quiet';e.textContent='#ms,#fps{visibility:hidden!important}*{caret-color:transparent!important}';document.head.appendChild(e)})()"
 def alike(pw,c):
     """A page that changes its theme ends up as one that was opened in it, but for the edge of a slanted card: letters that were not ready yet, sizes that belong to the old theme, anything left behind."""
     rest=lambda now,**k: dict(now,play=False,**k); flags=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']
     PLACES=(('touchpad',None,"go('pad')"),('nothing playing',0,"go('play')"),('film',rest(FILM),"go('play')"),('song',rest(SONG),"go('play')"),('film without a cover',dict(rest(FILM),art=''),"go('play')"),('live stream',dict(rest(FILM),dur=0,art=''),"go('play')"),('shortcuts',None,"go('more')"),('settings',None,"go('pad');settings()"),('power',None,"go('pad');powerSheet()"),('typing',None,"go('pad');openType()"))
     def shot(p):
-        p.ev("document.querySelectorAll('#ms,#fps').forEach(e=>{e.textContent=''});document.activeElement.style.caretColor='transparent'"); im=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int).copy(); r=p.ev("(()=>{const r=$('vol').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()"); im[max(0,r[1]):r[3],max(0,r[0]):r[2]]=0; return im      # flames never burn twice in the same way
+        p.ev(QUIET); im=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int).copy(); r=p.ev("(()=>{const r=$('vol').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()"); im[max(0,r[1]):r[3],max(0,r[0]):r[2]]=0; return im      # flames never burn twice in the same way
     with Server(2774) as s:
         s.set(vol=[45,False,'Samsung TV']); b=pw.chromium.launch(args=flags)
         for size,safe,how in ((MINI,SAFE,'upright'),(dict(width=812,height=375),SAFEL,'sideways')):
@@ -169,7 +171,7 @@ def alike(pw,c):
 def turns(pw,c):
     """A phone that is turned shows what one that was held like that from the start shows."""
     side_=(dict(width=812,height=375),SAFEL); up=(MINI,SAFE)
-    def shot(p): p.ev("document.querySelectorAll('#ms,#fps').forEach(e=>{e.textContent=''})"); im=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int).copy(); r=p.ev("(()=>{const r=$('vol').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()"); im[max(0,r[1]):r[3],max(0,r[0]):r[2]]=0; return im
+    def shot(p): p.ev(QUIET); im=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'),int).copy(); r=p.ev("(()=>{const r=$('vol').getBoundingClientRect();return [r.left,r.top,r.right,r.bottom].map(Math.round)})()"); im[max(0,r[1]):r[3],max(0,r[0]):r[2]]=0; return im
     with Server(2779) as s:
         s.set(vol=[45,False,'Samsung TV']); b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks'])
         def opened(z,js): p=Phone(pw,s,size=z[0],safe=z[1],scale=1,lang='de',browser=b); p.g.emulate_media(reduced_motion='reduce'); p.ev("Date.now=()=>1767225620000"); p.on(); p.ev("store.set('hints',9)"); p.ev(f"void(()=>{{{js}}})()"); return p
@@ -202,7 +204,7 @@ def code(pw,c):
         for n in SKINS:
             s.wear(n)
             for h,z in ((585,1),(585,1.5),(585,2),(460,2)):
-                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); r=cv2.QRCodeDetector(); plain=r.detectAndDecode(np.asarray(im.convert('RGB'))[...,::-1])[0]; big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[r.detectAndDecode(camera(big,k))[0]==s.info['link'] for k in range(6)]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain==s.info['link'] and sum(seen)>=5,(plain,seen)); g.close()
+                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); r=cv2.QRCodeDetector(); plain=r.detectAndDecode(np.asarray(im.convert('RGB'))[...,::-1])[0]; big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[s.info['link'] in [d.detectAndDecode(v)[0] for d in (r,cv2.QRCodeDetectorAruco())] for v in (camera(big,k) for k in range(6))]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain==s.info['link'] and all(seen),(plain,seen)); g.close()
     b.close()
 
 COUNT="window.__n=0;for(const k of ['clearRect','putImageData','drawImage','fillRect']){const f=CanvasRenderingContext2D.prototype[k];CanvasRenderingContext2D.prototype[k]=function(...a){window.__n++;return f.apply(this,a)}};0"
