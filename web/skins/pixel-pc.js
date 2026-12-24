@@ -14,6 +14,6 @@ document.addEventListener('visibilitychange', () => { if (cv && !document.hidden
 return {
   bar: '#120a28', marks,
   on() { cv = document.createElement('canvas'); cv.id = 'px-sky'; $('top').insertBefore(cv, $('top').firstChild); chase = new Chase(cv); chase.seed = 77; chase.window = true; chase.p = .42; size(); },
-  off() { clearTimeout(timer); if (cv) cv.remove(); cv = chase = st = null; page.style.removeProperty('--u'); },
+  off() { clearTimeout(timer); if (cv) cv.remove(); cv = chase = st = null; page.style.removeProperty('--u'); const q = document.querySelector('#qr svg:not(.ck)'); if (q) q.style.width = q.style.height = ''; },
   state(v) { const f = v.phones.length > 0; if (f !== chase.friends) { chase.friends = f; chase.join = st && !calmly() ? 0 : 99; } chase.shy = !$('alert').hidden && !f; st = v; size(); },      // a message takes the cookie's place
 };

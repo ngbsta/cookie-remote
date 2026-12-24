@@ -126,7 +126,7 @@ def places(pw,c):
             c(f'{name}: {n} keys, each in the same place and of the same size in all themes',not bad,list(bad.items())[:8]); p.close()
 
 def alike(pw,c):
-    """A page that changes its theme ends up as one that was opened in it, to the pixel: letters that were not ready yet, sizes that belong to the old theme, anything left behind."""
+    """A page that changes its theme ends up as one that was opened in it, but for the edge of a slanted card: letters that were not ready yet, sizes that belong to the old theme, anything left behind."""
     rest=lambda now,**k: dict(now,play=False,**k); flags=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']
     PLACES=(('touchpad',None,"go('pad')"),('nothing playing',0,"go('play')"),('film',rest(FILM),"go('play')"),('song',rest(SONG),"go('play')"),('film without a cover',dict(rest(FILM),art=''),"go('play')"),('live stream',dict(rest(FILM),dur=0,art=''),"go('play')"),('shortcuts',None,"go('more')"),('settings',None,"go('pad');settings()"),('power',None,"go('pad');powerSheet()"),('typing',None,"go('pad');openType()"))
     def shot(p):
@@ -150,10 +150,21 @@ def alike(pw,c):
                     ready(l)
                     for n in SKINS:
                         k=SKINS[(SKINS.index(n)+i)%3]; d=int((np.abs(shot(l[n])-want[k]).max(axis=2)>30).sum())
-                        if d>12: bad.append((name,f'{n} to {k}',d))
+                        if d>40: bad.append((name,f'{n} to {k}',d))
                 [p.c.close() for p in l.values()]
             c(f'{how}: a page that changed its theme looks as if it had been opened in it, {len(PLACES)} times 6',not bad,bad)
-        b.close()
+        def pic(g): g.evaluate("$('log').textContent=''"); return np.asarray(Image.open(io.BytesIO(g.screenshot())).convert('RGB'),int)
+        s.set(now=None); bad=[]; want={}; still=lambda: (lambda g:(g.emulate_media(reduced_motion='reduce'),g)[1])(window(b,s))
+        for state in ('waiting','connected'):
+            for n in SKINS:
+                w=Ws('127.0.0.1',s.port,s.key,name='iPhone') if state=='connected' else None; s.wear(n); g=still(); g.wait_for_timeout(1500); want[n]=pic(g); g.close(); w and w.close()
+            for n in SKINS:
+                s.wear(n); w=Ws('127.0.0.1',s.port,s.key,name='iPhone') if state=='connected' else None; g=still()
+                for k in [x for x in SKINS if x!=n]:
+                    s.wear(k); g.wait_for_timeout(1500); d=int((np.abs(pic(g)-want[k]).max(axis=2)>30).sum())
+                    if d>40: bad.append((state,f'{n} to {k}',d))
+                g.close(); w and w.close()
+        c('and so does the window',not bad,bad); b.close()
 
 def dies(pw,c):
     """A page that dies while its change is filmed comes back in the new theme, and after the second time there are no films any more."""

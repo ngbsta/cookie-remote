@@ -24,4 +24,7 @@ let keysAt = 0; after('typed', open => { const f = () => { pin(); skinSay('size'
 after('fingers', l => skinSay('fingers', l)); after('tapped', q => skinSay('tapped', q)); after('held', (c, q) => skinSay('held', c, q));
 document.addEventListener('visibilitychange', () => skinSay('size')); new MutationObserver(() => skinSay('sheet')).observe($('sheetb'), { childList: true });
 const dress = (n, plain) => change(n, () => { pin(); drawVol(); fitCover(); drawTime(true); few(); skinSay('size'); }, plain);
+/* The Oven's pictures come from the PC, once for every version. They are fetched in a quiet moment, so they are there when somebody chooses it. */
+const ahead = async () => { for (const n of '%PICS%'.split(' ')) { while (document.hidden || !live) await new Promise(r => setTimeout(r, 2000)); await new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = `/skin/${n}.webp?v=%BUILD%`; }); } };
+setTimeout(ahead, 3000);
 on.skin = v => dress(v.v); letters(() => { few(); pin(); skinSay('film'); });
