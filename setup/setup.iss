@@ -1,21 +1,26 @@
 ﻿; The setup wizard, for Inno Setup 6.7 or newer. It brings the source code, not a finished exe: the compilers are downloaded,
-; Cookie Remote is compiled on this PC and installed for the current user, and the compilers are deleted again.
-; An administrator is not needed. "cookie-remote-source.zip" has to be next to this file, see .github/workflows/release.yml.
+; Cookimote is compiled on this PC and installed for the current user, and the compilers are deleted again.
+; An administrator is not needed. "cookimote-source.zip" has to be next to this file, see .github/workflows/release.yml.
 ; Cancel works at every moment: it stops the compilers, deletes everything and leaves an older installation as it was.
+; Until 3.0 the program was called Cookie Remote. The AppId is still the same, so Windows lists it once; "Before" is that name.
 #define Version GetEnv("VERSION")
 #define Rust "1.100.1"
 #define Target "x86_64-pc-windows-gnu"
 #define Dist "https://static.rust-lang.org/dist/"
+#define Before "Cookie Remote"
+#define Run "Software\Microsoft\Windows\CurrentVersion\Run"
+#define Approved "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 
 [Setup]
 AppId={{6B1F7C52-0C53-4C8B-9A57-3D0B6C0F6E21}
-AppName=Cookie Remote
+AppName=Cookimote
 AppVersion={#Version}
-AppVerName=Cookie Remote {#Version}
+AppVerName=Cookimote {#Version}
 AppPublisher=ngbsta
-AppPublisherURL=https://github.com/ngbsta/cookie-remote
+AppPublisherURL=https://github.com/ngbsta/cookimote
 VersionInfoVersion={#Version}
-DefaultDirName={autopf}\Cookie Remote
+DefaultDirName={code:Home}
+UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 PrivilegesRequired=lowest
@@ -23,11 +28,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17134
 CloseApplications=no
-SetupMutex=CookieRemoteSetup
+SetupMutex=CookimoteSetup,CookieRemoteSetup
 ArchiveExtraction=full
-UninstallDisplayIcon={app}\Cookie Remote.exe
+UninstallDisplayIcon={app}\Cookimote.exe
 OutputDir=..\out
-OutputBaseFilename=Cookie-Remote-Setup
+OutputBaseFilename=Cookimote-Setup
 SetupIconFile=..\assets\cookie.ico
 WizardStyle=modern dark polar includetitlebar hidebevels
 WizardBackColor=#131d45
@@ -44,19 +49,19 @@ Name: desktop; Description: {cm:CreateDesktopIcon}; Flags: unchecked
 Name: autostart; Description: {cm:AutoStart}; Flags: unchecked
 
 [Files]
-Source: cookie-remote-source.zip; Flags: dontcopy
+Source: cookimote-source.zip; Flags: dontcopy
 Source: small-92.png; Flags: dontcopy
-Source: {code:Built}; DestDir: {app}; DestName: Cookie Remote.exe; Flags: external ignoreversion
+Source: {code:Built}; DestDir: {app}; DestName: Cookimote.exe; Flags: external ignoreversion
 
 [Icons]
-Name: {autoprograms}\Cookie Remote; Filename: {app}\Cookie Remote.exe
-Name: {autodesktop}\Cookie Remote; Filename: {app}\Cookie Remote.exe; Tasks: desktop
+Name: {autoprograms}\Cookimote; Filename: {app}\Cookimote.exe
+Name: {autodesktop}\Cookimote; Filename: {app}\Cookimote.exe; Tasks: desktop
 
 [Registry]
-Root: HKCU; Subkey: Software\Microsoft\Windows\CurrentVersion\Run; ValueType: string; ValueName: Cookie Remote; ValueData: """{app}\Cookie Remote.exe"" --tray"; Tasks: autostart
+Root: HKCU; Subkey: {#Run}; ValueType: string; ValueName: Cookimote; ValueData: """{app}\Cookimote.exe"" --tray"; Tasks: autostart
 
 [Run]
-Filename: {app}\Cookie Remote.exe; Description: {cm:LaunchProgram,Cookie Remote}; Flags: nowait postinstall skipifsilent
+Filename: {app}\Cookimote.exe; Description: {cm:LaunchProgram,Cookimote}; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
@@ -73,7 +78,7 @@ var
   Lines: TStringList;
   Names, Shas, EnvNames, EnvValues: TArrayOfString;
   Unpacked: array[0..4] of Boolean;
-  Work, Report, RunLine: String;
+  Work, Report, RunLine, Older: String;
   Busy, Fetching, Asking, Stopped, Done, Installing, Installed, Ran: Boolean;
   Part, Place, Room, Beat: Integer;
   Job, StopTime: Longword;
@@ -103,9 +108,24 @@ function WaitForSingleObject(Handle, Ms: Longword): Longword; external 'WaitForS
 function ShellExecute(Wnd: Longword; Verb, Name, Params, Folder: String; Show: Longint): Longword; external 'ShellExecuteW@shell32.dll stdcall';
 function CloseHandle(Handle: Longword): Boolean; external 'CloseHandle@kernel32.dll stdcall';
 
+// Where it is installed now, or nothing.
+function Installation: String;
+begin
+  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + ExpandConstant('{#emit SetupSetting("AppId")}') + '_is1', 'Inno Setup: App Path', Result) then Result := '';
+  Result := RemoveBackslashUnlessRoot(Result);
+end;
+
+// The same folder as last time. One with the old name is left for one next to it with the new name.
+function Home(Param: String): String;
+begin
+  Result := Installation;
+  if Result = '' then Result := ExpandConstant('{autopf}\Cookimote')
+  else if CompareText(ExtractFileName(Result), '{#Before}') = 0 then Result := ExtractFilePath(Result) + 'Cookimote';
+end;
+
 function Built(Param: String): String;
 begin
-  Result := ExpandConstant('{tmp}\cookie-remote.exe');
+  Result := ExpandConstant('{tmp}\cookimote.exe');
 end;
 
 function OnLoad(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
@@ -167,7 +187,7 @@ begin
   end;
 end;
 
-// Environment variables only for the compilers. Afterwards everything is as before, as Cookie Remote is started from here too.
+// Environment variables only for the compilers. Afterwards everything is as before, as Cookimote is started from here too.
 procedure Env(const Name, Value: String);
 var
   N: Integer;
@@ -298,8 +318,8 @@ begin
     repeat
       Folder := Temp + Found.Name;
       if CompareText(Found.Name, ExtractFileName(ExpandConstant('{tmp}'))) <> 0 then
-        if FileExists(Folder + '\cookie-remote-source.zip') then DelTree(Folder, True, True, True)
-        else if FindFirst(Folder + '\Cookie-Remote-Setup*.tmp', Inside) then begin
+        if FileExists(Folder + '\cookimote-source.zip') then DelTree(Folder, True, True, True)
+        else if FindFirst(Folder + '\Cookimote-Setup*.tmp', Inside) then begin
           FindClose(Inside);
           DelTree(Folder, True, True, True);      // the one this setup runs from cannot be deleted
         end;
@@ -324,15 +344,16 @@ begin
   N := GetLongPathName(Temp, Name, 1024);      // names like "JOHNSM~1" only look simple
   if (N > 0) and (N < 1024) then Temp := Copy(Name, 1, N);
   Temp := AddBackslash(Temp);
-  Report := Temp + 'cookie-remote-setup.txt';
+  Report := Temp + 'cookimote-setup.txt';
   DeleteFile(Report);
   ClearOld(Temp);
-  ExtractTemporaryFile('cookie-remote-source.zip');
-  Name := Temp + 'cookie-remote-setup';
+  Sweep(Temp + 'cookie-remote-setup');      // up to 3 GB, should a setup of an older version have been killed
+  ExtractTemporaryFile('cookimote-source.zip');
+  Name := Temp + 'cookimote-setup';
   Plain := True;
   for I := 1 to Length(Name) do
     if (Name[I] <= ' ') or (Name[I] > '~') or (Name[I] = '&') then Plain := False;
-  if not Plain then Name := ExpandConstant('{commonappdata}\cookie-remote-setup');
+  if not Plain then Name := ExpandConstant('{commonappdata}\cookimote-setup');
   if DirExists(Name) then begin
     Show('Cleaning', '');
     Working.Show;
@@ -457,7 +478,7 @@ var
 begin
   Clear(Work + '\app');
   if not CreateDir(Work + '\app') then RaiseException('app (os error 32)');
-  ExtractArchive(ExpandConstant('{tmp}\cookie-remote-source.zip'), Work + '\app', '', True, nil);
+  ExtractArchive(ExpandConstant('{tmp}\cookimote-source.zip'), Work + '\app', '', True, nil);
   // Settings of other compilers on this PC stay out of it.
   Clean := ['RUSTC', 'RUSTC_WRAPPER', 'RUSTDOC', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_BUILD_TARGET', 'CARGO_BUILD_RUSTFLAGS', 'CC', 'CXX', 'AR', 'CFLAGS', 'WINDRES'];
   for I := 0 to GetArrayLength(Clean) - 1 do Env(Clean[I], '');
@@ -488,7 +509,7 @@ var
   I: Integer;
   Folders: TArrayOfString;
 begin
-  if not CopyFile(Work + '\target\release\cookie-remote.exe', Built(''), False) then RaiseException('cookie-remote.exe (os error 32)');
+  if not CopyFile(Work + '\target\release\cookimote.exe', Built(''), False) then RaiseException('cookimote.exe (os error 32)');
   Place := 985;
   Folders := ['\target', '\rust', '\w64devkit', '\cargo', '\app', ''];
   for I := 0 to GetArrayLength(Folders) - 1 do begin
@@ -613,17 +634,26 @@ end;
 
 // ---- installing ----
 
-// Asks a running Cookie Remote to close, as its own Quit does. Its exe could not be replaced or deleted otherwise.
+// A running copy, also one of an older version.
+function Running: HWND;
+begin
+  Result := FindWindowByClassName('CookimoteHost');
+  if Result = 0 then Result := FindWindowByClassName('CookieRemoteHost');
+end;
+
+// Asks it to close, as its own Quit does. Its exe could not be replaced or deleted otherwise.
 procedure QuitRunning;
 var
   I: Integer;
-  Wnd: HWND;
+  Wnd, Asked: HWND;
   M: TMessage;
 begin
+  Asked := 0;
   for I := 1 to 120 do begin
-    Wnd := FindWindowByClassName('CookieRemoteHost');
+    Wnd := Running;
     if Wnd = 0 then Break;
-    if I = 1 then PostMessage(Wnd, $8004, 0, 0);
+    if Wnd <> Asked then PostMessage(Wnd, $8004, 0, 0);
+    Asked := Wnd;
     while PeekMessage(M, 0, 0, 0, 1) <> 0 do begin      // Cancel works here too
       TranslateMessage(M);
       DispatchMessage(M);
@@ -640,15 +670,41 @@ var
   Files: TArrayOfString;
   Kept: String;
 begin
-  Files := [ExpandConstant('{app}\Cookie Remote.exe'), ExpandConstant('{autoprograms}\Cookie Remote.lnk'), ExpandConstant('{autodesktop}\Cookie Remote.lnk')];
+  Files := [ExpandConstant('{app}\Cookimote.exe'), ExpandConstant('{autoprograms}\Cookimote.lnk'), ExpandConstant('{autodesktop}\Cookimote.lnk')];
   for I := 0 to 2 do begin
     Kept := ExpandConstant('{tmp}\before') + IntToStr(I);
     if Back and FileExists(Kept) then CopyFile(Kept, Files[I], False);
     if not Back and FileExists(Files[I]) then CopyFile(Files[I], Kept, False);
   end;
-  if not Back then RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Cookie Remote', RunLine)
-  else if RunLine <> '' then RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Cookie Remote', RunLine);
-  if Back and Ran and FileExists(Files[0]) then Exec(Files[0], '--tray', '', SW_SHOWNORMAL, ewNoWait, I);
+  if not Back then RegQueryStringValue(HKCU, '{#Run}', 'Cookimote', RunLine)
+  else if RunLine <> '' then RegWriteStringValue(HKCU, '{#Run}', 'Cookimote', RunLine);
+  if not (Back and Ran) then Exit;
+  Kept := Older + '\{#Before}.exe';
+  if FileExists(Files[0]) then Kept := Files[0];
+  if FileExists(Kept) then Exec(Kept, '--tray', '', SW_SHOWNORMAL, ewNoWait, I);
+end;
+
+// What an older version had under the old name. The settings stay where they are: the app takes them along when it starts.
+procedure TakeOver;
+var
+  Line: String;
+  State: AnsiString;
+begin
+  // Whoever has switched it off in Task Manager does not find it switched on again.
+  if RegQueryBinaryValue(HKCU, '{#Approved}', '{#Before}', State) then RegWriteBinaryValue(HKCU, '{#Approved}', 'Cookimote', State);
+  RegDeleteValue(HKCU, '{#Approved}', '{#Before}');
+  if RegQueryStringValue(HKCU, '{#Run}', '{#Before}', Line) and not RegValueExists(HKCU, '{#Run}', 'Cookimote') then
+    RegWriteStringValue(HKCU, '{#Run}', 'Cookimote', '"' + ExpandConstant('{app}\Cookimote.exe') + '" --tray');
+  RegDeleteValue(HKCU, '{#Run}', '{#Before}');
+  DeleteFile(ExpandConstant('{autoprograms}\{#Before}.lnk'));
+  DeleteFile(ExpandConstant('{autodesktop}\{#Before}.lnk'));
+  if (Older = '') or not FileExists(Older + '\{#Before}.exe') then Exit;
+  DeleteFile(Older + '\{#Before}.exe');
+  if CompareText(Older, ExpandConstant('{app}')) = 0 then Exit;
+  DeleteFile(Older + '\unins000.exe');
+  DeleteFile(Older + '\unins000.dat');
+  DeleteFile(Older + '\unins000.msg');
+  RemoveDir(Older);
 end;
 
 // The language chosen here is the app's first one. If one was chosen there before, that stays.
@@ -657,7 +713,7 @@ var
   Name, S: String;
   Raw: AnsiString;
 begin
-  Name := ExpandConstant('{userappdata}\Cookie Remote\settings.json');
+  Name := ExpandConstant('{userappdata}\Cookimote\settings.json');
   if LoadStringFromFile(Name, Raw) then begin
     S := UTF8Decode(Raw);      // the favourites in there may have names in any script
     if StringChangeEx(S, '"lang": ""', '"lang": "' + ActiveLanguage + '"', True) = 0 then Exit;
@@ -671,12 +727,14 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
     Installing := True;
+    Older := Installation;
     Keep(False);
-    Ran := FindWindowByClassName('CookieRemoteHost') <> 0;
+    Ran := Running <> 0;
     QuitRunning;
   end;
   if CurStep = ssPostInstall then begin
     Installed := True;
+    TakeOver;
     FirstLanguage;
   end;
 end;
@@ -794,11 +852,13 @@ var
 begin
   if CurUninstallStep = usUninstall then begin
     QuitRunning;
-    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Cookie Remote', Line) and (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(Line)) > 0) then
-      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Cookie Remote');
+    if RegQueryStringValue(HKCU, '{#Run}', 'Cookimote', Line) and (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(Line)) > 0) then
+      RegDeleteValue(HKCU, '{#Run}', 'Cookimote');
   end;
   if (CurUninstallStep = usPostUninstall) and (SuppressibleMsgBox(CustomMessage('DeleteSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then begin
-    DelTree(ExpandConstant('{userappdata}\Cookie Remote'), True, True, True);
-    DelTree(ExpandConstant('{localappdata}\Cookie Remote'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\Cookimote'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\Cookimote'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\{#Before}'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\{#Before}'), True, True, True);
   end;
 end;

@@ -1,4 +1,4 @@
-//! Photos and files from the phone. They land in Downloads\Cookie Remote, under a name that never replaces another file.
+//! Photos and files from the phone. They land in Downloads\Cookimote, under a name that never replaces another file.
 use crate::net::{reply, Request};
 use crate::{plat, session};
 use crate::app::app;
@@ -128,7 +128,7 @@ mod tests {
     }
     #[test]
     fn never_replaces() {
-        let d = std::env::temp_dir().join(format!("cookie-f-{}", crate::util::hex(&crate::util::random::<4>())));
+        let d = std::env::temp_dir().join(format!("cookimote-f-{}", crate::util::hex(&crate::util::random::<4>())));
         fs::create_dir_all(&d).unwrap();
         fs::write(d.join("a.txt"), "1").unwrap();
         fs::write(d.join("a (2).txt"), "2").unwrap();

@@ -1,6 +1,6 @@
 //! JPEG straight from brightness and colour planes: no colour conversion, no copy, just the part of the picture that is needed.
 use mozjpeg_sys::*;
-use std::os::raw::{c_int, c_ulong};
+use std::os::raw::{c_int, c_ulong, c_void};
 
 /// Planes of a whole view. `half`: colour at half resolution in both directions (4:2:0), otherwise full (4:4:4).
 /// Every row is readable up to the next multiple of 16 beyond the picture.
@@ -109,13 +109,13 @@ impl Encoder {
             jpeg_finish_compress(c);
             out.extend_from_slice(std::slice::from_raw_parts(ptr, len as usize));
             if ptr != own {
-                free(ptr);
+                free(ptr as *mut c_void);
             }
         }
     }
 }
 extern "C" {
-    fn free(p: *mut u8);
+    fn free(p: *mut c_void);
 }
 
 impl Drop for Encoder {
@@ -131,7 +131,7 @@ mod tests {
     #[test]
     #[ignore]
     fn speed() {
-        let Some(px) = std::env::var("COOKIE_DESK").ok().and_then(|p| std::fs::read(p).ok()) else { return };
+        let Some(px) = std::env::var("COOKIMOTE_DESK").ok().and_then(|p| std::fs::read(p).ok()) else { return };
         for (w, h) in [(1280, 720), (1600, 900), (1920, 1080)] {
             let a = crate::stream::Area { key: 0, x: 0, y: 0, sw: 1920, sh: 1080, w, h };
             let mut s = crate::cpu::Shot::default();

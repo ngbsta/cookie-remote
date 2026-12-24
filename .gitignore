@@ -3,5 +3,5 @@ __pycache__/
 *.exe
 *.zip
 settings.json
-setup/cookie-remote-source.zip
+setup/cookimote-source.zip
 out/

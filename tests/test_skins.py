@@ -51,7 +51,7 @@ def both_ways(pw,c):
 
 def goes_on(pw,c):
     """What runs, runs on: the film, the keyboard, the live screen, a file on its way, a finger on the glass."""
-    with Server(2771,env={'COOKIE_DESK':'/tmp/desk.bgra'} if os.path.exists('/tmp/desk.bgra') else {}) as s:
+    with Server(2771,env={'COOKIMOTE_DESK':'/tmp/desk.bgra'} if os.path.exists('/tmp/desk.bgra') else {}) as s:
         p=Phone(pw,s).on(); p.ev("window.__same=1;ws.__same=1"); turn=['oven','pixel','milk']
         def others(ms=700):
             for n in turn: s.wear(n); p.wait(ms)
@@ -72,7 +72,7 @@ def goes_on(pw,c):
         with p.g.expect_file_chooser() as fc: p.g.locator('[data-f=f]').click()
         fc.value.set_files([{'name':'film.bin','mimeType':'application/octet-stream','buffer':f}])
         for i in range(9): s.wear(turn[i%3]); p.wait(60)
-        p.until("ups.length===1&&ups[0].s==='ok'",20000); c('a file on its way arrives unchanged',hashlib.md5(open(s.home+'/Downloads/Cookie Remote/film.bin','rb').read()).digest()==hashlib.md5(f).digest())
+        p.until("ups.length===1&&ups[0].s==='ok'",20000); c('a file on its way arrives unchanged',hashlib.md5(open(s.home+'/Downloads/Cookimote/film.bin','rb').read()).digest()==hashlib.md5(f).digest())
         p.ev("go('pad')"); p.wait(900); s.clear(); p.touch('touchStart',[(80,300)]); p.wait(20); n=[]
         for i in range(1,56):
             p.touch("touchMove",[(80+i*4,300+i)]); p.wait(16)
@@ -89,7 +89,7 @@ def goes_on(pw,c):
 
 def remembers(pw,c):
     """After a restart, after an update from a version without themes, and from the very first picture on."""
-    home=tempfile.mkdtemp(prefix='cookie-t-'); old=dict(key='abcdefghijklmnopqrstuvwxyz',lang='de',favs=[dict(name='School',icon='',url='https://example.org')],tray_note=True,paired=True); json.dump(old,open(home+'/settings.json','w'))
+    home=tempfile.mkdtemp(prefix='cookimote-t-'); old=dict(key='abcdefghijklmnopqrstuvwxyz',lang='de',favs=[dict(name='School',icon='',url='https://example.org')],tray_note=True,paired=True); json.dump(old,open(home+'/settings.json','w'))
     s=Server(2772,home=home); c('settings of a version without themes: everything is kept, the theme is Milk',s.key==old['key'] and OPEN.open(s.base+'/').read().find(b'class="milk"')>0 and [s.state.get(k) for k in ('lang','paired')]==['de',True],s.state.get('lang')); s.wear('pixel'); time.sleep(.2); j=json.load(open(home+'/settings.json')); c('and still after a theme was chosen',j['skin']=='pixel' and all(j[k]==old[k] for k in ('key','lang','tray_note','paired')) and j['favs'][0]['name']=='School',j); s.p.kill(); s.p.wait()
     for n in ('pixel','oven'):
         s=Server(2772,home=home); c(f'{n} after a restart',s.state.get('skin')==n or until(lambda:s.state.get('skin')==n) is not None,s.state.get('skin'))

@@ -1,6 +1,7 @@
 //! The window, the tray icon and the rule that only one copy runs.
 use super::{sys, web::{Page, Web, MISSING}, wide};
 use crate::app::{app, NAME};
+use crate::before;
 use crate::util::Lock;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, AtomicU32, AtomicUsize, Ordering::Relaxed};
@@ -17,8 +18,8 @@ use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-const HOST: PCWSTR = w!("CookieRemoteHost");
-const MAIN: PCWSTR = w!("CookieRemoteWindow");
+const HOST: PCWSTR = w!("CookimoteHost");
+const MAIN: PCWSTR = w!("CookimoteWindow");
 /// Size of the page inside the window at 100% scale. Fits a 1080p TV at 150%.
 const SIZE: (i32, i32) = (720, 585);
 const BUILD: isize = parse(env!("BUILD_ID"));
@@ -141,25 +142,23 @@ pub fn main() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         // Two copies started at the same moment take turns here.
-        let _turn = CreateMutexW(None, false, w!("Local\\CookieRemoteStart")).map(|m| {
-            WaitForSingleObject(m, 5000);
-            m
-        });
+        let turns: Vec<HANDLE> = [w!("Local\\CookimoteStart"), before::TURN].into_iter().filter_map(|n| CreateMutexW(None, false, n).ok()).inspect(|m| { WaitForSingleObject(*m, 5000); }).collect();
         if !replace_running(quiet) {
             return;
         }
-        let dir = sys::folder(&FOLDERID_RoamingAppData).join(NAME);
-        let started = crate::start(dir);
+        let kept = sys::folder(&FOLDERID_RoamingAppData);
+        let started = crate::start(kept.join(NAME), Some(kept.join(before::NAME)));
         create_host();
-        if let Ok(m) = _turn {
+        for m in turns {
             let _ = ReleaseMutex(m);
         }
         if started.is_err() {
             let t = wide(&say("port"));
-            MessageBoxW(None, PCWSTR(t.as_ptr()), w!("Cookie Remote"), MB_ICONERROR);
+            MessageBoxW(None, PCWSTR(t.as_ptr()), w!("Cookimote"), MB_ICONERROR);
             return;
         }
         after_update();
+        sys::take_over();
         sys::refresh_autostart();
         dark_menus();
         tray(NIM_ADD, None);
@@ -182,7 +181,12 @@ pub fn main() {
 /// True if this copy should run. The same build is simply shown; any other build is asked to leave, and made to if it does not.
 unsafe fn replace_running(quiet: bool) -> bool {
     unsafe {
-        let Ok(old) = FindWindowW(HOST, None) else { return true };
+        // A newer one answers to both names, so it is asked under its own name first.
+        [HOST, before::WINDOW].into_iter().all(|n| FindWindowW(n, None).map_or(true, |old| replace(old, quiet)))
+    }
+}
+unsafe fn replace(old: HWND, quiet: bool) -> bool {
+    unsafe {
         let mut pid = 0;
         GetWindowThreadProcessId(old, Some(&mut pid));
         let mut build = 0usize;
@@ -241,7 +245,9 @@ unsafe fn dark_menus() {
 unsafe fn create_host() {
     unsafe {
         let inst = GetModuleHandleW(None).unwrap_or_default();
-        RegisterClassExW(&WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: Some(host_proc), hInstance: inst.into(), lpszClassName: HOST, ..Default::default() });
+        for n in [HOST, before::WINDOW] {
+            RegisterClassExW(&WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: Some(host_proc), hInstance: inst.into(), lpszClassName: n, ..Default::default() });
+        }
         RegisterClassExW(&WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(main_proc),
@@ -253,8 +259,12 @@ unsafe fn create_host() {
             ..Default::default()
         });
         TASKBAR.store(RegisterWindowMessageW(w!("TaskbarCreated")), Relaxed);
-        if let Ok(h) = CreateWindowExW(WS_EX_TOOLWINDOW, HOST, w!("Cookie Remote"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst.into()), None) {
-            HOST_WND.store(h.0 as isize, Relaxed);
+        let hidden = |n: PCWSTR| CreateWindowExW(WS_EX_TOOLWINDOW, n, w!("Cookimote"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst.into()), None);
+        // Whoever goes back to an older version, or removes it: that one asks this window to leave.
+        for h in [hidden(HOST), hidden(before::WINDOW)].into_iter().flatten() {
+            if HOST_WND.load(Relaxed) == 0 {
+                HOST_WND.store(h.0 as isize, Relaxed);
+            }
             // Also from a copy with fewer rights, or it could not ask one that runs as administrator to come up or to leave.
             for m in [TASKBAR.load(Relaxed), M_BUILD, M_SHOW, M_QUIT] {
                 let _ = ChangeWindowMessageFilterEx(h, m, MSGFLT_ALLOW, None);
@@ -334,6 +344,7 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             M_BUILD => return LRESULT(BUILD),
             M_SHOW => show(),
             M_QUIT => PostQuitMessage(0),
+            _ if h != host() => return DefWindowProcW(h, m, w, l),      // the one with the old name hears nothing else
             M_STATUS => tray(NIM_MODIFY, None),
             M_SKIN => {
                 let (win, web) = UI.with(|u| (u.borrow().win, u.borrow().web.clone()));
@@ -420,7 +431,7 @@ fn show() {
         let a = i.rcWork;
         let (wd, ht) = ((r.right - r.left).min(a.right - a.left), (r.bottom - r.top).min(a.bottom - a.top));
         let inst = GetModuleHandleW(None).unwrap_or_default();
-        let Ok(h) = CreateWindowExW(WINDOW_EX_STYLE(0), MAIN, w!("Cookie Remote"), style, a.left + (a.right - a.left - wd) / 2, a.top + (a.bottom - a.top - ht) / 2, wd, ht, None, None, Some(inst.into()), None) else { return };
+        let Ok(h) = CreateWindowExW(WINDOW_EX_STYLE(0), MAIN, w!("Cookimote"), style, a.left + (a.right - a.left - wd) / 2, a.top + (a.bottom - a.top - ht) / 2, wd, ht, None, None, Some(inst.into()), None) else { return };
         paint_frame(h);
         window_icons(h);
         let _ = ShowWindow(h, SW_SHOWNORMAL);

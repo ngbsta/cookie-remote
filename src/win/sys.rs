@@ -1,6 +1,7 @@
 //! Questions to Windows that are not about input: monitors, network, folders, power, startup, clipboard, firewall.
 use super::{wide, Reg};
 use crate::app::{app, NAME};
+use crate::before;
 use crate::geom::Monitor;
 use crate::util::Lock;
 use std::net::Ipv4Addr;
@@ -258,13 +259,39 @@ fn run_line() -> String {
 /// Task Manager has a switch of its own for every program that starts with Windows. An odd first byte means it is off there.
 const SWITCH: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 pub fn autostart() -> bool {
-    Reg::user(RUN).and_then(|r| r.get(NAME)).is_some() && !Reg::user(SWITCH).and_then(|r| r.byte(NAME)).is_some_and(|b| b & 1 == 1)
+    Reg::user(RUN).and_then(|r| r.get(NAME)).is_some() && !Reg::user(SWITCH).and_then(|r| r.bytes(NAME)).is_some_and(|b| b.first().is_some_and(|b| b & 1 == 1))
 }
 pub fn set_autostart(on: bool) -> bool {
     if let Some(r) = Reg::user(SWITCH) {
         r.delete(NAME);
     }
     Reg::user(RUN).is_some_and(|r| if on { r.set(NAME, &run_line()) } else { r.delete(NAME) || !autostart() })
+}
+/// What Windows keeps under the name that this program had before 3.0.
+pub fn take_over() {
+    if let Some(run) = Reg::user(RUN).filter(|r| r.get(before::NAME).is_some()) {
+        let switch = Reg::user(SWITCH);
+        if run.get(NAME).is_none() {
+            // Whoever has switched it off in Task Manager does not find it switched on again.
+            if let Some((s, b)) = switch.as_ref().and_then(|s| Some((s, s.bytes(before::NAME)?))) {
+                s.set_bytes(NAME, &b);
+            }
+            run.set(NAME, &run_line());
+        }
+        run.delete(before::NAME);
+        if let Some(s) = switch {
+            s.delete(before::NAME);
+        }
+    }
+    // Only what the browser in the window kept there. It may still hold on to it for a moment.
+    let old = folder(&FOLDERID_LocalAppData).join(before::NAME);
+    if old.is_dir() {
+        let _ = std::thread::Builder::new().name("old-cache".into()).spawn(move || {
+            std::thread::sleep(Duration::from_secs(8));
+            let _ = std::fs::remove_dir_all(old.join("WebView"));
+            let _ = std::fs::remove_dir(old);
+        });
+    }
 }
 /// The exe may have been moved since: point the entry at where it is now.
 pub fn refresh_autostart() {
@@ -279,36 +306,36 @@ pub fn refresh_autostart() {
 
 static WALL: Mutex<Option<(Instant, String)>> = Mutex::new(None);
 
-/// "ok", "blocked" (Windows was told to keep phones out) or "unknown". Slow, so it is looked up in the background.
+/// "ok", "blocked" (Windows was told to keep phones out), "closed" (nobody has told it anything yet, which keeps them out as well)
+/// or "unknown". Slow, so it is looked up in the background, and as long as something is wrong again and again: it may be allowed at any moment.
 pub fn firewall() -> String {
     let mut w = WALL.get();
     let fresh = w.as_ref().is_some_and(|x| x.0.elapsed() < Duration::from_secs(20));
     let now = w.as_ref().map(|x| x.1.clone()).unwrap_or_else(|| "unknown".into());
     if !fresh && app().sessions.get().is_empty() {
         *w = Some((Instant::now(), now.clone()));
-        let _ = std::thread::Builder::new().name("firewall".into()).spawn(|| {
-            let s = unsafe { look_at_firewall() }.unwrap_or_else(|_| "unknown".into());
-            let changed = {
-                let mut w = WALL.get();
-                let c = w.as_ref().map(|x| x.1 != s).unwrap_or(true);
-                *w = Some((Instant::now(), s));
-                c
-            };
-            if changed {
+        let _ = std::thread::Builder::new().name("firewall".into()).spawn(|| loop {
+            let s = unsafe { look_at_firewall() }.unwrap_or("unknown");
+            let old = WALL.get().replace((Instant::now(), s.into()));
+            if old.is_none_or(|o| o.1 != s) {
                 app().windows_changed();
             }
+            if matches!(s, "ok" | "unknown") || app().windows.get().is_empty() || !app().sessions.get().is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(3));
         });
     }
     now
 }
 
-unsafe fn look_at_firewall() -> windows::core::Result<String> {
+unsafe fn look_at_firewall() -> windows::core::Result<&'static str> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let p: INetFwPolicy2 = CoCreateInstance(&NetFwPolicy2, None, CLSCTX_ALL)?;
         let profiles = p.CurrentProfileTypes()?;
         if !p.get_FirewallEnabled(NET_FW_PROFILE_TYPE2(profiles & -profiles))?.as_bool() {
-            return Ok("ok".into());
+            return Ok("ok");
         }
         let (mut allow, mut block) = (false, false);
         for r in rules_of(&p.Rules()?, &std::env::current_exe().unwrap_or_default())? {
@@ -316,7 +343,9 @@ unsafe fn look_at_firewall() -> windows::core::Result<String> {
                 if r.Action()? == NET_FW_ACTION_BLOCK { block = true } else { allow = true }
             }
         }
-        Ok(if block { "blocked" } else if allow { "ok" } else { "unknown" }.into())
+        // Without a rule nobody gets in. Windows asks about that by itself, but only once for every exe, and some have switched that off.
+        let shut = p.get_DefaultInboundAction(NET_FW_PROFILE_TYPE2(profiles & -profiles))? == NET_FW_ACTION_BLOCK;
+        Ok(if block { "blocked" } else if allow || !shut { "ok" } else { "closed" })
     }
 }
 
@@ -346,6 +375,12 @@ pub fn allow_phones() -> windows::core::Result<()> {
         let rules = p.Rules()?;
         let exe = std::env::current_exe().unwrap_or_default();
         let mut have = false;
+        // The rules of a version with the old name, once its exe is gone.
+        for (r, a) in all_rules(&rules)? {
+            if r.Name()? == before::NAME && a.ends_with("cookie remote.exe") && !Path::new(&a).exists() {
+                rules.Remove(&before::NAME.into())?;
+            }
+        }
         for r in rules_of(&rules, &exe)? {
             if r.Action()? == NET_FW_ACTION_BLOCK {
                 r.SetEnabled(VARIANT_FALSE)?;
@@ -359,7 +394,7 @@ pub fn allow_phones() -> windows::core::Result<()> {
         }
         let r: INetFwRule = CoCreateInstance(&NetFwRule, None, CLSCTX_ALL)?;
         r.SetName(&NAME.into())?;
-        r.SetDescription(&"Lets phones on the same network reach Cookie Remote.".into())?;
+        r.SetDescription(&"Lets phones on the same network reach Cookimote.".into())?;
         r.SetApplicationName(&exe.to_string_lossy().as_ref().into())?;
         r.SetDirection(NET_FW_RULE_DIR_IN)?;
         r.SetAction(NET_FW_ACTION_ALLOW)?;
@@ -372,6 +407,10 @@ pub fn allow_phones() -> windows::core::Result<()> {
 /// The incoming rules that are about this exe.
 unsafe fn rules_of(rules: &INetFwRules, exe: &Path) -> windows::core::Result<Vec<INetFwRule>> {
     let me = exe.to_string_lossy().to_lowercase();
+    Ok(unsafe { all_rules(rules) }?.into_iter().filter(|r| r.1 == me).map(|r| r.0).collect())
+}
+/// Every incoming rule about a program, and that program.
+unsafe fn all_rules(rules: &INetFwRules) -> windows::core::Result<Vec<(INetFwRule, String)>> {
     let mut l = Vec::new();
     unsafe {
         let e: IEnumVARIANT = rules._NewEnum()?.cast()?;
@@ -382,8 +421,10 @@ unsafe fn rules_of(rules: &INetFwRules, exe: &Path) -> windows::core::Result<Vec
                 return Ok(l);
             }
             let Ok(r) = windows::Win32::System::Com::IDispatch::try_from(&v[0]).and_then(|d| d.cast::<INetFwRule>()) else { continue };
-            if r.ApplicationName().is_ok_and(|a| a.to_string().to_lowercase() == me) && r.Direction()? == NET_FW_RULE_DIR_IN {
-                l.push(r);
+            if let Ok(a) = r.ApplicationName().map(|a| a.to_string().to_lowercase()).and_then(|a| Ok((a, r.Direction()? == NET_FW_RULE_DIR_IN))) {
+                if a.1 && !a.0.is_empty() {
+                    l.push((r, a.0));
+                }
             }
         }
     }

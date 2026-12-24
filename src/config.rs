@@ -52,29 +52,47 @@ pub fn known_skin(n: &str) -> Option<&'static str> {
     SKINS.into_iter().find(|s| *s == n)
 }
 
-/// Another program may hold on to the file for a moment: keep trying for a while.
-fn patient<T>(f: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
+/// Another program may hold on to the file for a moment: keep trying for a while. A file that is not there is no reason to wait.
+pub fn patient<T>(f: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
     for _ in 0..20 {
-        if let Ok(v) = f() {
-            return Ok(v);
+        match f() {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => std::thread::sleep(std::time::Duration::from_millis(100)),
+            r => return r,
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
     }
     f()
+}
+
+/// The settings as they are on the disk. Windows' own editor may have put its mark at the beginning.
+pub fn read(dir: &Path) -> std::io::Result<Vec<u8>> {
+    let b = std::fs::read(Config::file(dir))?;
+    Ok(b.strip_prefix(b"\xef\xbb\xbf").map(<[u8]>::to_vec).unwrap_or(b))
+}
+pub fn write(dir: &Path, text: &[u8]) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join("settings.tmp");
+    let mut f = std::fs::File::create(&tmp)?;
+    f.write_all(text)?;
+    // Really on the disk before it takes the old file's place: a power cut must not cost the key and the favourites.
+    f.sync_all()?;
+    drop(f);
+    patient(|| std::fs::rename(&tmp, Config::file(dir)))
 }
 
 impl Config {
     pub fn file(dir: &Path) -> PathBuf {
         dir.join("settings.json")
     }
-    /// Reads the settings, repairing anything unusable. A new key is made only when there is none.
-    pub fn load(dir: &Path) -> Config {
-        let text = patient(|| match std::fs::read(Self::file(dir)) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-            r => r,
-        });
-        // Windows' own editor may have put its mark at the beginning.
-        let mut c: Config = text.ok().and_then(|b| serde_json::from_slice(b.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&b)).ok()).unwrap_or_default();
+    /// Reads the settings. An error means that they are there, but cannot be read right now.
+    pub fn load(dir: &Path) -> std::io::Result<Config> {
+        match patient(|| read(dir)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            r => Ok(r.ok().and_then(|b| serde_json::from_slice::<Config>(&b).ok()).unwrap_or_default().repaired()),
+        }
+    }
+    /// Without anything unusable. A new key is made only when there is none.
+    pub fn repaired(self) -> Config {
+        let mut c = self;
         if c.key.len() < 20 {
             c.key = new_key();
         }
@@ -88,14 +106,7 @@ impl Config {
         c
     }
     pub fn save(&self, dir: &Path) -> std::io::Result<()> {
-        std::fs::create_dir_all(dir)?;
-        let tmp = dir.join("settings.tmp");
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(&serde_json::to_vec_pretty(self).unwrap_or_default())?;
-        // Really on the disk before it takes the old file's place: a power cut must not cost the key and the favourites.
-        f.sync_all()?;
-        drop(f);
-        patient(|| std::fs::rename(&tmp, Self::file(dir)))
+        write(dir, &serde_json::to_vec_pretty(self).unwrap_or_default())
     }
 }
 
@@ -116,16 +127,16 @@ mod tests {
     use super::*;
     #[test]
     fn load_save_repair() {
-        let d = std::env::temp_dir().join(format!("cookie-cfg-{}", crate::util::hex(&crate::util::random::<4>())));
-        let a = Config::load(&d);
+        let d = std::env::temp_dir().join(format!("cookimote-cfg-{}", crate::util::hex(&crate::util::random::<4>())));
+        let a = Config::load(&d).unwrap();
         assert_eq!(a.key.len(), 26);
         a.save(&d).unwrap();
-        assert_eq!(Config::load(&d).key, a.key);
+        assert_eq!(Config::load(&d).unwrap().key, a.key);
         std::fs::write(Config::file(&d), "{\"key\":\"short\",\"lang\":\"xx\",\"skin\":\"velvet\",\"favs\":[{\"name\":\" \",\"url\":\"a\"},{\"name\":\"School\",\"url\":\"example.org\"}]}").unwrap();
-        let c = Config::load(&d);
+        let c = Config::load(&d).unwrap();
         assert!(c.key.len() == 26 && c.lang.is_empty() && c.skin == "milk" && c.favs.len() == 1 && c.favs[0].name == "School");
         std::fs::write(Config::file(&d), "broken").unwrap();
-        assert_eq!(Config::load(&d).favs.len(), 3);
+        assert_eq!(Config::load(&d).unwrap().favs.len(), 3);
         let _ = std::fs::remove_dir_all(&d);
     }
     /// Does something while another program holds on to the file for a moment.
@@ -162,14 +173,14 @@ mod tests {
     /// A scanner or a backup may hold on to the file right when Windows starts. That must not cost the key and the favourites.
     #[test]
     fn a_file_that_is_busy_for_a_moment() {
-        let d = std::env::temp_dir().join(format!("cookie-busy-{}", crate::util::hex(&crate::util::random::<4>())));
+        let d = std::env::temp_dir().join(format!("cookimote-busy-{}", crate::util::hex(&crate::util::random::<4>())));
         std::fs::create_dir_all(&d).unwrap();
         let f = Config::file(&d);
-        let c = held(&f, "\u{feff}{\"key\":\"abcdefghijkmnpqrstuvwxyz23\"}", || Config::load(&d));
+        let c = held(&f, "\u{feff}{\"key\":\"abcdefghijkmnpqrstuvwxyz23\"}", || Config::load(&d)).unwrap();
         assert_eq!(c.key, "abcdefghijkmnpqrstuvwxyz23");
         let old = "{\"key\":\"an older one, to be replaced\"}";
         let saved = held(&f, old, || c.save(&d));
-        assert!(saved.is_ok() && Config::load(&d).key == c.key, "{saved:?}");
+        assert!(saved.is_ok() && Config::load(&d).unwrap().key == c.key, "{saved:?}");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

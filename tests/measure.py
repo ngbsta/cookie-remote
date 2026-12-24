@@ -1,4 +1,4 @@
-"""Latency, smoothness, start-up, memory, processor. COOKIE_EXE measures another build, ROUNDS how often."""
+"""Latency, smoothness, start-up, memory, processor. COOKIMOTE_EXE measures another build, ROUNDS how often."""
 import statistics as S
 from common import *
 DESK='/tmp/desk.bgra'; WIDE=dict(width=812,height=375)
@@ -11,7 +11,7 @@ if(performance.now()-t0<ms)requestAnimationFrame(step);else{L.sort((a,b)=>a-b);g
 def cpu(pid): f=open(f'/proc/{pid}/stat').read().rsplit(')',1)[1].split(); return (int(f[11])+int(f[12]))/os.sysconf('SC_CLK_TCK')
 def mem(pid): return next(int(l.split()[1]) for l in open(f'/proc/{pid}/smaps_rollup') if l.startswith('Pss:'))/1024
 class Pc:
-    def __init__(s): t=time.time(); s.s=Server(2790,live=False,env={'COOKIE_DESK':DESK,'COOKIE_STAMP':'1'}); s.p=s.s.p; s.start=up(s.s.base+'/',t); s.url=s.s.base+'/#k='+s.s.key
+    def __init__(s): t=time.time(); s.s=Server(2790,live=False,env={'COOKIMOTE_DESK':DESK,'COOKIMOTE_STAMP':'1'}); s.p=s.s.p; s.start=up(s.s.base+'/',t); s.url=s.s.base+'/#k='+s.s.key
     def anim(s,m): s.s.set(anim=m)
     def ready(s,g): g.wait_for_selector('#app.on'); g.wait_for_timeout(1500)
     def screen(s,g): g.evaluate("store.set('hints',9);go('scr')")

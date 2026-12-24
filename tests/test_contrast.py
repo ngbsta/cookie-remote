@@ -30,7 +30,7 @@ def measure(p,scale):
 def need(x): return 3 if x['z']>=24 or (x['z']>=18.6 and x['w']>=700) else 4.5
 def main():
     a=sys.argv[1:]; skins=[x for x in a if x in('milk','oven','pixel')] or ['oven','pixel']; langs=[x for x in a if x in LANGS] or ['de']; only=[x for x in a if x not in skins and x not in LANGS]; sizes=[z for z in SIZES if not only and z[0]=='13 mini' or any(o in z[0] for o in only)]; c=Check(); seen={}
-    env={'COOKIE_DESK':'/tmp/desk.bgra'} if os.path.exists('/tmp/desk.bgra') else {}
+    env={'COOKIMOTE_DESK':'/tmp/desk.bgra'} if os.path.exists('/tmp/desk.bgra') else {}
     with sync_playwright() as pw:
         b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks'])
         for skin in skins:

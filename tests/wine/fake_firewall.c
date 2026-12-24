@@ -20,7 +20,7 @@ TEXT(s_name, "name") TEXT(s_desc, "text") TEXT(s_app, "app") TEXT(s_from, "from"
 NUM(s_on, "on", VARIANT_BOOL) NUM(s_dir, "dir", NET_FW_RULE_DIRECTION) NUM(s_act, "action", NET_FW_ACTION) NUM(s_prof, "profiles", LONG)
 static INetFwRuleVtbl RV = { .QueryInterface = r_qi, .AddRef = (void *)one, .Release = (void *)one, .get_Name = r_name, .get_ApplicationName = r_app, .get_Direction = r_dir, .get_Action = r_act,
   .put_Name = s_name, .put_Description = s_desc, .put_ApplicationName = s_app, .put_RemoteAddresses = s_from, .put_Enabled = s_on, .put_Direction = s_dir, .put_Action = s_act, .put_Profiles = s_prof };
-static Rule L[] = { { { &RV }, "blocking", L"cookie remote", L"c:\\COOKIE remote.exe", NET_FW_ACTION_BLOCK }, { { &RV }, "other", L"Cookie Remote", L"C:\\other.exe", NET_FW_ACTION_BLOCK }, { { &RV }, "own", L"Cookie Remote", L"C:\\Cookie Remote.exe", NET_FW_ACTION_ALLOW } }, fresh = { { &RV }, "new", L"", L"", 0 };
+static Rule L[] = { { { &RV }, "blocking", L"cookimote", L"c:\\COOKIMOTE.exe", NET_FW_ACTION_BLOCK }, { { &RV }, "other", L"Cookimote", L"C:\\other.exe", NET_FW_ACTION_BLOCK }, { { &RV }, "own", L"Cookimote", L"C:\\Cookimote.exe", NET_FW_ACTION_ALLOW } }, fresh = { { &RV }, "new", L"", L"", 0 };
 static int at, all;
 static HRESULT WINAPI e_qi(void *t, REFIID g, void **o) { *o = t; return S_OK; }
 static HRESULT WINAPI e_next(IEnumVARIANT *t, ULONG n, VARIANT *v, ULONG *got) { if (at >= all) { *got = 0; return S_FALSE; } V_VT(v) = VT_DISPATCH; V_DISPATCH(v) = (IDispatch *)&L[at++]; *got = 1; return S_OK; }

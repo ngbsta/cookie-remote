@@ -6,15 +6,15 @@ use crate::session::Session;
 use crate::util::{hex, random, Lock};
 use crate::ws::Outbox;
 use serde_json::{json, Value};
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Two builds of the same version can differ, as those of a pre-release do. A phone that kept its page or a picture of it tells them apart by this.
 pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), "-", env!("BUILD_ID"));
-pub const NAME: &str = "Cookie Remote";
+pub const NAME: &str = "Cookimote";
 
 pub struct App {
     pub dir: PathBuf,
@@ -34,6 +34,10 @@ pub struct App {
     pub power: crate::power::Power,
     pub media: crate::media::Media,
     next_id: AtomicU64,
+    /// Where an older version kept its settings.
+    old: Option<PathBuf>,
+    /// The settings could not be read yet. Until that works nothing is written, or everything in them would be lost.
+    late: AtomicBool,
 }
 
 /// Six digits for typing by hand. Short, so it lives for three minutes and five tries.
@@ -52,9 +56,19 @@ pub fn app() -> &'static App {
     APP.get().expect("app state")
 }
 
-pub fn init(dir: PathBuf) -> &'static App {
-    let cfg = Config::load(&dir);
+/// The settings as they are kept, after a look for those of an older version. True if these were taken over just now.
+fn settings(dir: &Path, old: Option<&Path>) -> std::io::Result<(Config, bool)> {
+    let took = old.map_or(Ok(false), |o| crate::before::settings(o, dir))?;
+    Ok((Config::load(dir)?, took))
+}
+
+pub fn init(dir: PathBuf, old: Option<PathBuf>) -> &'static App {
+    let found = settings(&dir, old.as_deref());
+    let late = found.is_err();
+    let (cfg, took) = found.unwrap_or_else(|_| (Config::default().repaired(), false));
     let a = App {
+        old,
+        late: AtomicBool::new(late),
         dir,
         cfg: Mutex::new(cfg),
         events: Events::default(),
@@ -71,6 +85,9 @@ pub fn init(dir: PathBuf) -> &'static App {
         next_id: AtomicU64::new(1),
     };
     let _ = APP.set(a);
+    if took {
+        app().events.add("moved", &[]);
+    }
     app().save();
     app()
 }
@@ -83,6 +100,13 @@ impl App {
         // One at a time, and the settings are read only when it is this one's turn: the newest state has to win.
         static TURN: Mutex<()> = Mutex::new(());
         let _turn = TURN.get();
+        if self.late.load(Ordering::Relaxed) {
+            match settings(&self.dir, self.old.as_deref()) {
+                Ok((c, _)) => *self.cfg.get() = c,
+                Err(e) => return self.events.add("late", &[&e.to_string()]),
+            }
+            self.late.store(false, Ordering::Relaxed);
+        }
         let c = self.cfg.get().clone();
         if let Err(e) = c.save(&self.dir) {
             self.events.add("save-failed", &[&e.to_string()]);

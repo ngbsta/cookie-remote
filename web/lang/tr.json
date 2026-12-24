@@ -29,7 +29,7 @@
     "shutT": "PC kapandı",
     "shutB": "Açılınca kendiliğinden bağlanır.",
     "pairT": "Bu telefonu eşleştir",
-    "pairB": "PC'deki Cookie Remote penceresini aç, QR kodu telefonun kamerasıyla okut.",
+    "pairB": "PC'deki Cookimote penceresini aç, QR kodu telefonun kamerasıyla okut.",
     "codeB": "Kamera olmuyorsa penceredeki 6 haneli kodu yaz:",
     "code": "6 haneli kod",
     "codeNo": "Kod yanlış ya da süresi dolmuş. Pencereden yeni kod al.",
@@ -200,7 +200,7 @@
     "first": "Telefonunu bağla",
     "firstB": "Telefonun aynı Wi-Fi'dayken kamerasını aç ve kodu okut.",
     "idle": "Telefon bekleniyor",
-    "idleB": "Telefonda Cookie Remote'u aç. Yeni bir telefon için kodu okut.",
+    "idleB": "Telefonda Cookimote'u aç. Yeni bir telefon için kodu okut.",
     "on": "Bağlı",
     "looks": "ekranı izliyor",
     "copy": "Bağlantıyı kopyala",
@@ -231,8 +231,10 @@
     "cancel": "İptal et",
     "ip": "Ağ kalıcı adrese izin vermiyor: PC'nin IP'si değişirse telefondaki kısayol bozulur.",
     "phone": "Telefon",
-    "gone": "Cookie Remote kapandı.",
-    "e:started": "Cookie Remote %1 çalışıyor",
+    "gone": "Cookimote kapandı.",
+    "e:started": "Cookimote %1 çalışıyor",
+    "e:moved": "Eski sürümün ayarları alındı",
+    "e:late": "Ayarlar şu an okunamıyor, o zamana kadar bir şey kaydedilmiyor: %1",
     "e:phone-on": "%1 bağlandı",
     "e:phone-off": "%1 ayrıldı",
     "e:wrong-key": "Yanlış anahtar ya da kod: %1",
@@ -259,15 +261,15 @@
     "e:fault": "Bir bölüm hata verdi ve yeniden başladı (%1)"
   },
   "tray": {
-    "open": "Cookie Remote'u aç",
+    "open": "Cookimote'u aç",
     "copy": "Telefon bağlantısını kopyala",
     "keep-on": "Kapanmayı iptal et",
     "quit": "Çıkış",
-    "tray": "Cookie Remote burada çalışmaya devam ediyor. Kapatmak için sağ tıkla, Çıkış'ı seç.",
+    "tray": "Cookimote burada çalışmaya devam ediyor. Kapatmak için sağ tıkla, Çıkış'ı seç.",
     "file": "Telefondan geldi: %1",
     "timer-soon": "Bilgisayar 1 dakika sonra kapanacak. Vazgeçmek için buraya tıkla.",
     "on": "telefon bağlı",
     "off": "telefon bekleniyor",
-    "port": "Cookie Remote açılamadı: gereken ağ kapılarının hepsi başka programlarca kullanılıyor."
+    "port": "Cookimote açılamadı: gereken ağ kapılarının hepsi başka programlarca kullanılıyor."
   }
 }

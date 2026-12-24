@@ -55,7 +55,7 @@ def two(pw):
         s.set(mons=[[0,0,1920,1080,'Desk'],[1920,0,1280,1024,'TV']]); p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); q=Phone(pw,s,scale=2).on(); [x.ev("store.set('hints',9);go('scr')") for x in (p,q)]; q.ev("S.mon=1;on.setting('mon')"); s.set(anim=1); p.wait(1500); n=[x.ev('drawn') for x in (p,q)]; p.wait(1500); n=[x.ev('drawn')-k for x,k in zip((p,q),n)]; c('two phones watch two monitors',min(n)>20 and abs(p.ev('pw/ph')-16/9)<.02 and abs(q.ev('pw/ph')-1.25)<.02,n)
         p.ev("(()=>{const f=$('xmode');if(app.classList.contains('touch'))f.click()})()"); s.set(clear=1); x,y=300,150; p.touch('touchStart',[(x,y)]); p.wait(750); p.touch('touchMove',[(x+30,y)]); p.wait(60); h=s.get()['held']; q.close(); p.wait(400); c('one phone leaves, the other one goes on dragging',h=='l' and s.get()['held']=='l',(h,s.get()['held'])); p.touch('touchEnd',[]); p.wait(80); c('and lets go itself',s.get()['held']==''); s.set(anim=0); p.close()
 def turning(pw):
-    with Server(2732,env={'COOKIE_DESK':'/tmp/ck-desk.bgra'}) as s:
+    with Server(2732,env={'COOKIMOTE_DESK':'/tmp/ck-desk.bgra'}) as s:
         from test_screen import want
         p=Phone(pw,s,scale=2).on(); p.ev("store.set('hints',9);go('scr')"); p.wait(1500); bad=[]
         for w,h,safe in ((812,375,SAFEL),(375,812,SAFE),(812,375,SAFEL),(375,812,SAFE)):
@@ -63,7 +63,7 @@ def turning(pw):
         c('the picture is right after every turn of the phone',not bad,bad); p.close()
 def silence(pw):
     """The Wi-Fi is gone for a while, without either end being told."""
-    with Server(2733,env={'COOKIE_IP':'10.255.255.1'}) as s:
+    with Server(2733,env={'COOKIMOTE_IP':'10.255.255.1'}) as s:
         w=Wire(2734,2733); p=Phone(pw,s,url=f'http://127.0.0.1:2734/#k={s.key}',size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);S.touch=false;go('scr')"); s.set(anim=1); p.wait(1200); x,y=300,150; p.touch('touchStart',[(x,y)]); p.wait(750); p.touch('touchMove',[(x+40,y)]); p.wait(80); h=s.get()['held']; w.cut=True; t=time.time()
         while s.get()['held'] and time.time()-t<8: time.sleep(.1)
         c('the network falls silent while dragging: the PC lets go',h=='l' and time.time()-t<4.5,(h,time.time()-t)); p.touch('touchEnd',[]); ok=p.until("!live",9000); c('the phone notices',ok); p.wait(3000); c('and says so','on' not in p.ev("app.className").split(),p.ev("app.className")); w.cut=False; p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('drawn'); p.wait(1500); c('once it is back, the picture goes on by itself',p.ev('drawn')-n>20,p.ev('drawn')-n); e=time.time()+30
@@ -71,7 +71,7 @@ def silence(pw):
         c('the connection that died is forgotten',s.get()['phones']==1 and time.time()<e,s.get()['phones']); s.set(clear=1); p.ev("$('xout').click()"); p.wait(200); p.tap((300,150)); p.wait(80); c('and the touchpad works',s.log('button')==['l','l'],s.log()); p.close()
 def detours(pw):
     """A PC with a VPN or a virtual machine has addresses that no phone can reach. They must not keep it from coming back."""
-    with Server(2739,env={'COOKIE_IP':'10.255.255.1,10.255.255.2,10.255.255.3'}) as s:
+    with Server(2739,env={'COOKIMOTE_IP':'10.255.255.1,10.255.255.2,10.255.255.3'}) as s:
         p=Phone(pw,s).on(); worst=0
         for nap in (9,14,21):
             s.p.send_signal(19); p.until('!live',9000); time.sleep(nap-5); s.p.send_signal(18); t=time.time(); p.g.wait_for_selector('#app.on',timeout=60000); worst=max(worst,time.time()-t); p.wait(300)
@@ -155,11 +155,11 @@ def raw(port,m,sec=2):
     except (TimeoutError,socket.timeout): pass
     x.close(); return d
 def answers(pw):
-    with Server(2736,env={'COOKIE_FREE':'1000000'}) as s:
-        d=raw(2736,b'HEAD / HTTP/1.1\r\nHost: cookie.local\r\n\r\n',1); h,_,b=d.partition(b'\r\n\r\n'); c('HEAD gets the head and nothing else',h.startswith(b'HTTP/1.1 200') and int(h.lower().split(b'content-length: ')[1].split(b'\r\n')[0])>1000 and b==b'',(h[:20],len(b)))
+    with Server(2736,env={'COOKIMOTE_FREE':'1000000'}) as s:
+        d=raw(2736,b'HEAD / HTTP/1.1\r\nHost: cookimote.local\r\n\r\n',1); h,_,b=d.partition(b'\r\n\r\n'); c('HEAD gets the head and nothing else',h.startswith(b'HTTP/1.1 200') and int(h.lower().split(b'content-length: ')[1].split(b'\r\n')[0])>1000 and b==b'',(h[:20],len(b)))
         p=Phone(pw,s).on(); p.ev("go('more')"); p.wait(200); p.ev("addFiles([new File([new Uint8Array(60e6)],'film.mov')])"); p.until("ups.length===1&&ups[0].s==='bad'",20000); c('a full disk is called a full disk, also for a large file',p.ev("ups[0].why")=='upFull',p.ev("ups[0].why")); p.close()
         w=Ws('127.0.0.1',2736,s.key); x=socket.create_connection(('127.0.0.1',2736),timeout=8); ok=False
-        try: x.sendall(f'POST /up?s={w.token}&n=a.bin HTTP/1.1\r\nHost: cookie.local\r\nContent-Length: 60000000\r\n\r\n'.encode()+bytes(60000000)); ok=b' 507 ' in x.recv(100)
+        try: x.sendall(f'POST /up?s={w.token}&n=a.bin HTTP/1.1\r\nHost: cookimote.local\r\nContent-Length: 60000000\r\n\r\n'.encode()+bytes(60000000)); ok=b' 507 ' in x.recv(100)
         except OSError as e: ok=e
         c('and the answer waits until a phone that sends first and listens later is ready for it',ok is True,ok); x.close(); w.close()
         # the code on the window opens nothing any more once every phone was told to go

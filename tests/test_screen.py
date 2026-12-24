@@ -10,7 +10,7 @@ def desk():
 D=desk()
 def want(x0,y0,x1,y1,w,h): return np.asarray(Image.fromarray(D[y0:y1,x0:x1]).resize((w,h),Image.BILINEAR),np.int16)
 def run(pw,c,name,env,own=False):
-    with Server(2710,env={'COOKIE_DESK':DESK,**env}) as s:
+    with Server(2710,env={'COOKIMOTE_DESK':DESK,**env}) as s:
         p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2)
         if own: p.ev("threads=false")
         p.on(); p.ev("store.set('hints',9)")
@@ -51,5 +51,5 @@ def Pc(s):
     w=Ws('127.0.0.1',s.port,auth=False,path='/pcws?t='+s.info['pc']); j=w.json(); w.close(); return j
 if __name__=='__main__':
     c=Check()
-    with sync_playwright() as pw: run(pw,c,'GPU way',{}); run(pw,c,'GDI way',{'COOKIE_CAP':'look'}); run(pw,c,'no worker',{},own=True)
+    with sync_playwright() as pw: run(pw,c,'GPU way',{}); run(pw,c,'GDI way',{'COOKIMOTE_CAP':'look'}); run(pw,c,'no worker',{},own=True)
     c.end()

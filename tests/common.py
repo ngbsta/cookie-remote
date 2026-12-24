@@ -2,14 +2,14 @@
 import json, os, subprocess, sys, time, urllib.parse, urllib.request, shutil, tempfile
 from playwright.sync_api import sync_playwright
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
-EXE=os.environ.get('COOKIE_EXE','/tmp/cookie-target/release/cookie-remote')
+EXE=os.environ.get('COOKIMOTE_EXE','/tmp/cookimote-target/release/cookimote')
 for k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY'): os.environ.pop(k,None)
 OPEN=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 MINI=dict(width=375,height=812); SAFE=dict(top=50,left=0,bottom=34,right=0); SAFEL=dict(top=0,left=50,bottom=21,right=50)
 class Server:
     def __init__(s,port=2700,live=True,env=None,home=None):
-        s.port=port; s.home=home or tempfile.mkdtemp(prefix='cookie-t-'); e={**os.environ,'COOKIE_HOME':s.home,'COOKIE_PORTS':str(port),'COOKIE_MDNS':'0',**(env or {})}
-        if live: e['COOKIE_WEB']=os.path.join(ROOT,'web')
+        s.port=port; s.home=home or tempfile.mkdtemp(prefix='cookimote-t-'); e={**os.environ,'COOKIMOTE_HOME':s.home,'COOKIMOTE_PORTS':str(port),'COOKIMOTE_MDNS':'0',**(env or {})}
+        if live: e['COOKIMOTE_WEB']=os.path.join(ROOT,'web')
         s.p=subprocess.Popen([EXE],env=e,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL); s.info=json.loads(s.p.stdout.readline()); s.key=s.info['key']; s.base=f'http://127.0.0.1:{port}'
         # The window on the PC is always open during tests: half of the program only runs then.
         from client import Ws
@@ -20,7 +20,7 @@ class Server:
                 while True: s.state=s.win.json()
             except Exception: pass
         threading.Thread(target=drain,daemon=True).start()
-        if os.environ.get('COOKIE_SKIN'): s.wear(os.environ['COOKIE_SKIN'])      # the same test in another theme
+        if os.environ.get('COOKIMOTE_SKIN'): s.wear(os.environ['COOKIMOTE_SKIN'])      # the same test in another theme
     def wear(s,n):
         s.win.send(json.dumps({'t':'skin','v':n})); e=time.time()+3
         while s.state.get('skin')!=n and time.time()<e: time.sleep(.02)

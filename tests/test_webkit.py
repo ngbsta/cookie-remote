@@ -4,7 +4,7 @@ from webkit import *
 c=Check(); OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp'
 from test_player import N,C
 import numpy as np
-with Server(2730,env={'COOKIE_DESK':'/tmp/desk.bgra'}) as s:
+with Server(2730,env={'COOKIMOTE_DESK':'/tmp/desk.bgra'}) as s:
     k=Kit(s).on(); L=lambda q=None:(k.wait(120),s.log(q))[1]
     c('WebKit',all(x in k.ev('navigator.userAgent') for x in ('AppleWebKit','Version/')) and 'Chrome' not in k.ev('navigator.userAgent'),k.ev('navigator.userAgent')); c('like an insecure page (HTTP)',True); c('signature right, connected',k.ev("info.pc")=='LIVING-ROOM-PC'); c('font loaded',k.ev("document.fonts.check('16px '+getComputedStyle(document.body).fontFamily.split(',')[0])") and k.ev("[...document.fonts].filter(f=>f.status==='loaded').length")>=1)
     k.shot(OUT+'/wk-pad.png'); s.clear(); k.tap((187,330)); c('click',L('button')==['l','l'],s.log()); s.clear(); k.drag([(100,300,220,360)]); c('pointer',len(L('move'))>=8); s.clear(); k.drag([(150,300,150,420),(210,300,210,420)]); c('wheel',len(L('wheel'))>5); k.wait(900); s.clear(); k.drag([(120,300,220,330)],hold=720); l=L(); c('dragging',l[0]=={'button':'l','down':True} and l[-1]=={'button':'l','down':False},l[:2]); s.clear(); k.tap('#besc'); k.tap('#keys [data-k=enter]'); c('keys',L('keys')==[[27,-27],[13,-13]],s.log())

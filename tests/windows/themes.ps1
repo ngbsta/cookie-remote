@@ -1,5 +1,5 @@
 # Opens the finished program on a real Windows, chooses every theme with a real mouse, takes pictures, and checks the frame, the page and what is kept.
-#   themes.ps1 <Cookie Remote.exe> <folder for pictures>
+#   themes.ps1 <Cookimote.exe> <folder for pictures>
 param($exe, $out)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -12,7 +12,7 @@ public class T {
  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int d, IntPtr e);
  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref P p); [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out Q r); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Q r);
  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
- public static IntPtr Window() { var h = FindWindow("CookieRemoteWindow", null); return h != IntPtr.Zero && IsWindowVisible(h) ? h : IntPtr.Zero; }
+ public static IntPtr Window() { var h = FindWindow("CookimoteWindow", null); return h != IntPtr.Zero && IsWindowVisible(h) ? h : IntPtr.Zero; }
  public static double Scale(IntPtr h) { return GetDpiForWindow(h) / 96.0; }
  public static string Size(IntPtr h) { Q q; GetClientRect(h, out q); return Math.Round(q.R / Scale(h)) + "x" + Math.Round(q.B / Scale(h)); }
  // In points of the page.
@@ -24,7 +24,7 @@ public class T {
 "@
 [T]::SetThreadDpiAwarenessContext([IntPtr](-4)) | Out-Null
 New-Item -ItemType Directory -Force $out | Out-Null
-$script:bad = 0; $settings = "$env:APPDATA\Cookie Remote\settings.json"
+$script:bad = 0; $settings = "$env:APPDATA\Cookimote\settings.json"
 function Check($name, $ok, $info) { if ($ok) { "ok    $name" } else { "FAIL  $name  $info"; $script:bad++ } }
 function Until($cond, $sec = 30) { $e = (Get-Date).AddSeconds($sec); do { if (& $cond) { return $true }; Start-Sleep -Milliseconds 50 } while ((Get-Date) -lt $e); $false }
 function Kept { try { (Get-Content $settings -Raw | ConvertFrom-Json).skin } catch { '' } }

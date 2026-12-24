@@ -29,7 +29,7 @@
     "shutT": "Počítač je vypnutý",
     "shutB": "Až se zapne, připojí se to samo.",
     "pairT": "Spárovat tento telefon",
-    "pairB": "Na počítači otevřete okno Cookie Remote a naskenujte QR kód fotoaparátem telefonu.",
+    "pairB": "Na počítači otevřete okno Cookimote a naskenujte QR kód fotoaparátem telefonu.",
     "codeB": "Když to nejde fotoaparátem, zadejte 6 číslic z okna:",
     "code": "Šestimístný kód",
     "codeNo": "Kód je špatný nebo už neplatí. Nový získáte v okně.",
@@ -200,7 +200,7 @@
     "first": "Připojte telefon",
     "firstB": "Telefonem na stejné Wi-Fi otevřete fotoaparát a naskenujte kód.",
     "idle": "Čeká se na telefon",
-    "idleB": "Otevřete Cookie Remote v telefonu. Nový telefon připojíte naskenováním kódu.",
+    "idleB": "Otevřete Cookimote v telefonu. Nový telefon připojíte naskenováním kódu.",
     "on": "Připojeno",
     "looks": "sleduje obrazovku",
     "copy": "Kopírovat odkaz",
@@ -231,8 +231,10 @@
     "cancel": "Zrušit",
     "ip": "Síť nepovoluje trvalou adresu: když se změní IP počítače, ikona v telefonu přestane fungovat.",
     "phone": "Telefon",
-    "gone": "Cookie Remote byl ukončen.",
-    "e:started": "Cookie Remote %1 běží",
+    "gone": "Cookimote byl ukončen.",
+    "e:started": "Cookimote %1 běží",
+    "e:moved": "Nastavení starší verze byla převzata",
+    "e:late": "Nastavení teď nejde přečíst, zatím se nic neukládá: %1",
     "e:phone-on": "Připojeno: %1",
     "e:phone-off": "Odpojeno: %1",
     "e:wrong-key": "Chybný klíč nebo kód: %1",
@@ -259,15 +261,15 @@
     "e:fault": "Jedna část selhala a byla znovu spuštěna (%1)"
   },
   "tray": {
-    "open": "Otevřít Cookie Remote",
+    "open": "Otevřít Cookimote",
     "copy": "Kopírovat odkaz pro telefon",
     "keep-on": "Zrušit vypnutí",
     "quit": "Ukončit",
-    "tray": "Cookie Remote tu běží dál. Zavřete ho pravým tlačítkem myši a volbou Ukončit.",
+    "tray": "Cookimote tu běží dál. Zavřete ho pravým tlačítkem myši a volbou Ukončit.",
     "file": "Z telefonu: %1",
     "timer-soon": "Počítač se vypne za 1 minutu. Kliknutím sem to zrušíte.",
     "on": "telefon připojen",
     "off": "čeká se na telefon",
-    "port": "Cookie Remote nejde spustit: všechny síťové porty, které potřebuje, používají jiné programy."
+    "port": "Cookimote nejde spustit: všechny síťové porty, které potřebuje, používají jiné programy."
   }
 }

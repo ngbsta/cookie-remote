@@ -29,7 +29,7 @@
     "shutT": "Le PC est éteint",
     "shutB": "La connexion reprendra toute seule à son démarrage.",
     "pairT": "Associer ce téléphone",
-    "pairB": "Ouvrez la fenêtre Cookie Remote sur le PC et scannez le code QR avec l'appareil photo du téléphone.",
+    "pairB": "Ouvrez la fenêtre Cookimote sur le PC et scannez le code QR avec l'appareil photo du téléphone.",
     "codeB": "Si l'appareil photo ne marche pas, tapez les 6 chiffres affichés\u00a0:",
     "code": "Code à 6 chiffres",
     "codeNo": "Code incorrect ou expiré. Prenez-en un nouveau dans la fenêtre.",
@@ -200,7 +200,7 @@
     "first": "Liez votre téléphone",
     "firstB": "Avec le téléphone sur le même Wi-Fi, ouvrez l'appareil photo et scannez le code.",
     "idle": "En attente",
-    "idleB": "Ouvrez Cookie Remote sur le téléphone. Pour un nouveau téléphone, scannez le code.",
+    "idleB": "Ouvrez Cookimote sur le téléphone. Pour un nouveau téléphone, scannez le code.",
     "on": "Connecté",
     "looks": "regarde l'écran",
     "copy": "Copier le lien",
@@ -231,8 +231,10 @@
     "cancel": "Annuler",
     "ip": "Adresse non permanente\u00a0: si l'IP du PC change, l'icône du téléphone ne marchera plus.",
     "phone": "Téléphone",
-    "gone": "Cookie Remote est fermé.",
-    "e:started": "Cookie Remote %1 est lancé",
+    "gone": "Cookimote est fermé.",
+    "e:started": "Cookimote %1 est lancé",
+    "e:moved": "Réglages de l'ancienne version repris",
+    "e:late": "Les réglages sont illisibles pour le moment, rien n'est enregistré d'ici là : %1",
     "e:phone-on": "%1 connecté",
     "e:phone-off": "%1 déconnecté",
     "e:wrong-key": "Clé ou code incorrect\u00a0: %1",
@@ -259,15 +261,15 @@
     "e:fault": "Une partie a échoué et a été relancée (%1)"
   },
   "tray": {
-    "open": "Ouvrir Cookie Remote",
+    "open": "Ouvrir Cookimote",
     "copy": "Copier le lien pour le téléphone",
     "keep-on": "Annuler l'extinction",
     "quit": "Quitter",
-    "tray": "Cookie Remote continue de tourner ici. Pour le fermer, faites un clic droit et choisissez Quitter.",
+    "tray": "Cookimote continue de tourner ici. Pour le fermer, faites un clic droit et choisissez Quitter.",
     "file": "Du téléphone\u00a0: %1",
     "timer-soon": "Ce PC s'éteint dans 1 minute. Cliquez ici pour annuler.",
     "on": "téléphone connecté",
     "off": "en attente d'un téléphone",
-    "port": "Cookie Remote ne peut pas démarrer\u00a0: d'autres programmes utilisent tous les ports réseau dont il a besoin."
+    "port": "Cookimote ne peut pas démarrer\u00a0: d'autres programmes utilisent tous les ports réseau dont il a besoin."
   }
 }

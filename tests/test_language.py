@@ -56,7 +56,7 @@ with Server(2796) as s, sync_playwright() as pw:
     c('no page errors in the window',not er,er); cfg=json.load(open(f'{s.home}/settings.json')); c('the choice is saved',cfg['lang']==LANGS[-1],cfg['lang']); b.close()
 # ---- the window without a choice follows Windows; a file from the setup that holds nothing but the language is enough ----
 for l,i in WIN.items():
-    with Server(2797,env={'COOKIE_LANGID':str(i)}) as s: w=Ws('127.0.0.1',2797,path='/pcws?t='+s.info['pc'],auth=False); v=w.json(); c(f'Windows number {i:#x}: the window is in {l}',v['lang']==l,v['lang']); c('  … and no choice is made up',json.load(open(f'{s.home}/settings.json'))['lang']=='') if l=='de' else 0
+    with Server(2797,env={'COOKIMOTE_LANGID':str(i)}) as s: w=Ws('127.0.0.1',2797,path='/pcws?t='+s.info['pc'],auth=False); v=w.json(); c(f'Windows number {i:#x}: the window is in {l}',v['lang']==l,v['lang']); c('  … and no choice is made up',json.load(open(f'{s.home}/settings.json'))['lang']=='') if l=='de' else 0
 import tempfile
 h=tempfile.mkdtemp(); open(h+'/settings.json','w').write('{"lang":"cs"}')
 with Server(2797,home=h) as s, sync_playwright() as pw:

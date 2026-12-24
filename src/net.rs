@@ -79,7 +79,7 @@ impl Request {
 
 /// Opens the first free port of each group: 80 keeps the address short, 2665 spells COOK on a phone keypad.
 pub fn listen() -> io::Result<Vec<u16>> {
-    let groups: Vec<Vec<u16>> = match crate::util::test_switch("COOKIE_PORTS") {
+    let groups: Vec<Vec<u16>> = match crate::util::test_switch("COOKIMOTE_PORTS") {
         Some(v) => v.split(',').map(|g| g.split('-').filter_map(|p| p.parse().ok()).collect()).collect(),
         None => vec![vec![80], (2665..2675).collect()],
     };
@@ -265,7 +265,7 @@ fn page(s: &mut impl Write, q: &Request, p: &pages::Page) -> io::Result<()> {
     let head = format!("{RULES}ETag: {}\r\n", p.etag);
     // The layout test shows the page inside a frame. The Windows build has no such door.
     #[cfg(not(windows))]
-    let head = if crate::util::test_switch("COOKIE_FRAME").is_some() { head.replace("frame-ancestors 'none'; ", "") } else { head };
+    let head = if crate::util::test_switch("COOKIMOTE_FRAME").is_some() { head.replace("frame-ancestors 'none'; ", "") } else { head };
     const HTML: &str = "text/html; charset=utf-8";
     if q.h("if-none-match") == p.etag {
         reply(s, 304, HTML, b"", &head, false)
@@ -317,13 +317,13 @@ mod tests {
     }
     #[test]
     fn host_names() {
-        for h in ["192.168.0.5", "192.168.0.5:2665", "cookie.local", "Cookie.local.:80", "desktop-abc", "localhost:2665"] {
+        for h in ["192.168.0.5", "192.168.0.5:2665", "cookimote.local", "Cookimote.local.:80", "desktop-abc", "localhost:2665"] {
             assert!(host_ok(h), "{h}");
         }
-        for h in ["", "evil.com", "evil.com:80", "cookie.local.evil.com"] {
+        for h in ["", "evil.com", "evil.com:80", "cookimote.local.evil.com"] {
             assert!(!host_ok(h), "{h}");
         }
-        assert!(origin_ok("") && origin_ok("http://cookie.local") && origin_ok("http://192.168.0.5:2665"));
+        assert!(origin_ok("") && origin_ok("http://cookimote.local") && origin_ok("http://192.168.0.5:2665"));
         assert!(!origin_ok("https://evil.com") && !origin_ok("http://evil.com") && !origin_ok("null"));
     }
     #[test]

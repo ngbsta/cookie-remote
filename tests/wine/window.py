@@ -20,12 +20,12 @@ def till(f,s=9):
         if f(): return True
         time.sleep(.15)
     return False
-exe='C:\\Cookie Remote.exe'; start=lambda *a:subprocess.Popen(E+[exe,*a],stdout=open('/tmp/wout.txt','a'),stderr=subprocess.STDOUT); msg=lambda c,*a:R('C:\\post.exe',c,*map(str,a)).strip().split('\n')[-1].strip(); HOST,MAIN='CookieRemoteHost','CookieRemoteWindow'
+exe='C:\\Cookimote.exe'; start=lambda *a:subprocess.Popen(E+[exe,*a],stdout=open('/tmp/wout.txt','a'),stderr=subprocess.STDOUT); msg=lambda c,*a:R('C:\\post.exe',c,*map(str,a)).strip().split('\n')[-1].strip(); HOST,MAIN='CookimoteHost','CookimoteWindow'
 # 1. an ordinary start
 new(); start(); ok('opens and loads the page',wait('page loaded',20),log()); time.sleep(.4); l=log(); ok('order: size, background, hidden, go, visible',[x.split(' ')[0] for x in l if x.split(' ')[0] in('size','background','visible','Navigate')][:5]==['size','background','visible','Navigate','visible'] and 'visible 0' in l and l.index('visible 0')<l.index('visible 1'),l); ok('night background','background 255 21 33 81' in l,l); ok('address belongs to this program',any(x.startswith('Navigate http://127.0.0.1:') and '/pc?t=' in x for x in l),l); ok('size fills the window',any(x.startswith('size 0,0,720,540') for x in l),l)
 # what the window can do outside of itself: its own way in, start with Windows, copying the link
 tok=[x for x in l if x.startswith('Navigate')][0].split('?t=')[1]; pc=Ws('127.0.0.1',2665,auth=False,path='/pcws?t='+tok); st=pc.json(); ok('own connection of the window',st.get('t')=='state' and 'link' not in st,st)
-RUN='HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'; reg=lambda:[x for x in R('reg','query',RUN).splitlines() if 'Cookie Remote' in x]
+RUN='HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'; reg=lambda:[x for x in R('reg','query',RUN).splitlines() if 'Cookimote' in x]
 def told(f,s=4):
     e=time.time()+s; j=None
     while time.time()<e:
@@ -33,8 +33,8 @@ def told(f,s=4):
         except TimeoutError: break
         if f(j): return j
     return j
-pc.s.settimeout(4); pc.send('{"t":"auto","v":true}'); a=told(lambda j:j.get('auto') is True); ok('start with Windows',a.get('auto') is True and any('"C:\\Cookie Remote.exe" --tray' in x for x in reg()),(a,reg())); pc.send('{"t":"auto","v":false}'); a=told(lambda j:j.get('auto') is False); ok('turning it off removes the entry',a.get('auto') is False and not reg(),reg())
-k=subprocess.Popen(E+['C:\\post.exe','hold','90'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.6); link='http://%s:%s/#k='+json.load(open(glob.glob(C+'users/*/AppData/Roaming/Cookie Remote/settings.json')[0]))['key']
+pc.s.settimeout(4); pc.send('{"t":"auto","v":true}'); a=told(lambda j:j.get('auto') is True); ok('start with Windows',a.get('auto') is True and any('"C:\\Cookimote.exe" --tray' in x for x in reg()),(a,reg())); pc.send('{"t":"auto","v":false}'); a=told(lambda j:j.get('auto') is False); ok('turning it off removes the entry',a.get('auto') is False and not reg(),reg())
+k=subprocess.Popen(E+['C:\\post.exe','hold','90'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(.6); link='http://%s:%s/#k='+json.load(open(glob.glob(C+'users/*/AppData/Roaming/Cookimote/settings.json')[0]))['key']
 pc.send('{"t":"copy"}'); a=told(lambda j:j.get('t')=='copied'); p=msg('clipboard'); ok('link is copied to the clipboard',a.get('ok') is True and p.startswith('http://') and p.endswith(link.split('/')[-1]),(a,p)); k.wait(); pc.close()
 # 2. minimise and back
 new(); msg(MAIN,'min'); time.sleep(.6); l=log(); ok('minimised: drawing stops, size is not zeroed','visible 0' in l and not any(x.startswith('size 0,0,0,0') for x in l),l); new(); msg(MAIN,'restore'); time.sleep(.6); ok('visible when restored','visible 1' in log(),log())
@@ -49,4 +49,4 @@ hide()
 new('failctl=1'); msg(HOST,0x8003,0,0); ok('second try works when the first fails',wait('page loaded',10) and 'controller error' in log(),log()); hide()
 # 6. it never works: the page goes to the browser, the empty window goes away, the next click tries again
 new('failenv=99'); msg(HOST,0x8003,0,0); till(lambda:sum(x=='environment error' for x in log())>3,12); till(lambda:msg(MAIN,'there')=='none 0'); time.sleep(1); l=log(); ok('gives up after four tries, no empty window is left',sum(x=='environment error' for x in l)==4 and msg(MAIN,'there')=='none 0',(l,msg(MAIN,'there'))); new(); msg(HOST,0x8003,0,0); ok('the next click tries again',wait('page loaded',10),log())
-key=json.load(open(glob.glob(C+'users/*/AppData/Roaming/Cookie Remote/settings.json')[0]))['key']; w=Ws('127.0.0.1',2665,key,name='iPhone'); ok('program is alive',w.info['t']=='ok',w.info); w.close()
+key=json.load(open(glob.glob(C+'users/*/AppData/Roaming/Cookimote/settings.json')[0]))['key']; w=Ws('127.0.0.1',2665,key,name='iPhone'); ok('program is alive',w.info['t']=='ok',w.info); w.close()

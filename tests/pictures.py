@@ -45,4 +45,4 @@ if __name__=='__main__':
     with sync_playwright() as pw:
         for l in langs:
             for k in kinds:
-                with Server(2740,env={'COOKIE_DESK':D} if os.path.exists(D) else {}) as s: s.wear(skin); pc(pw,s,out,l) if k=='pc' else phone(pw,s,out,l,k=='sideways')
+                with Server(2740,env={'COOKIMOTE_DESK':D} if os.path.exists(D) else {}) as s: s.wear(skin); pc(pw,s,out,l) if k=='pc' else phone(pw,s,out,l,k=='sideways')

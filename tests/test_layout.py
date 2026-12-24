@@ -52,8 +52,8 @@ class Frame:
     def wait(s,ms): time.sleep(ms/1000)
 def main():
     a=sys.argv[1:]; kit='webkit' in a; skin=([x for x in a if x in('milk','oven','pixel')] or ['milk'])[0]; langs=[x for x in a if x in LANGS] or LANGS; port=[int(x) for x in a if len(x)==4 and x.isdigit()] or [2750+kit]; only=[x for x in a if x not in('webkit',skin) and x not in LANGS and str(port[0])!=x]; sizes=[x for x in SIZES if not only or any(a in x[0] for a in only)]; c=Check(); seen={}
-    env={'COOKIE_FRAME':'1'}; 
-    if os.path.exists('/tmp/desk.bgra'): env['COOKIE_DESK']='/tmp/desk.bgra'
+    env={'COOKIMOTE_FRAME':'1'}; 
+    if os.path.exists('/tmp/desk.bgra'): env['COOKIMOTE_DESK']='/tmp/desk.bgra'
     with Server(port[0],env=env) as s:
         s.wear(skin); s.set(vol=[100,False,'Speakers (Realtek High Definition Audio)'])
         def go(run):

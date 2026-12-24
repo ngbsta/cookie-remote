@@ -29,7 +29,7 @@
     "shutT": "El PC está apagado",
     "shutB": "Se volverá a conectar solo cuando arranque.",
     "pairT": "Vincular este teléfono",
-    "pairB": "Abre la ventana de Cookie Remote en el PC y escanea el código QR con la cámara del teléfono.",
+    "pairB": "Abre la ventana de Cookimote en el PC y escanea el código QR con la cámara del teléfono.",
     "codeB": "Si la cámara no funciona, escribe los 6 dígitos que aparecen allí:",
     "code": "Código de 6 dígitos",
     "codeNo": "El código es incorrecto o ha caducado. Obtén uno nuevo en la ventana.",
@@ -200,7 +200,7 @@
     "first": "Conecta tu teléfono",
     "firstB": "Con el teléfono en la misma Wi-Fi, abre la cámara y escanea el código.",
     "idle": "Esperando teléfono",
-    "idleB": "Abre Cookie Remote en el teléfono. Para un teléfono nuevo, escanea el código.",
+    "idleB": "Abre Cookimote en el teléfono. Para un teléfono nuevo, escanea el código.",
     "on": "Conectado",
     "looks": "viendo la pantalla",
     "copy": "Copiar enlace",
@@ -231,8 +231,10 @@
     "cancel": "Cancelar",
     "ip": "La red no permite la dirección permanente: si cambia la IP del PC, el icono del teléfono dejará de funcionar.",
     "phone": "Teléfono",
-    "gone": "Cookie Remote se ha cerrado.",
-    "e:started": "Cookie Remote %1 en marcha",
+    "gone": "Cookimote se ha cerrado.",
+    "e:started": "Cookimote %1 en marcha",
+    "e:moved": "Se han recuperado los ajustes de la versión anterior",
+    "e:late": "Los ajustes no se pueden leer ahora; hasta entonces no se guarda nada: %1",
     "e:phone-on": "%1 conectado",
     "e:phone-off": "%1 desconectado",
     "e:wrong-key": "Clave o código incorrecto: %1",
@@ -259,15 +261,15 @@
     "e:fault": "Una parte falló y se reinició (%1)"
   },
   "tray": {
-    "open": "Abrir Cookie Remote",
+    "open": "Abrir Cookimote",
     "copy": "Copiar el enlace para el teléfono",
     "keep-on": "Cancelar el apagado",
     "quit": "Salir",
-    "tray": "Cookie Remote sigue funcionando aquí. Para cerrarlo, haz clic derecho y elige Salir.",
+    "tray": "Cookimote sigue funcionando aquí. Para cerrarlo, haz clic derecho y elige Salir.",
     "file": "Del teléfono: %1",
     "timer-soon": "El PC se apagará en 1 minuto. Haz clic aquí para cancelar.",
     "on": "teléfono conectado",
     "off": "esperando un teléfono",
-    "port": "Cookie Remote no puede iniciarse: otros programas usan todos los puertos de red que necesita."
+    "port": "Cookimote no puede iniciarse: otros programas usan todos los puertos de red que necesita."
   }
 }

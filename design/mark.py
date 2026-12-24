@@ -1,4 +1,4 @@
-"""Cookie Remote mark: a chocolate chip cookie with a bite taken out of it.
+"""Cookimote mark: a chocolate chip cookie with a bite taken out of it.
 On the phone's home screen it is the moon of the app's night sky, and the crumbs fly off to become its stars.
 Everything is plain shapes and gradients, no filters, so the same drawing works as an icon file and inside the pages."""
 import math, os, random, re

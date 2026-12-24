@@ -1,4 +1,4 @@
-# Cookie Remote
+# Cookimote
 
 Turns your phone into the touchpad, keyboard, player remote and live touch screen of your Windows 11 PC, over the same Wi-Fi.
 
@@ -18,10 +18,10 @@ There is no app to install on the phone, everything runs in the browser. It spea
 
 1. Choose one of the two:
 
-   | | [**Setup**](https://github.com/ngbsta/cookie-remote/releases/latest/download/Cookie-Remote-Setup.exe) | [**Portable**](https://github.com/ngbsta/cookie-remote/releases/latest/download/Cookie-Remote.zip) |
+   | | [**Setup**](https://github.com/ngbsta/cookimote/releases/latest/download/Cookimote-Setup.exe) | [**Portable**](https://github.com/ngbsta/cookimote/releases/latest/download/Cookimote.zip) |
    | --- | --- | --- |
    | What it is | A setup wizard that compiles the source code on your own PC | The finished exe |
-   | How | Open `Cookie-Remote-Setup.exe`, choose a language and click through | Extract the zip into a folder, open `Cookie Remote.exe` there |
+   | How | Open `Cookimote-Setup.exe`, choose a language and click through | Extract the zip into a folder, open `Cookimote.exe` there |
    | Needs | About 250 MB of downloads, 3 GB of free space meanwhile, a few minutes | Nothing else |
    | Afterwards | In the Start menu and in Windows' list of installed apps | Runs from where you put it |
 
@@ -62,7 +62,7 @@ Closing the window leaves the program running in the tray. To quit, right-click 
 
 - **The phone can't reach the PC:** Are both on the same Wi-Fi? Guest networks keep devices apart. If the window shows a firewall warning, press **Fix**.
 - **The camera won't open the QR code:** Press **Use a code** in the window, open the address it shows in Safari and type the 6 digits.
-- **The shortcut stops working one day:** If your network does not allow `cookie.local`, the shortcut uses the PC's IP address and breaks when that changes. Remove it and add it again from the QR code. A fixed IP for the PC in your router solves it for good.
+- **The shortcut stops working one day:** If your network does not allow `cookimote.local`, the shortcut uses the PC's IP address and breaks when that changes. Remove it and add it again from the QR code. A fixed IP for the PC in your router solves it for good.
 - **A film is black on the phone:** Sites like Netflix protect their picture, so it can be black in the live view. It plays normally on the PC and the player buttons keep working.
 - **While the PC is locked or shows a permission prompt**, Windows lets no program see the screen or type. It also blocks clicks from outside in windows opened as administrator, such as Task Manager.
 
@@ -77,12 +77,12 @@ Closing the window leaves the program running in the tray. To quit, right-click 
 
 | What | Where |
 | --- | --- |
-| Settings, favourites and the key | `%APPDATA%\Cookie Remote\settings.json` |
-| Browser files of the window | `%LOCALAPPDATA%\Cookie Remote` |
-| Files from the phone | `Cookie Remote` in your Downloads folder |
+| Settings, favourites and the key | `%APPDATA%\Cookimote\settings.json` |
+| Browser files of the window | `%LOCALAPPDATA%\Cookimote` |
+| Files from the phone | `Cookimote` in your Downloads folder |
 
 To remove it after using the setup, uninstall it in Windows' list of installed apps; it asks whether to delete the settings as well. Without the setup, turn off "Start with Windows", quit, then delete the exe and these folders. It runs side by side with PC Remote and touches nothing of it.
 
 ## Building from source
 
-On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookie-remote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The fonts are Gabarito for Milk, Corben, Jost and Caveat for Oven, and Jersey for Pixel, all under the SIL Open Font License (`web/GABARITO-OFL.txt` and `web/skins/fonts`).
+On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The fonts are Gabarito for Milk, Corben, Jost and Caveat for Oven, and Jersey for Pixel, all under the SIL Open Font License (`web/GABARITO-OFL.txt` and `web/skins/fonts`).

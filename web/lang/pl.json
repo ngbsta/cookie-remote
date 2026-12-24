@@ -29,7 +29,7 @@
     "shutT": "Komputer jest wyłączony",
     "shutB": "Połączenie wróci samo, gdy się uruchomi.",
     "pairT": "Sparuj ten telefon",
-    "pairB": "Otwórz na komputerze okno Cookie Remote i zeskanuj kod QR aparatem telefonu.",
+    "pairB": "Otwórz na komputerze okno Cookimote i zeskanuj kod QR aparatem telefonu.",
     "codeB": "Jeśli aparat nie działa, wpisz 6 cyfr z okna:",
     "code": "Kod z 6 cyfr",
     "codeNo": "Kod jest błędny lub wygasł. Nowy znajdziesz w oknie.",
@@ -200,7 +200,7 @@
     "first": "Połącz telefon",
     "firstB": "Telefonem w tej samej sieci Wi-Fi otwórz aparat i zeskanuj kod.",
     "idle": "Czekam na telefon",
-    "idleB": "Otwórz Cookie Remote w telefonie. Aby dodać nowy telefon, zeskanuj kod.",
+    "idleB": "Otwórz Cookimote w telefonie. Aby dodać nowy telefon, zeskanuj kod.",
     "on": "Połączono",
     "looks": "ogląda ekran",
     "copy": "Kopiuj link",
@@ -231,8 +231,10 @@
     "cancel": "Anuluj",
     "ip": "Sieć nie pozwala na stały adres: gdy zmieni się IP komputera, ikona w telefonie przestanie działać.",
     "phone": "Telefon",
-    "gone": "Cookie Remote zostało zamknięte.",
-    "e:started": "Cookie Remote %1 działa",
+    "gone": "Cookimote zostało zamknięte.",
+    "e:started": "Cookimote %1 działa",
+    "e:moved": "Przejęto ustawienia starszej wersji",
+    "e:late": "Nie można teraz odczytać ustawień, na razie nic nie jest zapisywane: %1",
     "e:phone-on": "Połączono: %1",
     "e:phone-off": "Rozłączono: %1",
     "e:wrong-key": "Błędny klucz lub kod: %1",
@@ -259,15 +261,15 @@
     "e:fault": "Jedna część zawiodła i uruchomiono ją ponownie (%1)"
   },
   "tray": {
-    "open": "Otwórz Cookie Remote",
+    "open": "Otwórz Cookimote",
     "copy": "Kopiuj link dla telefonu",
     "keep-on": "Anuluj wyłączenie",
     "quit": "Zakończ",
-    "tray": "Cookie Remote dalej tu działa. Aby je zamknąć, kliknij prawym przyciskiem myszy i wybierz Zakończ.",
+    "tray": "Cookimote dalej tu działa. Aby je zamknąć, kliknij prawym przyciskiem myszy i wybierz Zakończ.",
     "file": "Z telefonu: %1",
     "timer-soon": "Komputer wyłączy się za 1 minutę. Kliknij tutaj, aby anulować.",
     "on": "telefon połączony",
     "off": "czeka na telefon",
-    "port": "Nie można uruchomić Cookie Remote: wszystkie potrzebne porty sieciowe są zajęte przez inne programy."
+    "port": "Nie można uruchomić Cookimote: wszystkie potrzebne porty sieciowe są zajęte przez inne programy."
   }
 }

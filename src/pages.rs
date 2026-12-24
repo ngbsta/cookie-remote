@@ -14,7 +14,7 @@ pub struct Page {
 
 macro_rules! web {
     ($n:literal) => {{
-        let live = crate::util::test_switch("COOKIE_WEB").and_then(|d| std::fs::read_to_string(std::path::Path::new(&d).join($n)).ok());
+        let live = crate::util::test_switch("COOKIMOTE_WEB").and_then(|d| std::fs::read_to_string(std::path::Path::new(&d).join($n)).ok());
         live.unwrap_or_else(|| include_str!(concat!("../web/", $n)).to_string())
     }};
 }
@@ -60,7 +60,7 @@ const PICTURES: &[(&str, &[u8])] = pictures!("oven" "cold" "bake-000" "bake-014"
 pub fn picture(name: &str) -> Option<std::borrow::Cow<'static, [u8]>> {
     let n = name.strip_suffix(".webp")?;
     let p = PICTURES.iter().find(|p| p.0 == n)?;
-    Some(match crate::util::test_switch("COOKIE_WEB").and_then(|d| std::fs::read(std::path::Path::new(&d).join("skins/oven").join(name)).ok()) {
+    Some(match crate::util::test_switch("COOKIMOTE_WEB").and_then(|d| std::fs::read(std::path::Path::new(&d).join("skins/oven").join(name)).ok()) {
         Some(b) => b.into(),
         None => p.1.into(),
     })
@@ -76,7 +76,7 @@ fn pixel(last: &[String]) -> String {
 fn dressed(slots: &'static [OnceLock<Page>; SKINS.len()], f: fn(&'static str) -> Page) -> std::borrow::Cow<'static, Page> {
     let n = crate::app::app().skin();
     #[cfg(not(windows))]
-    if crate::util::test_switch("COOKIE_WEB").is_some() {
+    if crate::util::test_switch("COOKIMOTE_WEB").is_some() {
         return std::borrow::Cow::Owned(f(n));
     }
     std::borrow::Cow::Borrowed(slots[SKINS.iter().position(|s| *s == n).unwrap_or(0)].get_or_init(|| f(n)))

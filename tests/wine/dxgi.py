@@ -9,7 +9,7 @@ for k in list(os.environ):
 C='/tmp/wp/drive_c/'; bad=0
 def ok(n,c,i=''):
     global bad; bad+=not c; print('ok   ' if c else 'FAIL ',n,'' if c else i,flush=True)
-key=json.load(open(glob.glob(C+'users/*/AppData/Roaming/Cookie Remote/settings.json')[0]))['key']; w=Ws('127.0.0.1',2665,key,name='iPhone'); W,H=1280,720
+key=json.load(open(glob.glob(C+'users/*/AppData/Roaming/Cookimote/settings.json')[0]))['key']; w=Ws('127.0.0.1',2665,key,name='iPhone'); W,H=1280,720
 w.send(json.dumps(dict(t='view',on=True,v=1,r=[0,0,1,1],w=W,h=H,q=1))); pic=None; first=None; n=0; dark=0; seen=[]; t0=time.time(); gap=0; last=t0; say=[]
 def want(w_,h_,sw,sh):
     y,x=np.mgrid[0:h_,0:w_]; X=(x+.5)*sw/w_; Y=(y+.5)*sh/h_; return np.stack([X*200/sw+30,Y*200/sh+30,np.where(((X//40+Y//40)%2)==1,90,140)],-1)

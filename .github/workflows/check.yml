@@ -1,0 +1,56 @@
+# The tests that need GitHub's machines, without publishing anything. A push to a branch like check-setup runs those that its name asks for:
+#   check-build, check-setup, check-moving, check-all
+name: Check
+on:
+  push:
+    branches: ["check-*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  # Somebody clicks through the setup: from the first page to the last one, Cancel, an update, a user with letters like "ğ" in the name.
+  setup:
+    needs: build
+    if: contains(github.ref_name, 'setup') || contains(github.ref_name, 'all')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [dialog, full-tr, full-en, cancel-compile, over-install, update, odd]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files, path: out }
+      - shell: powershell
+        run: |
+          tests\windows\wizard.ps1 (Resolve-Path out\Cookimote-Setup.exe) '${{ matrix.what }}' "$pwd\pictures"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "pictures-${{ matrix.what }}", path: pictures, retention-days: 3 }
+
+  # From the versions that had another name to this one.
+  moving:
+    needs: build
+    if: contains(github.ref_name, 'moving') || contains(github.ref_name, 'all')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [setup-setup, portable-portable, setup-portable, portable-setup, cancelled]
+        version: [2.0.0]
+        include:
+          - { what: setup-setup, version: 1.1.1 }
+          - { what: portable-portable, version: 1.1.1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files, path: out }
+      - shell: powershell
+        run: |
+          tests\windows\moving.ps1 (Resolve-Path out\Cookimote-Setup.exe) (Resolve-Path out\Cookimote.zip) '${{ matrix.what }}' '${{ matrix.version }}'
+          exit $LASTEXITCODE

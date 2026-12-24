@@ -4,7 +4,7 @@ from common import *
 from client import Ws, x25519, pair
 c=Check()
 def http(port,path,method='GET',head='',body=b''):
-    x=socket.create_connection(('127.0.0.1',port),timeout=5); x.sendall(f'{method} {path} HTTP/1.1\r\nHost: cookie.local\r\nConnection: close\r\n{head}\r\n'.encode()+body); d=b''
+    x=socket.create_connection(('127.0.0.1',port),timeout=5); x.sendall(f'{method} {path} HTTP/1.1\r\nHost: cookimote.local\r\nConnection: close\r\n{head}\r\n'.encode()+body); d=b''
     while True:
         try: r=x.recv(65536)
         except OSError: break
@@ -54,8 +54,8 @@ with Server(2703) as s:
     n=json.load(open(s.home+'/settings.json')); c('new key is long and saved',len(n['key'])==26 and n['key']!=s.key and refused(P,n['key'])['t']=='ok'); c('no other file in the settings folder',os.listdir(s.home)==['settings.json'],os.listdir(s.home))
     # another web page must not be able to use the browser as a bridge
     def raw(h,path='/ws'):
-        x=socket.create_connection(('127.0.0.1',P)); x.sendall((f'GET {path} HTTP/1.1\r\nHost: cookie.local\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n'+h+'\r\n').encode()); r=x.recv(200); x.close(); return r.split(b' ')[1]
-    c('no connection from a foreign page',[raw('Origin: '+o+'\r\n') for o in ('http://evil.com','https://evil.com','null','http://cookie.local.evil.com')]==[b'403']*4); c('connection from its own page',[raw(h) for h in ('Origin: http://cookie.local\r\n','Origin: http://192.168.1.9:2665\r\n','')]==[b'101']*3)
+        x=socket.create_connection(('127.0.0.1',P)); x.sendall((f'GET {path} HTTP/1.1\r\nHost: cookimote.local\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n'+h+'\r\n').encode()); r=x.recv(200); x.close(); return r.split(b' ')[1]
+    c('no connection from a foreign page',[raw('Origin: '+o+'\r\n') for o in ('http://evil.com','https://evil.com','null','http://cookimote.local.evil.com')]==[b'403']*4); c('connection from its own page',[raw(h) for h in ('Origin: http://cookimote.local\r\n','Origin: http://192.168.1.9:2665\r\n','')]==[b'101']*3)
     # many changes at once: the file is always whole
     ws=[Ws('127.0.0.1',P,n['key']) for _ in range(4)]; bad=0
     for i in range(60):
@@ -65,7 +65,7 @@ with Server(2703) as s:
     time.sleep(.6); c('settings file is never half written',bad==0 and json.load(open(s.home+'/settings.json'))['key']==n['key'],bad); [x.close() for x in ws]
     # one device may not take every seat
     time.sleep(.5); l=[socket.create_connection(('127.0.0.1',P)) for _ in range(29)]; time.sleep(.2); x=socket.create_connection(('127.0.0.1',P)); x.settimeout(3)
-    try: x.sendall(b'GET /id HTTP/1.1\r\nHost: cookie.local\r\n\r\n'); r=x.recv(100)
+    try: x.sendall(b'GET /id HTTP/1.1\r\nHost: cookimote.local\r\n\r\n'); r=x.recv(100)
     except OSError: r=b''
     c('one device cannot take every seat',r==b'',r[:20]); [y.close() for y in l+[x]]; time.sleep(.4)
     # a flood of connections

@@ -1,4 +1,4 @@
-const BAD = /wrong|failed|full|no-name|no-webview|gdi|fault/;
+const BAD = /wrong|failed|late|full|no-name|no-webview|gdi|fault/;
 const who = n => n === 'Phone' ? t('phone') : n;      // a phone that did not say what it is
 const pc = $('pc');
 let st = null, ws = null, showQr = false, codeOn = false, asked = 0, at = 0, had = 0;
@@ -30,7 +30,7 @@ function render() {
   $('code').textContent = codeOn ? t('codeoff') : on ? t(showQr ? 'hide' : 'another') : t('code'); $('code').className = on && !showQr && !codeOn ? 'btn' : 'btn ghost';
   const key = JSON.stringify(st.qr); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(st.qr); }
   if (st.code) $('dig').textContent = st.code.d.slice(0, 3) + ' ' + st.code.d.slice(3);
-  const pow = st.power, wall = st.wall === 'blocked' && !on, a = $('alert');
+  const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, a = $('alert');
   a.hidden = !(pow || wall || (!st.host && !on && st.seq > 0 && performance.now() > 4000)); a.className = pow ? 'calm' : '';
   $('alertb').hidden = !(pow || wall); $('alertb').textContent = t(pow ? 'cancel' : 'fix');
   $('alertt').textContent = pow ? '' : t(wall ? 'wall' : 'ip');

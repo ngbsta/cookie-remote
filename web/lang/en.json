@@ -29,7 +29,7 @@
     "shutT": "The PC is off",
     "shutB": "This reconnects by itself when it starts.",
     "pairT": "Pair this phone",
-    "pairB": "Open the Cookie Remote window on the PC and scan its QR code with the phone's camera.",
+    "pairB": "Open the Cookimote window on the PC and scan its QR code with the phone's camera.",
     "codeB": "If the camera won't do, type the 6 digits shown there:",
     "code": "6-digit code",
     "codeNo": "That code is wrong or has expired. Get a new one in the window.",
@@ -200,7 +200,7 @@
     "first": "Connect your phone",
     "firstB": "With your phone on the same Wi-Fi, open its camera and scan the code.",
     "idle": "Waiting for a phone",
-    "idleB": "Open Cookie Remote on your phone. For a new phone, scan the code.",
+    "idleB": "Open Cookimote on your phone. For a new phone, scan the code.",
     "on": "Connected",
     "looks": "watching the screen",
     "copy": "Copy link",
@@ -231,8 +231,10 @@
     "cancel": "Cancel",
     "ip": "The network does not allow the lasting address: if the PC's IP changes, the shortcut on the phone stops working.",
     "phone": "Phone",
-    "gone": "Cookie Remote has closed.",
-    "e:started": "Cookie Remote %1 is running",
+    "gone": "Cookimote has closed.",
+    "e:started": "Cookimote %1 is running",
+    "e:moved": "Settings of the older version taken over",
+    "e:late": "The settings cannot be read right now, nothing is saved until then: %1",
     "e:phone-on": "%1 connected",
     "e:phone-off": "%1 disconnected",
     "e:wrong-key": "Wrong key or code: %1",
@@ -259,15 +261,15 @@
     "e:fault": "A part failed and was started again (%1)"
   },
   "tray": {
-    "open": "Open Cookie Remote",
+    "open": "Open Cookimote",
     "copy": "Copy the phone link",
     "keep-on": "Cancel the shutdown",
     "quit": "Quit",
-    "tray": "Cookie Remote keeps running here. To close it, right-click and choose Quit.",
+    "tray": "Cookimote keeps running here. To close it, right-click and choose Quit.",
     "file": "From your phone: %1",
     "timer-soon": "This PC shuts down in 1 minute. Click here to cancel.",
     "on": "phone connected",
     "off": "waiting for a phone",
-    "port": "Cookie Remote can't start: other programs are using every network port it needs."
+    "port": "Cookimote can't start: other programs are using every network port it needs."
   }
 }

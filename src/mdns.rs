@@ -1,4 +1,5 @@
-//! Answers "where is cookie.local?" on the home network (multicast DNS), so the phone has an address that does not change with the IP.
+//! Answers "where is cookimote.local?" on the home network (multicast DNS), so the phone has an address that does not change with the IP.
+//! It also goes by the name it had before 3.0, as icons on home screens still lead there.
 use crate::app::app;
 use crate::plat;
 use crate::util::Lock;
@@ -146,7 +147,7 @@ fn socket() -> io::Result<UdpSocket> {
 struct Host {
     s: UdpSocket,
     ips: Vec<Ipv4Addr>,
-    name: String,
+    names: Vec<String>,
 }
 
 impl Host {
@@ -163,8 +164,8 @@ impl Host {
         let _ = self.s.send_to(b, (GROUP, PORT));
     }
     fn announce(&self, ttl: u32) {
-        for ip in &self.ips {
-            self.multicast(*ip, &response(0, &self.name, *ip, A, ttl, false));
+        for (ip, n) in self.ips.iter().flat_map(|ip| self.names.iter().map(move |n| (ip, n))) {
+            self.multicast(*ip, &response(0, n, *ip, A, ttl, false));
         }
     }
     /// Our own address on the network the question came from.
@@ -190,15 +191,27 @@ impl Host {
         }
         false
     }
+    /// Takes the first name of its kind that no other PC at home has: "cookimote", "cookimote2" and so on.
+    fn call(&mut self, base: &str) -> String {
+        let mut n = format!("{base}.local");
+        for i in 2..6 {
+            if !self.taken(&n) {
+                break;
+            }
+            n = format!("{base}{i}.local");
+        }
+        self.names.push(n.clone());
+        n
+    }
     fn reply(&self, b: &[u8], from: SocketAddrV4) {
         let Some(q) = questions(b) else { return };
-        for q in q.iter().filter(|q| q.name == self.name && matches!(q.kind, A | AAAA | ANY)) {
+        for q in q.iter().filter(|q| self.names.contains(&q.name) && matches!(q.kind, A | AAAA | ANY)) {
             let Some(ip) = self.near(*from.ip()) else { return };
             let legacy = from.port() != PORT;
             if legacy {
-                let _ = self.s.send_to(&response(u16_at(b, 0).unwrap_or(0), &self.name, ip, q.kind, 10, true), from);
+                let _ = self.s.send_to(&response(u16_at(b, 0).unwrap_or(0), &q.name, ip, q.kind, 10, true), from);
             } else {
-                let r = response(0, &self.name, ip, q.kind, 120, false);
+                let r = response(0, &q.name, ip, q.kind, 120, false);
                 if q.unicast {
                     let _ = self.s.send_to(&r, from);
                 }
@@ -213,16 +226,13 @@ pub fn run() {
         app().event("no-name", &[]);
         return;
     };
-    let mut h = Host { s, ips: Vec::new(), name: "cookie.local".into() };
+    let mut h = Host { s, ips: Vec::new(), names: Vec::new() };
     h.join();
-    for i in 2..6 {
-        if !h.taken(&h.name) {
-            break;
-        }
-        h.name = format!("cookie{i}.local");
-    }
-    *app().host.get() = Some(h.name.clone());
+    let n = h.call("cookimote");
+    *app().host.get() = Some(n);
     app().windows_changed();
+    h.announce(120);
+    h.call(crate::before::HOST);
     h.announce(120);
     let mut again = Some(Instant::now() + Duration::from_secs(1));
     let t0 = Instant::now();
@@ -259,22 +269,22 @@ mod tests {
     use super::*;
     #[test]
     fn ask_and_answer() {
-        let q = questions(&query("cookie.local")).unwrap();
-        assert_eq!((q.len(), q[0].name.as_str(), q[0].kind, q[0].unicast), (1, "cookie.local", ANY, true));
+        let q = questions(&query("cookimote.local")).unwrap();
+        assert_eq!((q.len(), q[0].name.as_str(), q[0].kind, q[0].unicast), (1, "cookimote.local", ANY, true));
         let ip = Ipv4Addr::new(192, 168, 0, 7);
         for legacy in [false, true] {
-            assert_eq!(answers(&response(5, "cookie.local", ip, A, 120, legacy), "cookie.local").unwrap(), [ip]);
-            assert!(answers(&response(5, "cookie.local", ip, AAAA, 120, legacy), "cookie.local").unwrap().is_empty());
+            assert_eq!(answers(&response(5, "cookimote.local", ip, A, 120, legacy), "cookimote.local").unwrap(), [ip]);
+            assert!(answers(&response(5, "cookimote.local", ip, AAAA, 120, legacy), "cookimote.local").unwrap().is_empty());
         }
-        assert!(questions(&response(0, "cookie.local", ip, A, 120, false)).is_none());
+        assert!(questions(&response(0, "cookimote.local", ip, A, 120, false)).is_none());
     }
     #[test]
     fn broken_packets_are_ignored() {
         assert!(questions(&[]).is_none());
-        let mut loops = query("cookie.local");
+        let mut loops = query("cookimote.local");
         loops[12] = 0xc0;
         loops[13] = 12;
         assert!(questions(&loops).is_none());
-        assert!(questions(&query("cookie.local")[..20]).is_none());
+        assert!(questions(&query("cookimote.local")[..20]).is_none());
     }
 }

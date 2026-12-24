@@ -98,7 +98,7 @@ function state(s, reason) {
   why = reason || '';
   ['on', 'wait', 'off', 'pair', 'slow'].forEach(c => app.classList.toggle(c, c === s || (c === 'wait' && s === 'slow')));
   $('moon').innerHTML = cookie(s === 'off' || s === 'pair' ? 'ckm' : 'ck', 32);
-  $('stt').textContent = s === 'on' ? t('on') : s === 'off' ? t('off') : s === 'pair' ? 'Cookie Remote' : t('wait');
+  $('stt').textContent = s === 'on' ? t('on') : s === 'off' ? t('off') : s === 'pair' ? 'Cookimote' : t('wait');
   $('ms').textContent = '';
   if (on.state) queueMicrotask(on.state);
   if (s === 'on' || s === 'wait') return;

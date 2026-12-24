@@ -41,16 +41,20 @@ impl Reg {
         let r = unsafe { RegGetValueW(self.0, PCWSTR::null(), &HSTRING::from(name), RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as *mut _), Some(&mut n)) };
         r.is_ok().then(|| String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]))
     }
-    /// First byte of a binary value.
-    pub fn byte(&self, name: &str) -> Option<u8> {
+    pub fn bytes(&self, name: &str) -> Option<Vec<u8>> {
         let mut b = [0u8; 64];
         let mut n = b.len() as u32;
-        unsafe { RegGetValueW(self.0, PCWSTR::null(), &HSTRING::from(name), RRF_RT_REG_BINARY, None, Some(b.as_mut_ptr() as *mut _), Some(&mut n)) }.is_ok().then_some(b[0])
+        unsafe { RegGetValueW(self.0, PCWSTR::null(), &HSTRING::from(name), RRF_RT_REG_BINARY, None, Some(b.as_mut_ptr() as *mut _), Some(&mut n)) }.is_ok().then(|| b[..n as usize].to_vec())
     }
     pub fn set(&self, name: &str, v: &str) -> bool {
         let w = wide(v);
-        let b = unsafe { std::slice::from_raw_parts(w.as_ptr() as *const u8, w.len() * 2) };
-        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, REG_SZ, Some(b)) }.is_ok()
+        self.put(name, REG_SZ, unsafe { std::slice::from_raw_parts(w.as_ptr() as *const u8, w.len() * 2) })
+    }
+    pub fn set_bytes(&self, name: &str, b: &[u8]) -> bool {
+        self.put(name, REG_BINARY, b)
+    }
+    fn put(&self, name: &str, kind: REG_VALUE_TYPE, b: &[u8]) -> bool {
+        unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, kind, Some(b)) }.is_ok()
     }
     pub fn delete(&self, name: &str) -> bool {
         unsafe { RegDeleteValueW(self.0, &HSTRING::from(name)) }.is_ok()

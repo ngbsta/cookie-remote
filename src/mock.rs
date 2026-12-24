@@ -54,14 +54,14 @@ impl Pc {
 }
 
 pub fn main() {
-    let dir = PathBuf::from(std::env::var("COOKIE_HOME").unwrap_or_else(|_| "/tmp/cookie-remote".into()));
+    let dir = PathBuf::from(std::env::var("COOKIMOTE_HOME").unwrap_or_else(|_| "/tmp/cookimote".into()));
     {
         let mut p = PC.get();
         p.vol.2 = "Speakers (Realtek)".into();
         p.mons = vec![Monitor { x: 0, y: 0, w: 1920, h: 1080, name: "Samsung TV".into(), main: true }];
         p.wall = "ok".into();
     }
-    let ports = crate::start(dir).expect("start");
+    let ports = crate::start(dir, std::env::var_os("COOKIMOTE_OLD").map(PathBuf::from)).expect("start");
     println!("{}", json!({"ports": ports, "pc": app().pc_token, "key": app().key(), "link": crate::pcui::link()}));
     loop {
         std::thread::park();
@@ -69,13 +69,13 @@ pub fn main() {
 }
 
 pub fn system_lang() -> &'static str {
-    crate::lang::from_windows(crate::util::test_switch("COOKIE_LANGID").and_then(|v| v.parse().ok()).unwrap_or(0x409))
+    crate::lang::from_windows(crate::util::test_switch("COOKIMOTE_LANGID").and_then(|v| v.parse().ok()).unwrap_or(0x409))
 }
 pub fn pc_name() -> String {
     "LIVING-ROOM-PC".into()
 }
 pub fn addresses() -> Vec<Ipv4Addr> {
-    std::env::var("COOKIE_IP").ok().map(|v| v.split(',').filter_map(|a| a.parse().ok()).collect()).unwrap_or_else(|| vec![Ipv4Addr::LOCALHOST])
+    std::env::var("COOKIMOTE_IP").ok().map(|v| v.split(',').filter_map(|a| a.parse().ok()).collect()).unwrap_or_else(|| vec![Ipv4Addr::LOCALHOST])
 }
 pub fn monitors() -> Vec<Monitor> {
     PC.get().mons.clone()
@@ -128,7 +128,7 @@ pub fn inbox() -> PathBuf {
     app().dir.join("Downloads").join(crate::app::NAME)
 }
 pub fn free_space(_: &Path) -> Option<u64> {
-    std::env::var("COOKIE_FREE").ok().and_then(|v| v.parse().ok())
+    std::env::var("COOKIMOTE_FREE").ok().and_then(|v| v.parse().ok())
 }
 
 pub fn move_by(x: f64, y: f64) {
@@ -376,7 +376,7 @@ impl Capture {
             return Err("test".into());
         }
         let (w, h) = (m.w as usize, m.h as usize);
-        let base = std::env::var("COOKIE_DESK").ok().and_then(|p| std::fs::read(p).ok()).filter(|b| b.len() == w * h * 4).unwrap_or_else(|| {
+        let base = std::env::var("COOKIMOTE_DESK").ok().and_then(|p| std::fs::read(p).ok()).filter(|b| b.len() == w * h * 4).unwrap_or_else(|| {
             let mut b = vec![0u8; w * h * 4];
             for y in 0..h {
                 for x in 0..w {
@@ -387,7 +387,7 @@ impl Capture {
             }
             b
         });
-        Ok(Capture { m: m.clone(), px: base.clone(), base, tick: Instant::now(), n: 0, old: None, shots: HashMap::new(), gpu: None, look: std::env::var("COOKIE_CAP").as_deref() == Ok("look") })
+        Ok(Capture { m: m.clone(), px: base.clone(), base, tick: Instant::now(), n: 0, old: None, shots: HashMap::new(), gpu: None, look: std::env::var("COOKIMOTE_CAP").as_deref() == Ok("look") })
     }
     pub fn slow_way(&self) -> Option<String> {
         None
@@ -451,7 +451,7 @@ impl Capture {
         let mut v = vec![r];
         v.extend(self.old.replace(r));
         // For measuring: the time itself, as 24 black or white squares in the corner.
-        if std::env::var_os("COOKIE_STAMP").is_some() {
+        if std::env::var_os("COOKIMOTE_STAMP").is_some() {
             let t = crate::util::unix_ms();
             let s = Rect { x: 0, y: 0, w: 768, h: 32 };
             self.put(s, |x, _| [if t >> (x / 32) & 1 == 1 { 255 } else { 0 }; 4]);
@@ -506,7 +506,7 @@ impl Capture {
             x.copy_from_slice(&f[cut..]);
             y.copy_from_slice(&f[..cut]);
         }
-        if std::env::var_os("COOKIE_STAMP").is_some() {
+        if std::env::var_os("COOKIMOTE_STAMP").is_some() {
             let t = crate::util::unix_ms();
             for y in 0..32 * a.h / a.sh {
                 for x in 0..768 * a.w / a.sw {

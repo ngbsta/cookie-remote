@@ -23,7 +23,7 @@ pub fn from_windows(id: u16) -> &'static str {
 }
 
 fn texts(code: &str, built_in: &str) -> Value {
-    let live = crate::util::test_switch("COOKIE_WEB").and_then(|d| std::fs::read_to_string(std::path::Path::new(&d).join(format!("lang/{code}.json"))).ok());
+    let live = crate::util::test_switch("COOKIMOTE_WEB").and_then(|d| std::fs::read_to_string(std::path::Path::new(&d).join(format!("lang/{code}.json"))).ok());
     serde_json::from_str(live.as_deref().unwrap_or(built_in)).unwrap_or_default()
 }
 

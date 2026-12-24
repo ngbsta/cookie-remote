@@ -29,7 +29,7 @@
     "shutT": "Der PC ist aus",
     "shutB": "Verbindet sich von selbst, sobald er startet.",
     "pairT": "Dieses Handy koppeln",
-    "pairB": "Öffne am PC das Fenster von Cookie Remote und scanne den QR-Code mit der Handykamera.",
+    "pairB": "Öffne am PC das Fenster von Cookimote und scanne den QR-Code mit der Handykamera.",
     "codeB": "Wenn die Kamera nicht geht, gib die 6 Ziffern aus dem Fenster ein:",
     "code": "6-stelliger Code",
     "codeNo": "Der Code ist falsch oder abgelaufen. Hol dir im Fenster einen neuen.",
@@ -200,7 +200,7 @@
     "first": "Verbinde dein Handy",
     "firstB": "Öffne im selben WLAN die Kamera deines Handys und scanne den Code.",
     "idle": "Warte auf Handy",
-    "idleB": "Öffne Cookie Remote auf dem Handy. Für ein neues Handy scanne den Code.",
+    "idleB": "Öffne Cookimote auf dem Handy. Für ein neues Handy scanne den Code.",
     "on": "Verbunden",
     "looks": "sieht den Bildschirm",
     "copy": "Link kopieren",
@@ -231,8 +231,10 @@
     "cancel": "Abbrechen",
     "ip": "Keine dauerhafte Adresse in diesem Netzwerk: Ändert sich die IP des PCs, geht das Symbol auf dem Handy nicht mehr.",
     "phone": "Handy",
-    "gone": "Cookie Remote wurde beendet.",
-    "e:started": "Cookie Remote %1 läuft",
+    "gone": "Cookimote wurde beendet.",
+    "e:started": "Cookimote %1 läuft",
+    "e:moved": "Einstellungen der älteren Version übernommen",
+    "e:late": "Die Einstellungen sind gerade nicht lesbar, bis dahin wird nichts gespeichert: %1",
     "e:phone-on": "%1 verbunden",
     "e:phone-off": "%1 getrennt",
     "e:wrong-key": "Falscher Schlüssel oder Code: %1",
@@ -259,15 +261,15 @@
     "e:fault": "Ein Teil ist ausgefallen und wurde neu gestartet (%1)"
   },
   "tray": {
-    "open": "Cookie Remote öffnen",
+    "open": "Cookimote öffnen",
     "copy": "Link fürs Handy kopieren",
     "keep-on": "Herunterfahren abbrechen",
     "quit": "Beenden",
-    "tray": "Cookie Remote läuft hier weiter. Zum Schließen mit der rechten Maustaste klicken und „Beenden“ wählen.",
+    "tray": "Cookimote läuft hier weiter. Zum Schließen mit der rechten Maustaste klicken und „Beenden“ wählen.",
     "file": "Vom Handy: %1",
     "timer-soon": "Der PC fährt in 1 Minute herunter. Zum Abbrechen hier klicken.",
     "on": "Handy verbunden",
     "off": "wartet auf ein Handy",
-    "port": "Cookie Remote kann nicht starten: Andere Programme belegen alle Netzwerkports, die es braucht."
+    "port": "Cookimote kann nicht starten: Andere Programme belegen alle Netzwerkports, die es braucht."
   }
 }

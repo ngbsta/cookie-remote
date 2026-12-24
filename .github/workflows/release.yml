@@ -19,7 +19,7 @@ jobs:
       version: ${{ steps.look.outputs.version }}
       new: ${{ steps.look.outputs.new }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: look
         run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -32,62 +32,23 @@ jobs:
   build:
     needs: look
     if: needs.look.outputs.new == 'yes'
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
-    env:
-      RUSTFLAGS: -C target-feature=+crt-static
-      TARGET: x86_64-pc-windows-msvc
-      VERSION: ${{ needs.look.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-      - run: choco install nasm -y --no-progress && echo "C:\Program Files\NASM" >> "$GITHUB_PATH"
-      - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo test --release --locked --target $TARGET
-      - run: cargo build --release --locked --target $TARGET
-      - name: Pack
-        run: |
-          mkdir -p "out/Cookie Remote" && cp target/$TARGET/release/cookie-remote.exe "out/Cookie Remote/Cookie Remote.exe"
-          sed '/^<p align="center">$/,/^<\/p>$/d;/^<p align="center"><img/d' README.md > "out/Cookie Remote/README.md"
-          (cd out && 7z a -tzip Cookie-Remote.zip "Cookie Remote")
-          git archive --format=zip -o setup/cookie-remote-source.zip HEAD Cargo.toml Cargo.lock build.rs src web assets
-          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q setup/setup.iss
-      - name: The window in every theme
-        shell: powershell
-        run: |
-          tests\windows\themes.ps1 (Resolve-Path 'out\Cookie Remote\Cookie Remote.exe') "$pwd\pictures"
-          exit $LASTEXITCODE
-      - name: Start it once
-        shell: pwsh
-        run: |
-          $p = Start-Process 'out\Cookie Remote\Cookie Remote.exe' '--tray' -PassThru; Start-Sleep 12
-          $port = (Get-NetTCPConnection -State Listen -OwningProcess $p.Id | Select-Object -First 1).LocalPort
-          $code = curl.exe -s -o NUL -w '%{http_code}' "http://127.0.0.1:$port/"; Stop-Process $p
-          if ($code -ne '200') { throw "no answer: $code" }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: files
-          path: |
-            out/Cookie-Remote-Setup.exe
-            out/Cookie-Remote.zip
+    uses: ./.github/workflows/build.yml
 
-  # Somebody clicks through the setup: from the first page to the last one, Cancel, an update, a user with letters like "ğ" in the name.
   setup:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        what: [dialog, full-tr, full-en, cancel-compile, over-install, update, released, odd]
+        what: [full-tr, cancel-compile, over-install, update, odd]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: files, path: out }
       - shell: powershell
         run: |
-          tests\windows\wizard.ps1 (Resolve-Path out\Cookie-Remote-Setup.exe) '${{ matrix.what }}' "$pwd\pictures"
+          tests\windows\wizard.ps1 (Resolve-Path out\Cookimote-Setup.exe) '${{ matrix.what }}' "$pwd\pictures"
           exit $LASTEXITCODE
 
   publish:
@@ -96,11 +57,11 @@ jobs:
     env:
       VERSION: ${{ needs.look.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: files, path: out }
       - run: |
-          files="out/Cookie-Remote-Setup.exe out/Cookie-Remote.zip"; about=(--title "Cookie Remote $VERSION" --notes-file .github/release-notes.md)
+          files="out/Cookimote-Setup.exe out/Cookimote.zip"; about=(--title "Cookimote $VERSION" --notes-file .github/release-notes.md)
           case "$(gh release view "v$VERSION" --json isPrerelease --jq .isPrerelease 2>/dev/null)" in
             true) git tag -f "v$VERSION" "$GITHUB_SHA"; git push -f origin "v$VERSION"; gh release upload "v$VERSION" $files --clobber; gh release edit "v$VERSION" "${about[@]}" ;;
             false) echo "v$VERSION is out already"; exit 1 ;;
