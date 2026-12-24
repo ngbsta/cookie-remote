@@ -43,13 +43,29 @@ impl Default for Config {
 
 pub const MAX_FAVS: usize = 12;
 
+/// Another program may hold on to the file for a moment: keep trying for a while.
+fn patient<T>(f: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 0..20 {
+        if let Ok(v) = f() {
+            return Ok(v);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    f()
+}
+
 impl Config {
     pub fn file(dir: &Path) -> PathBuf {
         dir.join("settings.json")
     }
     /// Reads the settings, repairing anything unusable. A new key is made only when there is none.
     pub fn load(dir: &Path) -> Config {
-        let mut c: Config = std::fs::read_to_string(Self::file(dir)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let text = patient(|| match std::fs::read(Self::file(dir)) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            r => r,
+        });
+        // Windows' own editor may have put its mark at the beginning.
+        let mut c: Config = text.ok().and_then(|b| serde_json::from_slice(b.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&b)).ok()).unwrap_or_default();
         if c.key.len() < 20 {
             c.key = new_key();
         }
@@ -67,7 +83,7 @@ impl Config {
         // Really on the disk before it takes the old file's place: a power cut must not cost the key and the favourites.
         f.sync_all()?;
         drop(f);
-        std::fs::rename(&tmp, Self::file(dir))
+        patient(|| std::fs::rename(&tmp, Self::file(dir)))
     }
 }
 
@@ -98,6 +114,34 @@ mod tests {
         assert!(c.key.len() == 26 && c.lang.is_empty() && c.favs.len() == 1 && c.favs[0].name == "School");
         std::fs::write(Config::file(&d), "broken").unwrap();
         assert_eq!(Config::load(&d).favs.len(), 3);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    /// A scanner or a backup may hold on to the file right when Windows starts. That must not cost the key and the favourites.
+    #[test]
+    fn a_file_that_is_busy_for_a_moment() {
+        let d = std::env::temp_dir().join(format!("cookie-busy-{}", crate::util::hex(&crate::util::random::<4>())));
+        let f = Config::file(&d);
+        // A folder in the file's place can neither be read nor replaced, like a file that someone else holds.
+        let busy = |after: Option<&'static str>| {
+            let f = f.clone();
+            std::fs::create_dir_all(f.join("x")).unwrap();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                std::fs::remove_dir_all(&f).unwrap();
+                if let Some(t) = after {
+                    std::fs::write(&f, t).unwrap();
+                }
+            })
+        };
+        let t = busy(Some("\u{feff}{\"key\":\"abcdefghijkmnpqrstuvwxyz23\"}"));
+        let c = Config::load(&d);
+        t.join().unwrap();
+        assert_eq!(c.key, "abcdefghijkmnpqrstuvwxyz23");
+        std::fs::remove_file(&f).unwrap();
+        let t = busy(None);
+        let saved = c.save(&d);
+        t.join().unwrap();
+        assert!(saved.is_ok() && Config::load(&d).key == c.key, "{saved:?}");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

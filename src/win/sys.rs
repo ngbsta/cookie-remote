@@ -182,10 +182,7 @@ pub fn free_space(p: &Path) -> Option<u64> {
 
 /// Opens a web address, a program, a folder or something like steam://open/main, the way a double click would.
 pub fn open(target: &str) -> bool {
-    let t = target.trim().trim_matches('"');
-    let scheme = t.split_once(':').is_some_and(|(s, _)| s.len() > 1 && s.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)));
-    let path = t.contains('\\') || t.get(1..2) == Some(":") || !t.contains('.') || t.to_lowercase().ends_with(".exe");
-    let t = if scheme || path { t.to_string() } else { format!("https://{t}") };
+    let t = crate::util::address(target);
     super::input::nothing();
     unsafe {
         // Some of the programs Windows may hand this to need it.

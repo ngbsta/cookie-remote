@@ -102,6 +102,26 @@ pub fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&o).into_owned()
 }
 
+/// What Windows is asked to open for a favourite: an address, a program, a folder or something like steam://open/main.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn address(target: &str) -> String {
+    let t = target.trim().trim_matches('"');
+    let host = t.split(['/', '?', '#']).next().unwrap_or(t);
+    // "nas:5000" is a place, "tel:112" and "steam:" say what kind of address follows.
+    let (name, port) = match host.rsplit_once(':') {
+        Some((n, p)) if (1..=5).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()) && !["tel", "sms", "callto"].contains(&n) => (n, true),
+        _ => (host, false),
+    };
+    let scheme = !port && t.split_once(':').is_some_and(|(s, _)| s.len() > 1 && s.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)));
+    let path = t.contains('\\') || t.get(1..2) == Some(":") || !(port || t.contains('.')) || t.to_lowercase().ends_with(".exe");
+    if scheme || path {
+        return t.to_string();
+    }
+    // What stands at home, a router or a small server, hardly ever speaks https.
+    let home = !name.contains('.') || name.parse::<std::net::Ipv4Addr>().is_ok() || [".local", ".lan", ".home", ".internal"].iter().any(|e| name.to_ascii_lowercase().ends_with(e));
+    format!("http{}://{t}", if home { "" } else { "s" })
+}
+
 /// Longest prefix of `s` with at most `n` characters.
 pub fn clip(s: &str, n: usize) -> &str {
     s.char_indices().nth(n).map(|(i, _)| &s[..i]).unwrap_or(s)
@@ -150,6 +170,19 @@ mod tests {
         let m = unhex(&hmac(&secret, "ab")).unwrap();
         assert_eq!(unhex(&sent).unwrap().iter().zip(m).map(|(a, b)| a ^ b).collect::<Vec<u8>>(), key.as_bytes());
         assert!(meet("").is_none() && meet(&"00".repeat(32)).is_none() && meet("abcd").is_none());
+    }
+    #[test]
+    fn what_favourites_open() {
+        for (a, b) in [
+            ("youtube.com", "https://youtube.com"), (" https://a.b/c?d=e:5 ", "https://a.b/c?d=e:5"), ("example.org:8443/x", "https://example.org:8443/x"), ("a.b/c:80", "https://a.b/c:80"),
+            ("steam://open/main", "steam://open/main"), ("mailto:a@b.c", "mailto:a@b.c"), ("tel:112", "tel:112"), ("spotify:track:4uLU6hMCjMI75M1A2tKUQC", "spotify:track:4uLU6hMCjMI75M1A2tKUQC"), ("ms-settings:display", "ms-settings:display"),
+            ("notepad", "notepad"), ("\"C:\\Program Files\\a.b\\x.exe\"", "C:\\Program Files\\a.b\\x.exe"), ("C:/Games/x.exe", "C:/Games/x.exe"), ("\\\\nas\\films", "\\\\nas\\films"), ("vlc.exe", "vlc.exe"),
+            // things at home: a router, a home server, a PC with a name. Hardly any of them speaks https.
+            ("192.168.0.1", "http://192.168.0.1"), ("192.168.0.10:8123", "http://192.168.0.10:8123"), ("192.168.0.10:8123/lovelace", "http://192.168.0.10:8123/lovelace"), ("localhost:3000", "http://localhost:3000"),
+            ("nas:5000", "http://nas:5000"), ("homeassistant.local:8123", "http://homeassistant.local:8123"), ("router.lan", "http://router.lan"),
+        ] {
+            assert_eq!(address(a), b, "{a}");
+        }
     }
     #[test]
     fn encodings() {

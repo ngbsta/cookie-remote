@@ -71,6 +71,10 @@ def asleep(pw):
     """The PC stops for longer than a connection lives, and goes on."""
     with Server(2735) as s:
         p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);go('scr')"); s.set(anim=1); p.wait(1000); s.p.send_signal(19); p.until('!live',9000); time.sleep(12); s.p.send_signal(18); p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('drawn'); p.wait(1500); c('the PC wakes up: the live screen goes on',p.ev('drawn')-n>20,p.ev('drawn')-n); s.set(anim=0); p.close()
+def awake(pw):
+    """The PC was asked to sleep and cannot, as some desktops do."""
+    with Server(2738) as s:
+        s.set(tired=True); p=Phone(pw,s).on(); p.ev("window.first=ws;ask({t:'power',do:'sleep'})"); p.until("$('toast').classList.contains('bad')",12000); t=p.ev("$('toast').textContent"); p.wait(2500); c('a PC that cannot sleep: the phone says so and stays connected',t=='Windows refused that' and p.ev('live&&ws===first'),(t,p.ev('live'),p.ev('ws===first'))); p.close()
 def raw(port,m,sec=2):
     x=socket.create_connection(('127.0.0.1',port),timeout=sec); x.sendall(m); d=b''
     try:
@@ -84,6 +88,10 @@ def answers(pw):
     with Server(2736,env={'COOKIE_FREE':'1000000'}) as s:
         d=raw(2736,b'HEAD / HTTP/1.1\r\nHost: cookie.local\r\n\r\n',1); h,_,b=d.partition(b'\r\n\r\n'); c('HEAD gets the head and nothing else',h.startswith(b'HTTP/1.1 200') and int(h.lower().split(b'content-length: ')[1].split(b'\r\n')[0])>1000 and b==b'',(h[:20],len(b)))
         p=Phone(pw,s).on(); p.ev("go('more')"); p.wait(200); p.ev("addFiles([new File([new Uint8Array(60e6)],'film.mov')])"); p.until("ups.length===1&&ups[0].s==='bad'",20000); c('a full disk is called a full disk, also for a large file',p.ev("ups[0].why")=='upFull',p.ev("ups[0].why")); p.close()
+        w=Ws('127.0.0.1',2736,s.key); x=socket.create_connection(('127.0.0.1',2736),timeout=8); ok=False
+        try: x.sendall(f'POST /up?s={w.token}&n=a.bin HTTP/1.1\r\nHost: cookie.local\r\nContent-Length: 60000000\r\n\r\n'.encode()+bytes(60000000)); ok=b' 507 ' in x.recv(100)
+        except OSError as e: ok=e
+        c('and the answer waits until a phone that sends first and listens later is ready for it',ok is True,ok); x.close(); w.close()
         # the code on the window opens nothing any more once every phone was told to go
         pc=Ws('127.0.0.1',2736,auth=False,path='/pcws?t='+s.info['pc']); pc.json(); pc.send('{"t":"code"}'); d=None
         while not d: d=(pc.json().get('code') or {}).get('d')
@@ -105,6 +113,6 @@ def years(pw):
 if __name__=='__main__':
     want_=sys.argv[1:]; import test_screen
     with sync_playwright() as pw:
-        for f in (monitors,two,turning,silence,asleep,answers,years):
+        for f in (monitors,two,turning,silence,asleep,awake,answers,years):
             if not want_ or f.__name__ in want_: f(pw)
     c.end()

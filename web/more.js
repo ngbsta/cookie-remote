@@ -10,6 +10,7 @@ let editing = false, draft = '';
 /* Well known places get a drawing of what they are for, the rest their first letter. An emoji of one's own beats both. */
 const KINDS = [['note', /spotify|music\.|soundcloud|deezer|tidal\.|radio/], ['tv', /youtu\.?be|twitch|kick\.com|exxen|blutv|gain\.tv|tabii|trtizle|puhutv/], ['film', /netflix|primevideo|disneyplus|hbomax|\bmax\.com|mubi|skyshowtime|plex\.|jellyfin|stremio|imdb|tv\.apple|hulu/], ['game', /^steam:|steampowered|epicgames|gog\.com|xbox|playstation|battle\.net|riotgames/]];
 const badge = f => { const k = !f.icon && KINDS.find(x => x[1].test(f.url.toLowerCase())); return k ? icon(k[0], 35) : `<b>${esc(f.icon || [...f.name][0].toLocaleUpperCase(LANG))}</b>`; };
+const HOME = /^(\d+(\.\d+){3}|[\w.-]+\.(local|lan|home|internal))([:/?#]|$)/i;      // what stands at home hardly ever speaks https
 const isLink = s => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(s.trim()) && !/^\d+([.,]\d+)+$/.test(s.trim());
 function favHtml() {
   const l = info.favs || [];
@@ -32,7 +33,7 @@ function bindMore(b, short) {
   const show = () => { draft = n.value; n.style.height = ''; if (n.value) n.style.height = Math.min(n.scrollHeight, 180) + 'px'; const v = n.value.trim(); w.disabled = e.disabled = !v; w.textContent = t(isLink(v) ? 'openL' : 'write'); e.textContent = t(isLink(v) ? 'write' : 'writeE'); };
   const type = enter => { act('t' + n.value + (enter ? '\n' : '')); toast(t('written')); n.value = ''; show(); n.blur(); };
   n.value = draft; n.oninput = show; show();
-  w.onclick = () => { buzz(); const v = n.value.trim(); if (isLink(v)) { ask({ t: 'link', u: /^https?:/i.test(v) ? v : 'https://' + v }); n.value = ''; show(); n.blur(); } else type(false); };
+  w.onclick = () => { buzz(); const v = n.value.trim(); if (isLink(v)) { ask({ t: 'link', u: /^https?:/i.test(v) ? v : (HOME.test(v) ? 'http://' : 'https://') + v }); n.value = ''; show(); n.blur(); } else type(false); };
   e.onclick = () => { buzz(); type(!isLink(n.value.trim())); };
   drawUps();
 }

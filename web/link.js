@@ -169,7 +169,8 @@ function wake() {            // back from the lock screen: the old socket may be
 }
 document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('online', wake); addEventListener('pagehide', () => { if (on.away) on.away(); });
 on.no = v => { drop(); state('pair', v.why); };
-on.bye = v => { if (v.why === 'failed') { why = ''; return; } why = v.why === 'sleep' ? 'sleep' : 'shut'; setTimeout(() => { if (live) lost(); }, 1500); };
+let byeT = 0;
+on.bye = v => { clearTimeout(byeT); if (v.why === 'failed') { why = ''; return; } why = v.why === 'sleep' ? 'sleep' : 'shut'; byeT = setTimeout(() => { if (live) lost(); }, 1500); };
 
 /* ---- pairing by hand ---- */
 function pairByCode(d) {

@@ -6,10 +6,10 @@ use crate::util::Lock;
 use serde_json::json;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::net::TcpStream;
+use std::net::{Shutdown, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Turns whatever the phone calls the file into something Windows accepts.
 pub fn safe_name(n: &str) -> String {
@@ -44,17 +44,28 @@ impl Drop for Partial {
     }
 }
 
+/// The answer to a file that is not wanted. The phone may still be sending it, and closing the connection right away would
+/// take the answer along: so the rest is let in and thrown away, for a while.
+fn refuse(mut s: TcpStream, code: u16, why: &str) -> io::Result<()> {
+    reply(&mut s, code, "application/json", json!({"why": why}).to_string().as_bytes(), "", true)?;
+    s.shutdown(Shutdown::Write)?;
+    s.set_read_timeout(Some(Duration::from_secs(3)))?;
+    let (t0, mut b) = (Instant::now(), vec![0u8; 64 << 10]);
+    while t0.elapsed() < Duration::from_secs(60) && s.read(&mut b)? > 0 {}
+    Ok(())
+}
+
 pub fn receive(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> {
     if session::by_token(q.q("s")).is_none() {
-        return reply(&mut s, 403, "text/plain", b"", "", true);
+        return refuse(s, 403, "");
     }
     let Ok(size) = q.h("content-length").parse::<u64>() else {
-        return reply(&mut s, 411, "text/plain", b"", "", true);
+        return refuse(s, 411, "");
     };
     let dir = plat::inbox();
     if plat::free_space(&dir).is_some_and(|f| f < size.saturating_add(200 << 20)) {
         app().event("file-full", &[]);
-        return reply(&mut s, 507, "application/json", b"{}", "", true);
+        return refuse(s, 507, "");
     }
     let name = safe_name(q.q("n"));
     match store(&mut s, first, size, &dir, &name) {
@@ -69,7 +80,7 @@ pub fn receive(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> 
             if !matches!(e.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted) {
                 app().event("file-failed", &[&name, &e.to_string()]);
             }
-            reply(&mut s, if e.kind() == io::ErrorKind::StorageFull { 507 } else { 500 }, "application/json", json!({"why": e.to_string()}).to_string().as_bytes(), "", true)
+            refuse(s, if e.kind() == io::ErrorKind::StorageFull { 507 } else { 500 }, &e.to_string())
         }
     }
 }
