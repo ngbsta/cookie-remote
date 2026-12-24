@@ -5,8 +5,8 @@
 .skin[aria-checked=true]::after{border-color:var(--skin-ring,var(--milk))}
 .skin.s-milk{background-image:url(/skin/look-milk.webp?v=%VER%)}.skin.s-oven{background-image:url(/skin/look-oven.webp?v=%VER%)}.skin.s-pixel{background-image:url(/skin/look-pixel.webp?v=%VER%);image-rendering:pixelated}
 
-/* The delay next to "Connected" has not been seen since the cookie was drawn anew, because a shade of it had the same name. Oven and Pixel show it, Milk stays as it was. */
-html.milk #ms{width:0;overflow:hidden;visibility:hidden}
+/* A shade of the small broken cookie had the same name as the delay next to "Connected", so the delay was never seen and the shade was lost. Oven and Pixel have both, Milk stays as it was. */
+html.milk #ms{width:0;overflow:hidden;visibility:hidden}html.milk #ws stop{stop-opacity:0}
 .still,.still *,.still *::before,.still *::after{transition:none!important}
 /* With "Reduce Motion" everything is in its place at once. Milk takes a hundredth of a second for it, and whoever measures the page in that moment still finds the old sizes. */
 @media (prefers-reduced-motion:reduce){html:is(.oven,.pixel) *{transition-duration:0s!important}}
