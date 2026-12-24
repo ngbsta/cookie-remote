@@ -1,6 +1,7 @@
 ﻿; The setup wizard, for Inno Setup 6.7 or newer. It brings the source code, not a finished exe: the compilers are downloaded,
 ; Cookie Remote is compiled on this PC and installed for the current user, and the compilers are deleted again.
 ; An administrator is not needed. "source.zip" has to be next to this file, see .github/workflows/release.yml.
+; Cancel works at every moment: it stops the compilers, deletes everything and leaves an older installation as it was.
 #define Version GetEnv("VERSION")
 #define Rust "1.100.1"
 #define Target "x86_64-pc-windows-gnu"
@@ -22,7 +23,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17134
 CloseApplications=no
-SetupLogging=yes
+SetupMutex=CookieRemoteSetup
 ArchiveExtraction=full
 UninstallDisplayIcon={app}\Cookie Remote.exe
 OutputDir=..\out
@@ -34,47 +35,9 @@ WizardImageBackColor=#131d45
 WizardSmallImageBackColor=#131d45
 WizardImageFile=wizard-202.png,wizard-336.png,wizard-534.png
 WizardSmallImageFile=small-58.png,small-92.png,small-147.png
-ShowLanguageDialog=auto
+ShowLanguageDialog=yes
 
-[Languages]
-Name: en; MessagesFile: compiler:Default.isl
-Name: tr; MessagesFile: compiler:Languages\Turkish.isl
-
-[Messages]
-en.WelcomeLabel2=Your phone becomes the touchpad, keyboard, player remote and live screen of this PC.%n%n[name] is compiled on this PC. The compilers are downloaded for that (about 250 MB) and deleted when it is done. It takes a few minutes and needs 3 GB of free space meanwhile.
-tr.WelcomeLabel2=Telefon bu bilgisayarın touchpad'i, klavyesi, oynatıcı kumandası ve canlı ekranı olur.%n%n[name] bu bilgisayarda derlenir. Bunun için derleyiciler indirilir (yaklaşık 250 MB), iş bitince silinir. Birkaç dakika sürer ve bu sırada 3 GB boş yer gerekir.
-tr.ReadyLabel2a=Kuruluma başlamak için Kur üzerine, ayarları gözden geçirip değiştirmek için Önceki üzerine tıklayın.
-tr.ReadyLabel2b=Kuruluma başlamak için Kur üzerine tıklayın.
-en.FinishedHeadingLabel=[name] is installed
-tr.FinishedHeadingLabel=[name] kuruldu
-en.FinishedLabel=You find it in the Start menu.%n%nIf Windows asks about network access, allow it. Otherwise the phone cannot reach this PC.
-tr.FinishedLabel=Başlat menüsünden açılabilir.%n%nWindows ağ erişimi için izin sorarsa izin verin. Yoksa telefon bu bilgisayara ulaşamaz.
-
-[CustomMessages]
-en.AutoStart=Start with Windows
-tr.AutoStart=Windows ile başlat
-en.Downloading=Downloading the compilers
-tr.Downloading=Derleyiciler indiriliyor
-en.DownloadingSub=They are only kept until Cookie Remote is compiled.
-tr.DownloadingSub=Cookie Remote derlenince silinecekler.
-en.Compiling=Compiling Cookie Remote
-tr.Compiling=Cookie Remote derleniyor
-en.CompilingSub=This takes a few minutes. You can keep using your PC.
-tr.CompilingSub=Birkaç dakika sürer. Bu sırada bilgisayar kullanılabilir.
-en.Unpacking=Unpacking the compilers...
-tr.Unpacking=Derleyiciler açılıyor...
-en.Parts=Compiling the parts...
-tr.Parts=Parçalar derleniyor...
-en.Last=Putting it all together...
-tr.Last=Hepsi birleştiriliyor...
-en.Cleaning=Deleting the compilers...
-tr.Cleaning=Derleyiciler siliniyor...
-en.NoSpace=Compiling needs 3 GB of free space on drive %1.
-tr.NoSpace=Derlemek için %1 sürücüsünde 3 GB boş yer gerekiyor.
-en.Failed=Cookie Remote could not be compiled.%n%n%1%n%nClick Install to try again. Details are in:%n%2
-tr.Failed=Cookie Remote derlenemedi.%n%n%1%n%nYeniden denemek için Kur üzerine tıklayın. Ayrıntılar burada:%n%2
-en.DeleteSettings=Also delete the settings, favourites and paired phones?
-tr.DeleteSettings=Ayarlar, favoriler ve eşleştirilmiş telefonlar da silinsin mi?
+#include "languages.iss"
 
 [Tasks]
 Name: desktop; Description: {cm:CreateDesktopIcon}; Flags: unchecked
@@ -97,48 +60,221 @@ Filename: {app}\Cookie Remote.exe; Description: {cm:LaunchProgram,Cookie Remote}
 [Code]
 const
   Parts = 54;      // so many lines "Compiling ..." come, the last one shortly before everything is put together
-  GccSha = '5c7dce6762be3e0dba648a9317790444c0e2f1ef3e677315c115727d7a549539';
+
+type
+  TLimits = array[0..27] of Longword;      // JOBOBJECT_EXTENDED_LIMIT_INFORMATION of a 32-bit program, number 4 holds the flags
+  TMembers = array[0..511] of Longint;     // JOBOBJECT_BASIC_PROCESS_ID_LIST: all, how many of them follow, their ids
 
 var
   Loading: TDownloadWizardPage;
   Working: TOutputProgressWizardPage;
-  Work, Trouble: String;
-  Tools, Done: Boolean;
+  Lines: TStringList;
+  Names, Shas, EnvNames, EnvValues: TArrayOfString;
+  Unpacked: array[0..4] of Boolean;
+  Work, Report, RunLine: String;
+  Busy, Fetching, Stopped, Done, Installing, Installed, Ran: Boolean;
   Part, Place, Room: Integer;
+  Job, StopTime: Longword;
 
 function SetEnv(Name, Value: String): Boolean; external 'SetEnvironmentVariableW@kernel32.dll stdcall';
 function UnsetEnv(Name: String; Null: Longint): Boolean; external 'SetEnvironmentVariableW@kernel32.dll stdcall';
 function SetTimer(Wnd, Id, Ms, Proc: Longword): Longword; external 'SetTimer@user32.dll stdcall';
 function KillTimer(Wnd, Id: Longword): Boolean; external 'KillTimer@user32.dll stdcall';
+function GetSystemMenu(Wnd: Longword; Reset: Boolean): Longword; external 'GetSystemMenu@user32.dll stdcall';
+function EnableMenuItem(Menu, Id, Flags: Longword): Longint; external 'EnableMenuItem@user32.dll stdcall';
+function GetTickCount: Longword; external 'GetTickCount@kernel32.dll stdcall';
+function GetLongPathName(ShortPath, LongPath: String; Size: Longword): Longword; external 'GetLongPathNameW@kernel32.dll stdcall';
+function CreateJobObject(Security, Name: Longword): Longword; external 'CreateJobObjectW@kernel32.dll stdcall';
+function AssignProcessToJobObject(Job, Process: Longword): Boolean; external 'AssignProcessToJobObject@kernel32.dll stdcall';
+function SetInformationJobObject(Job, Kind: Longword; var Info: TLimits; Size: Longword): Boolean; external 'SetInformationJobObject@kernel32.dll stdcall';
+function QueryInformationJobObject(Job, Kind: Longword; var Info: TMembers; Size, Null: Longword): Boolean; external 'QueryInformationJobObject@kernel32.dll stdcall';
+function GetCurrentProcess: Longword; external 'GetCurrentProcess@kernel32.dll stdcall';
+function GetCurrentProcessId: Longint; external 'GetCurrentProcessId@kernel32.dll stdcall';
+function OpenProcess(Rights: Longword; Inherit: Boolean; Id: Longint): Longword; external 'OpenProcess@kernel32.dll stdcall';
+function TerminateProcess(Process, Code: Longword): Boolean; external 'TerminateProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle, Ms: Longword): Longword; external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: Longword): Boolean; external 'CloseHandle@kernel32.dll stdcall';
 
 function Built(Param: String): String;
 begin
-  Result := Work + '\target\release\cookie-remote.exe';
+  Result := ExpandConstant('{tmp}\cookie-remote.exe');
+end;
+
+function OnLoad(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+begin
+  Result := not Stopped;
 end;
 
 procedure InitializeWizard;
 begin
-  Loading := CreateDownloadPage(CustomMessage('Downloading'), CustomMessage('DownloadingSub'), nil);
+  Loading := CreateDownloadPage(CustomMessage('Downloading'), CustomMessage('DownloadingSub'), @OnLoad);
   Loading.ShowBaseNameInsteadOfUrl := True;
+  Loading.AbortButton.Visible := False;      // Cancel does that and more
   Working := CreateOutputProgressPage(CustomMessage('Compiling'), CustomMessage('CompilingSub'));
+  Lines := TStringList.Create;
+  Names := ['gcc', 'rustc', 'cargo', 'rust-std', 'rust-mingw'];
+  Shas := ['5c7dce6762be3e0dba648a9317790444c0e2f1ef3e677315c115727d7a549539', 'd22d212fae56034ed225dc690816add8c5c66e79ef9b1bf2099487abec7a7e35',
+    'bd14749fe374b07fec634468ca97030abe0fbe881ac5bbee4b526ece1a17d09c', '3a0f58898d137dd68c8cfc3533989914420d7f4135cde62fbefec2d9a83058d6', '57952de9d26e918229a67875aac81729e18932592af6c21a2de1224594da63a6'];
 end;
 
-// The compilers do not cope with spaces and letters like those of a Turkish name in their own path. Then a folder at the
-// top of the drive is used, which only its owner can open.
+// ---- what this setup starts, and how it stops ----
+
+// All of it belongs to a group. Should setup be killed or crash while compiling, Windows ends the whole group with it.
+procedure Group(Strict: Boolean);
+var
+  I: Integer;
+  Limits: TLimits;
+begin
+  if Job = 0 then begin
+    Job := CreateJobObject(0, 0);
+    if not AssignProcessToJobObject(Job, GetCurrentProcess) then Log('no job');
+  end;
+  for I := 0 to 27 do Limits[I] := 0;
+  if Strict then Limits[4] := $2000;
+  SetInformationJobObject(Job, 9, Limits, 112);
+end;
+
+procedure EndGroup;
+var
+  I, Round, Left: Integer;
+  Process: Longword;
+  Members: TMembers;
+begin
+  for Round := 1 to 60 do begin
+    if not QueryInformationJobObject(Job, 3, Members, 2048, 0) then Break;
+    Left := 0;
+    for I := 2 to Members[1] + 1 do
+      if Members[I] <> GetCurrentProcessId then begin
+        Left := Left + 1;
+        Process := OpenProcess($100001, False, Members[I]);
+        if Process <> 0 then begin
+          TerminateProcess(Process, 1);
+          WaitForSingleObject(Process, 500);
+          CloseHandle(Process);
+        end;
+      end;
+    if Left = 0 then Break;
+    Sleep(30);
+  end;
+end;
+
+// Environment variables only for the compilers. Afterwards everything is as before, as Cookie Remote is started from here too.
+procedure Env(const Name, Value: String);
+var
+  N: Integer;
+begin
+  N := GetArrayLength(EnvNames);
+  SetArrayLength(EnvNames, N + 1);
+  SetArrayLength(EnvValues, N + 1);
+  EnvNames[N] := Name;
+  EnvValues[N] := GetEnv(Name);
+  if Value = '' then UnsetEnv(Name, 0) else SetEnv(Name, Value);
+end;
+
+procedure EnvBack;
+var
+  I: Integer;
+begin
+  for I := GetArrayLength(EnvNames) - 1 downto 0 do
+    if EnvValues[I] = '' then UnsetEnv(EnvNames[I], 0) else SetEnv(EnvNames[I], EnvValues[I]);
+  SetArrayLength(EnvNames, 0);
+  SetArrayLength(EnvValues, 0);
+end;
+
+// These pages come without a Cancel button.
+procedure AllowCancel;
+begin
+  WizardForm.CancelButton.Visible := True;
+  WizardForm.CancelButton.Enabled := not Stopped;
+  EnableMenuItem(GetSystemMenu(WizardForm.Handle, False), $F060, 0);
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  if Stopped then Confirm := False;
+  if not Busy then Exit;
+  // Whatever is running has to come to its end first, then NextButtonClick closes the wizard.
+  Cancel := False;
+  if Stopped or (MsgBox(SetupMessage(msgExitSetupMessage), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES) then Exit;
+  Stopped := True;
+  StopTime := GetTickCount;
+  WizardForm.CancelButton.Enabled := False;
+  Loading.SetText(CustomMessage('Stopping'), '');
+  Working.SetText(CustomMessage('Stopping'), '');
+  EndGroup;
+end;
+
+procedure GoOn;
+begin
+  if Stopped then RaiseException('stopped');
+end;
+
+procedure Show(const Text, Detail: String);
+begin
+  if not Stopped then Working.SetText(CustomMessage(Text), Detail);
+  Working.SetProgress(Place, 1000);
+end;
+
+// Some parts take very long and say nothing meanwhile. So the bar goes on by itself, ever slower, and never back.
+procedure Tick(Wnd, Msg, Id, Time: Longword);
+begin
+  // A download that hangs ends only when its connection does. Nobody has to watch that.
+  if Stopped and WizardForm.Visible and (GetTickCount - StopTime > 1500) then WizardForm.Hide;
+  if Stopped or (Part = 0) then Exit;
+  if Place < 985 then Place := Place + 1 + (985 - Place) div 160;
+  Working.SetProgress(Place, 1000);
+end;
+
+// Programs that were just stopped, and scanners, may hold on to files for a moment.
+procedure Clear(const Folder: String);
+var
+  I: Integer;
+begin
+  for I := 1 to 40 do begin
+    if (Folder = '') or not DirExists(Folder) then Break;
+    if I > 1 then Sleep(250);
+    DelTree(Folder, True, True, True);
+  end;
+end;
+
+// ---- compiling ----
+
+// Always the same folder, so whatever a power cut leaves there is gone with the next attempt. The compilers do not cope
+// with spaces and letters like those of a Turkish name in their own path. Then it is a folder that every PC has under the
+// same name, and only its owner can open it.
 procedure ChooseWorkFolder;
 var
-  I, Code: Integer;
+  I, N, Code: Integer;
+  Temp, Name: String;
+  Found: TFindRec;
 begin
-  Work := ExpandConstant('{tmp}\w');
-  for I := 1 to Length(Work) do
-    if (Work[I] <= ' ') or (Work[I] > '~') or (Work[I] = '&') then begin
-      Work := ExpandConstant('{sd}\cookie-remote-setup');
-      DelTree(Work, True, True, True);
-      if not CreateDir(Work) or not Exec(ExpandConstant('{sys}\icacls.exe'), Work + ' /inheritance:r /grant *S-1-3-4:(OI)(CI)F', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-        RaiseException(Work);
+  Temp := GetEnv('TEMP');
+  SetLength(Name, 1024);
+  N := GetLongPathName(Temp, Name, 1024);      // names like "JOHNSM~1" only look simple
+  if (N > 0) and (N < 1024) then Temp := Copy(Name, 1, N);
+  Report := AddBackslash(Temp) + 'cookie-remote-setup.txt';
+  DeleteFile(Report);
+  Name := AddBackslash(Temp) + 'cookie-remote-setup';
+  for I := 1 to Length(Name) do
+    if (Name[I] <= ' ') or (Name[I] > '~') or (Name[I] = '&') then begin
+      Name := ExpandConstant('{commonappdata}\cookie-remote-setup');
+      Clear(Name);
+      if not CreateDir(Name) or not Exec(ExpandConstant('{sys}\icacls.exe'), Name + ' /inheritance:r /grant *S-1-3-4:(OI)(CI)F', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+        RaiseException(Name);
+      if FindFirst(Name + '\*', Found) then
+        try
+          repeat
+            if (Found.Name <> '.') and (Found.Name <> '..') then RaiseException(Name);
+          until not FindNext(Found);
+        finally
+          FindClose(Found);
+        end;
+      Work := Name;
       Exit;
     end;
-  ForceDirectories(Work);
+  Clear(Name);
+  if not CreateDir(Name) then RaiseException(Name + ' (os error 32)');
+  Work := Name;
 end;
 
 procedure Heard(const S: String; const Error, FirstLine: Boolean);
@@ -146,142 +282,265 @@ var
   T: String;
 begin
   Log(S);
+  Lines.Add(S);
   T := Trim(S);
-  if Pos('error', T) = 1 then
-    if Trouble = '' then Trouble := T;
   if Pos('Compiling ', T) = 1 then begin
     Part := Part + 1;
-    if Part < Parts then
-      Working.SetText(CustomMessage('Parts'), Copy(T, 11, Pos(' v', T) - 11))
-    else
-      Working.SetText(CustomMessage('Last'), '');
     if (Part < Parts) and (Place < 200 + 200 * Part div Parts) then Place := 200 + 200 * Part div Parts;
+    if Part < Parts then Show('Parts', Copy(T, 11, Pos(' v', T) - 11)) else Show('Last', '');
   end;
 end;
 
-// Some parts take very long and say nothing meanwhile. So the bar goes on by itself, ever slower, and never back.
-procedure Tick(Wnd, Msg, Id, Time: Longword);
-begin
-  if Part = 0 then Exit;
-  if Place < 985 then Place := Place + 1 + (985 - Place) div 160;
-  Working.SetProgress(Place, 1000);
-end;
-
-procedure Tool(const Exe, Params, Folder: String);
+function Tool(const Exe, Params, Folder: String): Boolean;
 var
-  Code: Integer;
+  I, Code: Integer;
+  First: String;
 begin
-  Log(Exe + ' ' + Params);
+  GoOn;
+  Lines.Add('> ' + Exe + ' ' + Params);
   if not ExecAndLogOutput(Exe, Params, Folder, SW_SHOWNORMAL, ewWaitUntilTerminated, Code, @Heard) then
-    RaiseException(ExtractFileName(Exe) + ': ' + SysErrorMessage(Code));
-  if Code <> 0 then begin
-    if Trouble = '' then Trouble := ExtractFileName(Exe) + ' (' + IntToStr(Code) + ')';
-    RaiseException(Trouble);
+    RaiseException(ExtractFileName(Exe) + ': ' + SysErrorMessage(Code) + ' (os error ' + IntToStr(Code) + ')');
+  GoOn;
+  Result := Code = 0;
+  if Result then Exit;
+  First := ExtractFileName(Exe) + ' (' + IntToStr(Code) + ')';
+  for I := 0 to Lines.Count - 1 do
+    if Pos('error', Trim(Lines[I])) = 1 then begin
+      First := Trim(Lines[I]);
+      Break;
+    end;
+  Lines.Add(First);
+end;
+
+function Archive(I: Integer): String;
+begin
+  if I = 0 then Result := Names[I] + '.zip' else Result := Names[I] + '.tar.xz';
+end;
+
+procedure Download;
+var
+  I: Integer;
+  Url: String;
+begin
+  Loading.Clear;
+  for I := 0 to 4 do begin
+    if I = 0 then Url := 'https://github.com/skeeto/w64devkit/releases/download/v1.23.0/w64devkit-1.23.0.zip'
+    else Url := '{#Dist}' + Names[I] + '-{#Rust}-{#Target}.tar.xz';
+    if not Unpacked[I] then Loading.Add(Url, Archive(I), Shas[I]);
+  end;
+  Loading.Show;
+  AllowCancel;
+  Fetching := True;
+  try
+    Loading.Download;
+    Fetching := False;
+  finally
+    if not Stopped then Loading.Hide;
   end;
 end;
 
-procedure Fetch(const Name, Sha: String);
-begin
-  Loading.Add('{#Dist}' + Name + '-{#Rust}-{#Target}.tar.xz', Name + '.tar.xz', Sha);
-end;
-
-function Opened(const ArchiveName, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+function OnUnpack(const ArchiveName, FileName: String; const Progress, ProgressMax: Int64): Boolean;
 begin
   if ProgressMax > 0 then Working.SetProgress(Place + Room * Progress div ProgressMax, 1000);
-  Result := True;
+  Result := not Stopped;
 end;
 
-// Setup opens the outer layer, as an older Windows cannot. That leaves a .tar, which every Windows can.
-procedure Unpack(const Name: String; Share: Integer);
+// Setup opens the outer layer of a .tar.xz, as an older Windows cannot. That leaves a .tar, which every Windows can.
+procedure Unpack(I: Integer);
 begin
-  Room := Share;
-  Working.SetText(CustomMessage('Unpacking'), Name);
-  ExtractArchive(ExpandConstant('{tmp}\') + Name + '.tar.xz', Work, '', True, @Opened);
-  Tool(ExpandConstant('{sys}\tar.exe'), '-xf ' + Name + '.tar -C rust --strip-components=2', Work);
-  DeleteFile(Work + '\' + Name + '.tar');
-  Place := Place + Share;
+  if (I = 0) or (I = 1) then Room := 80 else if I = 3 then Room := 20 else Room := 10;
+  if not Unpacked[I] then begin
+    GoOn;
+    Show('Unpacking', Names[I]);
+    ExtractArchive(ExpandConstant('{tmp}\') + Archive(I), Work, '', True, @OnUnpack);
+    if (I > 0) and not Tool(ExpandConstant('{sys}\tar.exe'), '-xf ' + Names[I] + '.tar -C rust --strip-components=2', Work) then RaiseException(Lines[Lines.Count - 1]);
+    if I > 0 then DeleteFile(Work + '\' + Names[I] + '.tar');
+    DeleteFile(ExpandConstant('{tmp}\') + Archive(I));
+    Unpacked[I] := True;
+  end;
+  Place := Place + Room;
+end;
+
+// "NoSpace", "Guarded" or "Held" if that is what a failure was about.
+function Cause(const Msg: String): String;
+var
+  S: String;
+  Free, Total: Int64;
+begin
+  S := Lowercase(Lines.Text + Msg);
+  Result := '';
+  if (GetSpaceOnDisk64(ExtractFileDrive(Work), Free, Total) and (Free < 52428800)) or (Pos('os error 112)', S) > 0) or (Pos('no space left', S) > 0) or (Pos('no space on device', S) > 0) then Result := 'NoSpace'
+  else if (Pos('os error 225)', S) > 0) or (Pos('os error 226)', S) > 0) then Result := 'Guarded'
+  else if (Pos('os error 5)', S) > 0) or (Pos('os error 32)', S) > 0) or (Pos('os error 33)', S) > 0) then Result := 'Held';
 end;
 
 procedure Compile;
 var
-  I: Integer;
-  Timer: Longword;
-  Names: TArrayOfString;
+  I, J: Integer;
+  Clean: TArrayOfString;
 begin
-  Trouble := ''; Part := 0; Place := 0;
+  ExtractTemporaryFile('source.zip');
+  ExtractArchive(ExpandConstant('{tmp}\source.zip'), Work + '\app', '', True, nil);
+  // Settings of other compilers on this PC stay out of it.
+  Clean := ['RUSTC', 'RUSTC_WRAPPER', 'RUSTDOC', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_BUILD_TARGET', 'CARGO_BUILD_RUSTFLAGS', 'CC', 'CXX', 'AR', 'CFLAGS', 'WINDRES'];
+  for I := 0 to GetArrayLength(Clean) - 1 do Env(Clean[I], '');
+  Env('PATH', Work + '\rust\bin;' + Work + '\w64devkit\bin;' + ExpandConstant('{sys};{win}'));
+  Env('CARGO_HOME', Work + '\cargo');
+  Env('CARGO_TARGET_DIR', Work + '\target');
+  Env('CARGO_TERM_COLOR', 'never');
+  Env('TEMP', Work + '\tmp');
+  Env('TMP', Work + '\tmp');
+  // Rust brings its own linker with everything it needs. Otherwise it takes the one of the C compiler, which lacks a part.
+  Env('CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER', Work + '\rust\lib\rustlib\{#Target}\bin\self-contained\x86_64-w64-mingw32-gcc.exe');
+  Env('RUSTFLAGS', '-C link-self-contained=yes');
+  Place := 200;
+  for I := 1 to 3 do begin
+    Part := 0;
+    if Tool(Work + '\rust\bin\cargo.exe', 'build --release --locked', Work + '\app') then Break;
+    // A scanner that just looked at a new file is a matter of seconds, and what is compiled stays compiled.
+    if (I = 3) or (Cause('') <> 'Held') then RaiseException(Lines[Lines.Count - 1]);
+    Lines.Clear;
+    for J := 1 to 40 do begin
+      GoOn;
+      Working.SetProgress(Place, 1000);
+      Sleep(50);
+    end;
+  end;
+  Part := 0;
+end;
+
+// Only the exe is needed from here on. While the rest is being deleted, Cancel still works as before.
+procedure TakeOut;
+var
+  I: Integer;
+  Folders: TArrayOfString;
+begin
+  if not CopyFile(Work + '\target\release\cookie-remote.exe', Built(''), False) then RaiseException('cookie-remote.exe (os error 32)');
+  Place := 985;
+  Folders := ['\target', '\rust', '\w64devkit', '\cargo', '\app', ''];
+  for I := 0 to GetArrayLength(Folders) - 1 do begin
+    GoOn;
+    Show('Cleaning', '');
+    Clear(Work + Folders[I]);
+    Place := Place + 2;
+  end;
+  GoOn;
+end;
+
+procedure Make;
+var
+  I: Integer;
+  All: Boolean;
+  Free, Total: Int64;
+begin
+  Fetching := False;
+  if Work = '' then ChooseWorkFolder;
+  Lines.Clear;
+  All := True;
+  for I := 0 to 4 do All := All and Unpacked[I];
+  if not All then begin
+    if GetSpaceOnDisk64(ExtractFileDrive(Work), Free, Total) and (Free < 3221225472) then RaiseException('(os error 112)');
+    Download;
+  end;
+  GoOn;
+  Place := 0;
   Working.SetText(CustomMessage('Unpacking'), '');
   Working.SetProgress(0, 1000);
   Working.Show;
-  Timer := SetTimer(0, 0, 400, CreateCallback(@Tick));
-  try
-    if not Tools then begin
-      ForceDirectories(Work + '\rust');
-      ForceDirectories(Work + '\app');
-      ForceDirectories(Work + '\tmp');
-      Room := 80;
-      ExtractArchive(ExpandConstant('{tmp}\gcc.zip'), Work, '', True, @Opened);
-      Place := 80;
-      Unpack('rustc', 80);
-      Unpack('cargo', 10);
-      Unpack('rust-std', 20);
-      Unpack('rust-mingw', 10);
-      ExtractTemporaryFile('source.zip');
-      ExtractArchive(ExpandConstant('{tmp}\source.zip'), Work + '\app', '', True, nil);
-      Tools := True;
-    end;
-    // Only for this setup and what it starts. Settings of other compilers on this PC stay out of it.
-    Names := ['RUSTC', 'RUSTC_WRAPPER', 'RUSTDOC', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_BUILD_TARGET', 'CARGO_BUILD_RUSTFLAGS', 'CC', 'CXX', 'AR', 'CFLAGS', 'WINDRES'];
-    for I := 0 to GetArrayLength(Names) - 1 do UnsetEnv(Names[I], 0);
-    SetEnv('PATH', Work + '\rust\bin;' + Work + '\w64devkit\bin;' + ExpandConstant('{sys};{win}'));
-    SetEnv('CARGO_HOME', Work + '\cargo');
-    SetEnv('CARGO_TARGET_DIR', Work + '\target');
-    SetEnv('CARGO_TERM_COLOR', 'never');
-    SetEnv('TEMP', Work + '\tmp');
-    SetEnv('TMP', Work + '\tmp');
-    // Rust brings its own linker with everything it needs. Otherwise it takes the one of the C compiler, which lacks a part.
-    SetEnv('CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER', Work + '\rust\lib\rustlib\{#Target}\bin\self-contained\x86_64-w64-mingw32-gcc.exe');
-    SetEnv('RUSTFLAGS', '-C link-self-contained=yes');
-    Place := 200;
-    Tool(Work + '\rust\bin\cargo.exe', 'build --release --locked', Work + '\app');
-    Working.SetProgress(1000, 1000);
-    Done := True;
-  finally
-    KillTimer(0, Timer);
-    Working.Hide;
+  AllowCancel;
+  ForceDirectories(Work + '\rust');
+  ForceDirectories(Work + '\app');
+  ForceDirectories(Work + '\tmp');
+  for I := 0 to 4 do Unpack(I);
+  Compile;
+  TakeOut;
+end;
+
+// ---- what went wrong, in words that help ----
+
+function Number(const S: String; From: Integer): String;
+begin
+  Result := '';
+  while (From <= Length(S)) and (S[From] >= '0') and (S[From] <= '9') do begin
+    Result := Result + S[From];
+    From := From + 1;
   end;
+end;
+
+procedure Explain(const Msg: String);
+var
+  I: Integer;
+  Text, Kind, Code: String;
+  All: TArrayOfString;
+begin
+  Log(Msg);
+  Kind := Cause(Msg);
+  if Kind = 'NoSpace' then Text := FmtMessage(CustomMessage(Kind), [ExtractFileDrive(Work)])
+  else if Kind <> '' then Text := CustomMessage(Kind)
+  else if Fetching then begin
+    // Windows numbers these from 12000 on: "... (12007) ...". Otherwise the server gave its reason: "... 503 Service Unavailable".
+    I := Pos('(12', Msg);
+    if I > 0 then begin
+      Code := Number(Msg, I + 1);
+      case StrToIntDef(Code, 0) of
+        12037, 12038, 12044, 12045, 12057, 12157, 12169, 12170, 12175, 12179: Text := CustomMessage('NotSecure');
+      else
+        Text := CustomMessage('NoInternet');
+      end;
+    end else begin
+      for I := 2 to Length(Msg) - 2 do
+        if (Code = '') and (Msg[I - 1] = ' ') and (Msg[I] >= '3') and (Msg[I] <= '5') and (Length(Number(Msg, I)) = 3) then Code := Number(Msg, I);
+      if Code <> '' then Text := FmtMessage(CustomMessage('ServerSaid'), [Code]) else Text := CustomMessage('Damaged');
+    end;
+  end else begin
+    SetArrayLength(All, Lines.Count + 1);
+    for I := 0 to Lines.Count - 1 do All[I] := Lines[I];
+    All[Lines.Count] := Msg;
+    SaveStringsToUTF8File(Report, All, False);
+    Text := CustomMessage('Failed') + #13#10 + Msg + #13#10#13#10 + FmtMessage(CustomMessage('Details'), [Report]);
+  end;
+  Kind := SetupMessage(msgButtonInstall);
+  StringChangeEx(Kind, '&', '', True);
+  SuppressibleMsgBox(Text + #13#10#13#10 + FmtMessage(CustomMessage('Again'), [Kind]), mbCriticalError, MB_OK, IDOK);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
-  Free, Total: Int64;
+  Timer: Longword;
+  Msg: String;
 begin
   Result := True;
   if (CurPageID <> wpReady) or Done then Exit;
+  Busy := True;
+  Msg := '';
+  Group(True);
+  Timer := SetTimer(0, 0, 400, CreateCallback(@Tick));
   try
-    if Work = '' then ChooseWorkFolder;
-    if not Tools then begin
-      if GetSpaceOnDisk64(ExtractFileDrive(Work), Free, Total) and (Free < 3221225472) then
-        RaiseException(FmtMessage(CustomMessage('NoSpace'), [ExtractFileDrive(Work)]));
-      Loading.Clear;
-      Loading.Add('https://github.com/skeeto/w64devkit/releases/download/v1.23.0/w64devkit-1.23.0.zip', 'gcc.zip', GccSha);
-      Fetch('rustc', 'd22d212fae56034ed225dc690816add8c5c66e79ef9b1bf2099487abec7a7e35');
-      Fetch('cargo', 'bd14749fe374b07fec634468ca97030abe0fbe881ac5bbee4b526ece1a17d09c');
-      Fetch('rust-std', '3a0f58898d137dd68c8cfc3533989914420d7f4135cde62fbefec2d9a83058d6');
-      Fetch('rust-mingw', '57952de9d26e918229a67875aac81729e18932592af6c21a2de1224594da63a6');
-      Loading.Show;
-      try
-        Loading.Download;
-      finally
-        Loading.Hide;
-      end;
-    end;
-    Compile;
+    Make;
+    Done := True;
   except
-    Result := False;
-    if not Loading.AbortedByUser then
-      SuppressibleMsgBox(FmtMessage(CustomMessage('Failed'), [GetExceptionMessage, ExpandConstant('{log}')]), mbCriticalError, MB_OK, IDOK);
+    Msg := GetExceptionMessage;
   end;
+  Part := 0;
+  EnvBack;
+  if Stopped then begin
+    Done := False;
+    EndGroup;
+    Clear(Work);
+  end;
+  KillTimer(0, Timer);
+  Group(False);
+  Loading.Hide;
+  Working.Hide;
+  Busy := False;
+  Result := Done;
+  if Stopped then begin
+    if WizardForm.Visible then WizardForm.Close else PostMessage(0, $12, 0, 0);
+  end else if not Done then
+    Explain(Msg);
 end;
+
+// ---- installing ----
 
 // Asks a running Cookie Remote to close, as its own Quit does. Its exe could not be replaced or deleted otherwise.
 procedure QuitRunning;
@@ -298,18 +557,61 @@ begin
   if I > 1 then Sleep(700);
 end;
 
+// Should the installation itself be cancelled or fail, what was here before comes back.
+procedure Keep(Back: Boolean);
+var
+  I: Integer;
+  Files: TArrayOfString;
+  Kept: String;
+begin
+  Files := [ExpandConstant('{app}\Cookie Remote.exe'), ExpandConstant('{autoprograms}\Cookie Remote.lnk'), ExpandConstant('{autodesktop}\Cookie Remote.lnk')];
+  for I := 0 to 2 do begin
+    Kept := ExpandConstant('{tmp}\before') + IntToStr(I);
+    if Back and FileExists(Kept) then CopyFile(Kept, Files[I], False);
+    if not Back and FileExists(Files[I]) then CopyFile(Files[I], Kept, False);
+  end;
+  if not Back then RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Cookie Remote', RunLine)
+  else if RunLine <> '' then RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Cookie Remote', RunLine);
+  if Back and Ran and FileExists(Files[0]) then Exec(Files[0], '--tray', '', SW_SHOWNORMAL, ewNoWait, I);
+end;
+
+// The language chosen here is the app's first one. If one was chosen there before, that stays.
+procedure FirstLanguage;
+var
+  I: Integer;
+  Name: String;
+  S: AnsiString;
+begin
+  Name := ExpandConstant('{userappdata}\Cookie Remote\settings.json');
+  if LoadStringFromFile(Name, S) then begin
+    I := Pos('"lang": ""', S);
+    if I = 0 then Exit;
+    S := Copy(S, 1, I + 8) + ActiveLanguage + Copy(S, I + 9, Length(S));
+  end else
+    S := '{"lang":"' + ActiveLanguage + '"}';
+  ForceDirectories(ExtractFileDir(Name));
+  SaveStringToFile(Name, S, False);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssInstall then QuitRunning;
+  if CurStep = ssInstall then begin
+    Installing := True;
+    Keep(False);
+    Ran := FindWindowByClassName('CookieRemoteHost') <> 0;
+    QuitRunning;
+  end;
   if CurStep = ssPostInstall then begin
-    WizardForm.StatusLabel.Caption := CustomMessage('Cleaning');
-    DelTree(Work, True, True, True);
+    Installed := True;
+    FirstLanguage;
   end;
 end;
 
 procedure DeinitializeSetup;
 begin
-  if (Work <> '') and DirExists(Work) then DelTree(Work, True, True, True);
+  if Installing and not Installed then Keep(True);
+  Clear(Work);
+  if (Report <> '') and (Installed or Stopped) then DeleteFile(Report);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
