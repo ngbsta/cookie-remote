@@ -286,6 +286,10 @@ fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
         "/favicon.ico" | "/icon-48.png" => reply(s, 200, "image/png", pages::ICON_48, DAY, false),
         "/icon-512.png" => reply(s, 200, "image/png", pages::TILE_512, DAY, false),
         p if p.starts_with("/apple-touch-icon") => reply(s, 200, "image/png", pages::TILE_180, DAY, false),
+        p if p.starts_with("/skin/") => match pages::picture(&p[6..]) {
+            Some(b) => reply(s, 200, "image/webp", &b, "Cache-Control: max-age=31536000, immutable\r\n", false),
+            None => reply(s, 404, "text/plain", b"", "", false),
+        },
         "/art" if session::by_token(q.q("s")).is_some() => match app().media.art(q.q("v")) {
             Some(a) => reply(s, 200, a.0, &a.1, "Cache-Control: max-age=600\r\n", false),
             None => reply(s, 404, "text/plain", b"", "", false),

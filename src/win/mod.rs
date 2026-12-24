@@ -11,7 +11,7 @@ pub use capture::{cursor, cursor_image, Capture};
 pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};
 pub use media::Player;
 pub use sys::{addresses, autostart, copy, firewall, fix_firewall, free_space, inbox, monitors, open, pc_name, set_autostart, shut_down, sleep, system_lang};
-pub use ui::{language_changed, main, notify, quit, status_changed};
+pub use ui::{language_changed, main, notify, quit, skin_changed, status_changed};
 
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::System::Registry::*;

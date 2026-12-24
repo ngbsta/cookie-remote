@@ -58,6 +58,7 @@ function drawTime(jump) {
   $('tpos').textContent = clock(p); $('tleft').textContent = showTotal ? clock(P.dur) : '−' + clock(P.dur - p);
   e.setAttribute('aria-valuetext', clock(p)); e.setAttribute('aria-valuenow', Math.round(p / P.dur * 100));
   const end = new Date(Date.now() + (P.dur - p) / (P.rate || 1)); $('tend').textContent = P.play || scrub !== null ? when('ends', end) : '';
+  if (on.time) on.time();
   if (scrub !== null) { $('bub').textContent = clock(p); e.style.setProperty('--bx', clamp(x, 26, w - 26) + 'px'); }
 }
 setInterval(() => { if (P && P.play && S.view === 'play' && !document.hidden && scrub === null) drawTime(); }, 250);

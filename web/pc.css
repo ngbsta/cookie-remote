@@ -22,7 +22,7 @@
 #pc.code #qr,#pc.code #moon{opacity:0;visibility:hidden}#pc.code #digits{opacity:1;visibility:visible}
 #pc.on.qr #moon{opacity:0;transform:translateY(90px) rotate(-24deg)}#pc.on.qr #qr{opacity:1;visibility:visible}
 #dig{font-size:52px;letter-spacing:5px;font-weight:700;-webkit-user-select:text;user-select:text}#digt{color:var(--moon);font-size:15px}
-#land{background:var(--land);display:grid;grid-template-columns:356px minmax(0,1fr);gap:34px;padding:2px 40px 18px 44px;height:252px}
+#land{background:var(--land);display:grid;grid-template-columns:356px minmax(0,1fr);gap:34px;padding:2px 40px 18px 44px;height:297px}
 #rows{display:grid;align-content:space-between}
 .r{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;height:45px;border-bottom:1px solid #202f66;font-size:15.5px;color:var(--moon)}.r:last-child{border:0}
 .r b{color:var(--milk);font-weight:550;text-align:right}
@@ -36,8 +36,9 @@
 #log div{display:grid;grid-template-columns:44px minmax(0,1fr);padding:4px 0;overflow-wrap:anywhere}#log time{color:var(--far)}#log div:last-child{padding-bottom:26px}#log .bad{color:var(--warn)}
 #gone{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;font-size:18px}
 /* a TV at 200% leaves less room than the window wants */
-@media (max-height:520px){
-  #land{height:204px;padding-bottom:9px}.r{height:38px}#top{padding-bottom:24px}#show{height:196px}#qr>div,#moon .ck{transform:scale(.84)}
+@media (max-height:565px){
+  #land{height:242px;padding-bottom:9px}.r{height:38px}#top{padding-bottom:24px}#show{height:196px}#qr>div,#moon .ck{transform:scale(.84)}
   #say h1{font-size:31px}#sub{font-size:15.5px;margin-top:6px}#acts{margin-top:12px}#alert{margin-top:10px;padding:7px 7px 7px 14px;font-size:14px}#log{padding-top:6px}
 }
-@media (max-height:455px){#qr>div,#moon .ck{transform:translateY(-9px) scale(.8)}}
+@media (max-height:493px){#land{height:211px}.r{height:33px}.lk{height:28px}.r .sw{transform:scale(.83)}#skins .skin{width:45px;height:28px}#qr>div,#moon .ck{transform:translateY(-9px) scale(.8)}}
+@media (max-height:455px){#land{height:199px}.r{height:31px}}

@@ -82,6 +82,7 @@ pub fn monitors() -> Vec<Monitor> {
 }
 pub fn status_changed(_: usize) {}
 pub fn language_changed() {}
+pub fn skin_changed() {}
 pub fn touch_ready() -> bool {
     PC.get().touch_error != 1
 }

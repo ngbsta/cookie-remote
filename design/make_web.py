@@ -13,7 +13,7 @@ out=[sym('ck',cookie('k',**MID)),                                        # about
      sym('ckb',cookie('b',**ROLL)),                                      # rolls along a bar: looks right from every side
      sym('ckl',cookie('l',**dict(FULL,tol=.16))),                        # large
      sym('ckx',cookie('x',**dict(FULL,tol=.16,bites=(B1,B2,B3),crumbs=(('F',62,-50,7,50),('D',84,-20,4.4,40),('G',50,88,5,0),('B',88,58,3.6,20),('G',22,100,3.4,0))))),      # no connection: there is not much left of it
-     sym('ckm',cookie('m',**dict(MID,bites=(B1,B2,B3))))]
+     sym('ckm',cookie('w',**dict(MID,bites=(B1,B2,B3))))]
 for i,b in enumerate(((),(B1,),(B1,B2),(B1,B2,B3))): out.append(sym(f'ch{i}',cookie(f'h{i}',**dict(PLATE,bites=b))))
 out.append(sym('ch4',crumbs_only('h4',LEFT)))
 for n,b in I.items(): out.append(f'<symbol id="i-{n}" viewBox="0 0 24 24">{b}</symbol>')

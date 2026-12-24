@@ -92,6 +92,20 @@ impl App {
     pub fn lang(&self) -> &'static str {
         crate::lang::known(&self.cfg.get().lang).unwrap_or_else(crate::plat::system_lang)
     }
+    pub fn skin(&self) -> &'static str {
+        crate::config::known_skin(&self.cfg.get().skin).unwrap_or(crate::config::SKINS[0])
+    }
+    /// Another theme, chosen on a phone or in the window: from now on everyone wears it.
+    pub fn wear(&self, n: &str) {
+        let Some(n) = crate::config::known_skin(n) else { return };
+        if std::mem::replace(&mut self.cfg.get().skin, n.into()) == n {
+            return;
+        }
+        self.save();
+        self.tell_phones(|| json!({"t": "skin", "v": self.skin()}));
+        self.windows_changed();
+        crate::plat::skin_changed();
+    }
     pub fn event(&self, id: &str, args: &[&str]) {
         self.events.add(id, args);
         self.windows_changed();
@@ -164,7 +178,7 @@ impl App {
             "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "addr": self.addresses(), "mons": self.monitors(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(),
             // Only if someone chose it: a phone without a choice of its own then starts in it too.
-            "lang": self.cfg.get().lang,
+            "lang": self.cfg.get().lang, "skin": self.skin(),
         })
     }
     /// Start over with a new key: every phone has to pair again.

@@ -1,0 +1,24 @@
+/* ---- Oven in the window on the PC ---- */
+html.oven #hz{display:none}
+html.oven #top{padding-bottom:30px;background:linear-gradient(#1f6d66 0,#1f6d6600 60px),radial-gradient(130% 60% at 22% -8%,#2f8d83 0,#1f6d66 26%,#144f4b 55%,#0c3634 100%)}html.oven #top::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff00 16%,#ffffff12 27%,#ffffff05 36%,#ffffff00 36.6%)}
+html.oven #say h1{font:700 28.5px/1.16 Corben,Georgia,serif;color:#fdf0d2;letter-spacing:0;text-shadow:0 1px 2px #03191799}html.oven #say:has(#alert:not([hidden])) h1{font-size:23px}html.oven #sub{color:var(--moon);font-weight:600;text-shadow:0 1px 1px #03191780}
+html.oven #acts{gap:12px;margin-top:22px;margin-left:0}html.oven .btn:not(.ghost):not(.main):hover{background:none;filter:brightness(1.05)}
+html.oven #alert{background:#4b1c10;color:#ffd9c2;border-radius:13px;box-shadow:inset 0 1px 0 #ffffff1c,0 2px 6px #00000066}html.oven #alert.calm{background:#0d3533;color:var(--milk)}html.oven #alert .btn{color:var(--ink);background:none;min-height:34px}
+/* the door stands where the large cookie was; with nobody connected the code hangs there on a card */
+html.oven #moon{display:none}html.oven #show .ov-door{left:-70px;right:-6px;top:2px;bottom:-4px;opacity:0;transform:none;display:block;transition:opacity .5s}html.oven #pc.on #show .ov-door{opacity:1}html.oven #show .ov-cold{opacity:1;transition:opacity 1.1s .45s ease-in-out}html.oven #pc.on #show .ov-cold{opacity:0}html.oven #show :is(.ov-heat,.ov-steam){transition:opacity 1s .8s}html.oven #pc:not(.on) #show :is(.ov-heat,.ov-steam){opacity:0!important;animation:none}html.oven #pc.on:is(.qr,.code) #show .ov-door{opacity:0}
+html.oven #show>*{place-items:center}html.oven #pc.on:not(.qr):not(.code) #say{max-width:272px}html.oven #show .ov-door::before{box-shadow:0 12px 26px #03110fb0,0 0 70px 8px #ff8a302e}
+html.oven #qr>div{padding:23px 17px 16px;border-radius:4px;background:linear-gradient(170deg,#f3e6ca,#e6d3ab);box-shadow:0 1px 1px #00000059,4px 12px 22px #00000085}html.oven #qr>div::before{content:"";position:absolute;left:50%;top:-17px;width:34px;height:34px;margin-left:-17px;background:url(/skin/magnet.webp?v=%VER%) 0/100% 100%}
+html.oven #qr path{fill:#1d0c05}
+html.oven #digits{inset:44px 0 40px;border-radius:22px;background:radial-gradient(90% 120% at 50% 0,#2a1208 0,#120804 60%,#080302 100%);box-shadow:inset 0 5px 12px #000,0 1px 0 #ffffff24}html.oven #digits::after{content:"";position:absolute;inset:0;border:0 solid;border-image:url(/skin/niche.webp?v=%VER%) 96/32px/8px stretch}
+html.oven #dig{font:600 44px/1 Jost,sans-serif;letter-spacing:4px;color:#ffb052;text-shadow:0 0 16px #ff7a1ecc,0 0 3px #ff7a1e}html.oven #digt{color:#c99a6c;font-weight:600}
+/* the panel */
+html.oven #land{position:relative;color:var(--ink);padding-top:14px;height:309px;margin-top:-12px;background:linear-gradient(#fff3dc 0 0) 0 0/100% 1px no-repeat,linear-gradient(180deg,#8c8478 0,#efe6d6 14%,#a99b88 34%,#2c2723 52%,#5d5146 66%,#d9a86c 86%,#5a3a20 100%) 0 0/100% 12px no-repeat,linear-gradient(180deg,#1d0c05a6 0,#1d0c0500 100%) 0 12px/100% 16px no-repeat,var(--panel)}
+html.oven .r{color:#3a1f0f;border-bottom:1px solid #6a4a2633;box-shadow:0 1px 0 #fff3d84d;font-weight:600}html.oven .r:last-child{box-shadow:none}html.oven .r b{color:var(--ink);font-weight:600}
+html.oven .lk{padding:0 14px;font-size:14px}html.oven .lk:hover{background:none;filter:brightness(1.05)}html.oven .lk.sure{color:#fff0d4;background:none;border-image-source:url(/skin/red.webp?v=%VER%);border-image-slice:108 fill;border-image-width:36px;border-image-outset:12px}html.oven #lang i{color:var(--ink)}
+html.oven #langs{background:linear-gradient(#efdfbd,#dcc598);box-shadow:0 0 0 1px #6a4a2659,0 12px 30px #1d0c0599;border-radius:14px}html.oven #langs button{color:var(--ink);font-weight:600}html.oven #langs button:is(:hover,:focus-visible){background:#cfb482}html.oven #langs button[aria-selected=true]{background:#1f6d66;color:#fdf0d2}
+html.oven #log{color:#3a1f0f;font-weight:600;scrollbar-color:#8a6b43 transparent}html.oven #log time{color:#5a3c20}html.oven #log .bad{color:#9c2a10}
+html.oven .skin{--skin-ring:#7a2a12}
+@media (max-height:565px){html.oven #land{height:252px;margin-top:-10px;padding-top:12px}html.oven #say h1{font-size:25px}html.oven #digits{inset:20px 0}}
+@media (max-height:493px){html.oven #land{height:221px}html.oven #say h1{font-size:23px}html.oven #say:has(#alert:not([hidden])) h1{font-size:21px}}
+@media (max-height:455px){html.oven #land{height:209px}html.oven #say h1{font-size:21px}html.oven #say:has(#alert:not([hidden])) h1{font-size:19px}html.oven #sub{margin-top:2px}html.oven #acts{margin-top:9px}html.oven #alert{margin-top:8px}}
+@media (max-width:719px){html.oven #show .ov-door{left:-30px}}      /* what a narrow window has to say needs the room next to the door */

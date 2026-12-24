@@ -18,6 +18,8 @@ pub struct Config {
     pub key: String,
     /// One of the languages in lang.rs, or empty as long as nobody chose one.
     pub lang: String,
+    /// The theme of the pages, one of SKINS. All phones and the window wear the same.
+    pub skin: String,
     pub favs: Vec<Fav>,
     /// The "still running in the tray" note is shown only once.
     pub tray_note: bool,
@@ -33,6 +35,7 @@ impl Default for Config {
         Config {
             key: String::new(),
             lang: String::new(),
+            skin: SKINS[0].into(),
             favs: vec![f("YouTube", "https://www.youtube.com"), f("Netflix", "https://www.netflix.com"), f("Steam", "steam://open/main")],
             tray_note: false,
             paired: false,
@@ -42,6 +45,12 @@ impl Default for Config {
 }
 
 pub const MAX_FAVS: usize = 12;
+/// The first one is the page without a skin.
+pub const SKINS: [&str; 3] = ["milk", "oven", "pixel"];
+
+pub fn known_skin(n: &str) -> Option<&'static str> {
+    SKINS.into_iter().find(|s| *s == n)
+}
 
 /// Another program may hold on to the file for a moment: keep trying for a while.
 fn patient<T>(f: impl Fn() -> std::io::Result<T>) -> std::io::Result<T> {
@@ -71,6 +80,9 @@ impl Config {
         }
         if crate::lang::known(&c.lang).is_none() {
             c.lang.clear();
+        }
+        if known_skin(&c.skin).is_none() {
+            c.skin = SKINS[0].into();
         }
         c.favs = clean_favs(c.favs);
         c
@@ -109,9 +121,9 @@ mod tests {
         assert_eq!(a.key.len(), 26);
         a.save(&d).unwrap();
         assert_eq!(Config::load(&d).key, a.key);
-        std::fs::write(Config::file(&d), "{\"key\":\"short\",\"lang\":\"xx\",\"favs\":[{\"name\":\" \",\"url\":\"a\"},{\"name\":\"School\",\"url\":\"example.org\"}]}").unwrap();
+        std::fs::write(Config::file(&d), "{\"key\":\"short\",\"lang\":\"xx\",\"skin\":\"velvet\",\"favs\":[{\"name\":\" \",\"url\":\"a\"},{\"name\":\"School\",\"url\":\"example.org\"}]}").unwrap();
         let c = Config::load(&d);
-        assert!(c.key.len() == 26 && c.lang.is_empty() && c.favs.len() == 1 && c.favs[0].name == "School");
+        assert!(c.key.len() == 26 && c.lang.is_empty() && c.skin == "milk" && c.favs.len() == 1 && c.favs[0].name == "School");
         std::fs::write(Config::file(&d), "broken").unwrap();
         assert_eq!(Config::load(&d).favs.len(), 3);
         let _ = std::fs::remove_dir_all(&d);

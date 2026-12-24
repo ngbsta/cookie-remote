@@ -102,6 +102,12 @@ impl Web {
             let _ = unsafe { c.SetIsVisible(on) };
         }
     }
+    /// After another theme was chosen.
+    pub fn background(&self) {
+        if let Some(c) = &*self.0.borrow() {
+            behind(c);
+        }
+    }
     /// Ends the browser processes behind the page and gives their memory back.
     pub fn close(&self) {
         if let Some(c) = self.0.borrow_mut().take() {
@@ -110,15 +116,20 @@ impl Web {
     }
 }
 
+/// What is seen before the page is: the colour of the theme from the first frame on, no white flash.
+fn behind(c: &ICoreWebView2Controller) {
+    let [r, g, b, _] = super::ui::frame()[0].0.to_le_bytes();
+    if let Ok(c) = c.cast::<ICoreWebView2Controller2>() {
+        let _ = unsafe { c.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: 255, R: r, G: g, B: b }) };
+    }
+}
+
 unsafe fn dress(h: HWND, c: ICoreWebView2Controller, url: &str, me: &Cell, news: Rc<dyn Fn(Page)>) -> windows::core::Result<()> {
     unsafe {
         let mut r = RECT::default();
         GetClientRect(h, &mut r)?;
         c.SetBounds(r)?;
-        // Night from the first frame on: no white flash.
-        if let Ok(c2) = c.cast::<ICoreWebView2Controller2>() {
-            let _ = c2.SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: 255, R: 21, G: 33, B: 81 });
-        }
+        behind(&c);
         c.SetIsVisible(false)?;
         let v = c.CoreWebView2()?;
         let s = v.Settings()?;

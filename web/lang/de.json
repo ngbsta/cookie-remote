@@ -3,7 +3,11 @@
   "both": {
     "hours": "%1 h",
     "mins": "%1 min",
-    "secs": "%1 s"
+    "secs": "%1 s",
+    "skin": "Design",
+    "milk": "Milch",
+    "oven": "Ofen",
+    "pixel": "Pixel"
   },
   "phone": {
     "pad": "Touchpad",
@@ -75,6 +79,8 @@
     "theLink": "Link",
     "sources": "Was möchtest du steuern?",
     "unknown": "Ohne Titel",
+    "baked": "%1 gebacken",
+    "bakedAll": "Fertig!",
     "exit": "Bildschirm verlassen",
     "unzoom": "Zoom zurücksetzen",
     "asTouch": "Touch",

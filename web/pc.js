@@ -15,6 +15,8 @@ let qrKey = '';
 function render() {
   if (!st) return;
   LANG = st.lang; document.documentElement.lang = LANG; paint();
+  change(st.skin, () => skinSay('state', st));
+  if ($('skins').lang !== LANG) { $('skins').lang = LANG; $('worn').textContent = t(NEXT); $('skins').innerHTML = skinHtml(); skinPick($('skins'), v => tell({ t: 'skin', v })); }
   const n = st.phones.length, on = n > 0;
   if (!st.code && performance.now() - asked > 1500) codeOn = false;
   if (n > had) codeOn = showQr = false;       // someone just connected: that is what they came for
@@ -37,7 +39,7 @@ function render() {
   $('auto').classList.toggle('on', st.auto); $('auto').setAttribute('aria-checked', st.auto);
   if (!$('forget').classList.contains('sure')) $('forget').textContent = t('forgetB');
   $('log').innerHTML = st.log.map(e => `<div${BAD.test(e.id) ? ' class="bad"' : ''}><time>${new Date(e.t).toTimeString().slice(0, 5)}</time><span>${esc(t('e:' + e.id, ...e.a.map(e.id === 'timer-on' ? a => duration(+a) : who)))}${e.n > 1 ? ' ×' + e.n : ''}</span></div>`).join('');
-  tick();
+  tick(); skinSay('state', st);
 }
 function tick() {
   if (!st) return;
@@ -76,4 +78,4 @@ $('langs').addEventListener('keydown', e => {
 let sureT = 0;
 $('forget').onclick = e => { const b = e.target; clearTimeout(sureT); if (b.classList.contains('sure')) { b.classList.remove('sure'); tell({ t: 'newkey' }); return; } b.classList.add('sure'); b.textContent = t('sure'); sureT = setTimeout(() => { b.classList.remove('sure'); render(); }, 3000); };
 $('stars').innerHTML = '<svg>' + [[2.6, 24, 1.2], [18, 6, 1], [31, 12, 1.4], [47, 7, 1], [58, 24, 1.2], [63, 9, .9], [93, 8, 1.3], [97, 38, 1], [60, 58, 1.1], [3, 62, 1], [52, 78, .9], [95, 70, .9]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .2}"/>`).join('') + '</svg>';
-draw(); connect();
+draw(); change(LOOKS.find(k => page.classList.contains(k))); page.dataset.live = 1; connect();

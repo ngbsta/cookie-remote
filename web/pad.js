@@ -84,9 +84,10 @@ function surface(el, h) {
   let g = null, box = null;
   const at = c => [c.clientX - box.left, c.clientY - box.top];
   const pair = tt => { const a = at(tt[0]), b = at(tt[1]); return { c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
-  const showRing = (cls, q) => { ring.className = 'ring'; if (cls) { if (q) ring.style.transform = `translate(${q[0]}px,${q[1]}px)`; void ring.offsetWidth; ring.className = 'ring ' + cls; } };
+  const showRing = (cls, q) => { ring.className = 'ring'; if (cls) { if (q) ring.style.transform = `translate(${q[0]}px,${q[1]}px)`; void ring.offsetWidth; ring.className = 'ring ' + cls; } if (h.ring) h.ring(cls, q); };
   function glow(tt) {
     glows.forEach((d, i) => { const on = i < tt.length && !(h.quiet && h.quiet()); if (on) { const q = at(tt[i]); d.style.transform = `translate(${q[0]}px,${q[1]}px)`; } d.style.opacity = on ? 1 : 0; });
+    if (h.seen) h.seen([...tt].map(at));
   }
   function start(e) {
     e.preventDefault(); stopGlide();
@@ -162,9 +163,10 @@ function surface(el, h) {
 const pad = $('pad');
 surface(pad, {
   move: (x, y, dt) => movePointer(x, y, dt),
-  tap: (n, q) => { act(n === 1 ? 'cl' : n === 2 ? 'cr' : 'cm'); crumbs(pad, q[0], q[1]); },
+  tap: (n, q) => { act(n === 1 ? 'cl' : n === 2 ? 'cr' : 'cm'); crumbs(pad, q[0], q[1]); if (on.tapped) on.tapped(q); },
   drag: d => act('bl' + (d ? 1 : 0)), dragTo: (x, y, dt) => movePointer(x, y, dt),
   scroll: (x, y) => wheel(x, y), scrollEnd: startGlide,
+  seen: l => { if (on.fingers) on.fingers(l); }, ring: (c, q) => { if (on.held) on.held(c, q); },
 });
 pad.addEventListener('touchstart', () => pad.classList.add('used'), { passive: true });
 on.gone = () => { stops.forEach(f => f()); stopGlide(); mods.clear(); showMods(); if (on.gone2) on.gone2(); };

@@ -3,7 +3,11 @@
   "both": {
     "hours": "%1 sa",
     "mins": "%1 dk",
-    "secs": "%1 sn"
+    "secs": "%1 sn",
+    "skin": "Tema",
+    "milk": "Süt",
+    "oven": "Fırın",
+    "pixel": "Piksel"
   },
   "phone": {
     "pad": "Touchpad",
@@ -75,6 +79,8 @@
     "theLink": "Bağlantı",
     "sources": "Hangisini yöneteyim?",
     "unknown": "Adsız",
+    "baked": "%1 pişti",
+    "bakedAll": "Hazır!",
     "exit": "Ekrandan çık",
     "unzoom": "Yakınlaştırmayı sıfırla",
     "asTouch": "Dokunmatik",

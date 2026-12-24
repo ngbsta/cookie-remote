@@ -35,7 +35,7 @@ pub fn state() -> Value {
     let code = a.code.get().as_ref().filter(|c| c.until > Instant::now() && c.tries > 0).map(|c| json!({"d": c.digits, "left": c.until.duration_since(Instant::now()).as_secs()}));
     let v = a.media.volume();
     json!({
-        "t": "state", "lang": a.lang(), "ver": VERSION, "seq": seq, "log": log,
+        "t": "state", "lang": a.lang(), "skin": a.skin(), "ver": VERSION, "seq": seq, "log": log,
         "phones": a.phones().iter().map(|s| json!({"name": s.name, "ms": s.ms.load(Ordering::Relaxed), "live": s.view.live()})).collect::<Vec<_>>(),
         "paired": a.cfg.get().paired, "host": *a.host.get(), "ports": *a.ports.get(), "addr": a.addresses(), "qr": qr(&l), "code": code, "power": a.power.json(),
         "auto": plat::autostart(), "touch": plat::touch_ready(), "screen": plat::screen_ready(), "wall": plat::firewall(),
@@ -76,6 +76,7 @@ fn command(v: &Value, out: &Outbox) {
                 plat::language_changed();
             }
         }
+        "skin" => return a.wear(v["v"].as_str().unwrap_or_default()),
         "auto" => {
             if !plat::set_autostart(v["v"].as_bool().unwrap_or(false)) {
                 a.events.add("auto-failed", &[]);

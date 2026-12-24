@@ -310,6 +310,7 @@ impl Session {
                     self.out.json(&json!({"t": "opened", "ok": ok, "name": f.name}));
                 }
             }
+            "skin" => app().wear(text("v")),
             "favs" => {
                 if let Ok(l) = serde_json::from_value::<Vec<Fav>>(v["l"].clone()) {
                     let l = clean_favs(l);

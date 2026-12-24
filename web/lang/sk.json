@@ -3,7 +3,11 @@
   "both": {
     "hours": "%1 h",
     "mins": "%1 min",
-    "secs": "%1 s"
+    "secs": "%1 s",
+    "skin": "Vzhľad",
+    "milk": "Mlieko",
+    "oven": "Rúra",
+    "pixel": "Pixel"
   },
   "phone": {
     "pad": "Touchpad",
@@ -75,6 +79,8 @@
     "theLink": "odkaz",
     "sources": "Čo chcete ovládať?",
     "unknown": "Bez názvu",
+    "baked": "upečené na %1",
+    "bakedAll": "Hotovo!",
     "exit": "Opustiť obrazovku",
     "unzoom": "Zrušiť priblíženie",
     "asTouch": "Dotyk",

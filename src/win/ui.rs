@@ -20,8 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 const HOST: PCWSTR = w!("CookieRemoteHost");
 const MAIN: PCWSTR = w!("CookieRemoteWindow");
 /// Size of the page inside the window at 100% scale. Fits a 1080p TV at 150%.
-const SIZE: (i32, i32) = (720, 540);
-const NIGHT: COLORREF = COLORREF(0x0051_2115);
+const SIZE: (i32, i32) = (720, 585);
 const BUILD: isize = parse(env!("BUILD_ID"));
 
 const M_TRAY: u32 = WM_APP + 1;
@@ -30,6 +29,7 @@ const M_SHOW: u32 = WM_APP + 3;
 const M_QUIT: u32 = WM_APP + 4;
 const M_STATUS: u32 = WM_APP + 5;
 const M_NOTE: u32 = WM_APP + 6;
+const M_SKIN: u32 = WM_APP + 7;
 /// The tray icon chosen with the keyboard.
 const KEY_SELECT: u32 = NIN_SELECT | 1;
 const T_FREE: usize = 1;
@@ -80,11 +80,34 @@ pub fn status_changed(n: usize) {
 pub fn language_changed() {
     post(M_STATUS, 0, 0);
 }
+pub fn skin_changed() {
+    post(M_SKIN, 0, 0);
+}
 pub fn notify(id: &str, arg: &str) {
     post(M_NOTE, 0, Box::into_raw(Box::new((id.to_string(), arg.to_string()))) as isize);
 }
 pub fn quit() {
     post(M_QUIT, 0, 0);
+}
+
+/// What is around the page wears the theme too: the title bar, the line around the window and the letters.
+pub(super) fn frame() -> [COLORREF; 3] {
+    let c = |rgb: u32| COLORREF((rgb & 0xff) << 16 | rgb & 0xff00 | rgb >> 16);
+    match app().skin() {
+        "oven" => [c(0x1f_6d66), c(0x2f_8178), c(0xf8_ebcd)],
+        "pixel" => [c(0x0c_0b26), c(0x4a_3390), c(0xff_f4dc)],
+        _ => [c(0x15_2151), c(0x2a_3a72), c(0xaa_b8de)],
+    }
+}
+fn paint_frame(h: HWND) {
+    let [bar, line, text] = frame();
+    let set = |k: DWMWINDOWATTRIBUTE, v: u32| {
+        let _ = unsafe { DwmSetWindowAttribute(h, k, &v as *const u32 as *const _, 4) };
+    };
+    set(DWMWA_USE_IMMERSIVE_DARK_MODE, 1);
+    set(DWMWA_CAPTION_COLOR, bar.0);
+    set(DWMWA_BORDER_COLOR, line.0);
+    set(DWMWA_TEXT_COLOR, text.0);
 }
 
 /// Every size has a drawing of its own, so they are kept apart here. LR_SHARED would do that too, but may hand back the size that was loaded first.
@@ -312,6 +335,13 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             M_SHOW => show(),
             M_QUIT => PostQuitMessage(0),
             M_STATUS => tray(NIM_MODIFY, None),
+            M_SKIN => {
+                let (win, web) = UI.with(|u| (u.borrow().win, u.borrow().web.clone()));
+                if let Some(w) = win {
+                    paint_frame(w);
+                    web.background();
+                }
+            }
             M_NOTE => {
                 let n = Box::from_raw(l.0 as *mut (String, String));
                 UI.with(|u| u.borrow_mut().note = n.0.clone());
@@ -391,13 +421,7 @@ fn show() {
         let (wd, ht) = ((r.right - r.left).min(a.right - a.left), (r.bottom - r.top).min(a.bottom - a.top));
         let inst = GetModuleHandleW(None).unwrap_or_default();
         let Ok(h) = CreateWindowExW(WINDOW_EX_STYLE(0), MAIN, w!("Cookie Remote"), style, a.left + (a.right - a.left - wd) / 2, a.top + (a.bottom - a.top - ht) / 2, wd, ht, None, None, Some(inst.into()), None) else { return };
-        let set = |k: i32, v: u32| {
-            let _ = DwmSetWindowAttribute(h, DWMWINDOWATTRIBUTE(k), &v as *const u32 as *const _, 4);
-        };
-        set(DWMWA_USE_IMMERSIVE_DARK_MODE.0, 1);
-        set(DWMWA_CAPTION_COLOR.0, NIGHT.0);
-        set(DWMWA_BORDER_COLOR.0, 0x0072_3a2a);
-        set(DWMWA_TEXT_COLOR.0, 0x00de_b8aa);
+        paint_frame(h);
         window_icons(h);
         let _ = ShowWindow(h, SW_SHOWNORMAL);
         let _ = UpdateWindow(h);
@@ -450,12 +474,12 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
         match m {
             WM_ERASEBKGND => return LRESULT(1),
             WM_PAINT => {
-                // Seen for a moment, until the page is there: night and the cookie.
+                // Seen for a moment, until the page is there: the colour of the theme and the cookie.
                 let mut p = PAINTSTRUCT::default();
                 let dc = BeginPaint(h, &mut p);
                 let mut r = RECT::default();
                 let _ = GetClientRect(h, &mut r);
-                let b = CreateSolidBrush(NIGHT);
+                let b = CreateSolidBrush(frame()[0]);
                 FillRect(dc, &r, b);
                 let _ = DeleteObject(b.into());
                 let z = 128 * GetDpiForWindow(h).max(96) as i32 / 96;

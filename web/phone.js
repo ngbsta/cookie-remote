@@ -91,12 +91,12 @@ function bindRows(b) {
 }
 function settings() {
   const extra = on.extraRows ? on.extraRows() : '', named = !isIp;
-  sheet(`<h2>${esc(t('settings'))}</h2>` + `<div class="row"><span>${esc(t('lang'))}</span><button class="btn" id="tongue">${esc(LANGS[LANG].name)}${icon('right', 18)}</button></div>` + extra +
+  sheet(`<h2>${esc(t('settings'))}</h2>` + `<div class="row"><span>${esc(t('lang'))}</span><button class="btn" id="tongue">${esc(LANGS[LANG].name)}${icon('right', 18)}</button></div><div class="row"><span>${esc(t('skin'))}<small class="skin-name">${esc(t(NEXT))}</small></span><div class="skins" role="radiogroup" data-a="skin">${skinHtml()}</div></div>` + extra +
     `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div><div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>` +
     rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') +
     `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(t('addr', location.host))} (${esc(t(named ? 'lasting' : 'changing'))})</p>`,
   b => {
-    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); };
+    bindRows(b); skinPick(b, v => { buzz(); ask({ t: 'skin', v }); dress(v); }); $('tongue').onclick = () => { buzz(); tongues(); };
     slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
     slider($('s2'), () => (S.scroll - 1) / 9, p => { S.scroll = Math.round((1 + p * 9) * 2) / 2; });
   });
@@ -133,7 +133,7 @@ function addHint() {
     sheet(`<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="share 24"></span>${esc(t('add1'))}</li><li><span data-i="addbox 24"></span>${esc(t('add2'))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; });
   }, 1600);
 }
-on.live = v => { if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
+on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
   if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (isIp) findName(); else addHint(); };
 
 /* ---- the keyboard covers part of the page: fit into what is left ---- */
@@ -152,4 +152,4 @@ document.addEventListener('touchstart', () => {}, { passive: true });   // witho
 
 /* ---- start ---- */
 $('stars').innerHTML = '<svg>' + [[11, 3, 1.3], [26, 23, 1], [90, 4, 1.2], [74, 27, 1.5], [55, 2.5, 1], [33, 22, .9], [92, 35, 1.1], [7, 34, 1.2], [66, 33, .9], [12, 50, 1.1], [91, 49, 1], [50, 29, .8], [6, 61, .9], [95, 62, .8]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .16}"/>`).join('') + '</svg>';
-draw(); bindKeys($('deck')); bindKeys($('strip')); language(); go(S.view); seen(); connect();
+draw(); bindKeys($('deck')); bindKeys($('strip')); language(); go(S.view); dress(LOOKS.find(k => page.classList.contains(k))); page.dataset.live = 1; seen(); connect();
