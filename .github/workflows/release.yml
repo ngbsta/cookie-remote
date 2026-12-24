@@ -1,23 +1,44 @@
-# A new version in Cargo.toml on main becomes a release: tested and built on Windows with Microsoft's tools, started once, then published.
+# Every version in Cargo.toml is released once: tested, built and tried out on Windows, then published.
+# On a branch like v1.1 it becomes a pre-release. Once main has the same version, exactly those files become the latest release.
 name: Release
 on:
   push:
-    branches: [main]
-    paths: [Cargo.toml, .github/workflows/release.yml]
+    branches: [main, "v*"]
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: release
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
 jobs:
-  release:
+  look:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: look
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          early=$(gh release view "v$v" --json isPrerelease --jq .isPrerelease 2>/dev/null) || early=none
+          echo "$v is on GitHub as a pre-release: $early"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$early" = none ]; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          if [ "$early" = true ] && [ "$GITHUB_REF_NAME" = main ]; then gh release edit "v$v" --prerelease=false --latest; fi
+
+  build:
+    needs: look
+    if: needs.look.outputs.new == 'yes'
     runs-on: windows-latest
     defaults:
       run:
         shell: bash
     env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
       RUSTFLAGS: -C target-feature=+crt-static
       TARGET: x86_64-pc-windows-msvc
+      VERSION: ${{ needs.look.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - run: choco install nasm -y --no-progress && echo "C:\Program Files\NASM" >> "$GITHUB_PATH"
@@ -30,7 +51,7 @@ jobs:
           sed '/^<p align="center">$/,/^<\/p>$/d;/^<p align="center"><img/d' README.md > "out/Cookie Remote/README.md"
           (cd out && 7z a -tzip Cookie-Remote.zip "Cookie Remote")
           git archive --format=zip -o setup/cookie-remote-source.zip HEAD Cargo.toml Cargo.lock build.rs src web assets
-          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1) "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q setup/setup.iss
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q setup/setup.iss
       - name: Start it once
         shell: pwsh
         run: |
@@ -38,20 +59,40 @@ jobs:
           $port = (Get-NetTCPConnection -State Listen -OwningProcess $p.Id | Select-Object -First 1).LocalPort
           $code = curl.exe -s -o NUL -w '%{http_code}' "http://127.0.0.1:$port/"; Stop-Process $p
           if ($code -ne '200') { throw "no answer: $code" }
-      - name: Install it with the setup, then remove it
-        shell: powershell
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files
+          path: |
+            out/Cookie-Remote-Setup.exe
+            out/Cookie-Remote.zip
+
+  # Somebody clicks through the setup: from the first page to the last one, Cancel, an update, a user with letters like "ğ" in the name.
+  setup:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [full-tr, full-en, cancel-compile, over-install, update, odd]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: files, path: out }
+      - shell: powershell
         run: |
-          $dir = "$env:LOCALAPPDATA\Programs\Cookie Remote"
-          $s = Start-Process out\Cookie-Remote-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -PassThru -Wait
-          if ($s.ExitCode -or -not (Test-Path "$dir\Cookie Remote.exe")) { Get-Content setup.log -Tail 80; throw "the setup failed: $($s.ExitCode)" }
-          Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 5
-          if (Test-Path $dir) { throw 'not removed' }
-      - name: Publish
-        run: |
-          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          notes="**Cookie-Remote-Setup.exe** is a wizard that compiles Cookie Remote on your PC and installs it. **Cookie-Remote.zip** is portable: extract it and open Cookie Remote.exe. Both were made from this source on GitHub."
-          # A file that is already published stays as it is. Only a missing one is added.
-          gh release view "v$v" >/dev/null 2>&1 || gh release create "v$v" --target "$GITHUB_SHA" --title "Cookie Remote $v" --notes "$notes"
-          for f in Cookie-Remote-Setup.exe Cookie-Remote.zip; do
-            gh release view "v$v" --json assets --jq '.assets[].name' | grep -qx "$f" || { gh release upload "v$v" "out/$f"; gh release edit "v$v" --notes "$notes"; }
-          done
+          tests\windows\wizard.ps1 (Resolve-Path out\Cookie-Remote-Setup.exe) '${{ matrix.what }}' "$pwd\pictures"
+          exit $LASTEXITCODE
+
+  publish:
+    needs: [look, build, setup]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: files, path: out }
+      - run: |
+          if [ "$GITHUB_REF_NAME" != main ]; then early=--prerelease; fi
+          gh release create "v$VERSION" out/Cookie-Remote-Setup.exe out/Cookie-Remote.zip --target "$GITHUB_SHA" --title "Cookie Remote $VERSION" --notes-file .github/release-notes.md $early
