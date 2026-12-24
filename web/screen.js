@@ -99,7 +99,7 @@ function measure() {
   const A = mon().w / mon().h; if (bw / bh > A) { ph = Math.floor(bh); pw = Math.round(ph * A); } else { pw = Math.floor(bw); ph = Math.round(pw / A); }   // whole pixels, or a seam shows when zoomed
   plane.style.width = pw + 'px'; plane.style.height = ph + 'px';
   // Sideways the notch sits in the middle of one of the free strips. The picture leans away from it, so that strip can hold the big buttons.
-  const free = (innerWidth - pw) / 2, land = innerWidth > innerHeight, right = window.orientation === -90 || (screen.orientation || {}).angle === 270, inset = parseFloat(getComputedStyle(app).getPropertyValue('--sl')) || 0;
+  const free = (innerWidth - pw) / 2, land = lying(), right = window.orientation === -90 || (screen.orientation || {}).angle === 270, inset = parseFloat(getComputedStyle(app).getPropertyValue('--sl')) || 0;
   const thin = free < 58; lean = land && !thin && inset && free < 96 ? Math.min(24, free - 46) * (right ? -1 : 1) : 0;
   app.style.setProperty('--sn', Math.min(free + Math.abs(lean), 116) + 'px'); app.style.setProperty('--so', Math.min(free - Math.abs(lean), 96) + 'px'); app.classList.toggle('thin', land && thin); app.classList.toggle('nr', right);
   if (!first && Z.z > 1.02) aim(c);
@@ -221,7 +221,7 @@ on.view = (v, old) => {
     if (old !== 'scr') from = old;
     if (!plane.firstChild) canvases();
     host.awake(true); showMode(); drawn = 0; lastView = ''; Z.z = 1; waiting(); measure(); rest(); sendView(true); streaming = true;
-    const n = store.get('hints', 0); if (n < 4) { store.set('hints', n + 1); setTimeout(() => { if (S.view === 'scr' && live) hint(n % 2 === 0 && innerHeight > innerWidth ? 'hTurn' : S.touch ? (info.touch ? 'hTouch' : 'noTouch') : 'hPad'); }, 900); }
+    const n = store.get('hints', 0); if (n < 4) { store.set('hints', n + 1); setTimeout(() => { if (S.view === 'scr' && live) hint(n % 2 === 0 && !roomy() && !lying() ? 'hTurn' : S.touch ? (info.touch ? 'hTouch' : 'noTouch') : 'hPad'); }, 900); }
     host.full(true);
   } else if (streaming) { streaming = false; ask({ t: 'view', on: false }); host.awake(false); cur = null; drawCursor(); host.full(false); }
 };

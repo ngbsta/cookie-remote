@@ -61,7 +61,7 @@ function drawTime(jump) {
   if (on.time) on.time();
   if (scrub !== null) { $('bub').textContent = clock(p); e.style.setProperty('--bx', clamp(x, 26, w - 26) + 'px'); }
 }
-setInterval(() => { if (P && P.play && S.view === 'play' && !document.hidden && scrub === null) drawTime(); }, 250);
+setInterval(() => { if (P && P.play && shows('play') && !document.hidden && scrub === null) drawTime(); }, 250);
 
 function seekTo(ms) { if (!P) return; ms = clamp(Math.round(ms), 0, P.dur); P.pos = ms; pAt = now(); act('Pseek,' + ms); drawTime(true); }
 (() => {

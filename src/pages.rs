@@ -72,7 +72,7 @@ fn kept(part: &'static str, make: fn(&Theme) -> Page) -> Arc<Page> {
 pub fn phone() -> Arc<Page> {
     kept("phone", |t| {
         let css = [web!("base.css"), web!("phone.css"), web!("theme.css")];
-        let js = [web!("shared.js"), web!("words.js"), web!("host.js"), web!("crypto.js"), web!("way.js"), web!("link.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("more.js"), web!("theme.js"), web!("theme-phone.js")];
+        let js = [web!("shared.js"), web!("words.js"), web!("host.js"), web!("crypto.js"), web!("way.js"), web!("link.js"), web!("shape.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("more.js"), web!("theme.js"), web!("theme-phone.js")];
         build(web!("phone.html"), &css, &js, &web!("phone.js"), "phone", t)
     })
 }

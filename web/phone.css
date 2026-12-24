@@ -3,7 +3,7 @@ body{position:fixed;inset:0;touch-action:none}
   display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "tabs" "views" "deck";padding-top:calc(var(--st) + var(--top,6px));overflow:hidden}
 /* Opened from the home screen on iOS 26. The system leaves a strip as high as its status bar below the page, unless the document is at least as
    tall as the screen (WebKit bug 301108). It also blurs the page down to about 36px below the status bar, so the first row starts lower. */
-html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (orientation:portrait){html.home.i26 #app{--top:24px}}
+html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (orientation:portrait),(min-height:600px){html.home.i26 #app{--top:24px}}
 #sky{position:absolute;inset:0;overflow:hidden}
 #stars,#stars svg{position:absolute;inset:0;width:100%;height:100%}
 #glow{position:absolute;left:-15%;top:-6%;width:130%;height:78%;filter:blur(34px) saturate(.9);mix-blend-mode:screen;opacity:0;transition:opacity .5s;-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent)}
@@ -20,7 +20,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 .ib{width:46px;height:46px;display:grid;place-items:center;color:var(--moon);border-radius:15px}.ib:active,.ib.dn{background:var(--key);color:var(--milk)}
 #pwc{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 5px;border-radius:17px;background:var(--key);font-size:15px;font-weight:600;margin-right:2px;white-space:nowrap;flex:none}
 /* the running timer takes the place of the power button: both open the same sheet */
-#bar:has(#pwc:not([hidden])) #bpw{display:none}@media (orientation:landscape),(max-width:400px){#bar:has(#pwc:not([hidden])) #ms{display:none}}
+#bar:has(#pwc:not([hidden])) #bpw{display:none}@media (orientation:landscape) and (max-height:599.98px),(max-width:400px){#bar:has(#pwc:not([hidden])) #ms{display:none}}
 #tabs{grid-area:tabs;position:relative;display:grid;grid-template-columns:repeat(4,1fr);height:44px;padding:0 6px;z-index:2}
 #tabs button{font-size:16px;font-weight:550;color:var(--far);padding-bottom:6px;transition:color .15s;white-space:nowrap}
 #tabs button[aria-selected=true]{color:var(--milk);font-weight:650}
@@ -49,7 +49,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 #hz{position:absolute;left:0;top:-16px;width:100%;height:30px;pointer-events:none}
 #deck>*:not(#hz){position:relative}
 /* Should that strip appear all the same, it has the colour of the keys, so they seem to reach the edge. */
-@media (orientation:portrait){html:has(#app:not(.v-scr):not(.pair)){background:var(--land)}html:has(#app.v-scr.on){background:#04071a}}
+@media (orientation:portrait),(min-height:600px){html:has(#app:not(.v-scr):not(.pair)){background:var(--land)}html:has(#app.v-scr.on){background:#04071a}}
 .only-pad,.only-play{display:none!important}
 #app.v-pad .only-pad,#app.v-play .only-play{display:grid!important}
 #clicks{grid-template-columns:1.5fr 1px 1fr;align-items:center;height:56px;margin:0 0 -4px}
@@ -157,7 +157,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 #zoomx{position:absolute;left:50%;top:calc(var(--st) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:6px;height:38px;padding:0 10px 0 15px;border-radius:19px;background:#26376fe6;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}#zoomx.on{opacity:1;pointer-events:auto}
 #smsg{position:absolute;inset:var(--st) 30px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}#smsg[hidden]{display:none}#smsg b{font-size:21px;margin-top:16px}#smsg p{color:var(--moon);margin-top:6px;max-width:320px}#smsg.wait .ck{animation:roll 1.5s linear infinite}#scr:has(#smsg:not([hidden])) #plane,#scr:has(#smsg:not([hidden])) #near{visibility:hidden}
 #shint{position:absolute;left:0;right:0;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .3s}#shint.on{opacity:1}#app.typing #shint{opacity:0}#shint span{max-width:330px;padding:11px 18px;border-radius:18px;background:#26376ff2;text-align:center;font-size:15.5px;line-height:1.35}
-@media (orientation:portrait){
+@media (orientation:portrait),(min-height:600px){
   #vbox{bottom:calc(var(--sb) + 152px)}#sbar{left:12px;right:12px;bottom:calc(max(var(--sb) - 4px,10px) + 82px);height:56px;padding:0}#fps{position:absolute;right:0;top:-13px;font-size:11.5px}#shint{bottom:calc(var(--sb) + 165px)}
   #smsg{bottom:calc(var(--sb) + 152px)}#app.v-scr.typing #vbox{inset:var(--st) 0 0;bottom:112px}#app.v-scr.typing #sbar,#app.v-scr.typing #deck{display:none}#app.v-scr.typing #smsg{bottom:112px}
 }
@@ -205,7 +205,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 #sheetb p{color:var(--moon);text-wrap:pretty}.note{margin-top:16px;padding:12px 14px;border-radius:15px;background:var(--warn-bg);color:#f6c9d1!important;font-size:15px}
 
 /* ---- sideways: sky on the left, keys on the right ---- */
-@media (orientation:landscape){
+@media (orientation:landscape) and (max-height:599.98px){
   #app:not(.pair){grid-template:auto minmax(0,1fr)/minmax(0,1fr) calc(304px + var(--sr));grid-template-areas:"tabs bar" "views deck";padding-top:max(var(--st),4px)}
   #bar{padding:0 calc(4px + var(--sr)) 0 14px}#tabs{margin-left:var(--sl);max-width:430px;width:calc(100% - var(--sl));height:46px;align-items:center}#tabs button{padding-bottom:0;height:46px}#mark{bottom:4px}
   #deck::before{inset:0;border-radius:26px 0 0 0}
@@ -244,8 +244,54 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 }
 @media (orientation:landscape) and (max-height:340px){.k{height:34px}.t,#vol{height:52px}#deck{grid-template-rows:minmax(38px,90px)}}
 /* tall phones get their extra room as bigger keys, narrow ones lose a little margin */
-@media (orientation:portrait) and (min-height:840px){.k{height:48px}#deck{gap:9px}.t,#vol{height:76px}#clicks,#clicks button{height:60px}}
-@media (orientation:portrait) and (max-height:700px){#app:not(.art) #ttl{font-size:28px;-webkit-line-clamp:3}#app:not(.art) #pl::after{flex-grow:.15}}
-@media (orientation:portrait) and (max-height:600px){.k{height:38px}.t,#vol{height:60px}#clicks,#clicks button{height:48px}#deck{gap:6px}#tabs{height:38px}#bar,#st,#bar .ib{height:42px}}
+@media (max-width:599.98px) and (min-height:840px){.k{height:48px}#deck{gap:9px}.t,#vol{height:76px}#clicks,#clicks button{height:60px}}
+@media (orientation:portrait) and (max-height:700px) and (max-width:599.98px){#app:not(.art) #ttl{font-size:28px;-webkit-line-clamp:3}#app:not(.art) #pl::after{flex-grow:.15}}
+@media (orientation:portrait) and (max-height:600px) and (max-width:599.98px){.k{height:38px}.t,#vol{height:60px}#clicks,#clicks button{height:48px}#deck{gap:6px}#tabs{height:38px}#bar,#st,#bar .ib{height:42px}}
 @media (max-width:350px){#thumb{grid-template-columns:72px minmax(0,1fr) 82px}#tabs button{font-size:14.5px}.k{font-size:13.5px}#strip{grid-template-columns:repeat(5,1fr)}#app.v-scr.typing #vbox,#app.v-scr.typing #smsg{bottom:156px!important}#opts.n3 span{display:none}}
-@media (orientation:landscape) and (max-width:700px){#type{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}#strip{gap:3px}#strip .k{font-size:12px}}
+@media (orientation:landscape) and (max-height:599.98px) and (max-width:700px){#type{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}#strip{gap:3px}#strip .k{font-size:12px}}
+
+/* ---- a tablet, an unfolded phone, a large window: the player and the touchpad at once, and all their keys in one place that never changes ----
+   Upright the player lies above the touchpad, sideways beside it. The first two tabs are one page here, so both are lit. */
+@media (min-width:600px) and (min-height:600px){
+  #app{--pad:max(16px,var(--sl));--r2:24px}
+  #bar{height:52px;padding:0 calc(8px + var(--sr)) 0 calc(16px + var(--sl))}
+  #tabs{width:min(600px,100%);justify-self:center;height:46px}
+  #app:is(.v-pad,.v-play) #tabs button:is([data-v=pad],[data-v=play]){color:var(--milk);font-weight:650}#app:is(.v-pad,.v-play) #mark{--i:0!important;width:calc((100% - 12px)/2)}#app:is(.v-pad,.v-play) #mark::before{width:50%;left:25%;margin:0}
+  #app:is(.v-pad,.v-play) :is(#v-pad,#v-play){visibility:inherit}
+  #pad{inset:4px 16px 12px;border-radius:30px;background:#ffffff05;box-shadow:inset 0 0 0 1px #aab8de1c}
+  /* the keys: what belongs to the player on the left, what belongs to the touchpad on the right, and below them the row that is always there */
+  #deck{grid-template:"a c" 58px "a k" auto "o k" auto "t t" auto/minmax(0,1fr) minmax(0,1fr);gap:8px 26px;padding:6px calc(16px + var(--sr)) calc(max(var(--sb),14px)) calc(16px + var(--sl))}
+  #app:not(.v-scr) :is(.only-pad,.only-play){display:grid!important}
+  #clicks{grid-area:c;margin:0;height:58px}#clicks button{height:58px}#keys{grid-area:k;gap:8px 6px}.k{height:46px}
+  #xport{grid-area:a;height:auto;margin:0;align-self:stretch}.x{border-radius:24px}#opts{grid-area:o;gap:6px}
+  #thumb{grid-area:t;grid-template-columns:clamp(92px,12vw,140px) minmax(0,1fr) clamp(98px,13vw,150px);gap:10px;padding-top:2px}.t,#vol{height:72px}
+  #app.v-scr #deck{grid-template:"t" auto/minmax(0,1fr)}#hz{top:-15px}
+  /* upright: the cover beside the words */
+  #views{--share:44%}#app.idle #views{--share:32%}#v-play{bottom:auto;height:var(--share)}#v-pad{top:var(--share)}
+  #pl{inset:10px 24px 14px;max-width:none;padding:0;display:grid;grid-template:minmax(0,auto) auto auto auto/minmax(0,44%) minmax(0,1fr);gap:0 28px;align-content:center}
+  #art{position:absolute;inset:0 auto 0 0;width:calc(44% - 14px);margin:0}#meta{grid-area:1/2;min-height:0}#seek{grid-area:2/2}#times{grid-area:3/2}#chips{grid-area:4/2}
+  #app:not(.art) #art{display:none}#app:not(.art) :is(#meta,#seek,#times,#chips){grid-column:1/-1;width:min(560px,100%);justify-self:center}#app:not(.art) #pl::after{display:none}#app:not(.art) #ttl{-webkit-line-clamp:3}
+  #none{padding:0 24px 8px}#none .ck{display:none}#none h1{margin-top:0}
+  .scroll{padding:6px calc(24px + var(--sr)) 34px calc(24px + var(--sl));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:30px;align-items:start}.scroll .col+.col .hd:first-child{margin-top:4px}
+  #sheet{left:50%;right:auto;width:min(540px,calc(100% - 32px));transform:translate(-50%,103%)}#app.sheet #sheet{transform:translate(-50%,var(--dy,0))}
+  #type{padding:8px 16px 10px;grid-template-columns:minmax(0,1fr);gap:8px}
+  #sbar{max-width:640px;margin:0 auto}
+}
+/* wide enough for one line on top */
+@media (min-width:744px) and (min-height:600px){
+  #app:not(.pair){grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "views" "deck"}
+  #bar{height:56px}#tabs{grid-area:bar;width:min(470px,58%);align-self:center;z-index:3}#mark{bottom:2px}
+  #app.on #bar:has(#pwc:not([hidden])) #ms{display:none}
+}
+/* sideways: side by side */
+@media (min-width:600px) and (min-height:600px) and (orientation:landscape){
+  #v-play{height:auto;bottom:0;right:50%}#v-pad{top:0;left:50%}#app.v-more #v-pad{visibility:inherit}#app.v-more #v-more{right:50%}
+  #pad{inset:4px 16px 16px 13px}
+  #pl{inset:8px 13px 18px calc(16px + var(--sl));display:flex;gap:0;align-items:stretch;max-width:560px;margin:0 auto}
+  #art{position:static;width:auto;margin-bottom:16px}#app:not(.art) #art{display:flex}#app:not(.art) :is(#meta,#seek,#times,#chips){width:auto;justify-self:auto}#app:not(.art) #pl::after{display:block}
+  #none .ck{display:block}#none h1{margin-top:14px}
+  .scroll{grid-template-columns:minmax(0,1fr);padding-right:16px}
+}
+@media (min-width:600px) and (min-height:600px) and (max-height:920px){#views{--share:48%}#app.idle #views{--share:42%}}
+/* a low one gives up some of the height of its keys */
+@media (min-width:600px) and (min-height:600px) and (max-height:760px){#deck{grid-template-rows:48px auto auto auto;row-gap:6px}#clicks,#clicks button{height:48px}.k{height:40px}#keys{row-gap:6px}.t,#vol{height:60px}#bar{height:50px}}

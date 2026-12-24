@@ -62,7 +62,7 @@ with Server(2796) as s, sync_playwright() as pw:
     # ---- the window: all languages, the events with it, and phones that follow ----
     g=b.new_page(viewport=dict(width=720,height=540)); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(300); c('the window starts in the language that was chosen last',g.evaluate('LANG')=='sk')
     follows=phone('en-GB').on()
-    ID=[k[2:] for k in json.load(open(f'{ROOT}/web/lang/en.json'))['window'] if k.startswith('e:')]; args={'timer-on':['95'],'file-failed':['a.jpg','x']}
+    ID=[k[2:] for k in json.load(open(f'{ROOT}/web/lang/en.json'))['window'] if k.startswith('e:')]; args={'timer-on':['95'],'file-failed':['a.jpg','x'],'file':['a.jpg','Zed'],'link':['a.b','Zed']}
     s.set(events=[[i,args.get(i,['Zed'])] for i in ID]); g.wait_for_timeout(300); c('every kind of event is in the list',g.evaluate("document.querySelectorAll('#log div').length")>=len(ID),g.evaluate("document.querySelectorAll('#log div').length"))
     for l in LANGS:
         g.click('#lang'); g.click(f'#langs [data-l={l}]'); g.wait_for_timeout(250); w=json.load(open(f'{ROOT}/web/lang/{l}.json'))

@@ -352,9 +352,9 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
                 }
             }
             M_NOTE => {
-                let n = Box::from_raw(l.0 as *mut (String, String));
-                UI.with(|u| u.borrow_mut().note = n.0);
-                tray(NIM_MODIFY, Some(&n.1));
+                let (id, says) = *Box::from_raw(l.0 as *mut (String, String));
+                UI.with(|u| u.borrow_mut().note = id);
+                tray(NIM_MODIFY, Some(&says));
             }
             M_TRAY => match l.0 as u32 & 0xffff {
                 WM_CONTEXTMENU => menu(h),

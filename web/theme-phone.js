@@ -12,7 +12,7 @@ function pin() {
   const box = id => $(id).getBoundingClientRect(), i = $('none').firstElementChild, x = $('xmode'); i.style.marginBottom = x.style.width = '';
   if (!SKINS[SKIN]) return;
   if (S.view === 'scr') x.style.width = milkSays(() => box('xmode').width) + 'px';
-  if (S.view !== 'play' || !live) return;
+  if (!shows('play') || !live) return;
   if (!P) i.style.marginBottom = 2 * (milkSays(() => box('nonef').top) - box('nonef').top) + 'px';
   else if (!app.classList.contains('art')) $('pl').style.setProperty('--gap', Math.max(0, milkSays(() => box('pl').bottom - box('chips').bottom)) + 'px');
 }

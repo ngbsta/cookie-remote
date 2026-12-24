@@ -88,7 +88,7 @@ function sure(b, calm, ask, go) {
   b.addEventListener('click', () => { if (b.classList.contains('sure')) { off(); go(); return; } document.querySelectorAll('.sure').forEach(e => e.dispatchEvent(new Event('calm'))); b.classList.add('sure'); b.textContent = t('sure'); ask(); k = setTimeout(off, st.late ? 6000 : 3000); });
   b.addEventListener('calm', off);
 }
-const showDevs = on => { if (on === devsOpen) return; devsOpen = on; render(); $(on ? 'devx' : 'devb').focus(); if (!on) document.querySelectorAll('#devs .sure').forEach(e => e.dispatchEvent(new Event('calm'))); };
+const showDevs = on => { if (on === devsOpen) return; devsOpen = on; render(); $(on ? 'devx' : 'devb').focus({ preventScroll: true }); if (!on) document.querySelectorAll('#devs .sure').forEach(e => e.dispatchEvent(new Event('calm'))); };
 $('devb').onclick = () => showDevs(true); $('devx').onclick = () => showDevs(false);
 addEventListener('keydown', e => { if (e.key === 'Escape' && devsOpen && !renaming) showDevs(false); });
 setInterval(() => { if (devsOpen && st && !document.hidden) devices(); }, 20000);

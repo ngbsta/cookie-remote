@@ -16,16 +16,18 @@ function off() { clearInterval(timer); timer = 0; if (ov) ov.remove(); if (card)
 /* the door takes the room between the tabs and the title */
 function size() {
   if (!ov) return;
-  const r = e => e.getBoundingClientRect(), pair = app.classList.contains('pair'), lost = !live && (pair || /\b(off|slow)\b/.test(app.className)), play = S.view === 'play' && live, idle = !P || lost, top = r($(pair ? 'bar' : 'tabs')).bottom + 3, pl = r($('pl'));      // without a PC the oven is off
-  const wide = innerWidth > innerHeight, side = wide && play && P && r($('art'));      // sideways the door stands beside the title
+  const r = e => e.getBoundingClientRect(), pair = app.classList.contains('pair'), lost = !live && (pair || /\b(off|slow)\b/.test(app.className)), play = shows('play') && live, idle = !P || lost, top = (!pair && r($('tabs')).bottom || r($('bar')).bottom) + 3, pl = r($('pl'));      // without a PC the oven is off
+  const wide = innerWidth > innerHeight, side = (wide && !roomy() || roomy() && !wide) && play && P && r($('art'));      // sideways the door stands beside the title
+  const pane = roomy() && play ? r($('v-play')) : { left: 0, right: innerWidth };      // on a tablet the player has only a part of the page
   let end = side ? side.bottom + 2 : lost ? r($('lost').querySelector('h1')).top - 14 : play && P ? r($('meta')).top - 12 : play ? r($('none').querySelector('h1')).top - 14 : 0; const h = end - top, show = (play || lost) && h > 76;
-  door.style.display = show ? '' : 'none'; card.classList.toggle('alone', !show); hob.show(S.view === 'pad' && live);
+  door.style.display = show ? '' : 'none'; card.classList.toggle('alone', !show); hob.show(shows('pad') && live);
   if (show) {
-    const mid = wide && !side ? r($(lost ? 'lost' : 'none').querySelector('h1')) : 0, dw = side ? side.width + 10 : wide ? Math.min(h * 2.1, (pair ? innerWidth * .46 : r($('deck')).left) - 12) : innerWidth - 12;
-    door.style.left = (side ? side.left - 6 : wide ? mid.left + mid.width / 2 - dw / 2 : 6) + 'px'; door.style.width = dw + 'px'; door.style.top = top + 'px'; door.style.height = h + 'px'; const w = dw - 18, ih = h - 18, pw = Math.max(w, ih * ASPECT), ph = pw / ASPECT;
+    const mid = wide && !side ? r($(lost ? 'lost' : 'none').querySelector('h1')) : 0, dw = side ? side.width + 10 : wide && !(roomy() && play) ? Math.min(h * 2.1, (pair ? innerWidth * .46 : r($('deck')).left) - 12) : pane.right - pane.left - 12;
+    door.style.left = (side ? side.left - 6 : wide && !(roomy() && play) ? mid.left + mid.width / 2 - dw / 2 : pane.left + 6) + 'px'; door.style.width = dw + 'px'; door.style.top = top + 'px'; door.style.height = h + 'px'; const w = dw - 18, ih = h - 18, pw = Math.max(w, ih * ASPECT), ph = pw / ASPECT;
     pic.style.width = pw + 'px'; pic.style.height = ph + 'px'; pic.style.top = -clamp((ph - ih) * .34, 0, ph - ih) + 'px';      // the lamp above, the glowing element below
     door.className = 'ov-door' + (lost && app.classList.contains('slow') ? ' ov-cool ov-try' : idle ? ' ov-cool' : !P.play && !ended ? ' ov-rest' : '');
-    card.style.top = side ? top - pl.top + (innerHeight < 340 ? 8 : photo.hidden ? 12 : 13) + 'px' : top + h - pl.top - (photo.hidden ? 38 : 37) + 'px'; card.style.left = side ? side.right - pl.left + (innerWidth > 640 ? 20 : 13) + 'px' : ''; card.style.right = side ? 'auto' : '';
+    if (side && roomy()) { card.style.top = Math.max(0, r($('meta')).top - pl.top - 12) + 'px'; card.style.left = 'auto'; card.style.right = '0'; }      // the recipe hangs beside the title
+    else { card.style.top = side ? top - pl.top + (innerHeight < 340 ? 8 : photo.hidden ? 12 : 13) + 'px' : top + h - pl.top - (photo.hidden ? 38 : 37) + 'px'; card.style.left = side ? side.right - pl.left + (innerWidth > 640 ? 20 : 13) + 'px' : ''; card.style.right = side ? 'auto' : ''; }
   }
   else if (play && P) { card.style.left = ''; card.style.right = ''; card.style.top = Math.min(r($('meta')).top, r($(P.dur ? 'seek' : 'chips')).top - card.offsetHeight + 8) - pl.top + 'px'; }      // no room for the door: the recipe hangs on the enamel
   tick(); vol(); clearInterval(timer); if (show && !idle) timer = setInterval(tick, 500);

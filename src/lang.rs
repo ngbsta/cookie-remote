@@ -109,11 +109,13 @@ mod tests {
     #[test]
     fn notes_fit_into_windows() {
         for l in ALL {
-            for k in ["tray", "timer-soon", "open", "copy", "keep-on", "quit", "on", "off", "port", "file"] {
-                let s = tray(l.0, k, "a");
+            for k in ["tray", "timer-soon", "open", "copy", "keep-on", "quit", "off", "port", "file"] {
+                let s = tray(l.0, k, &["a", "b"]);
                 assert!(!s.is_empty() && !s.contains('%') && s.encode_utf16().count() < 255, "{} {k}", l.0);
             }
-            assert!(tray(l.0, "on", "").encode_utf16().count() + 16 < 127 && tray(l.0, "off", "").encode_utf16().count() + 16 < 127);
+            assert!(tray(l.0, "off", &[]).encode_utf16().count() + 16 < 127);
+            let odd = tray(l.0, "file", &["100%1.txt", "%2%1"]);
+            assert!(odd.contains("100%1.txt") && odd.contains("%2%1"), "{odd}");
         }
     }
     #[test]

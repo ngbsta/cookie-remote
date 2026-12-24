@@ -45,7 +45,7 @@ function go(v) {
   VIEWS.forEach(n => app.classList.toggle('v-' + n, n === S.view));
   $$('#tabs button').forEach((b, i) => { const s = b.dataset.v === S.view; b.setAttribute('aria-selected', s); if (s) $('mark').style.setProperty('--i', i); });
   if (typing() && old !== S.view) closeType();
-  if (S.view === 'play') { fitCover(); drawTime(true); few(); }
+  if (shows('play')) { fitCover(); drawTime(true); few(); }
   if (on.view) on.view(S.view, old);
 }
 $$('#tabs button').forEach(b => b.addEventListener('click', () => { buzz(); go(b.dataset.v); }));
@@ -170,10 +170,10 @@ function fit() {
   if (on.fit) on.fit();
 }
 if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
-addEventListener('resize', () => { fitCover(); drawTime(true); few(); if (on.fit) on.fit(); });
+addEventListener('resize', () => { reshape(); fitCover(); drawTime(true); few(); if (on.fit) on.fit(); });
 document.addEventListener('touchstart', () => {}, { passive: true });   // without one, iOS shows no pressed buttons
 ['gesturestart', 'dblclick', 'contextmenu'].forEach(n => document.addEventListener(n, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); }));
 
 /* ---- start ---- */
 $('stars').innerHTML = '<svg>' + [[11, 3, 1.3], [26, 23, 1], [90, 4, 1.2], [74, 27, 1.5], [55, 2.5, 1], [33, 22, .9], [92, 35, 1.1], [7, 34, 1.2], [66, 33, .9], [12, 50, 1.1], [91, 49, 1], [50, 29, .8], [6, 61, .9], [95, 62, .8]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .16}"/>`).join('') + '</svg>';
-draw(); bindKeys($('deck')); bindKeys($('strip')); language(); go(S.view); dress(THEMES.map(k => k.id).find(k => page.classList.contains(k))); page.dataset.live = 1; seen(); connect();
+draw(); bindKeys($('deck')); bindKeys($('strip')); language(); reshape(); go(S.view); dress(THEMES.map(k => k.id).find(k => page.classList.contains(k))); page.dataset.live = 1; seen(); connect();
