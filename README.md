@@ -11,6 +11,7 @@ There is no app to install on the phone, everything runs in the browser. It spea
   <img src="docs/timer.png" width="24%" alt="Sleep, shut down and the shutdown timer">
 </p>
 <p align="center"><img src="docs/screen.png" width="80%" alt="The PC's screen live on the phone, held sideways"></p>
+<p align="center"><img src="docs/themes.png" width="80%" alt="The player in the three themes: Milk, Oven and Pixel"></p>
 <p align="center"><img src="docs/window.png" width="60%" alt="The window on the PC"></p>
 
 ## Setup
