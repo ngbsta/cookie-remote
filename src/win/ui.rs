@@ -350,7 +350,7 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             }
             WM_DISPLAYCHANGE => {
                 sys::monitors_changed();
-                app().windows_changed();
+                app().monitors_changed();
                 tray(NIM_MODIFY, None);
             }
             WM_POWERBROADCAST if w.0 as u32 == PBT_APMSUSPEND => {

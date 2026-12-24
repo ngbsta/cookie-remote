@@ -72,6 +72,7 @@ pub fn seen(s: &Session, id: u32) {
 }
 pub fn refresh(s: &Session) {
     s.view.s.get().asked += 1;
+    follow(s);
 }
 pub fn configure(s: &Session, v: &Value) {
     if v["on"] == false {
@@ -91,7 +92,14 @@ pub fn configure(s: &Session, v: &Value) {
         s.view.seen.get().clear();
         app().windows_changed();
     }
-    let mon = s.mon.load(Relaxed).min(plat::monitors().len().saturating_sub(1));
+    follow(s);
+}
+/// Every monitor that is looked at has a thread of its own. Starts the one this phone needs now.
+pub fn follow(s: &Session) {
+    if !s.view.live() {
+        return;
+    }
+    let mon = s.screen();
     let mut run = RUNNING.get();
     if run.get_or_insert_with(HashSet::new).insert(mon) {
         drop(run);
@@ -104,8 +112,7 @@ pub fn configure(s: &Session, v: &Value) {
 static RUNNING: Mutex<Option<HashSet<usize>>> = Mutex::new(None);
 
 fn viewers(mon: usize) -> Vec<Arc<Session>> {
-    let last = plat::monitors().len().saturating_sub(1);
-    app().phones().into_iter().filter(|s| s.view.live() && s.mon.load(Relaxed).min(last) == mon).collect()
+    app().phones().into_iter().filter(|s| s.view.live() && s.screen() == mon).collect()
 }
 
 /// (quality in motion, lowest quality on a slow network, fine quality, fine quality with full colour)

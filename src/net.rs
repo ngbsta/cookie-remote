@@ -193,7 +193,13 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
                 return if q.path == "/ws" { session::run(s, buf, ip) } else { pcui::run(s, buf) };
             }
             ("POST", "/up") => return files::receive(s, buf, &q),
-            ("GET" | "HEAD", _) => route(&mut s, &q)?,
+            ("GET", _) => route(&mut s, &q)?,
+            ("HEAD", _) => {
+                let mut v = Vec::new();
+                route(&mut v, &q)?;
+                v.truncate(v.windows(4).position(|w| w == b"\r\n\r\n").map_or(0, |i| i + 4));
+                s.write_all(&v)?;
+            }
             ("OPTIONS", "/id") => reply(&mut s, 204, "text/plain", b"", "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\n", false)?,
             _ => return reply(&mut s, 405, "text/plain", b"", "", true),
         }
@@ -231,7 +237,7 @@ fn origin_ok(o: &str) -> bool {
     o.is_empty() || o.strip_prefix("http://").is_some_and(host_ok)
 }
 
-pub fn reply(s: &mut TcpStream, code: u16, kind: &str, body: &[u8], extra: &str, close: bool) -> io::Result<()> {
+pub fn reply(s: &mut impl Write, code: u16, kind: &str, body: &[u8], extra: &str, close: bool) -> io::Result<()> {
     let word = match code {
         200 => "OK",
         204 => "No Content",
@@ -252,7 +258,7 @@ pub fn reply(s: &mut TcpStream, code: u16, kind: &str, body: &[u8], extra: &str,
 
 const RULES: &str = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob: http:; media-src data: blob:; font-src data:; worker-src blob:; connect-src *; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\nCache-Control: no-cache\r\nVary: Accept-Encoding\r\n";
 
-fn page(s: &mut TcpStream, q: &Request, p: &pages::Page) -> io::Result<()> {
+fn page(s: &mut impl Write, q: &Request, p: &pages::Page) -> io::Result<()> {
     let head = format!("{RULES}ETag: {}\r\n", p.etag);
     // The layout test shows the page inside a frame. The Windows build has no such door.
     #[cfg(not(windows))]
@@ -267,7 +273,7 @@ fn page(s: &mut TcpStream, q: &Request, p: &pages::Page) -> io::Result<()> {
     }
 }
 
-fn route(s: &mut TcpStream, q: &Request) -> io::Result<()> {
+fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
     const DAY: &str = "Cache-Control: max-age=86400\r\n";
     match q.path.as_str() {
         "/" => page(s, q, &pages::phone()),

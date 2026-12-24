@@ -30,9 +30,11 @@ struct Pc {
     touch_error: u32,
     held: Vec<char>,
     fingers: Vec<u32>,
+    /// Sleep and shut down are refused.
+    tired: bool,
 }
 
-static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new() });
+static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false });
 
 impl Pc {
     fn note(&mut self, v: Value) {
@@ -115,11 +117,11 @@ pub fn open(u: &str) -> bool {
 }
 pub fn sleep() -> bool {
     PC.get().note(json!("sleep"));
-    true
+    !PC.get().tired
 }
 pub fn shut_down() -> bool {
     PC.get().note(json!("off"));
-    true
+    !PC.get().tired
 }
 pub fn inbox() -> PathBuf {
     app().dir.join("Downloads").join(crate::app::NAME)
@@ -290,6 +292,7 @@ pub fn test(path: &str, q: &Request) -> String {
     if path == "/test/set" {
         let v: Value = serde_json::from_str(q.q("j")).unwrap_or_default();
         let mut p = PC.get();
+        let turned = p.mons.clone();
         for (k, x) in v.as_object().into_iter().flatten() {
             match k.as_str() {
                 "now" => (p.now, p.at) = (x.clone(), Some(Instant::now())),
@@ -298,6 +301,7 @@ pub fn test(path: &str, q: &Request) -> String {
                 "bar" => p.bar = x.as_array().into_iter().flatten().filter_map(|s| Some(s.as_str()?.to_string())).collect(),
                 "wall" => p.wall = x.as_str().unwrap_or("").into(),
                 "touch_error" => p.touch_error = x.as_u64().unwrap_or(0) as u32,
+                "tired" => p.tired = x.as_bool().unwrap_or(false),
                 "mons" => p.mons = x.as_array().into_iter().flatten().enumerate().map(|(i, m)| Monitor { x: m[0].as_i64().unwrap_or(0) as i32, y: m[1].as_i64().unwrap_or(0) as i32, w: m[2].as_i64().unwrap_or(1920) as i32, h: m[3].as_i64().unwrap_or(1080) as i32, name: m[4].as_str().unwrap_or("").into(), main: i == 0 }).collect(),
                 "anim" | "shape" => set_screen(k, x.as_u64().unwrap_or(0) as u32),
                 "clear" => p.log.clear(),
@@ -311,9 +315,10 @@ pub fn test(path: &str, q: &Request) -> String {
                 _ => {}
             }
         }
+        let turned = turned != p.mons;
         drop(p);
         app().media.wake();
-        app().windows_changed();
+        if turned { app().monitors_changed() } else { app().windows_changed() }
     }
     let p = PC.get();
     json!({"log": p.log, "text": p.text, "rest": p.rest, "x": p.x, "y": p.y, "held": p.held.iter().collect::<String>(), "down": p.down, "fingers": p.fingers, "vol": [p.vol.0, p.vol.1], "phones": app().sessions.get().len()}).to_string()

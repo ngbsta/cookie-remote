@@ -162,9 +162,12 @@ fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
 }
 
 impl Session {
+    /// Number of the monitor this phone looks at and points on: the one it chose, or the main one if that is gone.
+    pub fn screen(&self) -> usize {
+        Some(self.mon.load(Ordering::Relaxed)).filter(|i| *i < plat::monitors().len()).unwrap_or(0)
+    }
     fn monitor(&self) -> Option<plat::Monitor> {
-        let m = plat::monitors();
-        m.get(self.mon.load(Ordering::Relaxed)).or(m.first()).cloned()
+        plat::monitors().get(self.screen()).cloned()
     }
     /// Let go of anything this phone may be holding.
     pub fn release(&self) {

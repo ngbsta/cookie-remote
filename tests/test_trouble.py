@@ -1,0 +1,110 @@
+"""What can go wrong while everything runs: monitors that come and go, a network that falls silent, a full disk, a PC that sleeps, weeks without a restart."""
+import io, socket, threading
+import numpy as np
+from common import *
+from client import Ws, pair
+from PIL import Image
+c=Check()
+class Wire:
+    """Stands between phone and PC like the Wi-Fi. While it is cut nothing gets through, and neither end is told."""
+    def __init__(s,port,to):
+        s.to=to; s.cut=False; s.l=socket.socket(); s.l.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.l.bind(('127.0.0.1',port)); s.l.listen(50); threading.Thread(target=s.run,daemon=True).start()
+    def run(s):
+        while True:
+            a,_=s.l.accept()
+            if s.cut: threading.Thread(target=s.lost,args=(a,),daemon=True).start(); continue
+            b=socket.create_connection(('127.0.0.1',s.to))
+            for x,y in ((a,b),(b,a)): threading.Thread(target=s.pipe,args=(x,y),daemon=True).start()
+    def lost(s,a): time.sleep(60); a.close()
+    def pipe(s,x,y):
+        broken=False
+        while True:
+            try: d=x.recv(65536)
+            except OSError: d=b''
+            broken=broken or s.cut                 # what was open when it was cut never works again
+            if broken: return
+            try:
+                if not d: y.shutdown(socket.SHUT_WR); return
+                y.sendall(d)
+            except OSError: return
+def pic(p): return np.asarray(Image.open(io.BytesIO(p.g.locator('#vbox').screenshot())).convert('RGB'),np.int16)
+def monitors(pw):
+    A,B,D=[0,0,1920,1080,'Desk'],[1920,0,1280,1024,'TV'],[3200,0,800,1280,'Third']
+    with Server(2730) as s:
+        p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);go('scr')"); p.wait(1500); row="(settings(),[...document.querySelectorAll('[data-g=mon] button')].map(b=>b.textContent).join())"
+        s.set(mons=[A,B]); p.wait(500); c('a TV that is plugged in shows up on a phone that is already connected',p.ev('info.mons.length')==2 and p.ev(row)=='1,2',(p.ev('info.mons.length'),p.ev(row))); p.ev('closeSheet()')
+        p.ev("info.mons.length>1||(info.mons=[{w:1920,h:1080,name:'Desk',main:true},{w:1280,h:1024,name:'TV'}])"); p.ev("S.mon=1;on.setting('mon')"); p.wait(1200); n=p.ev('drawn'); s.set(anim=1); p.wait(700); a=p.ev('drawn')-n
+        s.set(mons=[A]); p.wait(1500); n=p.ev('drawn'); p.wait(900); b=p.ev('drawn')-n; s.set(anim=0); c('the monitor being watched is unplugged: the picture goes on with the other one',a>10 and b>10,(a,b)); c('in its shape',abs(p.ev('pw/ph')-16/9)<.02,p.ev('pw/ph'))
+        s.set(mons=[[0,0,1280,1024,'Desk']]); p.wait(1500); s.set(clear=1); x,y=p.ev('[Z.x+pw*.5,Z.y+ph*.5]'); p.tap((x,y)); p.wait(100); l=s.log('touch'); c('a new resolution: picture and fingers follow',abs(p.ev('pw/ph')-1.25)<.02 and l and abs(l[0][0][1]-640)<4 and abs(l[0][0][2]-512)<4,(p.ev('pw/ph'),l[:1]))
+        s.set(mons=[A,B,D]); p.wait(500); w=Ws('127.0.0.1',s.port,s.key,name='Second'); w.send('{"t":"mon","i":2}'); w.send('{"t":"view","on":true,"v":1,"r":[0,0,1,1],"w":400,"h":300,"q":0}'); w.s.settimeout(.2)
+        def last(sec=1.2):
+            """Size of the monitor in the newest picture, which every picture carries."""
+            r=None; e=time.time()+sec
+            while time.time()<e:
+                try: o,d=w.recv()
+                except (TimeoutError,socket.timeout): continue
+                if o==2: r=tuple(int.from_bytes(d[k:k+2],'big') for k in (16,18)); w.send('f%d'%int.from_bytes(d[4:8],'big'))
+            return r
+        a=last(); s.set(mons=[A,B]); b=last(2); s.set(clear=1); w.send('a0.5,0.5'); time.sleep(.2); at=s.log('at'); size={(1920,1080):(960,540),(1280,1024):(2560,512)}.get(b); c('one of three is unplugged: picture and pointer mean the same monitor',a==(800,1280) and size and at and abs(at[0][0]-size[0])<3 and abs(at[0][1]-size[1])<3,(a,b,at)); w.close()
+        p.close()
+def two(pw):
+    """Two phones at once, on two monitors and in two sizes."""
+    with Server(2731) as s:
+        s.set(mons=[[0,0,1920,1080,'Desk'],[1920,0,1280,1024,'TV']]); p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); q=Phone(pw,s,scale=2).on(); [x.ev("store.set('hints',9);go('scr')") for x in (p,q)]; q.ev("S.mon=1;on.setting('mon')"); s.set(anim=1); p.wait(1500); n=[x.ev('drawn') for x in (p,q)]; p.wait(1500); n=[x.ev('drawn')-k for x,k in zip((p,q),n)]; c('two phones watch two monitors',min(n)>20 and abs(p.ev('pw/ph')-16/9)<.02 and abs(q.ev('pw/ph')-1.25)<.02,n)
+        p.ev("(()=>{const f=$('xmode');if(app.classList.contains('touch'))f.click()})()"); s.set(clear=1); x,y=300,150; p.touch('touchStart',[(x,y)]); p.wait(750); p.touch('touchMove',[(x+30,y)]); p.wait(60); h=s.get()['held']; q.close(); p.wait(400); c('one phone leaves, the other one goes on dragging',h=='l' and s.get()['held']=='l',(h,s.get()['held'])); p.touch('touchEnd',[]); p.wait(80); c('and lets go itself',s.get()['held']==''); s.set(anim=0); p.close()
+def turning(pw):
+    with Server(2732,env={'COOKIE_DESK':'/tmp/ck-desk.bgra'}) as s:
+        from test_screen import want
+        p=Phone(pw,s,scale=2).on(); p.ev("store.set('hints',9);go('scr')"); p.wait(1500); bad=[]
+        for w,h,safe in ((812,375,SAFEL),(375,812,SAFE),(812,375,SAFEL),(375,812,SAFE)):
+            p.g.set_viewport_size(dict(width=w,height=h)); p.cdp.send('Emulation.setSafeAreaInsetsOverride',{'insets':safe}); p.ev("(dispatchEvent(new Event('orientationchange')),0)"); p.wait(1300); x,y,a,b=p.ev('[Z.x,Z.y,pw,ph]'); p.ev("$('shint').style.display='none'"); q=pic(p); q=q[round(y*2)+6:round((y+b)*2)-6,round(x*2)+6:round((x+a)*2)-6]; t=want(0,0,1920,1080,round(a*2),round(b*2))[6:-6,6:-6]; k=min(q.shape[0],t.shape[0]),min(q.shape[1],t.shape[1]); d=float(np.abs(q[:k[0],:k[1]]-t[:k[0],:k[1]]).mean()); bad+=[(w,h,d)] if d>5 else []
+        c('the picture is right after every turn of the phone',not bad,bad); p.close()
+def silence(pw):
+    """The Wi-Fi is gone for a while, without either end being told."""
+    with Server(2733,env={'COOKIE_IP':'10.255.255.1'}) as s:
+        w=Wire(2734,2733); p=Phone(pw,s,url=f'http://127.0.0.1:2734/#k={s.key}',size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);S.touch=false;go('scr')"); s.set(anim=1); p.wait(1200); x,y=300,150; p.touch('touchStart',[(x,y)]); p.wait(750); p.touch('touchMove',[(x+40,y)]); p.wait(80); h=s.get()['held']; w.cut=True; t=time.time()
+        while s.get()['held'] and time.time()-t<8: time.sleep(.1)
+        c('the network falls silent while dragging: the PC lets go',h=='l' and time.time()-t<4.5,(h,time.time()-t)); p.touch('touchEnd',[]); ok=p.until("!live",9000); c('the phone notices',ok); p.wait(3000); c('and says so','on' not in p.ev("app.className").split(),p.ev("app.className")); w.cut=False; p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('drawn'); p.wait(1500); c('once it is back, the picture goes on by itself',p.ev('drawn')-n>20,p.ev('drawn')-n); e=time.time()+30
+        while s.get()['phones']>1 and time.time()<e: time.sleep(.5)
+        c('the connection that died is forgotten',s.get()['phones']==1 and time.time()<e,s.get()['phones']); s.set(clear=1); p.ev("$('xout').click()"); p.wait(200); p.tap((300,150)); p.wait(80); c('and the touchpad works',s.log('button')==['l','l'],s.log()); p.close()
+def asleep(pw):
+    """The PC stops for longer than a connection lives, and goes on."""
+    with Server(2735) as s:
+        p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);go('scr')"); s.set(anim=1); p.wait(1000); s.p.send_signal(19); p.until('!live',9000); time.sleep(12); s.p.send_signal(18); p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('drawn'); p.wait(1500); c('the PC wakes up: the live screen goes on',p.ev('drawn')-n>20,p.ev('drawn')-n); s.set(anim=0); p.close()
+def raw(port,m,sec=2):
+    x=socket.create_connection(('127.0.0.1',port),timeout=sec); x.sendall(m); d=b''
+    try:
+        while True:
+            r=x.recv(65536)
+            if not r: break
+            d+=r
+    except (TimeoutError,socket.timeout): pass
+    x.close(); return d
+def answers(pw):
+    with Server(2736,env={'COOKIE_FREE':'1000000'}) as s:
+        d=raw(2736,b'HEAD / HTTP/1.1\r\nHost: cookie.local\r\n\r\n',1); h,_,b=d.partition(b'\r\n\r\n'); c('HEAD gets the head and nothing else',h.startswith(b'HTTP/1.1 200') and int(h.lower().split(b'content-length: ')[1].split(b'\r\n')[0])>1000 and b==b'',(h[:20],len(b)))
+        p=Phone(pw,s).on(); p.ev("go('more')"); p.wait(200); p.ev("addFiles([new File([new Uint8Array(60e6)],'film.mov')])"); p.until("ups.length===1&&ups[0].s==='bad'",20000); c('a full disk is called a full disk, also for a large file',p.ev("ups[0].why")=='upFull',p.ev("ups[0].why")); p.close()
+        # the code on the window opens nothing any more once every phone was told to go
+        pc=Ws('127.0.0.1',2736,auth=False,path='/pcws?t='+s.info['pc']); pc.json(); pc.send('{"t":"code"}'); d=None
+        while not d: d=(pc.json().get('code') or {}).get('d')
+        pc.send('{"t":"newkey"}'); time.sleep(.3); r,k=pair('127.0.0.1',2736,d); c('"Forget all" takes back a code as well',k is None,r)
+def years(pw):
+    """Comes and goes a few hundred times. Nothing may pile up."""
+    with Server(2737,env={'MALLOC_ARENA_MAX':'2'}) as s:
+        pid=s.p.pid; fds=lambda:len(os.listdir(f'/proc/{pid}/fd')); threads=lambda:len(os.listdir(f'/proc/{pid}/task')); rss=lambda:int(open(f'/proc/{pid}/statm').read().split()[1])*4//1024
+        def visit(n):
+            for i in range(n):
+                w=Ws('127.0.0.1',2737,s.key); w.send('{"t":"view","on":true,"v":1,"r":[0,0,1,1],"w":400,"h":225,"q":0}'); w.send('m1,1'); w.send('Td0,0.5,0.5'); w.send('Pouts')
+                if i%3==0:
+                    o=0
+                    while o!=2: o,_=w.recv()
+                if i%2: w.send(b'',8)
+                w.close()
+            time.sleep(3); s.set(clear=1); return fds(),threads(),rss()
+        s.set(anim=1); visit(200); a=visit(200); b=visit(200); print('     files, threads, MB:',a,b); c('hundreds of visits leave nothing behind',b[0]<=a[0]+2 and b[1]<=a[1]+2 and b[2]<=a[2]+8,(a,b)); g=s.get(); c('no phone, no finger, no button is left',(g['phones'],g['fingers'],g['held'])==(0,[],''),(g['phones'],g['fingers'],g['held']))
+if __name__=='__main__':
+    want_=sys.argv[1:]; import test_screen
+    with sync_playwright() as pw:
+        for f in (monitors,two,turning,silence,asleep,answers,years):
+            if not want_ or f.__name__ in want_: f(pw)
+    c.end()

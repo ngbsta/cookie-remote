@@ -128,10 +128,18 @@ impl App {
         v.extend(crate::plat::addresses().iter().map(|ip| at(&ip.to_string(), port)));
         v
     }
+    fn monitors(&self) -> Value {
+        crate::plat::monitors().iter().map(|m| json!({"w": m.w, "h": m.h, "name": m.name, "main": m.main})).collect()
+    }
+    /// A monitor came, went or changed its size.
+    pub fn monitors_changed(&self) {
+        self.phones_json(&json!({"t": "mons", "l": self.monitors()}));
+        self.phones().iter().for_each(|s| crate::stream::follow(s));
+        self.windows_changed();
+    }
     pub fn info(&self) -> Value {
         json!({
-            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "addr": self.addresses(),
-            "mons": crate::plat::monitors().iter().map(|m| json!({"w": m.w, "h": m.h, "name": m.name, "main": m.main})).collect::<Vec<_>>(),
+            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "addr": self.addresses(), "mons": self.monitors(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(),
             // Only if someone chose it: a phone without a choice of its own then starts in it too.
             "lang": self.cfg.get().lang,
@@ -140,6 +148,7 @@ impl App {
     /// Start over with a new key: every phone has to pair again.
     pub fn renew_key(&self) {
         self.cfg.get().key = crate::util::new_key();
+        *self.code.get() = None;
         self.save();
         for s in self.phones() {
             s.out.json(&json!({"t": "no", "why": "key"}));
