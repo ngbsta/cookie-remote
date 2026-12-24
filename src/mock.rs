@@ -75,7 +75,7 @@ pub fn pc_name() -> String {
     "LIVING-ROOM-PC".into()
 }
 pub fn addresses() -> Vec<Ipv4Addr> {
-    std::env::var("COOKIE_IP").ok().and_then(|v| v.parse().ok()).map(|v| vec![v]).unwrap_or_else(|| vec![Ipv4Addr::LOCALHOST])
+    std::env::var("COOKIE_IP").ok().map(|v| v.split(',').filter_map(|a| a.parse().ok()).collect()).unwrap_or_else(|| vec![Ipv4Addr::LOCALHOST])
 }
 pub fn monitors() -> Vec<Monitor> {
     PC.get().mons.clone()

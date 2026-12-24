@@ -87,10 +87,12 @@ const now = () => performance.now();
 function send(m) { if (live) ws.send(m); }
 const ask = o => send(JSON.stringify(o));
 
-function hosts() {
-  const h = [location.host];
-  store.get('addr', []).forEach(a => { const x = a.replace('http://', ''); if (!h.includes(x)) h.push(x); });
-  return h;
+/* Where to knock: at the address that worked last, and in between at all the others. Some of those may lead nowhere, a PC with
+   a VPN has such, and each one costs seconds. So the good one gets every other turn. */
+let good = location.host;
+function host(n) {
+  const l = [...new Set([location.host, ...store.get('addr', []).map(a => a.replace('http://', ''))])].filter(x => x !== good);
+  return n < 2 || n % 2 || !l.length ? good : l[(n / 2 - 1) % l.length];
 }
 function state(s, reason) {
   why = reason || '';
@@ -124,7 +126,7 @@ function connect() {
   clearTimeout(again);
   if (!KEY) return state('pair');
   drop();
-  const h = hosts(), host = h[Math.floor(tries / 2) % h.length], s = ws = new WebSocket('ws://' + host + '/ws'), mine = hex(crypto.getRandomValues(new Uint8Array(12)));
+  const at = host(tries), s = ws = new WebSocket('ws://' + at + '/ws'), mine = hex(crypto.getRandomValues(new Uint8Array(12)));
   let nonce = '';
   s.binaryType = 'arraybuffer';
   const limit = setTimeout(() => { if (ws === s && !live) lost(); }, 4000);
@@ -141,7 +143,9 @@ function connect() {
     else if (v.t === 'ok') {
       clearTimeout(limit);
       if (v.h !== hmac(KEY, 'pc:' + mine + ':' + nonce)) { drop(); state('off', 'fake'); return; }
-      http = hmac(KEY, 'http:' + nonce).slice(0, 32); info = v; live = true; base = host === location.host ? '' : 'http://' + host; tries = 0; rtt = 0; sent = {};
+      // The PC was updated while this page stayed open, as one on the home screen does for weeks: fetch the new one. Once, should that not help.
+      if (v.ver !== '%VER%' && store.get('ver', '') !== v.ver) { store.set('ver', v.ver); location.reload(); return; }
+      http = hmac(KEY, 'http:' + nonce).slice(0, 32); info = v; live = true; good = at; base = at === location.host ? '' : 'http://' + at; tries = 0; rtt = 0; sent = {};
       if (v.addr) store.set('addr', v.addr);
       clearTimeout(slow); state('on'); ping();
       if (on.live) on.live(v);

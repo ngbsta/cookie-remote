@@ -1,9 +1,11 @@
 """What can go wrong while everything runs: monitors that come and go, a network that falls silent, a full disk, a PC that sleeps, weeks without a restart."""
-import io, socket, threading
+import io, re, socket, threading
 import numpy as np
 from common import *
 from client import Ws, pair
 from PIL import Image
+from test_player import C as COVER
+VER=re.search(r'^version = "(.*)"',open(ROOT+'/Cargo.toml').read(),re.M)[1]
 c=Check()
 class Wire:
     """Stands between phone and PC like the Wi-Fi. While it is cut nothing gets through, and neither end is told."""
@@ -13,16 +15,15 @@ class Wire:
         while True:
             a,_=s.l.accept()
             if s.cut: threading.Thread(target=s.lost,args=(a,),daemon=True).start(); continue
-            b=socket.create_connection(('127.0.0.1',s.to))
-            for x,y in ((a,b),(b,a)): threading.Thread(target=s.pipe,args=(x,y),daemon=True).start()
+            b=socket.create_connection(('127.0.0.1',s.to)); st={'broken':False}
+            for x,y in ((a,b),(b,a)): threading.Thread(target=s.pipe,args=(x,y,st),daemon=True).start()
     def lost(s,a): time.sleep(60); a.close()
-    def pipe(s,x,y):
-        broken=False
+    def pipe(s,x,y,st):
         while True:
             try: d=x.recv(65536)
             except OSError: d=b''
-            broken=broken or s.cut                 # what was open when it was cut never works again
-            if broken: return
+            if s.cut: st['broken']=True              # a connection that lost something never works again, in neither direction
+            if st['broken']: return
             try:
                 if not d: y.shutdown(socket.SHUT_WR); return
                 y.sendall(d)
@@ -67,6 +68,27 @@ def silence(pw):
         c('the network falls silent while dragging: the PC lets go',h=='l' and time.time()-t<4.5,(h,time.time()-t)); p.touch('touchEnd',[]); ok=p.until("!live",9000); c('the phone notices',ok); p.wait(3000); c('and says so','on' not in p.ev("app.className").split(),p.ev("app.className")); w.cut=False; p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('drawn'); p.wait(1500); c('once it is back, the picture goes on by itself',p.ev('drawn')-n>20,p.ev('drawn')-n); e=time.time()+30
         while s.get()['phones']>1 and time.time()<e: time.sleep(.5)
         c('the connection that died is forgotten',s.get()['phones']==1 and time.time()<e,s.get()['phones']); s.set(clear=1); p.ev("$('xout').click()"); p.wait(200); p.tap((300,150)); p.wait(80); c('and the touchpad works',s.log('button')==['l','l'],s.log()); p.close()
+def detours(pw):
+    """A PC with a VPN or a virtual machine has addresses that no phone can reach. They must not keep it from coming back."""
+    with Server(2739,env={'COOKIE_IP':'10.255.255.1,10.255.255.2,10.255.255.3'}) as s:
+        p=Phone(pw,s).on(); worst=0
+        for nap in (9,14,21):
+            s.p.send_signal(19); p.until('!live',9000); time.sleep(nap-5); s.p.send_signal(18); t=time.time(); p.g.wait_for_selector('#app.on',timeout=60000); worst=max(worst,time.time()-t); p.wait(300)
+        c('back soon, in spite of addresses that lead nowhere',worst<9,f'{worst:.1f} s'); p.close()
+def another(pw):
+    """The address the page came from is gone, but the PC still has another one."""
+    with Server(2740) as s:
+        w=Wire(2744,2740); p=Phone(pw,s,url=f'http://127.0.0.1:2744/#k={s.key}').on(); s.set(now=dict(src='a',list=[['a','A']],app='A',title='Song',by='',album='',play=True,pos=0,dur=9000000,rate=1.0,seek=True,next=True,prev=True,rates=False,mix=None,loop=None,art=COVER)); w.cut=True; p.until('!live',9000); p.g.wait_for_selector('#app.on',timeout=20000); s.set(clear=1); p.ev("go('pad')"); p.tap((187,300)); p.wait(80); c('the PC is found at its other address',p.ev('base')=='http://127.0.0.1:2740' and s.log('button')==['l','l'],(p.ev('base'),s.log())); p.ev("go('play')"); c('covers come from there too',p.until("app.classList.contains('art')",5000)); p.close()
+def updated(pw):
+    """A page on the home screen stays open for weeks. When the PC has a newer version, it has to fetch the new page."""
+    with Server(2745) as s:
+        p=Phone(pw,s,url='about:blank'); n=[0]
+        def old(r):
+            f=r.fetch(); n[0]+=1; b=f.text(); r.fulfill(response=f,body=b.replace(VER,'0.9.9') if n[0]==1 else b)
+        p.g.route('**/*',lambda r: old(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(2500); c('after an update the phone fetches the new page by itself, once',n[0]==2 and p.ev("app.classList.contains('on')") and p.ev('location.hash')=='#k='+s.key,(n[0],p.ev('app.className'))); p.close()
+        p=Phone(pw,s,url='about:blank'); n[0]=0
+        def always(r): f=r.fetch(); n[0]+=1; r.fulfill(response=f,body=f.text().replace(VER,'0.9.9'))
+        p.g.route('**/*',lambda r: always(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(3000); c('and does not go round in circles if that changes nothing',n[0]==2 and p.ev("app.classList.contains('on')"),(n[0],p.ev('app.className'))); p.close()
 def asleep(pw):
     """The PC stops for longer than a connection lives, and goes on."""
     with Server(2735) as s:
@@ -113,6 +135,6 @@ def years(pw):
 if __name__=='__main__':
     want_=sys.argv[1:]; import test_screen
     with sync_playwright() as pw:
-        for f in (monitors,two,turning,silence,asleep,awake,answers,years):
+        for f in (monitors,two,turning,silence,detours,another,updated,asleep,awake,answers,years):
             if not want_ or f.__name__ in want_: f(pw)
     c.end()

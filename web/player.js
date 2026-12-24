@@ -1,5 +1,5 @@
 /* ---- player: what is playing on the PC, with a cookie that rolls along the time ---- */
-let P = null, pAt = 0, scrub = null, showTotal = store.get('total', false), covOf = '';
+let P = null, pAt = 0, scrub = null, showTotal = store.get('total', false), covOf = '', covOn = '';
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 const playPos = () => !P ? 0 : clamp(P.pos + (P.play ? (now() - pAt) * P.rate : 0), 0, P.dur || 0);
 
@@ -36,7 +36,7 @@ function cover(v) {
   const i = new Image(); $('cov').classList.add('old');
   i.onload = () => {
     if (covOf !== v) return;
-    $('cov').src = i.src; $('cov').classList.remove('old'); app.classList.add('art');
+    covOn = v; $('cov').src = i.src; $('cov').classList.remove('old'); app.classList.add('art');
     try { $('glow').getContext('2d').drawImage(i, 0, 0, 16, 16); } catch (e) {}
     fitCover(i);
   };

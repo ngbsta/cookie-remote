@@ -133,7 +133,8 @@ function addHint() {
     sheet(`<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="share 24"></span>${esc(t('add1'))}</li><li><span data-i="addbox 24"></span>${esc(t('add2'))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; });
   }, 1600);
 }
-on.live = v => { if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (isIp) findName(); else addHint(); };
+on.live = v => { if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
+  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (isIp) findName(); else addHint(); };
 
 /* ---- the keyboard covers part of the page: fit into what is left ---- */
 const vv = window.visualViewport;

@@ -107,12 +107,12 @@ setInterval(() => {
    going on past the top adds the next hour, or takes one away. The two buttons beside it add and take whole hours. */
 const DAY = 1439;
 function ring(e, set) {
-  const R = 74, C = 2 * Math.PI * R, arc = e.querySelector('.arc'), knob = e.querySelector('.ck'), less = $('pwless'), plus = $('pwplus');
+  const R = 74, C = 2 * Math.PI * R, arc = e.querySelector('.arc'), knob = e.querySelector('.ck'), less = $('pwless'), plus = $('pwplus'), dur = $('pwdur');
   let id = null, raw = 0, last = 0, told = 0;
   const show = () => {
     const m = wMin % 60, h = Math.floor(wMin / 60);
     arc.style.strokeDasharray = `${C * m / 60} ${C}`; arc.style.opacity = m ? 1 : 0; e.classList.toggle('lap', h > 0); knob.style.setProperty('--a', m * 6 + 'deg');
-    $('pwdur').innerHTML = [h && ['hours', h], (m || !h) && ['mins', m]].filter(Boolean).map(([k, n]) => esc(t(k, n)).replace(/^(\d+) (.*)$/, '<span><b>$1</b> $2</span>')).join('');
+    dur.innerHTML = [h && ['hours', h], (m || !h) && ['mins', m]].filter(Boolean).map(([k, n]) => esc(t(k, n)).replace(/^(\d+) (.*)$/, '<span><b>$1</b> $2</span>')).join('');
     e.setAttribute('aria-valuenow', wMin); e.setAttribute('aria-valuetext', duration(wMin)); less.disabled = wMin <= 60; plus.disabled = wMin > DAY - 60;
   };
   const to = m => { m = clamp(m, 1, DAY); if (m === wMin) return; wMin = m; set(); show(); if (now() - told > 45) { told = now(); buzz(); } };
