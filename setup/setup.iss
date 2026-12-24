@@ -438,6 +438,8 @@ var
   I: Integer;
   Clean: TArrayOfString;
 begin
+  Clear(Work + '\app');
+  if not CreateDir(Work + '\app') then RaiseException('app (os error 32)');
   ExtractArchive(ExpandConstant('{tmp}\cookie-remote-source.zip'), Work + '\app', '', True, nil);
   // Settings of other compilers on this PC stay out of it.
   Clean := ['RUSTC', 'RUSTC_WRAPPER', 'RUSTDOC', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_BUILD_TARGET', 'CARGO_BUILD_RUSTFLAGS', 'CC', 'CXX', 'AR', 'CFLAGS', 'WINDRES'];
@@ -502,7 +504,6 @@ begin
   Working.SetProgress(0, 1000);
   Working.Show;
   ForceDirectories(Work + '\rust');
-  ForceDirectories(Work + '\app');
   ForceDirectories(Work + '\tmp');
   for I := 0 to 4 do Unpack(I);
   Compile;
