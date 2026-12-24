@@ -57,7 +57,7 @@ impl Power {
         }
     }
     fn tell(&self) {
-        app().phones_json(&json!({"t": "power", "p": self.json()}));
+        app().tell_phones(|| json!({"t": "power", "p": self.json()}));
         app().windows_changed();
     }
     pub fn cancel(&self) {

@@ -104,6 +104,41 @@ def awake(pw):
     """The PC was asked to sleep and cannot, as some desktops do."""
     with Server(2738) as s:
         s.set(tired=True); p=Phone(pw,s).on(); p.ev("window.first=ws;ask({t:'power',do:'sleep'})"); p.until("$('toast').classList.contains('bad')",12000); t=p.ev("$('toast').textContent"); p.wait(2500); c('a PC that cannot sleep: the phone says so and stays connected',t=='Windows refused that' and p.ev('live&&ws===first'),(t,p.ev('live'),p.ev('ws===first'))); p.close()
+def crowd(pw):
+    """Phones that come and go in the same moment. The window has to end up with the newest state, not with one that was overtaken on its way."""
+    with Server(2741) as s:
+        pc=Ws('127.0.0.1',2741,auth=False,path='/pcws?t='+s.info['pc']); wrong=[]
+        def last():
+            r=None; pc.s.settimeout(.15)
+            while True:
+                try: v=pc.json()
+                except (TimeoutError,socket.timeout): return r
+                if v.get('t')=='state': r=v
+        def all_(f):
+            b=threading.Barrier(6); t=[threading.Thread(target=lambda i=i:(b.wait(),f(i))) for i in range(6)]; [x.start() for x in t]; [x.join() for x in t]
+        for i in range(80):
+            w=[None]*6; all_(lambda k:w.__setitem__(k,Ws('127.0.0.1',2741,s.key))); n=len(last()['phones']); wrong+=[(i,n)] if n!=6 else []; all_(lambda k:w[k].close()); n=len(last()['phones']); wrong+=[(i,'left',n)] if n else []
+        c('many phones at once: the window ends up with the newest state',not wrong,(len(wrong),wrong[:6])); pc.close()
+        def knows(w,k,v,ms=.12):
+            """What a phone believes in the end: what it was told on arrival, and every change since."""
+            w.s.settimeout(ms)
+            while True:
+                try: m=w.json()
+                except (TimeoutError,socket.timeout): return v
+                if m.get('t')==k: v=m[{'power':'p','favs':'l'}[k]]
+        w=[Ws('127.0.0.1',2741,s.key) for _ in range(6)]; bad=[0,0,0]
+        for i in range(60):      # all of them set a timer or take it back, and all of them change the favourites
+            all_(lambda k:w[k].send('{"t":"power","do":"%s","min":90}'%('timer' if (k+i)%2 else 'cancel'))); l=[knows(x,'power',0) is None for x in w]; x=Ws('127.0.0.1',2741,s.key); t=x.info['power'] is None; bad[0]+=any(y!=t for y in l); x.close()
+            all_(lambda k:w[k].send(json.dumps({'t':'favs','l':[{'name':f'{i} {k}','url':'a.b'}]}))); l=[(knows(x,'favs',[{}])[0]).get('name') for x in w]; x=Ws('127.0.0.1',2741,s.key); t=x.info['favs'][0]['name']; bad[1]+=any(y!=t for y in l); x.close()
+            n=[None]*6; all_(lambda k:n.__setitem__(k,Ws('127.0.0.1',2741,s.key)) if k<4 else w[k].send('{"t":"power","do":"%s","min":90}'%('timer' if i%2 else 'cancel'))); l=[knows(x,'power',x.info['power']) is None for x in n[:4]]; bad[2]+=any(y!=(not i%2) for y in l); [x.close() for x in n[:4]]
+        c('two who change the same thing at once: every phone ends up with what counts',bad[:2]==[0,0],bad[:2]); c('so does a phone that arrives in that moment',bad[2]==0,bad[2]); [x.close() for x in w]; inside=0; pc=Ws('127.0.0.1',2741,auth=False,path='/pcws?t='+s.info['pc'])
+        for i in range(60):      # everybody is told to go while some are just coming in
+            def come(k):
+                if k==5: return pc.send('{"t":"newkey"}')
+                try: Ws('127.0.0.1',2741,s.key)
+                except (AssertionError,EOFError,OSError,KeyError): pass
+            all_(come); last(); inside+=s.get()['phones']; s.key=json.load(open(s.home+'/settings.json'))['key']; s.set(guard=1)
+        c('"Forget all" also catches those who are just coming in',inside==0,inside); pc.close()
 def raw(port,m,sec=2):
     x=socket.create_connection(('127.0.0.1',port),timeout=sec); x.sendall(m); d=b''
     try:
@@ -142,6 +177,6 @@ def years(pw):
 if __name__=='__main__':
     want_=sys.argv[1:]; import test_screen
     with sync_playwright() as pw:
-        for f in (monitors,two,turning,silence,detours,another,updated,asleep,awake,answers,years):
+        for f in (monitors,two,turning,silence,detours,another,updated,asleep,awake,crowd,answers,years):
             if not want_ or f.__name__ in want_: f(pw)
     c.end()

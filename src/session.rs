@@ -47,15 +47,16 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(10)))?;
     let out = Outbox::start(s.try_clone()?)?;
     let mut r = Reader::new(s.try_clone()?, rest);
-    let ses = match greet(&mut r, &out, ip) {
-        Ok(Some(x)) => x,
-        _ => {
-            out.close();
-            return Ok(());
-        }
+    let Ok(Some((ses, key, proof))) = greet(&mut r, &out, ip) else {
+        out.close();
+        return Ok(());
     };
-    app().sessions.get().push(ses.clone());
     let _leave = Leave(ses.clone());
+    if !app().welcome(&ses, &key, &proof) {
+        out.json(&json!({"t": "no", "why": "key"}));
+        out.close();
+        return Ok(());
+    }
     {
         let mut c = app().cfg.get();
         if !std::mem::replace(&mut c.paired, true) {
@@ -88,7 +89,8 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
     }
 }
 
-fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Option<Arc<Session>>> {
+/// Lets in only who knows the key. Hands back the phone, the key it knew, and the proof that this PC knows it as well.
+fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Option<(Arc<Session>, String, String)>> {
     let a = app();
     let g: &Guard = &a.guard;
     if let Some(w) = g.blocked(ip) {
@@ -116,12 +118,9 @@ fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Option<Arc
                         held: Mutex::default(),
                         view: Default::default(),
                     });
-                    let mut i = a.info();
-                    i["t"] = json!("ok");
                     // The phone checks this in turn, so nobody else on the network can pose as the PC.
-                    i["h"] = json!(hmac(&key, &format!("pc:{c}:{nonce}")));
-                    out.json(&i);
-                    return Ok(Some(s));
+                    let proof = hmac(&key, &format!("pc:{c}:{nonce}"));
+                    return Ok(Some((s, key, proof)));
                 }
                 false
             }
@@ -316,7 +315,7 @@ impl Session {
                     let l = clean_favs(l);
                     app().cfg.get().favs = l.clone();
                     app().save();
-                    app().phones_json(&json!({"t": "favs", "l": l}));
+                    app().tell_phones(|| json!({"t": "favs", "l": app().cfg.get().favs}));
                 }
             }
             "link" => {

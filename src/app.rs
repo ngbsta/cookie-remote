@@ -42,6 +42,9 @@ pub struct Code {
 }
 
 static APP: OnceLock<App> = OnceLock::new();
+/// Looking and telling is one step. Otherwise an older state could be overtaken on its way, arrive last and stay.
+static TELL_PHONES: Mutex<()> = Mutex::new(());
+static TELL_WINDOWS: Mutex<()> = Mutex::new(());
 
 pub fn app() -> &'static App {
     APP.get().expect("app state")
@@ -96,15 +99,34 @@ impl App {
     pub fn phones(&self) -> Vec<Arc<Session>> {
         self.sessions.get().clone()
     }
-    /// Send to every connected phone.
-    pub fn phones_json(&self, v: &Value) {
-        let t = v.to_string();
+    /// A phone that proved itself learns how things are, and from then on hears of every change. False if its key was taken back meanwhile.
+    pub fn welcome(&self, s: &Arc<Session>, key: &str, proof: &str) -> bool {
+        let _turn = TELL_PHONES.get();
+        if self.key() != key {
+            return false;
+        }
+        self.sessions.get().push(s.clone());
+        let mut i = self.info();
+        i["t"] = json!("ok");
+        i["h"] = json!(proof);
+        s.out.json(&i);
+        true
+    }
+    /// Tell every phone about something that may be changing at this very moment.
+    pub fn tell_phones(&self, look: impl FnOnce() -> Value) {
+        let _turn = TELL_PHONES.get();
+        let t = look().to_string();
         for s in self.phones() {
             s.out.text(&t);
         }
     }
+    /// Send to every connected phone.
+    pub fn phones_json(&self, v: &Value) {
+        self.tell_phones(|| v.clone());
+    }
     /// Refresh whatever the window on the PC shows, if one is open.
     pub fn windows_changed(&self) {
+        let _turn = TELL_WINDOWS.get();
         let w = self.windows.get().clone();
         if !w.is_empty() {
             let v = crate::pcui::state().to_string();
@@ -133,7 +155,7 @@ impl App {
     }
     /// A monitor came, went or changed its size.
     pub fn monitors_changed(&self) {
-        self.phones_json(&json!({"t": "mons", "l": self.monitors()}));
+        self.tell_phones(|| json!({"t": "mons", "l": self.monitors()}));
         self.phones().iter().for_each(|s| crate::stream::follow(s));
         self.windows_changed();
     }
@@ -147,13 +169,16 @@ impl App {
     }
     /// Start over with a new key: every phone has to pair again.
     pub fn renew_key(&self) {
-        self.cfg.get().key = crate::util::new_key();
-        *self.code.get() = None;
-        self.save();
-        for s in self.phones() {
-            s.out.json(&json!({"t": "no", "why": "key"}));
-            s.out.close();
+        {
+            let _turn = TELL_PHONES.get();
+            self.cfg.get().key = crate::util::new_key();
+            *self.code.get() = None;
+            for s in self.phones() {
+                s.out.json(&json!({"t": "no", "why": "key"}));
+                s.out.close();
+            }
         }
+        self.save();
         self.event("new-key", &[]);
     }
     pub fn new_code(&self) -> String {

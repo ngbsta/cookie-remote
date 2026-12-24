@@ -55,7 +55,7 @@ pub fn run(s: TcpStream, rest: Vec<u8>) -> io::Result<()> {
         }
     }
     let _leave = Leave(out.clone());
-    out.json(&state());
+    app().windows_changed();
     let mut r = Reader::new(s, rest);
     while let Some(m) = r.next(&out)? {
         if let Msg::Text(t) = m {
@@ -72,7 +72,7 @@ fn command(v: &Value, out: &Outbox) {
             if let Some(l) = v["v"].as_str().and_then(crate::lang::known) {
                 a.cfg.get().lang = l.into();
                 a.save();
-                a.phones_json(&json!({"t": "lang", "v": l}));
+                a.tell_phones(|| json!({"t": "lang", "v": a.cfg.get().lang}));
                 plat::language_changed();
             }
         }
