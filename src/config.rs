@@ -116,31 +116,47 @@ mod tests {
         assert_eq!(Config::load(&d).favs.len(), 3);
         let _ = std::fs::remove_dir_all(&d);
     }
+    /// Does something while another program holds on to the file for a moment.
+    #[cfg(windows)]
+    fn held<T>(f: &Path, text: &str, act: impl FnOnce() -> T) -> T {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::write(f, text).unwrap();
+        let hold = std::fs::OpenOptions::new().read(true).share_mode(0).open(f).unwrap();
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(350));
+            drop(hold);
+        });
+        let r = act();
+        t.join().unwrap();
+        r
+    }
+    /// Files cannot be held like that here. A folder in the file's place can neither be read nor replaced either.
+    #[cfg(not(windows))]
+    fn held<T>(f: &Path, text: &str, act: impl FnOnce() -> T) -> T {
+        let _ = std::fs::remove_file(f);
+        std::fs::create_dir_all(f.join("x")).unwrap();
+        let (f, new, gone) = (f.to_path_buf(), f.with_extension("new"), f.with_extension("gone"));
+        std::fs::write(&new, text).unwrap();
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(350));
+            std::fs::rename(&f, &gone).unwrap();
+            std::fs::rename(&new, &f).unwrap();
+            std::fs::remove_dir_all(&gone).unwrap();
+        });
+        let r = act();
+        t.join().unwrap();
+        r
+    }
     /// A scanner or a backup may hold on to the file right when Windows starts. That must not cost the key and the favourites.
     #[test]
     fn a_file_that_is_busy_for_a_moment() {
         let d = std::env::temp_dir().join(format!("cookie-busy-{}", crate::util::hex(&crate::util::random::<4>())));
+        std::fs::create_dir_all(&d).unwrap();
         let f = Config::file(&d);
-        // A folder in the file's place can neither be read nor replaced, like a file that someone else holds.
-        let busy = |after: Option<&'static str>| {
-            let f = f.clone();
-            std::fs::create_dir_all(f.join("x")).unwrap();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(400));
-                std::fs::remove_dir_all(&f).unwrap();
-                if let Some(t) = after {
-                    std::fs::write(&f, t).unwrap();
-                }
-            })
-        };
-        let t = busy(Some("\u{feff}{\"key\":\"abcdefghijkmnpqrstuvwxyz23\"}"));
-        let c = Config::load(&d);
-        t.join().unwrap();
+        let c = held(&f, "\u{feff}{\"key\":\"abcdefghijkmnpqrstuvwxyz23\"}", || Config::load(&d));
         assert_eq!(c.key, "abcdefghijkmnpqrstuvwxyz23");
-        std::fs::remove_file(&f).unwrap();
-        let t = busy(None);
-        let saved = c.save(&d);
-        t.join().unwrap();
+        let old = "{\"key\":\"an older one, to be replaced\"}";
+        let saved = held(&f, old, || c.save(&d));
         assert!(saved.is_ok() && Config::load(&d).key == c.key, "{saved:?}");
         let _ = std::fs::remove_dir_all(&d);
     }
