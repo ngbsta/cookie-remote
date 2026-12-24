@@ -1,23 +1,22 @@
-//! One connected phone: proves it knows the key, then its messages become input on the PC.
+//! One connected phone: its messages become input on the PC, whatever way they came.
 use crate::app::app;
 use crate::config::{clean_favs, Fav};
+use crate::link::{self, In, Msg, Out};
 use crate::media::Cmd;
-use crate::net::Guard;
 use crate::touch::touch;
-use crate::util::{clip, cover, hex, hmac, meet, random, same, Lock};
-use crate::ws::{Msg, Outbox, Reader};
+use crate::util::{clip, same, Lock};
 use crate::{keys, plat, power, stream};
 use serde_json::{json, Value};
 use std::io;
-use std::net::{IpAddr, TcpStream};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 pub struct Session {
     pub id: u64,
-    pub out: Arc<Outbox>,
-    pub name: String,
+    pub out: Arc<dyn Out>,
+    /// Its place on the list of devices. Empty for a page of an older version, which still comes with the key that all phones shared.
+    pub device: String,
     /// Lets this phone fetch covers and send files over plain HTTP requests. Dies with the connection.
     pub token: String,
     pub ms: AtomicU32,
@@ -39,22 +38,17 @@ impl Drop for Leave {
         s.out.kill();
         app().sessions.get().retain(|x| x.id != s.id);
         app().media.wake();
-        app().event("phone-off", &[&s.name]);
+        app().event("phone-off", &[&s.name()]);
     }
 }
 
-pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
-    s.set_read_timeout(Some(Duration::from_secs(10)))?;
-    let out = Outbox::start(s.try_clone()?)?;
-    let mut r = Reader::new(s.try_clone()?, rest);
-    let Ok(Some((ses, key, proof))) = greet(&mut r, &out, ip) else {
-        out.close();
-        return Ok(());
-    };
+/// From the moment on in which a phone has proved who it is until it is gone. `last` is asked once more, under the lock under which keys
+/// are taken back, whether it may still come in; `ok` is what the way it came has to say in the greeting.
+pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok: Value) -> io::Result<()> {
     let _leave = Leave(ses.clone());
-    if !app().welcome(&ses, &key, &proof) {
-        out.json(&json!({"t": "no", "why": "key"}));
-        out.close();
+    if !app().welcome(&ses, last, ok) {
+        ses.out.json(&json!({"t": "no", "why": "gone"}));
+        ses.out.close();
         return Ok(());
     }
     {
@@ -64,91 +58,29 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
             app().save();
         }
     }
-    app().event("phone-on", &[&ses.name]);
+    app().event("phone-on", &[&ses.name()]);
     app().media.hello(&ses);
     // The phone speaks every second. Silence means nothing may stay pressed.
-    s.set_read_timeout(Some(Duration::from_millis(3000)))?;
+    r.patience(Duration::from_millis(3000))?;
     let mut quiet = 0;
     loop {
-        match r.next(&out) {
+        match r.next() {
             Ok(Some(Msg::Text(t))) => {
                 quiet = 0;
                 ses.handle(&t);
             }
             Ok(Some(_)) => quiet = 0,
             Ok(None) => return Ok(()),
-            Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => {
+            Err(e) if link::quiet(&e) => {
                 ses.release();
                 quiet += 1;
-                if quiet > 7 || out.dead() {
+                if quiet > 7 || ses.out.dead() {
                     return Ok(());
                 }
             }
             Err(_) => return Ok(()),
         }
     }
-}
-
-/// Lets in only who knows the key. Hands back the phone, the key it knew, and the proof that this PC knows it as well.
-fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Option<(Arc<Session>, String, String)>> {
-    let a = app();
-    let g: &Guard = &a.guard;
-    if let Some(w) = g.blocked(ip) {
-        out.json(&json!({"t": "no", "why": "wait", "s": w.as_secs() + 1}));
-        return Ok(None);
-    }
-    let nonce = hex(&random::<16>());
-    out.json(&json!({"t": "hi", "n": nonce}));
-    for _ in 0..4 {
-        let Some(Msg::Text(t)) = r.next(out)? else { return Ok(None) };
-        let v: Value = serde_json::from_str(&t).unwrap_or_default();
-        let text = |k: &str| v[k].as_str().unwrap_or("").to_string();
-        let right = match v["t"].as_str() {
-            Some("auth") => {
-                let (key, c) = (a.key(), text("c"));
-                if same(&hmac(&key, &format!("phone:{nonce}:{c}")), &text("h")) {
-                    g.ok(ip);
-                    let s = Arc::new(Session {
-                        id: a.id(),
-                        out: out.clone(),
-                        name: Some(clip(text("name").trim(), 24)).filter(|n| !n.is_empty()).unwrap_or("Phone").to_string(),
-                        token: hmac(&key, &format!("http:{nonce}"))[..32].to_string(),
-                        ms: AtomicU32::new(0),
-                        mon: AtomicUsize::new(0),
-                        held: Mutex::default(),
-                        view: Default::default(),
-                    });
-                    // The phone checks this in turn, so nobody else on the network can pose as the PC.
-                    let proof = hmac(&key, &format!("pc:{c}:{nonce}"));
-                    return Ok(Some((s, key, proof)));
-                }
-                false
-            }
-            // The key travels covered: whoever listens in sees two halves of a secret, but not the secret.
-            Some("code") => match meet(&text("p")).and_then(|m| Some((m, a.try_code(&text("d"))?))) {
-                Some(((mine, secret), k)) => {
-                    out.json(&json!({"t": "key", "p": mine, "k": cover(&k, &secret, &format!("{}:{mine}", text("p")))}));
-                    a.windows_changed();
-                    true
-                }
-                None => false,
-            },
-            _ => return Ok(None),
-        };
-        if !right {
-            std::thread::sleep(Duration::from_millis(400));
-            let wait = g.fail(ip);
-            a.event("wrong-key", &[&ip.to_string()]);
-            match wait {
-                Some(w) => {
-                    out.json(&json!({"t": "no", "why": "wait", "s": w.as_secs()}));
-                    return Ok(None);
-                }
-                None => out.json(&json!({"t": "no", "why": v["t"]})),
-            }
-        }
-    }
-    Ok(None)
 }
 
 fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
@@ -161,6 +93,13 @@ fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
 }
 
 impl Session {
+    pub fn new(out: Arc<dyn Out>, device: &str, token: String) -> Arc<Session> {
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), view: Default::default() })
+    }
+    /// What it is called right now: names can change while it is connected.
+    pub fn name(&self) -> String {
+        app().device(&self.device).map_or_else(|| "Phone".into(), |d| d.name)
+    }
     /// Number of the monitor this phone looks at and points on: the one it chose, or the main one if that is gone.
     pub fn screen(&self) -> usize {
         Some(self.mon.load(Ordering::Relaxed)).filter(|i| *i < plat::monitors().len()).unwrap_or(0)
@@ -311,6 +250,7 @@ impl Session {
                 }
             }
             "skin" => app().wear(text("v")),
+            "name" => app().rename(&self.device, text("v")),
             "favs" => {
                 if let Ok(l) = serde_json::from_value::<Vec<Fav>>(v["l"].clone()) {
                     let l = clean_favs(l);

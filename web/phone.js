@@ -90,11 +90,11 @@ function bindRows(b) {
   })));
 }
 function settings() {
-  const extra = on.extraRows ? on.extraRows() : '', named = !isIp;
+  const extra = on.extraRows ? on.extraRows() : '';
   sheet(`<h2>${esc(t('settings'))}</h2>` + `<div class="row"><span>${esc(t('lang'))}</span><button class="btn" id="tongue">${esc(LANGS[LANG].name)}${icon('right', 18)}</button></div><div class="row"><span>${esc(t('skin'))}<small class="skin-name">${esc(t(NEXT))}</small></span><div class="skins" role="radiogroup" data-a="skin">${skinHtml()}</div></div>` + extra +
     `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div><div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>` +
     rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') +
-    `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(t('addr', location.host))} (${esc(t(named ? 'lasting' : 'changing'))})</p>`,
+    `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(whereText())}</p>`,
   b => {
     bindRows(b); skinPick(b, v => { buzz(); ask({ t: 'skin', v }); dress(v); }); $('tongue').onclick = () => { buzz(); tongues(); };
     slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
@@ -119,14 +119,17 @@ function language() {
   if (on.language) on.language();
 }
 
+/* The address this page has, or the lasting one of the PC where an icon still leads to an older name of it. */
+const whereText = () => { const ip = /^\d+(\.\d+){3}(:|$)/.test(way.where()), lasting = (info.addr || []).map(a => a.replace('http://', '')).find(a => /\.local(:|$)/.test(a)); return t('addr', ip ? way.where() : lasting || way.where()) + ' (' + t(ip ? 'changing' : 'lasting') + ')'; };
+
 /* ---- add to home screen ---- */
-on.named = ok => {
+on.settled = how => {
   const seen = store.get('add', 0);
-  if (standalone) { if (ok && seen < 3) { store.set('add', 3); sheet(`<h2>${esc(t('reT'))}</h2><p>${esc(t('reB'))}</p><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; }); } return; }
+  if (host.home) { if (how === 'icon' && seen < 3) { store.set('add', 3); sheet(`<h2>${esc(t('reT'))}</h2><p>${esc(t('reB'))}</p><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; }); } return; }
   addHint();
 };
 function addHint() {
-  if (standalone || !/iPhone|iPad/.test(device) || store.get('add', 0) || !settled) return;
+  if (host.home || !host.ios || store.get('add', 0) || !settled) return;
   setTimeout(() => {
     if (!live || app.classList.contains('sheet') || typing()) return;
     store.set('add', 1);
@@ -134,7 +137,7 @@ function addHint() {
   }, 1600);
 }
 on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
-  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (isIp) findName(); else addHint(); };
+  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); };
 
 /* ---- the keyboard covers part of the page: fit into what is left ---- */
 const vv = window.visualViewport;

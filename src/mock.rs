@@ -1,7 +1,7 @@
 //! A pretend PC for the tests on Linux: records everything the phone does and lets a test choose what is "playing".
 use crate::app::app;
 use crate::media::{Cmd, Now, Volume};
-use crate::net::Request;
+use crate::local::Request;
 use crate::touch::Contact;
 use crate::util::Lock;
 use serde_json::{json, Value};
@@ -32,9 +32,11 @@ struct Pc {
     fingers: Vec<u32>,
     /// Sleep and shut down are refused.
     tired: bool,
+    /// The network card every phone seems to have.
+    card: Option<String>,
 }
 
-static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false });
+static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, card: None });
 
 impl Pc {
     fn note(&mut self, v: Value) {
@@ -62,7 +64,16 @@ pub fn main() {
         p.wall = "ok".into();
     }
     let ports = crate::start(dir, std::env::var_os("COOKIMOTE_OLD").map(PathBuf::from)).expect("start");
-    println!("{}", json!({"ports": ports, "pc": app().pc_token, "key": app().key(), "link": crate::pcui::link()}));
+    // A phone that has been on the list for long, so that not every test has to pair one first.
+    let all = app().cfg.get().devices.clone();
+    let key = match all.first() {
+        Some(d) => format!("{}.{}", d.keys[0].id, d.keys[0].key.get()),
+        None => {
+            let j = app().join(&crate::devices::Hello { name: "iPhone".into(), tablet: false, ip: Ipv4Addr::LOCALHOST.into() });
+            format!("{}.{}", j.key, j.secret)
+        }
+    };
+    println!("{}", json!({"ports": ports, "pc": app().pc_token, "key": key, "link": crate::pcui::link()}));
     loop {
         std::thread::park();
     }
@@ -79,6 +90,16 @@ pub fn addresses() -> Vec<Ipv4Addr> {
 }
 pub fn monitors() -> Vec<Monitor> {
     PC.get().mons.clone()
+}
+/// Windows covers it with something only this user has. Here it only looks different.
+pub fn seal(s: &str) -> String {
+    format!("test:{}", crate::util::hex(s.as_bytes()))
+}
+pub fn unseal(s: &str) -> Option<String> {
+    String::from_utf8(crate::util::unhex(s.strip_prefix("test:")?)?).ok()
+}
+pub fn card_of(_: std::net::IpAddr) -> Option<String> {
+    PC.get().card.clone()
 }
 pub fn status_changed(_: usize) {}
 pub fn language_changed() {}
@@ -303,6 +324,7 @@ pub fn test(path: &str, q: &Request) -> String {
                 "wall" => p.wall = x.as_str().unwrap_or("").into(),
                 "touch_error" => p.touch_error = x.as_u64().unwrap_or(0) as u32,
                 "tired" => p.tired = x.as_bool().unwrap_or(false),
+                "card" => p.card = x.as_str().map(str::to_string),
                 "mons" => p.mons = x.as_array().into_iter().flatten().enumerate().map(|(i, m)| Monitor { x: m[0].as_i64().unwrap_or(0) as i32, y: m[1].as_i64().unwrap_or(0) as i32, w: m[2].as_i64().unwrap_or(1920) as i32, h: m[3].as_i64().unwrap_or(1080) as i32, name: m[4].as_str().unwrap_or("").into(), main: i == 0 }).collect(),
                 "anim" | "shape" => set_screen(k, x.as_u64().unwrap_or(0) as u32),
                 "clear" => p.log.clear(),

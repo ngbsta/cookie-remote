@@ -69,10 +69,14 @@ pub fn base64(b: &[u8]) -> String {
     o
 }
 
-/// 128-bit key written with letters and digits that survive being read aloud or copied by hand.
-pub fn new_key() -> String {
+/// Letters and digits that survive being read aloud or copied by hand, five bits in each.
+pub fn random_text<const N: usize>() -> String {
     const A: &[u8; 32] = b"abcdefghijkmnpqrstuvwxyz23456789";
-    random::<26>().iter().map(|x| A[(*x & 31) as usize] as char).collect()
+    random::<N>().iter().map(|x| A[(*x & 31) as usize] as char).collect()
+}
+/// A key of 130 bits.
+pub fn new_key() -> String {
+    random_text::<26>()
 }
 
 pub fn hmac(key: &str, msg: &str) -> String {

@@ -1,10 +1,11 @@
 //! The one shared state of the program.
 use crate::config::Config;
 use crate::events::Events;
-use crate::net::Guard;
+use crate::devices::Tickets;
+use crate::link::Out;
+use crate::local::{ws::Outbox, Guard};
 use crate::session::Session;
 use crate::util::{hex, random, Lock};
-use crate::ws::Outbox;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -31,6 +32,7 @@ pub struct App {
     pub run: String,
     pub pc_token: String,
     pub code: Mutex<Option<Code>>,
+    pub tickets: Tickets,
     pub power: crate::power::Power,
     pub media: crate::media::Media,
     next_id: AtomicU64,
@@ -80,6 +82,7 @@ pub fn init(dir: PathBuf, old: Option<PathBuf>) -> &'static App {
         run: hex(&random::<8>()),
         pc_token: hex(&random::<16>()),
         code: Mutex::default(),
+        tickets: Tickets::default(),
         power: Default::default(),
         media: Default::default(),
         next_id: AtomicU64::new(1),
@@ -112,9 +115,6 @@ impl App {
             self.events.add("save-failed", &[&e.to_string()]);
         }
     }
-    pub fn key(&self) -> String {
-        self.cfg.get().key.clone()
-    }
     pub fn lang(&self) -> &'static str {
         crate::lang::known(&self.cfg.get().lang).unwrap_or_else(crate::plat::system_lang)
     }
@@ -140,21 +140,28 @@ impl App {
         self.sessions.get().clone()
     }
     /// A phone that proved itself learns how things are, and from then on hears of every change. False if its key was taken back meanwhile.
-    pub fn welcome(&self, s: &Arc<Session>, key: &str, proof: &str) -> bool {
-        let _turn = TELL_PHONES.get();
-        if self.key() != key {
+    pub fn welcome(&self, s: &Arc<Session>, last: impl FnOnce() -> bool, ok: Value) -> bool {
+        let _turn = self.turn();
+        if !last() {
             return false;
         }
         self.sessions.get().push(s.clone());
         let mut i = self.info();
         i["t"] = json!("ok");
-        i["h"] = json!(proof);
+        if let (Some(i), Value::Object(ok)) = (i.as_object_mut(), ok) {
+            i.extend(ok);
+        }
+        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name})).into();
         s.out.json(&i);
         true
     }
+    /// While this is held nobody is told anything new, nobody comes in, and no key is taken back.
+    pub fn turn(&self) -> std::sync::MutexGuard<'static, ()> {
+        TELL_PHONES.get()
+    }
     /// Tell every phone about something that may be changing at this very moment.
     pub fn tell_phones(&self, look: impl FnOnce() -> Value) {
-        let _turn = TELL_PHONES.get();
+        let _turn = self.turn();
         let t = look().to_string();
         for s in self.phones() {
             s.out.text(&t);
@@ -207,40 +214,25 @@ impl App {
             "lang": self.cfg.get().lang, "skin": self.skin(),
         })
     }
-    /// Start over with a new key: every phone has to pair again.
-    pub fn renew_key(&self) {
-        {
-            let _turn = TELL_PHONES.get();
-            self.cfg.get().key = crate::util::new_key();
-            *self.code.get() = None;
-            for s in self.phones() {
-                s.out.json(&json!({"t": "no", "why": "key"}));
-                s.out.close();
-            }
-        }
-        self.save();
-        self.event("new-key", &[]);
-    }
     pub fn new_code(&self) -> String {
         let n = u32::from_le_bytes(random::<4>()) % 1_000_000;
         let digits = format!("{n:06}");
         *self.code.get() = Some(Code { digits: digits.clone(), until: Instant::now() + std::time::Duration::from_secs(180), tries: 5 });
         digits
     }
-    /// The key, if the typed code is right.
-    pub fn try_code(&self, d: &str) -> Option<String> {
+    /// Whether the typed code is right. Then it is used up.
+    pub fn try_code(&self, d: &str) -> bool {
         let mut c = self.code.get();
-        let k = c.as_mut()?;
+        let Some(k) = c.as_mut() else { return false };
         if k.until < Instant::now() || k.tries == 0 {
             *c = None;
-            return None;
+            return false;
         }
         k.tries -= 1;
-        if crate::util::same(&k.digits, d) {
+        let right = crate::util::same(&k.digits, d);
+        if right {
             *c = None;
-            drop(c);
-            return Some(self.key());
         }
-        None
+        right
     }
 }

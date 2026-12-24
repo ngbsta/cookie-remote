@@ -10,7 +10,7 @@ pub use crate::geom::{Cursor, Monitor, News};
 pub use capture::{cursor, cursor_image, Capture};
 pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};
 pub use media::Player;
-pub use sys::{addresses, autostart, copy, firewall, fix_firewall, free_space, inbox, monitors, open, pc_name, set_autostart, shut_down, sleep, system_lang};
+pub use sys::{addresses, autostart, card_of, copy, firewall, fix_firewall, free_space, inbox, monitors, open, pc_name, seal, set_autostart, shut_down, sleep, system_lang, unseal};
 pub use ui::{language_changed, main, notify, quit, skin_changed, status_changed};
 
 use windows::core::{HSTRING, PCWSTR};
@@ -30,6 +30,11 @@ pub struct Reg(HKEY);
 impl Reg {
     pub fn user(path: &str) -> Option<Reg> {
         Self::open(HKEY_CURRENT_USER, path, KEY_READ | KEY_WRITE)
+    }
+    /// The same, and made first if it is not there.
+    pub fn make(path: &str) -> Option<Reg> {
+        let mut k = HKEY::default();
+        unsafe { RegCreateKeyW(HKEY_CURRENT_USER, &HSTRING::from(path), &mut k) }.is_ok().then_some(Reg(k))
     }
     pub fn open(root: HKEY, path: &str, sam: REG_SAM_FLAGS) -> Option<Reg> {
         let mut k = HKEY::default();

@@ -1,5 +1,6 @@
 //! Settings kept in the user's app data folder. Nothing is ever written next to the exe or on the desktop.
-use crate::util::{clip, new_key};
+use crate::devices::{self, Device, Shared};
+use crate::util::{clip, unix_ms};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -15,7 +16,11 @@ pub struct Fav {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    pub key: String,
+    /// What versions before 3.0 wrote here: the one key all phones shared. Only read, see `shared`.
+    #[serde(skip_serializing)]
+    key: String,
+    pub shared: Option<Shared>,
+    pub devices: Vec<Device>,
     /// One of the languages in lang.rs, or empty as long as nobody chose one.
     pub lang: String,
     /// The theme of the pages, one of SKINS. All phones and the window wear the same.
@@ -34,6 +39,8 @@ impl Default for Config {
         let f = |name: &str, url: &str| Fav { name: name.into(), icon: String::new(), url: url.into() };
         Config {
             key: String::new(),
+            shared: None,
+            devices: Vec::new(),
             lang: String::new(),
             skin: SKINS[0].into(),
             favs: vec![f("YouTube", "https://www.youtube.com"), f("Netflix", "https://www.netflix.com"), f("Steam", "steam://open/main")],
@@ -90,12 +97,15 @@ impl Config {
             r => Ok(r.ok().and_then(|b| serde_json::from_slice::<Config>(&b).ok()).unwrap_or_default().repaired()),
         }
     }
-    /// Without anything unusable. A new key is made only when there is none.
+    /// Without anything unusable.
     pub fn repaired(self) -> Config {
         let mut c = self;
-        if c.key.len() < 20 {
-            c.key = new_key();
+        let old = std::mem::take(&mut c.key);
+        if old.len() >= 20 && c.shared.is_none() {
+            c.shared = Some(Shared::new(old));
         }
+        c.shared = c.shared.filter(|s| s.key.get().len() >= 20 && s.until > unix_ms());
+        c.devices = devices::repaired(c.devices);
         if crate::lang::known(&c.lang).is_none() {
             c.lang.clear();
         }
@@ -125,16 +135,28 @@ pub fn clean_favs(v: Vec<Fav>) -> Vec<Fav> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const KEY: &str = "abcdefghijkmnpqrstuvwxyz23";
     #[test]
     fn load_save_repair() {
         let d = std::env::temp_dir().join(format!("cookimote-cfg-{}", crate::util::hex(&crate::util::random::<4>())));
-        let a = Config::load(&d).unwrap();
-        assert_eq!(a.key.len(), 26);
+        let mut a = Config::load(&d).unwrap();
+        assert!(a.shared.is_none() && a.devices.is_empty());
+        let key = |id: &str, k: &str| devices::Key { id: id.into(), key: devices::Secret::new(k.into()), used: 1 };
+        a.devices = vec![Device { id: "a".into(), name: "Phone".into(), keys: vec![key("k", KEY)], ..Default::default() }, Device { id: "b".into(), name: "From another PC".into(), keys: vec![key("l", "")], ..Default::default() }];
         a.save(&d).unwrap();
-        assert_eq!(Config::load(&d).unwrap().key, a.key);
+        let b = Config::load(&d).unwrap();
+        assert!(b.devices.len() == 1 && b.devices[0].keys[0].key.get() == KEY && b.shared.is_none());
+        // The one key of an older version is taken along, for a while, and is not written down openly again.
+        std::fs::write(Config::file(&d), format!("{{\"key\":\"{KEY}\"}}")).unwrap();
+        let old = Config::load(&d).unwrap();
+        old.save(&d).unwrap();
+        let (text, again) = (std::fs::read_to_string(Config::file(&d)).unwrap(), Config::load(&d).unwrap());
+        assert!(again.shared.as_ref().is_some_and(|s| s.key.get() == KEY && s.until > unix_ms() + 59 * 24 * 3600 * 1000) && !text.contains("\"key\": \"abc"), "{text}");
+        std::fs::write(Config::file(&d), text.replace(&format!("\"until\": {}", again.shared.unwrap().until), "\"until\": 5")).unwrap();
+        assert!(Config::load(&d).unwrap().shared.is_none());
         std::fs::write(Config::file(&d), "{\"key\":\"short\",\"lang\":\"xx\",\"skin\":\"velvet\",\"favs\":[{\"name\":\" \",\"url\":\"a\"},{\"name\":\"School\",\"url\":\"example.org\"}]}").unwrap();
         let c = Config::load(&d).unwrap();
-        assert!(c.key.len() == 26 && c.lang.is_empty() && c.skin == "milk" && c.favs.len() == 1 && c.favs[0].name == "School");
+        assert!(c.shared.is_none() && c.lang.is_empty() && c.skin == "milk" && c.favs.len() == 1 && c.favs[0].name == "School");
         std::fs::write(Config::file(&d), "broken").unwrap();
         assert_eq!(Config::load(&d).unwrap().favs.len(), 3);
         let _ = std::fs::remove_dir_all(&d);
@@ -176,11 +198,11 @@ mod tests {
         let d = std::env::temp_dir().join(format!("cookimote-busy-{}", crate::util::hex(&crate::util::random::<4>())));
         std::fs::create_dir_all(&d).unwrap();
         let f = Config::file(&d);
-        let c = held(&f, "\u{feff}{\"key\":\"abcdefghijkmnpqrstuvwxyz23\"}", || Config::load(&d)).unwrap();
-        assert_eq!(c.key, "abcdefghijkmnpqrstuvwxyz23");
-        let old = "{\"key\":\"an older one, to be replaced\"}";
-        let saved = held(&f, old, || c.save(&d));
-        assert!(saved.is_ok() && Config::load(&d).unwrap().key == c.key, "{saved:?}");
+        let c = held(&f, &format!("\u{feff}{{\"key\":\"{KEY}\"}}"), || Config::load(&d)).unwrap();
+        let key = |c: &Config| c.shared.as_ref().map(|s| s.key.get().to_string());
+        assert_eq!(key(&c).as_deref(), Some(KEY));
+        let saved = held(&f, "{\"key\":\"an older one, to be replaced\"}", || c.save(&d));
+        assert!(saved.is_ok() && key(&Config::load(&d).unwrap()) == key(&c), "{saved:?}");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

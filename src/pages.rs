@@ -86,7 +86,7 @@ pub fn phone() -> std::borrow::Cow<'static, Page> {
     static P: [OnceLock<Page>; SKINS.len()] = [const { OnceLock::new() }; SKINS.len()];
     dressed(&P, |skin| {
         let css = [web!("base.css"), web!("phone.css"), web!("skins/skins.css"), web!("skins/oven.css"), web!("skins/oven-phone.css"), web!("skins/pixel.css"), web!("skins/pixel-phone.css")];
-        let js = [web!("shared.js"), web!("words.js"), web!("link.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("more.js"), web!("skin.js"), web!("skin-phone.js"), web!("skins/oven-phone.js"), pixel(&[web!("skins/pixel-yard.js"), web!("skins/pixel-phone.js")]), web!("phone.js")];
+        let js = [web!("shared.js"), web!("words.js"), web!("host.js"), web!("crypto.js"), web!("way.js"), web!("link.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("more.js"), web!("skin.js"), web!("skin-phone.js"), web!("skins/oven-phone.js"), pixel(&[web!("skins/pixel-yard.js"), web!("skins/pixel-phone.js")]), web!("phone.js")];
         build(web!("phone.html"), &css, &js, "phone", skin)
     })
 }

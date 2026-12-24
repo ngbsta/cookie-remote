@@ -1,7 +1,10 @@
-//! The web server the phone talks to. Only the local network is let in, and the key is never sent over it.
+//! The way over the home network: the web server the phone talks to. Nobody from outside is let in, and no key is ever sent over it.
+mod greet;
+pub mod mdns;
+pub mod ws;
 use crate::app::{app, NAME};
 use crate::util::{percent_decode, same, Lock};
-use crate::{files, pages, pcui, session, ws};
+use crate::{files, pages, pcui, session};
 use serde_json::json;
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
@@ -193,7 +196,7 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
                 }
                 write!(s, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n", ws::accept_key(q.h("sec-websocket-key")))?;
                 s.set_write_timeout(None)?;
-                return if q.path == "/ws" { session::run(s, buf, ip) } else { pcui::run(s, buf) };
+                return if q.path == "/ws" { greet::run(s, buf, ip) } else { pcui::run(s, buf) };
             }
             ("POST", "/up") => return files::receive(s, buf, &q),
             ("GET", _) => route(&mut s, &q)?,
@@ -282,7 +285,7 @@ fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
         "/" => page(s, q, &pages::phone()),
         "/pc" if q.ip.is_loopback() && same(q.q("t"), &app().pc_token) => page(s, q, &pages::pc()),
         // Lets a phone that came in by IP check that the lasting name leads to this same PC.
-        "/id" => reply(s, 200, "application/json", json!({"app": NAME, "id": app().run}).to_string().as_bytes(), "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n", false),
+        "/id" => reply(s, 200, "application/json", json!({"app": NAME, "id": app().run, "host": *app().host.get()}).to_string().as_bytes(), "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n", false),
         "/favicon.ico" | "/icon-48.png" => reply(s, 200, "image/png", pages::ICON_48, DAY, false),
         "/icon-512.png" => reply(s, 200, "image/png", pages::TILE_512, DAY, false),
         p if p.starts_with("/apple-touch-icon") => reply(s, 200, "image/png", pages::TILE_180, DAY, false),

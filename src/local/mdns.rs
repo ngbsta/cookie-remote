@@ -257,7 +257,7 @@ pub fn run() {
         let wait = again.unwrap_or(look).min(look).saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
         let _ = h.s.set_read_timeout(Some(wait));
         match h.s.recv_from(&mut b) {
-            Ok((n, SocketAddr::V4(from))) if crate::net::is_local((*from.ip()).into()) => h.reply(&b[..n], from),
+            Ok((n, SocketAddr::V4(from))) if super::is_local((*from.ip()).into()) => h.reply(&b[..n], from),
             Err(e) if !matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => std::thread::sleep(Duration::from_millis(20)),
             _ => {}
         }

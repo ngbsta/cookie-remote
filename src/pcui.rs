@@ -2,7 +2,8 @@
 use crate::app::{app, VERSION};
 use crate::plat;
 use crate::util::Lock;
-use crate::ws::{Msg, Outbox, Reader};
+use crate::link::{In, Msg, Out};
+use crate::local::ws::{Outbox, Reader};
 use serde_json::{json, Value};
 use std::io;
 use std::net::TcpStream;
@@ -11,11 +12,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 /// Address inside the QR code: always a plain IP, because that works on every network. The page then moves to the lasting name.
+/// The ticket in it pairs one phone, once.
 pub fn link() -> String {
     let a = app();
     let v = a.addresses();
     let base = v.iter().find(|x| !x.contains(".local")).or(v.first()).cloned().unwrap_or_default();
-    format!("{base}/#k={}", a.key())
+    format!("{base}/#t={}", a.tickets.current())
 }
 
 fn qr(text: &str) -> Value {
@@ -36,7 +38,7 @@ pub fn state() -> Value {
     let v = a.media.volume();
     json!({
         "t": "state", "lang": a.lang(), "skin": a.skin(), "ver": VERSION, "seq": seq, "log": log,
-        "phones": a.phones().iter().map(|s| json!({"name": s.name, "ms": s.ms.load(Ordering::Relaxed), "live": s.view.live()})).collect::<Vec<_>>(),
+        "phones": a.phones().iter().map(|s| json!({"name": s.name(), "ms": s.ms.load(Ordering::Relaxed), "live": s.view.live()})).collect::<Vec<_>>(), "devices": a.device_list(), "late": a.late_ones(),
         "paired": a.cfg.get().paired, "host": *a.host.get(), "ports": *a.ports.get(), "addr": a.addresses(), "qr": qr(&l), "code": code, "power": a.power.json(),
         "auto": plat::autostart(), "touch": plat::touch_ready(), "screen": plat::screen_ready(), "wall": plat::firewall(),
         "mons": plat::monitors().iter().map(|m| json!([m.w, m.h])).collect::<Vec<_>>(), "sound": v.map(|v| v.device), "inbox": plat::inbox().to_string_lossy(),
@@ -56,8 +58,8 @@ pub fn run(s: TcpStream, rest: Vec<u8>) -> io::Result<()> {
     }
     let _leave = Leave(out.clone());
     app().windows_changed();
-    let mut r = Reader::new(s, rest);
-    while let Some(m) = r.next(&out)? {
+    let mut r = Reader::new(s, out.clone(), rest);
+    while let Some(m) = r.next()? {
         if let Msg::Text(t) = m {
             command(&serde_json::from_str(&t).unwrap_or_default(), &out);
         }
@@ -83,7 +85,13 @@ fn command(v: &Value, out: &Outbox) {
             }
         }
         // Asked for every other second while the window can be seen.
-        "ms" => return out.json(&json!({"t": "ms", "l": a.phones().iter().map(|s| s.ms.load(Ordering::Relaxed)).collect::<Vec<_>>()})),
+        "ms" => {
+            out.json(&json!({"t": "ms", "l": a.phones().iter().map(|s| s.ms.load(Ordering::Relaxed)).collect::<Vec<_>>()}));
+            // The QR code on the screen has had its time.
+            if !a.tickets.stale() {
+                return;
+            }
+        }
         "copy" => {
             let l = link();
             out.json(&json!({"t": "copied", "ok": plat::copy(&l)}));
@@ -92,7 +100,9 @@ fn command(v: &Value, out: &Outbox) {
         "code" => {
             a.new_code();
         }
-        "newkey" => a.renew_key(),
+        "forget" => a.forget_all(),
+        "remove" => return a.forget(v["id"].as_str().unwrap_or_default()),
+        "rename" => return a.rename(v["id"].as_str().unwrap_or_default(), v["v"].as_str().unwrap_or_default()),
         "inbox" => {
             let d = plat::inbox();
             let _ = std::fs::create_dir_all(&d);

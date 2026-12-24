@@ -17,6 +17,7 @@ use windows::Win32::NetworkManagement::IpHelper::*;
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::NetworkManagement::WindowsFirewall::*;
 use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR_IN};
+use windows::Win32::Security::Cryptography::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Com::*;
@@ -159,6 +160,41 @@ pub fn addresses() -> Vec<Ipv4Addr> {
     Vec::new()
 }
 
+/// The network card a phone answers with, as a name for it that lasts longer than its address. None if it is not on the same network.
+pub fn card_of(ip: std::net::IpAddr) -> Option<String> {
+    let std::net::IpAddr::V4(ip) = ip else { return None };
+    if ip.is_loopback() {
+        return None;
+    }
+    let mut b = [0u8; 8];
+    let mut n = b.len() as u32;
+    let r = unsafe { SendARP(u32::from_ne_bytes(ip.octets()), 0, b.as_mut_ptr() as *mut _, &mut n) };
+    (r == 0 && n >= 6 && b[..6] != [0; 6]).then(|| crate::util::hex(&b[..6]))
+}
+
+// ---- keys ----
+
+/// Covers a text so that only this user can read it again, on this PC. Empty if Windows refuses: then it is kept for as long as we run.
+pub fn seal(s: &str) -> String {
+    let i = CRYPT_INTEGER_BLOB { cbData: s.len() as u32, pbData: s.as_ptr() as *mut u8 };
+    let mut o = CRYPT_INTEGER_BLOB::default();
+    unsafe { CryptProtectData(&i, windows::core::w!("Cookimote"), None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut o) }.map(|_| crate::util::hex(&taken(o))).unwrap_or_default()
+}
+pub fn unseal(s: &str) -> Option<String> {
+    let b = crate::util::unhex(s).filter(|b| !b.is_empty())?;
+    let i = CRYPT_INTEGER_BLOB { cbData: b.len() as u32, pbData: b.as_ptr() as *mut u8 };
+    let mut o = CRYPT_INTEGER_BLOB::default();
+    unsafe { CryptUnprotectData(&i, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut o) }.ok()?;
+    String::from_utf8(taken(o)).ok()
+}
+fn taken(o: CRYPT_INTEGER_BLOB) -> Vec<u8> {
+    unsafe {
+        let v = std::slice::from_raw_parts(o.pbData, o.cbData as usize).to_vec();
+        let _ = LocalFree(Some(HLOCAL(o.pbData as *mut _)));
+        v
+    }
+}
+
 // ---- folders, files, programs ----
 
 pub fn folder(id: &GUID) -> PathBuf {
@@ -265,12 +301,12 @@ pub fn set_autostart(on: bool) -> bool {
     if let Some(r) = Reg::user(SWITCH) {
         r.delete(NAME);
     }
-    Reg::user(RUN).is_some_and(|r| if on { r.set(NAME, &run_line()) } else { r.delete(NAME) || !autostart() })
+    if on { Reg::make(RUN).is_some_and(|r| r.set(NAME, &run_line())) } else { Reg::user(RUN).is_none_or(|r| r.delete(NAME)) || !autostart() }
 }
 /// What Windows keeps under the name that this program had before 3.0.
 pub fn take_over() {
+    let switch = Reg::user(SWITCH);
     if let Some(run) = Reg::user(RUN).filter(|r| r.get(before::NAME).is_some()) {
-        let switch = Reg::user(SWITCH);
         if run.get(NAME).is_none() {
             // Whoever has switched it off in Task Manager does not find it switched on again.
             if let Some((s, b)) = switch.as_ref().and_then(|s| Some((s, s.bytes(before::NAME)?))) {
@@ -279,9 +315,9 @@ pub fn take_over() {
             run.set(NAME, &run_line());
         }
         run.delete(before::NAME);
-        if let Some(s) = switch {
-            s.delete(before::NAME);
-        }
+    }
+    if let Some(s) = switch {
+        s.delete(before::NAME);
     }
     // Only what the browser in the window kept there. It may still hold on to it for a moment.
     let old = folder(&FOLDERID_LocalAppData).join(before::NAME);

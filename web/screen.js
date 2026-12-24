@@ -208,26 +208,6 @@ $('vp').addEventListener('touchend', () => { lastMove = false; }, { passive: tru
   stops.push(() => { drop('c'); g = null; });
 })();
 
-/* ---- keep this phone awake while the screen is on ----
-   A plain http page may not ask for that. iOS does stay awake while a film with a sound track plays, so a silent one does.
-   "ambient" lets music on the phone play on. */
-let film = null, wantFilm = false;
-function awake(yes) {
-  wantFilm = yes;
-  if (!yes) { if (film) film.pause(); return; }
-  if (!film) {
-    film = document.createElement('video'); film.id = 'film'; film.setAttribute('playsinline', ''); film.setAttribute('disableremoteplayback', ''); film.tabIndex = -1;
-    film.src = 'data:video/mp4;base64,%WAKE%';
-    film.addEventListener('timeupdate', () => { if (film.currentTime > 34) film.currentTime = 1; });
-    film.addEventListener('pause', () => { if (wantFilm && !document.hidden) setTimeout(() => { if (wantFilm) film.play().catch(() => {}); }, 300); });
-    document.body.appendChild(film);
-  }
-  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
-  film.play().catch(() => {});                  // refused without a touch: the next one tries again
-}
-document.addEventListener('touchend', () => { if (wantFilm && film && film.paused) film.play().catch(() => {}); }, { passive: true });
-document.addEventListener('click', () => { if (wantFilm && film && film.paused) film.play().catch(() => {}); });
-
 /* ---- coming and going ---- */
 let from = 'pad', hintT = 0, restT = 0;
 function hint(k, ms = 4600) { label($('shint').firstChild, k); $('shint').classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => $('shint').classList.remove('on'), ms); }
@@ -240,10 +220,10 @@ on.view = (v, old) => {
   if (v === 'scr') {
     if (old !== 'scr') from = old;
     if (!plane.firstChild) canvases();
-    awake(true); showMode(); drawn = 0; lastView = ''; Z.z = 1; waiting(); measure(); rest(); sendView(true); streaming = true;
+    host.awake(true); showMode(); drawn = 0; lastView = ''; Z.z = 1; waiting(); measure(); rest(); sendView(true); streaming = true;
     const n = store.get('hints', 0); if (n < 4) { store.set('hints', n + 1); setTimeout(() => { if (S.view === 'scr' && live) hint(n % 2 === 0 && innerHeight > innerWidth ? 'hTurn' : S.touch ? (info.touch ? 'hTouch' : 'noTouch') : 'hPad'); }, 900); }
-    try { const d = document.documentElement; if (d.requestFullscreen && !standalone && !document.fullscreenElement) d.requestFullscreen().catch(() => {}); } catch (e) {}
-  } else if (streaming) { streaming = false; ask({ t: 'view', on: false }); awake(false); cur = null; drawCursor(); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} }
+    host.full(true);
+  } else if (streaming) { streaming = false; ask({ t: 'view', on: false }); host.awake(false); cur = null; drawCursor(); host.full(false); }
 };
 on.info = () => { if (S.mon) ask({ t: 'mon', i: S.mon }); showMode(); if (S.view === 'scr') { drawn = 0; waiting(); measure(); sendView(true); } };
 /* A TV was plugged in or out, or a monitor changed its size, while this phone was connected. The choice stays: as long as that monitor
@@ -258,7 +238,7 @@ on.fit = () => { if (S.view === 'scr') measure(); };
 on.typed = () => { if (S.view === 'scr') requestAnimationFrame(measure); };
 on.extraRows = () => rowSeg('quality', 'quality', [[0, t('q0')], [1, t('q1')], [2, t('q2')]]) + ((info.mons || []).length > 1 ? rowSeg('mon', 'monitor', info.mons.map((m, i) => [i, String(i + 1)]), info.mons.indexOf(mon())) : '') + `<div class="row"><span>${esc(t('how'))}<small>${esc(t('howB'))}</small></span></div>` + `<div class="seg wideseg" data-g="touch"><button data-n="true"${S.touch ? ' class="on"' : ''}>${esc(t('asTouch'))}</button><button data-n="false"${S.touch ? '' : ' class="on"'}>${esc(t('asPad'))}</button></div>`;
 addEventListener('orientationchange', () => setTimeout(() => { if (S.view === 'scr') measure(); }, 250));
-document.addEventListener('visibilitychange', () => { if (S.view !== 'scr') return; if (document.hidden) { if (live) ask({ t: 'view', on: false }); } else { awake(true); lastView = ''; if (live) sendView(true); } });
+document.addEventListener('visibilitychange', () => { if (S.view !== 'scr') return; if (document.hidden) { if (live) ask({ t: 'view', on: false }); } else { host.awake(true); lastView = ''; if (live) sendView(true); } });
 $('xout').addEventListener('click', () => { buzz(); go(from === 'scr' ? 'pad' : from); });
 release($('xkb'), () => typing() ? closeType() : openType());
 $('xmode').addEventListener('click', () => { buzz(); S.touch = !S.touch; save(); showMode(); hint(S.touch ? (info.touch ? 'hTouch' : 'noTouch') : 'hPad', 3200); });

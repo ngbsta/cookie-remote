@@ -41,7 +41,7 @@ function cover(v) {
     fitCover(i);
   };
   i.onerror = () => { if (covOf === v) { app.classList.remove('art'); covOf = ''; } };
-  i.src = base + '/art?s=' + http + '&v=' + encodeURIComponent(v);
+  way.src('/art?v=' + encodeURIComponent(v)).then(u => { i.src = u; }, i.onerror);
 }
 /* Small covers are drawn as large as the space allows, but never blown up beyond recognition. */
 function fitCover(i) {

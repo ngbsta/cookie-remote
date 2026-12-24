@@ -1,0 +1,113 @@
+/* ---- the way to the PC over the home network ----
+   link.js wants no more from a way than this, and knows no more about it:
+     open(tell)              one attempt. tell.ready(info), then tell.text(string) and tell.frame(buffer); tell.lost() or tell.refused(why, more)
+     close(), send(string)
+     src(path)               an address an <img> can show, as a promise
+     get(path)               the bytes behind a path, as a promise
+     put(file, name, how)    sends a file, how(0…1) hears how far it is; promises the name it got, or fails with { why }
+     paired()                whether there is a key to come in with
+     code(digits)            the next attempt pairs with the six digits
+   A page that comes from the internet brings a way of its own, see door/. */
+const way = window.WAY || (() => {
+  const frag = new URLSearchParams(location.hash.slice(1)), given = frag.get('k') || '', split = k => { const [d, s] = (k || '').split('.'); return s ? { d, s } : null; };
+  /* What there is to come in with, best first: the key of its own this phone has, the one in the address (an icon on the home screen carries it), the
+     ticket from the QR code, and the key all phones shared before 3.0. That one stays where it was: a key of its own is never overwritten by it. */
+  const own = split(store.get('own', '')), carried = split(given), old = !given || carried ? store.get('key', '') : given, ticket = split(frag.get('t'));
+  let keys = [own && { own }, carried && (!own || carried.d !== own.d) && { own: carried }, ticket && { ticket }, old && !old.includes('.') && { old }].filter(Boolean);
+  if (old && !store.get('key', '')) store.set('key', old);
+  const proof = (key, who, a, b) => hmac(key, who + ':' + a + ':' + b), word = () => hex(crypto.getRandomValues(new Uint8Array(12)));
+  let ws = null, token = '', base = '', tries = 0;
+
+  /* Where to knock: at the address that worked last, and in between at all the others. Some of those may lead nowhere, a PC with
+     a VPN has such, and each one costs seconds. So the good one gets every other turn. */
+  let good = location.host;
+  function at(n) {
+    const l = [...new Set([location.host, ...store.get('addr', []).map(a => a.replace('http://', ''))])].filter(x => x !== good);
+    return n < 2 || n % 2 || !l.length ? good : l[(n / 2 - 1) % l.length];
+  }
+  /* The lasting address, if this page has another one and that one leads to this same PC. */
+  async function lasting(ms) {
+    const ask = async a => { const c = new AbortController(), k = setTimeout(() => c.abort(), ms); try { return await (await fetch(a + '/id', { cache: 'no-store', signal: c.signal })).json(); } finally { clearTimeout(k); } };
+    try {
+      const here = await ask(location.origin); if (!here.host || here.host === location.hostname) return '';
+      const a = 'http://' + here.host + (location.port ? ':' + location.port : ''); return (await ask(a)).id === here.id ? a : '';
+    } catch (e) { return ''; }
+  }
+  function keep(k) {
+    store.set('own', k.d + '.' + k.s); keys = [{ own: k }];
+    // Stays in the address so that "Add to Home Screen" takes it along.
+    history.replaceState(null, '', '/#k=' + k.d + '.' + k.s);
+  }
+  function drop() { const s = ws; ws = null; if (s) { s.onopen = s.onclose = s.onmessage = s.onerror = null; try { s.close(); } catch (e) {} } }
+
+  async function open(tell) {
+    drop();
+    // A page from the QR code stands on a plain IP. Better to pair where it will stay: a phone keeps the keys of every address apart.
+    if (keys.length && keys[0].ticket && !host.home && !frag.get('moved')) { const a = await lasting(1200); if (a) { location.replace(a + '/#moved=1&t=' + frag.get('t')); return; } }
+    const to = at(tries++), s = ws = new WebSocket('ws://' + to + '/ws'), other = keys.filter(k => k.own)[1];
+    let nonce = '', c = '', i = 0, key = null, mine = null, half = '', in_ = false;
+    s.binaryType = 'arraybuffer';
+    const limit = setTimeout(() => { if (ws === s && !in_) { drop(); tell.lost(); } }, 4000);
+    s.onclose = s.onerror = () => { clearTimeout(limit); if (ws === s) { ws = null; tell.lost(); } };
+    const say = o => s.send(JSON.stringify(o)), me = () => ({ name: host.ios ? host.kind : t(!host.kind ? 'nPhone' : host.tablet ? 'nTablet' : 'nAndroid'), kind: host.tablet ? 'tablet' : 'phone' });
+    const show = () => {
+      const k = keys[i]; c = word(); if (!k) return;
+      const hello = { v: SPEAKS, min: 3, c };
+      if (k.own) { key = k.own; say({ t: 'auth', ...hello, d: key.d, h: proof(key.s, 'phone', nonce, c), ...(other && i === 0 ? { was: { d: other.own.d, h: proof(other.own.s, 'phone', nonce, c) } } : {}) }); return; }
+      mine = crypto.getRandomValues(new Uint8Array(32)); half = halfOf(mine); Object.assign(hello, me(), { p: half });
+      if (k.ticket) say({ t: 'ticket', ...hello, d: k.ticket.d, h: proof(k.ticket.s, 'phone', nonce, c) });
+      else if (k.old) say({ t: 'auth', ...hello, h: proof(k.old, 'phone', nonce, c) });
+      else say({ t: 'code', ...hello, d: k.code });
+    };
+    const over = (why, more) => { clearTimeout(limit); drop(); tell.refused(why, more); };
+    s.onmessage = e => {
+      if (in_) { if (typeof e.data === 'string') tell.text(e.data); else tell.frame(e.data); return; }
+      let v; try { v = JSON.parse(e.data); } catch (x) { return; }
+      if (v.t === 'hi') {
+        // Somebody went back to an older version, which has a page of its own.
+        if (!v.v && to === location.host) { location.reload(); return; }
+        nonce = v.n; show();
+      } else if (v.t === 'yours') key = { d: v.d, s: uncover(v.k, mine, half, v.p, keys[i].ticket ? keys[i].ticket.s : keys[i].old || '') };
+      else if (v.t === 'ok') {
+        clearTimeout(limit);
+        if (!key || v.h !== proof(key.s, 'pc', c, nonce)) return over('fake');
+        const how = keys[i]; keep(key);
+        // The PC was updated while this page stayed open, as one on the home screen does for weeks: fetch the new one. Once, should that
+        // not help, and only if the PC still answers where this page came from: elsewhere there would be no page at all.
+        const build = v.build || v.ver;
+        if (build !== '%BUILD%' && to === location.host && store.get('ver', '') !== build) { store.set('ver', build); if (store.get('ver', '') === build) { location.reload(); return; } }
+        token = hmac(key.s, 'http:' + nonce).slice(0, 32); in_ = true; good = to; base = to === location.host ? '' : 'http://' + to; tries = 0;
+        if (v.addr) store.set('addr', v.addr);
+        tell.ready(v, !!(v.new && (how.ticket || how.code)));
+      } else if (v.t === 'no') {
+        if (v.why === 'wait') over('wait', v.s); else if (v.why === 'old') over('old', v.who);
+        else if (keys[i].code) { keys = keys.filter(k => !k.code); over('code'); }
+        else if (++i < keys.length) show();
+        else over(keys[i - 1].ticket ? 'ticket' : v.why === 'gone' ? 'gone' : 'key');
+      }
+    };
+  }
+  const url = p => `${base}${p}${p.includes('?') ? '&' : '?'}s=${token}`;
+  return {
+    home: true, open, close: drop,
+    send(m) { if (ws) ws.send(m); },
+    paired: () => keys.length > 0,
+    code(d) { keys = [{ code: d }, ...keys.filter(k => !k.code)]; },
+    src: p => Promise.resolve(url(p)),
+    get: p => fetch(url(p)).then(r => r.ok ? r.arrayBuffer() : Promise.reject({ why: r.status })),
+    put: (file, name, how) => new Promise((ok, bad) => {
+      const x = new XMLHttpRequest(); x.open('POST', url('/up?n=' + encodeURIComponent(name)));
+      x.upload.onprogress = e => how(e.loaded / e.total);
+      x.onload = () => { if (x.status !== 200) return bad({ why: x.status === 507 ? 'full' : 'failed' }); let n = name; try { n = JSON.parse(x.response).name; } catch (e) {} ok(n); };
+      x.onerror = x.onabort = () => bad({ why: 'failed' }); x.send(file);
+    }),
+    /* Moves a page in the browser to the lasting address once it is there, with everything this phone keeps. Says how it stands: "name", "ip" or "" if it moves. */
+    async settle(kept) {
+      const ip = /^\d+(\.\d+){3}$/.test(location.hostname), a = await lasting(2500);
+      if (!a) return ip ? 'ip' : 'name';
+      if (host.home) return ip ? 'icon' : 'name';
+      location.replace(a + '/#k=' + store.get('own', '') + '&s=' + encodeURIComponent(JSON.stringify(kept))); return '';
+    },
+    where: () => location.host, carried: frag.get('s'),
+  };
+})();

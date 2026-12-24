@@ -1,5 +1,6 @@
 """A bare phone: speaks the protocol without a browser. Used for Wine, for the real PC and for speed tests."""
 import socket, os, base64, hashlib, hmac, json, struct, time
+mac=lambda k,m:hmac.new(k.encode(),m.encode(),hashlib.sha256).hexdigest()
 class Ws:
     def __init__(s,host,port,key=None,path='/ws',name='Test',auth=True):
         s.s=socket.create_connection((host,port),timeout=8); s.s.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1); s.b=b''
@@ -10,8 +11,9 @@ class Ws:
             s.b+=d
         s.head,s.b=s.b.split(b'\r\n\r\n',1); s.info=None
         if auth and key:
-            n=s.json()['n']; c=os.urandom(8).hex(); h=lambda m:hmac.new(key.encode(),m.encode(),hashlib.sha256).hexdigest()
-            s.send(json.dumps({'t':'auth','c':c,'h':h(f'phone:{n}:{c}'),'name':name})); s.info=s.json(); assert s.info.get('h')==h(f'pc:{c}:{n}'),s.info; s.token=h('http:'+n)[:32]
+            # "id.secret" is a key of its own. Without the dot it is the one all phones shared before 3.0, and this behaves like a page of that time.
+            n=s.json()['n']; c=os.urandom(8).hex(); d,_,k=key.rpartition('.'); h=lambda m:mac(k,m)
+            s.send(json.dumps({'t':'auth','c':c,'h':h(f'phone:{n}:{c}'),**({'v':3,'d':d} if d else {'name':name})})); s.info=s.json(); assert s.info.get('h')==h(f'pc:{c}:{n}'),s.info; s.token=h('http:'+n)[:32]
     def send(s,m,op=1):
         p=m.encode() if isinstance(m,str) else m; l=len(p); k=os.urandom(4)
         s.s.sendall(bytes([0x80|op])+(bytes([0x80|l]) if l<126 else bytes([0xfe])+struct.pack('>H',l) if l<65536 else bytes([0xff])+struct.pack('>Q',l))+k+bytes(x^k[i&3] for i,x in enumerate(p)))
@@ -46,8 +48,16 @@ def x25519(k,u):
         e=(a+b)**2%P; f=(a-b)**2%P; g=e-f; h=(c-d)*(a+b); j=(c+d)*(a-b); c=(h+j)**2%P; d=x*(h-j)**2%P; a=e*f%P; b=g*(e+121665*g)%P
         if on: a,b,c,d=c,d,a,b
     return (a*pow(b,P-2,P)%P).to_bytes(32,'little')
-def pair(host,port,code,half=None):
-    """What a phone does with the six digits. Gives the answer and the key in it."""
-    w=Ws(host,port,auth=False); w.json(); k=os.urandom(32); p=x25519(k,bytes([9]+[0]*31)).hex() if half is None else half; w.send(json.dumps({'t':'code','d':code,'p':p})); r=w.json(); w.close()
-    if r.get('t')!='key': return r,None
-    m=hmac.new(x25519(k,bytes.fromhex(r['p'])).hex().encode(),f"{p}:{r['p']}".encode(),hashlib.sha256).digest(); return r,bytes(a^b for a,b in zip(bytes.fromhex(r['k']),m)).decode('latin-1')
+def join(host,port,name='Test',tablet=False,ticket=None,code=None,shared=None,half=None,**more):
+    """A phone that is not on the list yet: it comes with the ticket out of the QR code ("id.secret"), the six digits or the old shared key.
+    Gives the connection, everything it was told, and its own key as "id.secret"."""
+    w=Ws(host,port,auth=False); n=w.json()
+    if n['t']!='hi': return w,[n],None
+    n=n['n']; c=os.urandom(8).hex(); k=os.urandom(32); p=x25519(k,bytes([9]+[0]*31)).hex() if half is None else half; m={'v':3,'c':c,'p':p,'name':name,'kind':'tablet' if tablet else 'phone'}; mix=''
+    if ticket: d,_,mix=ticket.partition('.'); m.update(t='ticket',d=d,h=mac(mix,f'phone:{n}:{c}'))
+    elif code: m.update(t='code',d=code)
+    else: mix=shared; m.update(t='auth',h=mac(mix,f'phone:{n}:{c}'))
+    w.send(json.dumps({**m,**more})); r=w.json()
+    if r.get('t')!='yours': return w,[r],None
+    x=x25519(k,bytes.fromhex(r['p'])).hex(); x=mac(mix,x) if mix else x; b=hmac.new(x.encode(),f"{p}:{r['p']}".encode(),hashlib.sha256).digest(); s=bytes(a^b for a,b in zip(bytes.fromhex(r['k']),b)).decode('latin-1')
+    w.info=w.json(); assert w.info.get('h')==mac(s,f'pc:{c}:{n}'),w.info; w.token=mac(s,'http:'+n)[:32]; return w,[r,w.info],r['d']+'.'+s

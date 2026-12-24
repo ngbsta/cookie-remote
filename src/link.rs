@@ -1,0 +1,41 @@
+//! What a session needs from a way to the phone. Nothing beyond this knows whether that is the home network or the internet,
+//! or whether a browser or an app is at the other end.
+use serde_json::Value;
+use std::io;
+use std::time::Duration;
+
+/// The language both ends speak, see docs/protocol.md, and the oldest one that is still understood.
+pub const SPOKEN: u64 = 3;
+pub const OLDEST: u64 = 2;
+
+pub enum Msg {
+    Text(String),
+    Binary(#[allow(dead_code)] Vec<u8>),
+}
+
+/// Towards the phone. Nothing here waits: what cannot leave yet stands in a line, and pictures stand behind everything else.
+pub trait Out: Send + Sync {
+    fn text(&self, s: &str);
+    fn json(&self, v: &Value) {
+        self.text(&v.to_string());
+    }
+    fn picture(&self, p: &[u8]);
+    /// Pictures that never left are out of date by now. Only right when a whole new one follows.
+    fn forget_pictures(&self);
+    /// Send what is in the line, then close.
+    fn close(&self);
+    /// Drop the connection at once. Whoever reads from it wakes with an error and cleans up.
+    fn kill(&self);
+    fn dead(&self) -> bool;
+}
+
+/// From the phone.
+pub trait In {
+    /// The next whole message. None means the other side said goodbye. An error of the kind `quiet` only means that nothing came in time.
+    fn next(&mut self) -> io::Result<Option<Msg>>;
+    fn patience(&mut self, d: Duration) -> io::Result<()>;
+}
+
+pub fn quiet(e: &io::Error) -> bool {
+    matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut)
+}

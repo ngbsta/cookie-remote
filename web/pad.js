@@ -1,10 +1,4 @@
-/* ---- a tick under the finger (iOS 18 and later gives one when a hidden switch flips) ---- */
-function buzz() { if (S.buzz) queueMicrotask(tick); }      // right after what the tap does, so it never holds up the key itself
-function tick() {
-  const a = document.activeElement, box = $('hapt').firstElementChild;
-  if (a && a !== box && a.matches('input,textarea')) return;   // it would take the keyboard away
-  try { $('hapt').click(); if (document.activeElement === box) { box.blur(); if (a && a.matches('[role=slider]')) a.focus({ preventScroll: true }); } } catch (e) {}
-}
+function buzz() { if (S.buzz) queueMicrotask(host.tick); }      // right after what the tap does, so it never holds up the key itself
 /* Fires on touch, not on release: a remote should feel instant. Works with a mouse too. */
 function press(e, down, up) {
   let id = null, last = 0;

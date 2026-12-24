@@ -27,6 +27,7 @@ function Sign-In {
 }
 
 # ---- how it was ----
+foreach ($k in $run, $task) { if (-not (Test-Path $k)) { New-Item -Force $k | Out-Null } }
 $from = $what.Split('-')[0]; if ($what -eq 'cancelled') { $from = 'setup' }
 New-Item -ItemType Directory -Force C:\portable, C:\downloads | Out-Null; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
 $site = "https://github.com/ngbsta/cookimote/releases/download/v$version"
@@ -44,7 +45,7 @@ $skin = if ($version -like '1.*') { 'milk' } else { 'oven' }
 Check 'a phone uses it' ((Phone use $port $was.key $skin $song) -eq 'ok') (Phone use $port $was.key $skin $song); Start-Sleep 1; $was = Kept $old; $text = Get-Content "$env:APPDATA\$old\settings.json" -Raw
 # In one case it was switched off in Task Manager, in the others it is on.
 $off = $what -eq 'setup-setup' -and $version -like '2.*'; $state = if ($off) { [byte[]](3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8) } else { [byte[]](2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) }
-if (-not (Test-Path $task)) { New-Item -Force $task | Out-Null }; New-ItemProperty $task $old -Value $state -PropertyType Binary -Force | Out-Null; $before = Switch-Of $old
+New-ItemProperty $task $old -Value $state -PropertyType Binary -Force | Out-Null; $before = Switch-Of $old
 
 # ---- the way over, with the older one running ----
 $to = $what.Split('-')[-1]; $id = (All)[0].Id

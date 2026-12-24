@@ -1,4 +1,5 @@
 //! WebSocket: handshake, frame reader and an outbox that never lets a slow picture hold up anything else.
+use crate::link::{In, Msg, Out};
 use crate::util::{base64, Lock};
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
@@ -12,25 +13,22 @@ pub fn accept_key(k: &str) -> String {
     base64(&sha1_smol::Sha1::from(format!("{k}258EAFA5-E914-47DA-95CA-C5AB0DC85B11")).digest().bytes())
 }
 
-pub enum Msg {
-    Text(String),
-    Binary(#[allow(dead_code)] Vec<u8>),
-}
-
 fn bad(s: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, s)
 }
 
 pub struct Reader {
     s: TcpStream,
+    /// Pings are answered here.
+    out: Arc<Outbox>,
     buf: Vec<u8>,
     pos: usize,
 }
 
 impl Reader {
     /// `rest` holds bytes that arrived together with the HTTP request.
-    pub fn new(s: TcpStream, rest: Vec<u8>) -> Self {
-        Reader { s, buf: rest, pos: 0 }
+    pub fn new(s: TcpStream, out: Arc<Outbox>, rest: Vec<u8>) -> Self {
+        Reader { s, out, buf: rest, pos: 0 }
     }
     fn take(&mut self, n: usize) -> io::Result<Vec<u8>> {
         while self.buf.len() - self.pos < n {
@@ -49,8 +47,13 @@ impl Reader {
         self.pos += n;
         Ok(v)
     }
-    /// Next whole message. Pings are answered here; Ok(None) means the other side closed politely.
-    pub fn next(&mut self, out: &Outbox) -> io::Result<Option<Msg>> {
+}
+
+impl In for Reader {
+    fn patience(&mut self, d: Duration) -> io::Result<()> {
+        self.s.set_read_timeout(Some(d))
+    }
+    fn next(&mut self) -> io::Result<Option<Msg>> {
         let mut data: Vec<u8> = Vec::new();
         let mut kind = 0u8;
         loop {
@@ -85,7 +88,7 @@ impl Reader {
                 }
                 8 => return Ok(None),
                 9 => {
-                    out.raw(10, &p);
+                    self.out.raw(10, &p);
                     continue;
                 }
                 10 => continue,
@@ -175,25 +178,23 @@ impl Outbox {
         q.small.push_back(frame(op, p));
         self.cv.notify_one();
     }
-    pub fn text(&self, s: &str) {
+}
+
+impl Out for Outbox {
+    fn text(&self, s: &str) {
         self.raw(1, s.as_bytes());
     }
-    pub fn json(&self, v: &serde_json::Value) {
-        self.text(&v.to_string());
-    }
-    pub fn picture(&self, p: &[u8]) {
+    fn picture(&self, p: &[u8]) {
         let mut q = self.q.get();
         if !q.dead && !q.closing {
             q.pictures.push_back(frame(2, p));
             self.cv.notify_one();
         }
     }
-    /// Pictures that never left are out of date by now. Only right when a whole new one follows.
-    pub fn forget_pictures(&self) {
+    fn forget_pictures(&self) {
         self.q.get().pictures.clear();
     }
-    /// Send what is queued, then close.
-    pub fn close(&self) {
+    fn close(&self) {
         let mut q = self.q.get();
         if !q.closing {
             q.small.push_back(frame(8, &[3, 232]));
@@ -201,13 +202,12 @@ impl Outbox {
         }
         self.cv.notify_one();
     }
-    /// Drop the connection at once. The reader thread wakes with an error and cleans up.
-    pub fn kill(&self) {
+    fn kill(&self) {
         self.q.get().dead = true;
         self.cv.notify_all();
         let _ = self.s.shutdown(Shutdown::Both);
     }
-    pub fn dead(&self) -> bool {
+    fn dead(&self) -> bool {
         let q = self.q.get();
         q.dead || q.closing
     }
@@ -242,18 +242,18 @@ mod tests {
         let out = Outbox::start(b.try_clone().unwrap()).unwrap();
         let mut rest = masked(0x01, "caf".as_bytes());
         rest.extend(masked(0x89, b"yo"));
-        let mut r = Reader::new(b, rest);
+        let mut r = Reader::new(b, out.clone(), rest);
         a.write_all(&masked(0x80, "é au lait".as_bytes())).unwrap();
         a.write_all(&masked(0x81, &vec![b'x'; 70000])).unwrap();
-        assert!(matches!(r.next(&out).unwrap(), Some(Msg::Text(t)) if t == "café au lait"));
+        assert!(matches!(r.next().unwrap(), Some(Msg::Text(t)) if t == "café au lait"));
         let mut p = [0u8; 4];
         a.read_exact(&mut p).unwrap();
         assert_eq!(&p, &[0x8a, 2, b'y', b'o']);
-        assert!(matches!(r.next(&out).unwrap(), Some(Msg::Text(t)) if t.len() == 70000));
+        assert!(matches!(r.next().unwrap(), Some(Msg::Text(t)) if t.len() == 70000));
         a.write_all(&masked(0x88, &[])).unwrap();
-        assert!(r.next(&out).unwrap().is_none());
+        assert!(r.next().unwrap().is_none());
         a.write_all(&[0x81, 1, b'x']).unwrap();
-        assert!(r.next(&out).is_err());
+        assert!(r.next().is_err());
     }
     #[test]
     fn close_sends_what_is_queued() {

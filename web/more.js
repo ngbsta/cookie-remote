@@ -63,21 +63,16 @@ function editFav(i) {
 
 /* ---- photos and files, one after the other ---- */
 let ups = [], busy = null;
-function pick(photo) {
-  const i = document.createElement('input'); i.type = 'file'; i.multiple = true;
-  if (photo) i.accept = 'image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime';   // naming the types makes iOS turn HEIC into JPEG
-  i.onchange = () => addFiles([...i.files]); i.click();
-}
+const pick = photo => host.pick(photo).then(addFiles);
 function addFiles(l) { ups = ups.filter(u => u.s !== 'ok').concat(l.map(f => ({ f, n: f.name || 'photo.jpg', s: 'wait', p: 0 }))); drawUps(); nextUp(); }
 function nextUp() {
   if (busy) return;
   const u = busy = ups.find(x => x.s === 'wait'); if (!u) return;
-  const x = new XMLHttpRequest(), end = (s, why) => { u.s = s; u.why = why; busy = null; drawUps(); nextUp(); if (!busy && s === 'ok') buzz(); };
-  x.open('POST', base + '/up?s=' + http + '&n=' + encodeURIComponent(u.n)); u.s = 'go';
-  x.upload.onprogress = e => { u.p = e.loaded / e.total; const r = document.querySelector(`.up[data-n="${ups.indexOf(u)}"]`); if (r) { r.style.setProperty('--p', u.p); r.querySelector('small').textContent = pct(Math.floor(u.p * 100)); } };
-  x.onload = () => { if (x.status === 200) { try { u.n = JSON.parse(x.response).name; } catch (e) {} end('ok'); } else end('bad', x.status === 507 ? 'upFull' : 'upBad'); };
-  x.onerror = x.onabort = () => end('bad', 'upBad');
-  x.send(u.f); drawUps();
+  const end = (s, why) => { u.s = s; u.why = why; busy = null; drawUps(); nextUp(); if (!busy && s === 'ok') buzz(); };
+  u.s = 'go';
+  way.put(u.f, u.n, p => { u.p = p; const r = document.querySelector(`.up[data-n="${ups.indexOf(u)}"]`); if (r) { r.style.setProperty('--p', p); r.querySelector('small').textContent = pct(Math.floor(p * 100)); } })
+    .then(n => { u.n = n; end('ok'); }, e => end('bad', e.why === 'full' ? 'upFull' : 'upBad'));
+  drawUps();
 }
 function drawUps() {
   const e = $('ups'); if (!e) return;

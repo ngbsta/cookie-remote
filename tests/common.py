@@ -24,6 +24,15 @@ class Server:
     def wear(s,n):
         s.win.send(json.dumps({'t':'skin','v':n})); e=time.time()+3
         while s.state.get('skin')!=n and time.time()<e: time.sleep(.02)
+    def link(s):
+        """The link to copy, with a fresh ticket in it."""
+        n=len(s.log('copy')); s.win.send('{"t":"copy"}'); e=time.time()+3
+        while len(s.log('copy'))==n and time.time()<e: time.sleep(.01)
+        return s.log('copy')[-1]
+    def join(s,name='iPhone',tablet=False,**k):
+        """Another phone on the list; gives its connection and its key."""
+        from client import join
+        w,said,key=join('127.0.0.1',s.port,name,tablet,ticket=s.link().split('#t=')[1],**k); assert key,said; return w,key
     def get(s,path='/test/get'): return json.loads(OPEN.open(s.base+path,timeout=5).read())
     def set(s,**k): return s.get('/test/set?j='+urllib.parse.quote(json.dumps(k)))
     def clear(s): return s.set(clear=1)

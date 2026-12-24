@@ -1,5 +1,5 @@
 //! Photos and files from the phone. They land in Downloads\Cookimote, under a name that never replaces another file.
-use crate::net::{reply, Request};
+use crate::local::{reply, Request};
 use crate::{plat, session};
 use crate::app::app;
 use crate::util::Lock;
