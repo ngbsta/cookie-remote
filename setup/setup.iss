@@ -231,13 +231,13 @@ end;
 
 procedure Tick(Wnd, Msg, Id, Time: Longword);
 begin
-  // Inno Setup takes no clicks while another program runs. Cancel has to work then as well.
+  // Inno Setup takes no clicks while another program runs. Cancel has to work then as well, from the first moment on.
   if not Asking and (IsWindowEnabled(WizardForm.Handle) = 0) then EnableWindow(WizardForm.Handle, 1);
   // A download that hangs ends only when its connection does. Nobody has to watch that.
   if Stopped and WizardForm.Visible and (GetTickCount - StopTime > 1500) then WizardForm.Hide;
   // Some parts take very long and say nothing meanwhile. So the bar goes on by itself, ever slower, and never back.
   Beat := Beat + 1;
-  if Stopped or (Part = 0) or (Beat mod 4 <> 0) then Exit;
+  if Stopped or (Part = 0) or (Beat mod 20 <> 0) then Exit;
   if Place < 985 then Place := Place + 1 + (985 - Place) div 160;
   Working.SetProgress(Place, 1000);
 end;
@@ -583,7 +583,7 @@ begin
   Busy := True;
   Msg := '';
   Group(True);
-  Timer := SetTimer(0, 0, 100, CreateCallback(@Tick));
+  Timer := SetTimer(0, 0, 20, CreateCallback(@Tick));
   try
     Make;
     Done := True;

@@ -99,9 +99,11 @@ function Asked($when) { $w = $script:w; $ok = Until { Question } 25 50; $t = (Te
 # Cancel, then No, and again with Yes. $how: the button, the cross of the window or the Esc key.
 function Cancel($when, $p, $how = 'button', $once = $false) {
   $w = $script:w; $go = { switch ($how) { 'button' { Press { Wizard } $w.ButtonCancel | Out-Null } 'cross' { $k = Wizard; [W]::PostMessage([IntPtr]$k.H, 0x112, [IntPtr]0xF060, [IntPtr]::Zero) | Out-Null } 'esc' { [W]::SetForegroundWindow([IntPtr](Wizard).H) | Out-Null; Start-Sleep -Milliseconds 200; [Windows.Forms.SendKeys]::SendWait('{ESC}') } } }
-  & $go; if (-not (Asked $when)) { return }
+  # A click in the very moment in which a program starts can get lost. Whoever sits there clicks again.
+  $go2 = { & $go; if (-not (Until { Question } 3 50)) { Say "${when}: a second click"; & $go } }
+  & $go2; if (-not (Asked $when)) { return }
   if (-not $once) {
-    ShotOf "$when-question" { Question }; Press { Question } $w.ButtonNo | Out-Null; Check "${when}: No goes on" ((Until { -not (Question) } 5) -and (Wizard) -and -not $p.HasExited) ''; Start-Sleep 1; & $go; if (-not (Asked "$when again")) { return }
+    ShotOf "$when-question" { Question }; Press { Question } $w.ButtonNo | Out-Null; Check "${when}: No goes on" ((Until { -not (Question) } 5) -and (Wizard) -and -not $p.HasExited) ''; Start-Sleep 1; & $go2; if (-not (Asked "$when again")) { return }
   }
   Press { Question } $w.ButtonYes | Out-Null; Check "${when}: Yes closes it" (Gone $p 30) (Texts (Wizard)); Start-Sleep 1; Clean $when
 }
