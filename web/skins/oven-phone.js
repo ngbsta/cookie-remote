@@ -1,6 +1,6 @@
 /* ---- Oven: what bakes while the film runs. A film is a tray of cookies: balls of dough at the beginning, done at the end ---- */
 SKINS.oven = (() => {
-  const PIC = n => `/skin/${n}.webp?v=%VER%`, STAGES = [0, 14, 26, 36, 45, 54, 64, 76, 88, 100], BOX = [.0298, .16026, .93942, .58077], ASPECT = 4 / 3;      // where the tray lies in the whole picture
+  const PIC = n => `/skin/${n}.webp?v=%BUILD%`, STAGES = [0, 14, 26, 36, 45, 54, 64, 76, 88, 100], BOX = [.0298, .16026, .93942, .58077], ASPECT = 4 / 3;      // where the tray lies in the whole picture
   let ov = null, door, pic, trays = [], done, card, photo, hob = null, fire = null, coverOf = '', timer = 0, ended = false;
   const el = (c, p, t = 'div') => { const e = document.createElement(t); if (c[0] === '#') e.id = c.slice(1); else if (c) e.className = c; p.appendChild(e); return e; };
   function on_() {

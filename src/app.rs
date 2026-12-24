@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Two builds of the same version can differ, as those of a pre-release do. A phone that kept its page or a picture of it tells them apart by this.
+pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), "-", env!("BUILD_ID"));
 pub const NAME: &str = "Cookie Remote";
 
 pub struct App {
@@ -175,7 +177,7 @@ impl App {
     }
     pub fn info(&self) -> Value {
         json!({
-            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "addr": self.addresses(), "mons": self.monitors(),
+            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "build": BUILD, "addr": self.addresses(), "mons": self.monitors(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(),
             // Only if someone chose it: a phone without a choice of its own then starts in it too.
             "lang": self.cfg.get().lang, "skin": self.skin(),

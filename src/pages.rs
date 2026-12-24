@@ -36,6 +36,7 @@ fn build(html: String, css: &[String], js: &[String], part: &str, skin: &str) ->
         .replace("/*LANGS*/{}", &crate::lang::for_page(part))
         .replace("%SKIN%", skin)
         .replace("%VER%", crate::app::VERSION)
+        .replace("%BUILD%", crate::app::BUILD)
         .replace("%WAKE%", &font(include_bytes!("../web/wake.mp4")));
     let gz = gzip(h.as_bytes());
     let etag = format!("\"{}\"", &crate::util::hex(&hmac_sha256::Hash::hash(&gz))[..16]);

@@ -5,7 +5,7 @@
 #ov-card{position:absolute;z-index:1;right:14px;padding:7px 7px 0;transform:rotate(3.2deg);transform-origin:50% 0;pointer-events:none;border-radius:2px;color:#5d2a17;background:linear-gradient(168deg,#e9d8b4 0,#d3bd92 60%,#b79f76 100%);box-shadow:0 1px 1px #00000066,3px 9px 15px #00000085}
 #ov-card img{display:block;width:calc(var(--w)*1px);height:calc(var(--h)*1px);border-radius:1px;box-shadow:0 0 0 1px #3a1d0e40;filter:saturate(.96) brightness(.94)}
 #ov-card span{display:block;height:23px;font:700 18px/23px Caveat,cursive;text-align:center;white-space:nowrap}
-#ov-card::before{content:"";position:absolute;left:50%;top:-17px;width:34px;height:34px;margin-left:-17px;background:url(/skin/magnet.webp?v=%VER%) 0/100% 100%}
+#ov-card::before{content:"";position:absolute;left:50%;top:-17px;width:34px;height:34px;margin-left:-17px;background:url(/skin/magnet.webp?v=%BUILD%) 0/100% 100%}
 #ov-card.slip{padding:12px 13px 3px}#ov-card.slip.alone{visibility:hidden}#ov-card.slip span{font-size:20px}
 html.oven #app:not(.v-play) #ov-card,html.oven #app.idle #ov-card,html.oven #app:not(.on) #ov-card,html.oven #app.typing #ov-card{display:none}
 html.oven #pad>.fd{display:none}
@@ -15,7 +15,7 @@ html.oven #stt{font-weight:600}html.oven #ms{color:#e2f1ea;font-weight:600}
 html.oven :is(#stt,#ms,#tabs button,#ttl,#by,#times span,#times button){text-shadow:0 1px 1px #03191799}
 html.oven #tabs button{color:#e2f2ea;font-weight:600}html.oven #tabs button[aria-selected=true]{color:#fff3d6;font-weight:600}
 /* the pilot light stands under the place that is on */
-html.oven #mark{bottom:1px;height:9px;pointer-events:none}html.oven #mark::before{width:44px;height:18px;margin-left:-22px;top:-5px;border-radius:0;background:url(/skin/jewel.webp?v=%VER%) 0/100% 100%}
+html.oven #mark{bottom:1px;height:9px;pointer-events:none}html.oven #mark::before{width:44px;height:18px;margin-left:-22px;top:-5px;border-radius:0;background:url(/skin/jewel.webp?v=%BUILD%) 0/100% 100%}
 html.oven #mark::after{content:"";position:absolute;left:50%;top:-10px;width:74px;height:28px;margin-left:-37px;background:radial-gradient(closest-side,#ffab4a66,#ffab4a00)}
 /* ---- player ---- */
 html.oven #art,html.oven #app:not(.art) #art{display:flex;visibility:hidden;flex:1 1 0}html.oven #cov{display:none}
@@ -33,17 +33,17 @@ html.oven #none p{color:var(--moon)}html.oven #none>span:first-child{visibility:
 html.oven #deck::before{inset:-11px 0 0;background:linear-gradient(#fff3dc 0 0) 0 0/100% 1px no-repeat,linear-gradient(180deg,#8c8478 0,#efe6d6 14%,#a99b88 34%,#2c2723 52%,#5d5146 66%,#d9a86c 86%,#5a3a20 100%) 0 0/100% 10px no-repeat,linear-gradient(180deg,#1d0c05b3 0,#1d0c0500 100%) 0 10px/100% 15px no-repeat,radial-gradient(130% 100% at 50% -10%,#e4d5b4 0,#cfbe99 38%,#ad9c79 72%,#8b7b5d 100%)}
 html.oven #deck::after{content:"";position:absolute;inset:-1px 0 0;pointer-events:none;background:linear-gradient(180deg,#24120700 30%,#2412073e 100%),radial-gradient(80% 95% at 50% 25%,#24120700 58%,#24120714 100%)}
 @media (orientation:portrait){html.oven:has(#app:not(.v-scr):not(.pair)){background:#695b42}}
-html.oven :is(.k,#clicks button){color:var(--ink);font-weight:600;border-radius:12px;background:none;border:0 solid;border-image:url(/skin/key.webp?v=%VER%) 81 fill/27px/9px stretch}
+html.oven :is(.k,#clicks button){color:var(--ink);font-weight:600;border-radius:12px;background:none;border:0 solid;border-image:url(/skin/key.webp?v=%BUILD%) 81 fill/27px/9px stretch}
 html.oven #clicks button{border-image-width:27px;border-image-outset:5px;font-weight:600}html.oven #clicks i{background:none}
-html.oven :is(.k,#clicks button).dn{border-image-source:url(/skin/key-dn.webp?v=%VER%);color:var(--ink);background:none}html.oven :is(.k,#clicks button,.t).dn>*{transform:translateY(1px)}
-html.oven #app .k:is(.lit,.on){border-image-source:url(/skin/teal.webp?v=%VER%);color:#fbeed0;background:none}html.oven #app #opts .k.on::after{display:none}
-html.oven #tongue .i{color:var(--ink)}html.oven .t{color:var(--ink);background:none;border:0 solid;border-image:url(/skin/big.webp?v=%VER%) 108 fill/36px/11px stretch}html.oven .t.dn{border-image-source:url(/skin/big-dn.webp?v=%VER%);background:none;color:var(--ink)}
-html.oven #bplay{background:none;color:#fff0d4;border-image-source:url(/skin/red.webp?v=%VER%)}html.oven #bplay.dn{background:none;color:#ffe2bd;border-image-source:url(/skin/red-dn.webp?v=%VER%)}
-html.oven .x{color:var(--ink);isolation:isolate}html.oven .x::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:74px;height:74px;margin:-37px;background:url(/skin/knob.webp?v=%VER%) 0/100% 100%}html.oven .x.dn{background:none}html.oven .x.dn::before{background-image:url(/skin/knob-dn.webp?v=%VER%)}html.oven .x .i{width:24px;height:24px}html.oven .x span .i{width:33px;height:33px}html.oven .x small{font-size:10px;font-weight:700}
+html.oven :is(.k,#clicks button).dn{border-image-source:url(/skin/key-dn.webp?v=%BUILD%);color:var(--ink);background:none}html.oven :is(.k,#clicks button,.t).dn>*{transform:translateY(1px)}
+html.oven #app .k:is(.lit,.on){border-image-source:url(/skin/teal.webp?v=%BUILD%);color:#fbeed0;background:none}html.oven #app #opts .k.on::after{display:none}
+html.oven #tongue .i{color:var(--ink)}html.oven .t{color:var(--ink);background:none;border:0 solid;border-image:url(/skin/big.webp?v=%BUILD%) 108 fill/36px/11px stretch}html.oven .t.dn{border-image-source:url(/skin/big-dn.webp?v=%BUILD%);background:none;color:var(--ink)}
+html.oven #bplay{background:none;color:#fff0d4;border-image-source:url(/skin/red.webp?v=%BUILD%)}html.oven #bplay.dn{background:none;color:#ffe2bd;border-image-source:url(/skin/red-dn.webp?v=%BUILD%)}
+html.oven .x{color:var(--ink);isolation:isolate}html.oven .x::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:74px;height:74px;margin:-37px;background:url(/skin/knob.webp?v=%BUILD%) 0/100% 100%}html.oven .x.dn{background:none}html.oven .x.dn::before{background-image:url(/skin/knob-dn.webp?v=%BUILD%)}html.oven .x .i{width:24px;height:24px}html.oven .x span .i{width:33px;height:33px}html.oven .x small{font-size:10px;font-weight:700}
 html.oven .x:disabled{opacity:.45}
 /* ---- volume: a burner behind a chrome rim ---- */
 html.oven .vol{overflow:visible;background:none;border-radius:20px}html.oven .vol::before{content:"";position:absolute;inset:0;border-radius:20px;background:radial-gradient(90% 120% at 50% 120%,#2a1a14 0,#120b09 55%,#070404 100%);box-shadow:inset 0 5px 9px #000}
-html.oven .vol::after{content:"";position:absolute;inset:0;border:0 solid;border-image:url(/skin/niche.webp?v=%VER%) 96/32px/8px stretch;pointer-events:none}
+html.oven .vol::after{content:"";position:absolute;inset:0;border:0 solid;border-image:url(/skin/niche.webp?v=%BUILD%) 96/32px/8px stretch;pointer-events:none}
 html.oven .vol i{display:none}html.oven .vol .end{color:#f3e4c2;z-index:1}html.oven .vol .end.dn{background:none;color:#ffb347}html.oven .vol b{color:#fdf0d2;font-weight:600;font-size:18px;z-index:1;text-shadow:0 0 6px #000,0 1px 2px #000}html.oven #xvol b{font-size:14px;letter-spacing:-.2px}
 html.oven #vol .end .i,html.oven #vol b{position:relative;top:-14px}html.oven #vol .end .i{width:21px;height:21px}
 .ov-fire{position:absolute;left:0;bottom:0;width:100%;height:100%;border-radius:20px;pointer-events:none}
@@ -90,7 +90,7 @@ html.oven #pwc{color:var(--milk)}
 html.oven #pwring{background:radial-gradient(circle at 50% 50%,#0000 0 0),radial-gradient(circle at 42% 30%,#efe2c3 0,#d3bf96 58%,#a48c61 100%);box-shadow:0 0 0 3px #2c2723,0 0 0 5px #cfc6b4,0 0 0 6px #4a423a,0 7px 16px 5px #00000099,inset 0 3px 8px #00000059}
 html.oven #pwring .way{stroke:#5c432799;stroke-width:16}html.oven #pwring.lap .way{stroke:#8a3414}html.oven #pwring .arc{stroke:#d8481a}html.oven #pwring .dot{fill:#f7ecd0}html.oven #pwring.lap .dot{fill:#ffd9a8}
 html.oven #pwring .ov-num{position:absolute;inset:0;width:100%;height:100%;font:600 11px Jost,sans-serif}html.oven #pwdur{grid-auto-flow:row;gap:0;justify-items:center;line-height:1.42;font-size:13.5px;color:#4a2a16}html.oven #pwdur b{font-size:22px;color:var(--ink)}html.oven #pwring .ck{filter:drop-shadow(0 3px 3px #00000099)}
-html.oven .dial .btn{position:relative;isolation:isolate;border-radius:0;color:var(--ink);background:none;border-image:none;font-weight:600;font-size:15px}html.oven .dial .btn::before{content:"";position:absolute;z-index:-1;inset:-13%;background:url(/skin/knob.webp?v=%VER%) 0/100% 100%}html.oven .dial .btn:active{background:none}html.oven .dial .btn:active::before{background-image:url(/skin/knob-dn.webp?v=%VER%)}html.oven .dial{padding-bottom:22px}
+html.oven .dial .btn{position:relative;isolation:isolate;border-radius:0;color:var(--ink);background:none;border-image:none;font-weight:600;font-size:15px}html.oven .dial .btn::before{content:"";position:absolute;z-index:-1;inset:-13%;background:url(/skin/knob.webp?v=%BUILD%) 0/100% 100%}html.oven .dial .btn:active{background:none}html.oven .dial .btn:active::before{background-image:url(/skin/knob-dn.webp?v=%BUILD%)}html.oven .dial{padding-bottom:22px}
 /* a slip of paper says what happened */
 html.oven #toast{border-radius:4px;color:#3a1d0e;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 1px #00000066,3px 9px 16px #00000085}html.oven #toast.bad{color:#ffe6cf;background:linear-gradient(#a03015,#701c09)}
 html.oven #sheetb .note{border-radius:4px;color:#5d2a17!important;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 1px #00000066,2px 5px 10px #00000059}
@@ -101,8 +101,8 @@ html.oven #app:not(.on) .sky{filter:brightness(.62) saturate(.8)}html.oven #lost
 .ov-try .ov-cold{animation:ovtry 2.6s linear infinite}@keyframes ovtry{0%,58%,64%,70%,100%{opacity:1}61%{opacity:.55}67%{opacity:.25}69%{opacity:.8}}
 /* the live screen: only the keys around the picture are part of the kitchen */
 html.oven #scr{background:#070504}@media (orientation:portrait){html.oven:has(#app.v-scr.on){background:#070504}}
-html.oven #sbar{color:#dccfb4}html.oven #sbar #xmode{color:var(--ink);font-weight:600;border-radius:0;background:none;border:0 solid;border-image:url(/skin/key.webp?v=%VER%) 81 fill/27px/9px stretch}
-html.oven #app #side .t{color:var(--ink);background:none;border-radius:0}html.oven #app #side #xplay{color:#fff0d4;border-image-source:url(/skin/red.webp?v=%VER%)}html.oven #app #side #xplay.dn{border-image-source:url(/skin/red-dn.webp?v=%VER%)}
+html.oven #sbar{color:#dccfb4}html.oven #sbar #xmode{color:var(--ink);font-weight:600;border-radius:0;background:none;border:0 solid;border-image:url(/skin/key.webp?v=%BUILD%) 81 fill/27px/9px stretch}
+html.oven #app #side .t{color:var(--ink);background:none;border-radius:0}html.oven #app #side #xplay{color:#fff0d4;border-image-source:url(/skin/red.webp?v=%BUILD%)}html.oven #app #side #xplay.dn{border-image-source:url(/skin/red-dn.webp?v=%BUILD%)}
 html.oven #app #side .vol i{display:block;border-radius:14px;inset:6px;background:linear-gradient(0deg,#a3300d,#ff7a1e 70%,#ffb347);opacity:.62}html.oven #app #side .vol :is(b,.end){color:#fdf0d2}
 html.oven #app.zoomed #sbar .ib:not(#xmode){background:#1d1916eb;color:var(--milk);box-shadow:inset 0 1px 0 #ffffff29,0 3px 9px #00000099}html.oven #app.thin #sbar{background:#1d1916cc}html.oven #smsg b{font-family:Corben,Georgia,serif}html.oven #fps{color:#b7a98c}
 html.oven :is(#shint span,#zoomx){color:var(--milk);background:#1d1916f2;box-shadow:inset 0 1px 0 #ffffff29,0 5px 14px #000000b3}

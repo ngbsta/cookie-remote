@@ -88,6 +88,10 @@ def updated(pw):
             f=r.fetch(); n[0]+=1; b=f.text(); r.fulfill(response=f,body=b.replace(VER,'0.9.9') if n[0]==1 else b)
         p.g.route('**/*',lambda r: old(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(2500); c('after an update the phone fetches the new page by itself, once',n[0]==2 and p.ev("app.classList.contains('on')") and p.ev('location.hash')=='#k='+s.key,(n[0],p.ev('app.className'))); p.close()
         p=Phone(pw,s,url='about:blank'); n[0]=0
+        def made(r):
+            f=r.fetch(); n[0]+=1; b=f.text(); r.fulfill(response=f,body=b.replace(VER+'-',VER+'-1') if n[0]==1 else b)
+        p.g.route('**/*',lambda r: made(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(2500); c('the same version, made again, counts as an update too',n[0]==2 and p.ev("app.classList.contains('on')"),(n[0],p.ev('app.className'))); p.close()
+        p=Phone(pw,s,url='about:blank'); n[0]=0
         def always(r): f=r.fetch(); n[0]+=1; r.fulfill(response=f,body=f.text().replace(VER,'0.9.9'))
         p.g.route('**/*',lambda r: always(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(3000); c('and does not go round in circles if that changes nothing',n[0]==2 and p.ev("app.classList.contains('on')"),(n[0],p.ev('app.className'))); p.close()
         p=Phone(pw,s,url='about:blank'); n[0]=0; p.g.add_init_script("Object.defineProperty(window,'localStorage',{get(){throw new Error('off')}})"); p.g.route('**/*',lambda r: always(r) if r.request.resource_type=='document' else r.continue_()); p.g.goto(s.base+'/#k='+s.key); p.wait(3000); c('nor on a phone that keeps nothing',n[0]<3 and p.ev("app.classList.contains('on')"),(n[0],p.ev('app.className'))); p.close()

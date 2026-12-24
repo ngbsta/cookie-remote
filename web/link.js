@@ -146,7 +146,8 @@ function connect() {
       if (v.h !== hmac(KEY, 'pc:' + mine + ':' + nonce)) { drop(); state('off', 'fake'); return; }
       // The PC was updated while this page stayed open, as one on the home screen does for weeks: fetch the new one. Once, should that
       // not help, and only if the PC still answers where this page came from: elsewhere there would be no page at all.
-      if (v.ver !== '%VER%' && at === location.host && store.get('ver', '') !== v.ver) { store.set('ver', v.ver); if (store.get('ver', '') === v.ver) { location.reload(); return; } }
+      const made = v.build || v.ver;
+      if (made !== '%BUILD%' && at === location.host && store.get('ver', '') !== made) { store.set('ver', made); if (store.get('ver', '') === made) { location.reload(); return; } }
       http = hmac(KEY, 'http:' + nonce).slice(0, 32); info = v; live = true; good = at; base = at === location.host ? '' : 'http://' + at; tries = 0; rtt = 0; sent = {};
       if (v.addr) store.set('addr', v.addr);
       clearTimeout(slow); state('on'); ping();
