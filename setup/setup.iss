@@ -1,6 +1,6 @@
 ﻿; The setup wizard, for Inno Setup 6.7 or newer. It brings the source code, not a finished exe: the compilers are downloaded,
 ; Cookie Remote is compiled on this PC and installed for the current user, and the compilers are deleted again.
-; An administrator is not needed. "source.zip" has to be next to this file, see .github/workflows/release.yml.
+; An administrator is not needed. "cookie-remote-source.zip" has to be next to this file, see .github/workflows/release.yml.
 ; Cancel works at every moment: it stops the compilers, deletes everything and leaves an older installation as it was.
 #define Version GetEnv("VERSION")
 #define Rust "1.100.1"
@@ -44,7 +44,7 @@ Name: desktop; Description: {cm:CreateDesktopIcon}; Flags: unchecked
 Name: autostart; Description: {cm:AutoStart}; Flags: unchecked
 
 [Files]
-Source: source.zip; Flags: dontcopy
+Source: cookie-remote-source.zip; Flags: dontcopy
 Source: {code:Built}; DestDir: {app}; DestName: Cookie Remote.exe; Flags: external ignoreversion
 
 [Icons]
@@ -239,6 +239,28 @@ end;
 
 // ---- compiling ----
 
+// The temporary folders of a setup that was killed, or lost to a power cut. No other one is running now, see SetupMutex.
+procedure ClearOld(const Temp: String);
+var
+  Found, Inside: TFindRec;
+  Folder: String;
+begin
+  if not FindFirst(Temp + 'is-*.tmp', Found) then Exit;
+  try
+    repeat
+      Folder := Temp + Found.Name;
+      if CompareText(Found.Name, ExtractFileName(ExpandConstant('{tmp}'))) <> 0 then
+        if FileExists(Folder + '\cookie-remote-source.zip') then DelTree(Folder, True, True, True)
+        else if FindFirst(Folder + '\Cookie-Remote-Setup*.tmp', Inside) then begin
+          FindClose(Inside);
+          DelTree(Folder, True, True, True);      // the one this setup runs from cannot be deleted
+        end;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
 // Always the same folder, so whatever a power cut leaves there is gone with the next attempt. The compilers do not cope
 // with spaces and letters like those of a Turkish name in their own path. Then it is a folder that every PC has under the
 // same name, and only its owner can open it.
@@ -252,9 +274,12 @@ begin
   SetLength(Name, 1024);
   N := GetLongPathName(Temp, Name, 1024);      // names like "JOHNSM~1" only look simple
   if (N > 0) and (N < 1024) then Temp := Copy(Name, 1, N);
-  Report := AddBackslash(Temp) + 'cookie-remote-setup.txt';
+  Temp := AddBackslash(Temp);
+  Report := Temp + 'cookie-remote-setup.txt';
   DeleteFile(Report);
-  Name := AddBackslash(Temp) + 'cookie-remote-setup';
+  ClearOld(Temp);
+  ExtractTemporaryFile('cookie-remote-source.zip');
+  Name := Temp + 'cookie-remote-setup';
   for I := 1 to Length(Name) do
     if (Name[I] <= ' ') or (Name[I] > '~') or (Name[I] = '&') then begin
       Name := ExpandConstant('{commonappdata}\cookie-remote-setup');
@@ -379,8 +404,7 @@ var
   I, J: Integer;
   Clean: TArrayOfString;
 begin
-  ExtractTemporaryFile('source.zip');
-  ExtractArchive(ExpandConstant('{tmp}\source.zip'), Work + '\app', '', True, nil);
+  ExtractArchive(ExpandConstant('{tmp}\cookie-remote-source.zip'), Work + '\app', '', True, nil);
   // Settings of other compilers on this PC stay out of it.
   Clean := ['RUSTC', 'RUSTC_WRAPPER', 'RUSTDOC', 'RUSTUP_HOME', 'RUSTUP_TOOLCHAIN', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_BUILD_TARGET', 'CARGO_BUILD_RUSTFLAGS', 'CC', 'CXX', 'AR', 'CFLAGS', 'WINDRES'];
   for I := 0 to GetArrayLength(Clean) - 1 do Env(Clean[I], '');

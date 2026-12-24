@@ -3,5 +3,5 @@ __pycache__/
 *.exe
 *.zip
 settings.json
-setup/source.zip
+setup/cookie-remote-source.zip
 out/

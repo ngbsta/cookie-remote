@@ -29,7 +29,7 @@ jobs:
           mkdir -p "out/Cookie Remote" && cp target/$TARGET/release/cookie-remote.exe "out/Cookie Remote/Cookie Remote.exe"
           sed '/^<p align="center">$/,/^<\/p>$/d;/^<p align="center"><img/d' README.md > "out/Cookie Remote/README.md"
           (cd out && 7z a -tzip Cookie-Remote.zip "Cookie Remote")
-          git archive --format=zip -o setup/source.zip HEAD Cargo.toml Cargo.lock build.rs src web assets
+          git archive --format=zip -o setup/cookie-remote-source.zip HEAD Cargo.toml Cargo.lock build.rs src web assets
           VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1) "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q setup/setup.iss
       - name: Start it once
         shell: pwsh
