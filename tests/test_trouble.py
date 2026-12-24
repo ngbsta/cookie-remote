@@ -126,8 +126,8 @@ def answers(pw):
         while not d: d=(pc.json().get('code') or {}).get('d')
         pc.send('{"t":"newkey"}'); time.sleep(.3); r,k=pair('127.0.0.1',2736,d); c('"Forget all" takes back a code as well',k is None,r)
 def years(pw):
-    """Comes and goes a few hundred times. Nothing may pile up."""
-    with Server(2737,env={'MALLOC_ARENA_MAX':'2'}) as s:
+    """Comes and goes a few hundred times. Nothing may pile up. Large pieces of memory are given back at once here, so that what is left is really in use."""
+    with Server(2737,env={'MALLOC_ARENA_MAX':'1','MALLOC_MMAP_THRESHOLD_':'65536'}) as s:
         pid=s.p.pid; fds=lambda:len(os.listdir(f'/proc/{pid}/fd')); threads=lambda:len(os.listdir(f'/proc/{pid}/task')); rss=lambda:int(open(f'/proc/{pid}/statm').read().split()[1])*4//1024
         def visit(n):
             for i in range(n):
@@ -138,7 +138,7 @@ def years(pw):
                 if i%2: w.send(b'',8)
                 w.close()
             time.sleep(3); s.set(clear=1); return fds(),threads(),rss()
-        s.set(anim=1); visit(200); a=visit(200); b=visit(200); print('     files, threads, MB:',a,b); c('hundreds of visits leave nothing behind',b[0]<=a[0]+2 and b[1]<=a[1]+2 and b[2]<=a[2]+8,(a,b)); g=s.get(); c('no phone, no finger, no button is left',(g['phones'],g['fingers'],g['held'])==(0,[],''),(g['phones'],g['fingers'],g['held']))
+        s.set(anim=1); visit(200); a=visit(200); b=visit(200); print('     files, threads, MB:',a,b); c('hundreds of visits leave nothing behind',b[0]<=a[0]+2 and b[1]<=a[1]+2 and b[2]<=a[2]+3,(a,b)); g=s.get(); c('no phone, no finger, no button is left',(g['phones'],g['fingers'],g['held'])==(0,[],''),(g['phones'],g['fingers'],g['held']))
 if __name__=='__main__':
     want_=sys.argv[1:]; import test_screen
     with sync_playwright() as pw:
