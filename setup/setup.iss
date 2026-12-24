@@ -64,6 +64,7 @@ const
 type
   TLimits = array[0..27] of Longword;      // JOBOBJECT_EXTENDED_LIMIT_INFORMATION of a 32-bit program, number 4 holds the flags
   TMembers = array[0..511] of Longint;     // JOBOBJECT_BASIC_PROCESS_ID_LIST: all, how many of them follow, their ids
+  TMessage = array[0..7] of Longint;       // MSG
 
 var
   Loading: TDownloadWizardPage;
@@ -84,6 +85,9 @@ function GetSystemMenu(Wnd: Longword; Reset: Boolean): Longword; external 'GetSy
 function EnableMenuItem(Menu, Id, Flags: Longword): Longint; external 'EnableMenuItem@user32.dll stdcall';
 function EnableWindow(Wnd, Enable: Longword): Longword; external 'EnableWindow@user32.dll stdcall';
 function IsWindowEnabled(Wnd: Longword): Longword; external 'IsWindowEnabled@user32.dll stdcall';
+function PeekMessage(var M: TMessage; Wnd, First, Last, Remove: Longword): Longint; external 'PeekMessageW@user32.dll stdcall';
+function TranslateMessage(var M: TMessage): Longint; external 'TranslateMessage@user32.dll stdcall';
+function DispatchMessage(var M: TMessage): Longint; external 'DispatchMessageW@user32.dll stdcall';
 function GetTickCount: Longword; external 'GetTickCount@kernel32.dll stdcall';
 function GetLongPathName(ShortPath, LongPath: String; Size: Longword): Longword; external 'GetLongPathNameW@kernel32.dll stdcall';
 function CreateJobObject(Security, Name: Longword): Longword; external 'CreateJobObjectW@kernel32.dll stdcall';
@@ -595,8 +599,8 @@ begin
   end;
   KillTimer(0, Timer);
   Group(False);
-  Busy := False;
   Working.Hide;      // each of them goes back to the page from which it was shown
+  Busy := False;
   Loading.Hide;
   Result := Done;
   if Stopped then begin
@@ -612,12 +616,17 @@ procedure QuitRunning;
 var
   I: Integer;
   Wnd: HWND;
+  M: TMessage;
 begin
-  for I := 1 to 60 do begin
+  for I := 1 to 120 do begin
     Wnd := FindWindowByClassName('CookieRemoteHost');
     if Wnd = 0 then Break;
     if I = 1 then PostMessage(Wnd, $8004, 0, 0);
-    Sleep(100);
+    while PeekMessage(M, 0, 0, 0, 1) <> 0 do begin      // Cancel works here too
+      TranslateMessage(M);
+      DispatchMessage(M);
+    end;
+    Sleep(50);
   end;
   if I > 1 then Sleep(700);
 end;
