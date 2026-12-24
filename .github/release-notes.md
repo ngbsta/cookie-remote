@@ -5,12 +5,10 @@ Two files, take one of them:
 
 Both were made from this source by GitHub, see [release.yml](https://github.com/ngbsta/cookie-remote/blob/main/.github/workflows/release.yml).
 
-New in 1.1:
+New in 2.0: themes. Choose one in the window on the PC or in the phone's settings; the PC and every phone wear the same one and change together.
 
-- The phone, the window and the setup speak Čeština, Deutsch, English, Español, Français, Polski, Slovenčina and Türkçe.
-- Autocorrect: the phone gets to correct the last word before Enter. `Aa` needs a real tap, says what it did, and starts out on again.
-- The setup can be cancelled at every moment. It deletes everything it brought and leaves an older version as it was.
-- A TV or monitor that is plugged in or out reaches the phone at once, and the live picture goes on.
-- The phone comes back sooner to a PC with several network addresses, and fetches the new page by itself after an update.
-- Settings survive a file that is busy, a full disk is named as such, favourites can be addresses at home, and a slow player no longer gets the same button twice.
-- 1.1.1: the first window of the setup speaks the chosen language at once.
+- **Milk** is Cookie Remote as it was.
+- **Oven** is an old enamel range in a dark kitchen. A tray of cookies bakes for as long as the film runs, the touchpad is a glass hob that glows under your finger, and the volume is a gas flame.
+- **Pixel** is a small game. A mouse runs off with the milk, and the cookie chases it through the night until the film ends.
+
+Every key is where it was and does what it did. Your phones stay paired.

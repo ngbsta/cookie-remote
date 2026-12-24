@@ -1,5 +1,6 @@
 # Every version in Cargo.toml is released once: tested, built and tried out on Windows, then published.
-# On a branch like v1.1 it becomes a pre-release. Once main has the same version, exactly those files become the latest release.
+# On a branch like v2.0 it becomes a pre-release. While it is one, every push to that branch makes its files again and puts them in place of the old ones.
+# Once main has the same version, exactly those files become the latest release, and from then on nothing touches them.
 name: Release
 on:
   push:
@@ -25,7 +26,7 @@ jobs:
           early=$(gh release view "v$v" --json isPrerelease --jq .isPrerelease 2>/dev/null) || early=none
           echo "$v is on GitHub as a pre-release: $early"
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          if [ "$early" = none ]; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          if [ "$early" = none ] || { [ "$early" = true ] && [ "$GITHUB_REF_NAME" != main ]; }; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
           if [ "$early" = true ] && [ "$GITHUB_REF_NAME" = main ]; then gh release edit "v$v" --prerelease=false --latest; fi
 
   build:
@@ -52,6 +53,11 @@ jobs:
           (cd out && 7z a -tzip Cookie-Remote.zip "Cookie Remote")
           git archive --format=zip -o setup/cookie-remote-source.zip HEAD Cargo.toml Cargo.lock build.rs src web assets
           "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q setup/setup.iss
+      - name: The window in every theme
+        shell: powershell
+        run: |
+          tests\windows\themes.ps1 (Resolve-Path 'out\Cookie Remote\Cookie Remote.exe') "$pwd\pictures"
+          exit $LASTEXITCODE
       - name: Start it once
         shell: pwsh
         run: |
@@ -74,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [dialog, full-tr, full-en, cancel-compile, over-install, update, odd]
+        what: [dialog, full-tr, full-en, cancel-compile, over-install, update, released, odd]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -94,5 +100,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: files, path: out }
       - run: |
-          if [ "$GITHUB_REF_NAME" != main ]; then early=--prerelease; fi
-          gh release create "v$VERSION" out/Cookie-Remote-Setup.exe out/Cookie-Remote.zip --target "$GITHUB_SHA" --title "Cookie Remote $VERSION" --notes-file .github/release-notes.md $early
+          files="out/Cookie-Remote-Setup.exe out/Cookie-Remote.zip"; about=(--title "Cookie Remote $VERSION" --notes-file .github/release-notes.md)
+          case "$(gh release view "v$VERSION" --json isPrerelease --jq .isPrerelease 2>/dev/null)" in
+            true) git tag -f "v$VERSION" "$GITHUB_SHA"; git push -f origin "v$VERSION"; gh release upload "v$VERSION" $files --clobber; gh release edit "v$VERSION" "${about[@]}" ;;
+            false) echo "v$VERSION is out already"; exit 1 ;;
+            *) if [ "$GITHUB_REF_NAME" != main ]; then early=--prerelease; fi; gh release create "v$VERSION" $files --target "$GITHUB_SHA" "${about[@]}" $early ;;
+          esac
