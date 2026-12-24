@@ -86,7 +86,29 @@ def run(p,s,c):
     # connection lost while typing
     typ('abc'); p.wait(80); s.p.send_signal(19); ev("lost()"); typ('xyz'); s.p.send_signal(18); p.g.wait_for_selector('#app.on',timeout=9000); s.set(text='abc',clear=1); typ('de'); ed(2,'da'); c('typed while offline deletes nothing later',pc()=='abcda',pc())
     p.tap('#bkbx'); c('closing hides the keyboard',act()=='' or act() is None,act()); c('no page errors',p.errors==[] or all('WebSocket' in e or 'net::' in e for e in p.errors),p.errors)
+PIXEL='Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'
+def gboard(p,s,c):
+    """Android's keyboards as the browser itself takes them in: every word is put together first (a composition), also in languages where each letter counts at once."""
+    ev=p.ev; PADDED=9; n=lambda: ev("document.activeElement.value.length")
+    put=lambda t,*r: p.cdp.send('Input.imeSetComposition',{'text':t,'selectionStart':len(t),'selectionEnd':len(t),**(dict(replacementStart=r[0],replacementEnd=r[1]) if r else {})}); commit=lambda t: p.cdp.send('Input.insertText',{'text':t})
+    def word(w,end=' ',fix=None):
+        for i in range(1,len(w)+1): put(w[:i]); p.wait(8)
+        commit((fix or w)+end); p.wait(8)
+    def pc(): p.wait(120); return s.get()['text']
+    def fresh(t=''): ev("closeType()"); p.wait(40); ev("openType()"); p.wait(40); s.set(text=t,bar=[],clear=1)
+    fresh(); [put('hel'[:i]) for i in (1,2,3)]; c('Android: letters are on the PC before the word is finished',pc()=='hel',pc()); put('hell'); put('hello'); commit('hello '); word('world',''); c('  … and none is lost or doubled',pc()=='hello world',pc())
+    fresh(); word('teh',fix='the'); word('quik',fix='quick'); word('fox','. '); c('  … corrected with the space',pc()=='the quick fox. ',pc())
+    fresh(); put('hello'); commit('hello'); put(' world'); commit(' world'); put(' again'); commit(' again '); c('  … swiped words',pc()=='hello world again ',pc())
+    fresh(); [put('hello'[:i]) for i in (1,2,3,4,5,4,3,2,1)]; put(''); c('  … deleted letter by letter while it is put together',pc()=='',pc()); [p.g.keyboard.press('Backspace') for _ in range(2)]; s.set(text='xy',clear=1); [p.g.keyboard.press('Backspace') for _ in range(1)]; c('  … and further on in what was there before',pc()=='x',pc())
+    fresh(); word('good'); word('mornin'); p.g.keyboard.press('Backspace'); e=n(); put('mornin',e-6,e); put('morning',e-6,e); commit('morning '); c('  … a finished word that is taken up again',pc()=='good morning ',pc())
+    fresh(); word('çağrı'); word('şöför',fix='şoför'); word('İĞÜ','!'); c('  … Turkish',pc()=='çağrı şoför İĞÜ!',pc())
+    fresh(); word('nice'); commit('😀'); commit('👨‍👩‍👧'); word('ok',''); c('  … emoji',pc()=='nice 😀👨‍👩‍👧ok',pc())
+    fresh(); [put(x) for x in ('k','か','かn','かん','かんj','かんじ')]; p.wait(80); c('  … Japanese waits until the word is chosen',s.get()['text'] in ('k',''),s.get()['text']); put('漢字'); commit('漢字'); [put(x) for x in ('w','を')]; commit('を'); c('  … and then it is right',pc()=='漢字を',pc()); word('ok',''); c('  … also with Latin letters behind it',pc()=='漢字をok',pc())
+    fresh(); [put(x) for x in ('ㅎ','하','한')]; commit('한'); [put(x) for x in ('ㄱ','그','글')]; commit('글'); c('  … Korean',pc()=='한글',pc())
+    fresh(); [put('hel'[:i]) for i in (1,2,3)]; p.wait(60); p.tap((187,300)); p.wait(120); put('x'); commit('x '); l=[k for k in s.log() if isinstance(k,dict) and 'button' in k]; c('  … a click in the middle of a word: the rest goes where the click was',pc()=='helx ' and len(l)==2,(pc(),l))
+    fresh(); word('see',''); p.g.keyboard.press('Enter'); p.wait(260); word('you'); c('  … Enter',pc()=='see\nyou ',repr(pc()))
+    p.tap('#bcorr'); p.wait(60); s.set(text='',clear=1); [commit(x) for x in 'S3cret']; c('  … without corrections, in a field that keyboards leave alone',pc()=='S3cret' and ev("document.activeElement.type")=='password' and n()==PADDED,(pc(),ev("document.activeElement.type"),n())); p.tap('#bcorr'); c('no page errors on Android',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e and 'Ignored attempt' not in e],p.errors)
 if __name__=='__main__':
     c=Check()
-    with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close()
+    with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL,standalone=False).on(); p.ev("closeSheet()"); gboard(p,s,c); p.close()
     c.end()

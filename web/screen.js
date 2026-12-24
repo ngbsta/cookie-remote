@@ -222,8 +222,7 @@ on.view = (v, old) => {
     if (!plane.firstChild) canvases();
     host.awake(true); showMode(); drawn = 0; lastView = ''; Z.z = 1; waiting(); measure(); rest(); sendView(true); streaming = true;
     const n = store.get('hints', 0); if (n < 4) { store.set('hints', n + 1); setTimeout(() => { if (S.view === 'scr' && live) hint(n % 2 === 0 && !roomy() && !lying() ? 'hTurn' : S.touch ? (info.touch ? 'hTouch' : 'noTouch') : 'hPad'); }, 900); }
-    host.full(true);
-  } else if (streaming) { streaming = false; ask({ t: 'view', on: false }); host.awake(false); cur = null; drawCursor(); host.full(false); }
+  } else if (streaming) { streaming = false; ask({ t: 'view', on: false }); host.awake(false); cur = null; drawCursor(); }
 };
 on.info = () => { if (S.mon) ask({ t: 'mon', i: S.mon }); showMode(); if (S.view === 'scr') { drawn = 0; waiting(); measure(); sendView(true); } };
 /* A TV was plugged in or out, or a monitor changed its size, while this phone was connected. The choice stays: as long as that monitor

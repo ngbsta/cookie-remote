@@ -1,5 +1,5 @@
-/* ---- typing with the iPhone's own keyboard ----
-   What is typed stays in the field, so iOS can correct it. After every change the common beginning with the old text is
+/* ---- typing with the phone's own keyboard ----
+   What is typed stays in the field, so the keyboard can correct it. After every change the common beginning with the old text is
    kept, the rest is deleted on the PC and typed again: there the caret is always at the end of what was typed here. */
 const fc = $('tc'), fp = $('tp'), hintE = $('tph');
 const ZW = '\u200B'.repeat(8), PAD = ZW + ' ';     // catches Backspace in an empty field; the space makes iOS see a new word
@@ -46,11 +46,19 @@ function changed(f) {
   if (!v.startsWith(PAD)) setTyped(body);
   else if (body.length > 400 && body.endsWith(' ')) setTyped(body.slice(body.indexOf(' ', body.length - 120) + 1));
 }
+/* Keyboards for Japanese, Chinese and Korean put a word together first and change it several times: that is sent when it is done. Android's keyboards
+   treat every word like that, also in languages where each letter counts at once. So there only the scripts decide. */
+const PIECES = /[\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/;
+function unfinished(f) {
+  if (!midWord || !host.droid) return midWord;
+  const v = f.value.slice(PAD.length); let p = 0; while (p < typed.length && v[p] === typed[p]) p++;
+  return PIECES.test(v.slice(p));
+}
 const isEnter = e => e.key === 'Enter' || e.keyCode === 13;
 [fc, fp].forEach(f => {
   f.addEventListener('compositionstart', () => { midWord = true; });
   f.addEventListener('compositionend', () => { midWord = false; changed(f); });
-  f.addEventListener('input', e => { if (!midWord && !e.isComposing) changed(f); });
+  f.addEventListener('input', e => { if (e.isComposing) midWord = true; if (!unfinished(f)) changed(f); });
   /* Phones correct the last word when Enter is pressed, but only if the page lets the key through. So Enter waits for that: a
      moment after it came up again, or until the next key. The field itself has only one line, there is nothing to undo in it. */
   f.addEventListener('keydown', e => {
@@ -67,6 +75,8 @@ const isEnter = e => e.key === 'Enter' || e.keyCode === 13;
 const typing = () => document.activeElement === fc || document.activeElement === fp;
 function showCorr() { app.classList.toggle('corr', S.corr); hintE.textContent = t(S.corr ? 'type' : 'typeP'); $('bcorr').setAttribute('aria-pressed', S.corr); }
 /* The field has to be visible before it gets the focus, or iOS will not offer corrections. */
+/* With corrections off nothing may be suggested either. Android's keyboards only leave a field alone that is made for passwords. */
+if (host.droid) fp.type = 'password';
 function openType() { showCorr(); app.classList.add('typing'); setTyped(''); (S.corr ? fc : fp).focus({ preventScroll: true }); if (on.typed) on.typed(true); }
 function closeType() { if (typing()) document.activeElement.blur(); app.classList.remove('typing'); }
 /* Runs when the finger lifts (iOS opens the keyboard only then) and never takes the focus away. A finger that slid away meant something else. */

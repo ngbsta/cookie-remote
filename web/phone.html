@@ -15,6 +15,19 @@
 <style>/*CSS*/</style>
 </head>
 <body>
+<!-- Written so that very old browsers understand it too: they are told what is missing instead of being shown an empty page. -->
+<script>
+(function () {
+  var ok = false;
+  try { ok = !!(CSS.supports('selector(:has(a))') && CSS.supports('height', '1lvh') && [].at && window.createImageBitmap && Intl.RelativeTimeFormat); } catch (e) {}
+  if (ok) return;
+  window.AGED = true;
+  var says = /*AGED*/{}, l = says[(navigator.language || 'en').slice(0, 2)] || says.en, e = document.createElement('div');
+  e.id = 'aged'; e.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99;padding:28% 30px;background:#0b1230;color:#e9eef9;text-align:center;font:17px/1.4 sans-serif';
+  e.innerHTML = '<img src="/icon-512.png?v=%VER%" alt="" width="96" height="96"><h1 style="font-size:23px;margin:18px 0 8px"></h1><p></p>'; e.childNodes[1].textContent = l[0]; e.childNodes[2].textContent = l[1];
+  document.body.appendChild(e);
+})();
+</script>
 <!--ICONS-->
 <div id="app" class="wait">
   <div id="sky" class="sky"><canvas id="glow" width="16" height="16"></canvas><div id="stars"></div></div>
@@ -82,6 +95,7 @@
   <div id="toast" role="status"></div>
 </div>
 <label id="hapt" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
-<script>/*JS*/</script>
+<script>if (window.AGED) throw Error('too old');
+/*JS*/</script>
 </body>
 </html>

@@ -43,6 +43,12 @@ pub fn for_page(part: &str) -> String {
     Value::from(all).to_string().replace("</", "<\\/")
 }
 
+/// What a browser is told that is too old for the page: title and words, by language.
+pub fn aged() -> String {
+    let all: Map<String, Value> = ALL.iter().map(|l| (l.0.to_string(), json!([texts(l.0, l.2)["phone"]["agedT"], texts(l.0, l.2)["phone"]["agedB"]]))).collect();
+    Value::from(all).to_string().replace("</", "<\\/")
+}
+
 /// What the tray icon, its menu and the notes say. "%1" and "%2" are filled in.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn tray(code: &str, key: &str, args: &[&str]) -> String {

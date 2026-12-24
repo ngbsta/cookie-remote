@@ -36,7 +36,7 @@ const way = window.WAY || (() => {
   function keep(k) {
     store.set('own', k.d + '.' + k.s); keys = [{ own: k }];
     // Stays in the address so that "Add to Home Screen" takes it along.
-    history.replaceState(null, '', '/#k=' + k.d + '.' + k.s);
+    history.replaceState(history.state, '', '/#k=' + k.d + '.' + k.s);
   }
   function drop() { const s = ws; ws = null; if (s) { s.onopen = s.onclose = s.onmessage = s.onerror = null; try { s.close(); } catch (e) {} } }
 

@@ -1,5 +1,5 @@
-"""Layout: 8 phones, upright and sideways, all languages, every tab, sheet and state.
-python3 test_layout.py [webkit] [oven] [mini] [de fr] [2760]: another theme, only some phones, some languages, another port (several can run side by side)"""
+"""Layout: phones, tablets, windows on tablets and unfolded phones, upright and sideways, all languages, every tab, sheet and state.
+python3 test_layout.py [webkit] [oven] [mini] [iphone|android|tablet] [de fr] [2760]: another theme, only some sizes, some languages, another port (several can run side by side)"""
 import sys
 from common import *
 JS=open(os.path.join(HERE,'audit.js')).read(); C='/tmp/ck-cover.jpg'; Q='/tmp/ck-square.png'
@@ -7,6 +7,10 @@ from PIL import Image
 Image.new('RGB',(640,360),'#c8553d').save(C); Image.new('RGB',(300,300),'#3d55c8').save(Q)
 #        name            w   h  st sb  sl  notch (width, depth, distance from the edge)
 SIZES=[('SE 1',        320,568, 0, 0, 0,None),('SE 3',375,667,0,0,0,None),('13 mini',375,812,50,34,50,(176,36,0)),('13 mini Safari',375,629,0,0,50,None,812,331),('14',390,844,47,34,47,(162,34,0)),('16 Pro',402,874,62,34,62,(126,37,14)),('15 Plus',430,932,59,34,59,(126,37,11)),('17 Pro Max',440,956,62,34,62,(126,37,14))]
+# Android with the bars of the browser around the page, as it opens from the camera; the two halves of a phone that folds; larger letters, which make the page narrower; a tablet, its windows
+ANDROID=[('Android small',360,560,0,0,0,None,640,280),('Android large',412,915,30,24,0,None,863,332),('Fold closed',344,748,0,0,0,None,834,264),('Fold, the first one',280,653,0,0,0,None,653,280),('large letters',277,569,0,0,0,None,569,277),('larger letters',240,533,0,0,0,None,560,240)]
+TABLET=[('Fold open',673,711,0,0,0,None,841,673),('Android tablet',800,1132,0,0,0,None,1280,652),('iPad mini',744,1133,24,20,0,None,1133,744),('iPad 11',834,1194,24,20,0,None,1194,834),('iPad 13',1032,1376,24,20,0,None,1376,1032),('iPad 13 Safari',1032,1290,0,20,0,None,1376,940),('iPad window',590,834,24,20,0,None,678,1024),('iPad narrow window',375,1194,24,20,0,None,320,834)]
+GROUPS=dict(iphone=SIZES,android=ANDROID,tablet=TABLET)
 LANGS=sorted(f[:-5] for f in os.listdir(os.path.join(ROOT,'web','lang')))
 LONG='A Long and Narrow Road to the Harbour (Acoustic Recording, 2024 Arrangement, with Strings)'
 F=dict(src='c',list=[['c','Chrome']],app='Chrome',title='Midnight on the Orient',by='Netflix',album='',play=True,pos=2472000,dur=7421000,rate=1.25,seek=True,next=True,prev=True,rates=True,mix=None,loop=None,art=C)
@@ -20,20 +24,20 @@ def states(kb):
      ('player, empty',"go('play')",'empty',150),('film',"0",F,700),('song, every button',"0",A,700),('seeking',"$('seek').classList.add('on');scrub=60000;drawTime()",A,0),('no cover',"scrub=null;$('seek').classList.remove('on')",dict(A,art=''),700),('live stream',"0",dict(F,dur=0,seek=False,art=''),700),('sources',"on.now({...P,on:true,list:[['a','Spotify'],['b','Microsoft Edge']]});$('srcb').click()",None,0),('sound outputs',"outsAt=now();on.outs({cur:'a',l:[['a','SAMSUNG (NVIDIA High Definition Audio)'],['b','Speakers (Logi Z407)'],['c','Digital Output with a very long name (Realtek(R) High Definition Audio)']]})",None,0),('close',"closeSheet()",None,0),
      ('shortcuts',"go('more')",None,0),('shortcuts, middle',"$('more').scrollTop=330",None,0),('shortcuts, bottom',"$('more').scrollTop=9999",None,0),('editing',"$('more').scrollTop=0;editing=true;on.favs2()",None,0),('favourite',"editFav(1)",None,0),('favourite, keyboard',f"$('f2').focus();{KBD}({kb})",None,60),('favourite over',f"{KBD}(0);closeSheet();editing=false;on.favs2()",None,40),
      ('sending',"ups=[{n:'IMG 2041.jpg',s:'ok',p:1},{n:'Lease agreement 2026 signed final version, scanned copy.pdf',s:'go',p:.62},{n:'x.mov',s:'bad',why:'upBad',p:0}];drawUps();$('more').scrollTop=160",None,0),('note, keyboard',f"ups=[];drawUps();$('more').scrollTop=0;$('note').focus();{KBD}({kb})",None,60),('note over',f"$('note').blur();{KBD}(0);go('pad')",None,40),
-     ('settings',"settings()",None,0),('settings, bottom',"$('sheetb').scrollTop=9999",None,0),('languages',"tongues()",None,0),('power',"closeSheet();powerSheet()",None,0),('power, countdown',"on.power({p:{do:'off',timer:true,left:3599000}})",None,0),('power, long countdown',"on.power({p:{do:'off',timer:true,left:85740000}})",None,0),('power, longest time',"$('sheetb').scrollTop=9999;wMin=1438;$('pwring').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp'}))",None,100),('power, shutting down',"on.power({p:{do:'sleep',timer:false,left:7000}})",None,0),('add to home screen',"on.power({p:null});closeSheet();settled='ip';sheet(`<h2>${t('addT')}</h2><p>${t('addB')}</p><ol class=\"steps\"><li><span data-i=\"share 24\"></span>${t('add1')}</li><li><span data-i=\"addbox 24\"></span>${t('add2')}</li></ol><p class=\"note\">${t('addIp')}</p><button class=\"btn main wide\">${t('done')}</button>`)",None,0),('toast',"closeSheet();toast(t('openNo','A favourite with a long name in Microsoft Edge'),true)",None,0),
+     ('settings',"settings()",None,0),('settings, bottom',"$('sheetb').scrollTop=9999",None,0),('languages',"tongues()",None,0),('power',"closeSheet();powerSheet()",None,0),('power, countdown',"on.power({p:{do:'off',timer:true,left:3599000}})",None,0),('power, long countdown',"on.power({p:{do:'off',timer:true,left:85740000}})",None,0),('power, longest time',"$('sheetb').scrollTop=9999;wMin=1438;$('pwring').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp'}))",None,100),('power, shutting down',"on.power({p:{do:'sleep',timer:false,left:7000}})",None,0),('add to home screen',"on.power({p:null});closeSheet();settled='ip';addSheet('')",None,0),('add to home screen, Chrome',"addSheet('a')",None,0),('add to home screen, Samsung',"addSheet('s')",None,0),('name',"nameSheet(true)",None,0),('name, keyboard',f"$('f1').focus();{KBD}({kb})",None,60),('name over',f"{KBD}(0)",None,40),('themes',"looks()",None,0),('toast',"closeSheet();toast(t('openNo','A favourite with a long name in Microsoft Edge'),true)",None,0),
      ('screen',"toast('');$('toast').className='';store.set('hints',9);go('scr')",None,500),('screen hint',"hint('hTouch')",None,0),('screen zoomed',"$('shint').classList.remove('on');Z.z=3;place();sendView()",None,300),('shortcuts on screen',"on.moreSheet()",None,0),('typing on screen',f"closeSheet();unzoom();openType();{KBD}({kb})",None,200),('no screen',f"closeType();{KBD}(0);ask({{t:'view',on:false}});on.noscreen()",None,150),
      ('home screen of iOS 26',"document.documentElement.classList.add('i26');go('pad')",None,0),('iOS 26, player',"go('play')",A,700),('iOS 26, shortcuts',"go('more')",None,0),('iOS 26, power',"powerSheet()",None,0),('iOS 26 over',"closeSheet();document.documentElement.classList.remove('i26')",None,0),
-     ('connecting',"go('pad');clearTimeout(again);drop();state('slow')",None,0),('unreachable',"state('off')",None,0),('unreachable, player',"go('play')",None,0),('unreachable, shortcuts',"go('more')",None,0),('unreachable, screen',"go('scr')",None,0),('too many tries',"go('pad');blocked(3600);clearInterval(bl)",None,0),('pairing',"why='';state('pair')",None,0),('key changed',"state('pair','key');$('codee').textContent=t('codeNo')",None,0)]
+     ('connecting',"go('pad');clearTimeout(again);drop();state('slow')",None,0),('unreachable',"state('off')",None,0),('unreachable, player',"go('play')",None,0),('unreachable, shortcuts',"go('more')",None,0),('unreachable, screen',"go('scr')",None,0),('too many tries',"go('pad');blocked(3600);clearInterval(bl)",None,0),('pairing',"why='';state('pair')",None,0),('key changed',"state('pair','key');$('codee').textContent=t('codeNo')",None,0),('taken off the list',"state('pair','gone')",None,0),('used code',"state('pair','ticket')",None,0),('other version',"state('off','oldPhone')",None,0)]
 side=lambda z,wide:(tuple(z[7:]) or (z[2],z[1])) if wide else (z[1],z[2])
 def check(p,s,size,wide,lang,c,seen):
-    n,w,h,st,sb,sl,nt=size[:7]; W,H=side(size,wide); kb=(209 if w<400 else 219) if wide else (253 if h<700 else 336)
+    n,w,h,st,sb,sl,nt=size[:7]; W,H=side(size,wide); kb=H*.52 if wide and H<300 else (209 if w<400 else 219 if w<600 else 420 if w>1000 else 360) if wide and w!=590 else (H*.42 if H<560 else 253 if h<700 else 336)
     if nt: d,dep,off=nt; notch=[off,H/2-d/2,off+dep,H/2+d/2] if wide else [W/2-d/2,off,W/2+d/2,off+dep]
     else: notch=None
     p.ev(STILL); p.ev(JS); bad=0
     for name,js,now,ms in states(kb):
         if now is not None: s.set(now=None if now=='empty' else now)
         p.ev(f"void(()=>{{{js}}})()"); p.wait(30+ms); r=p.ev(f"audit({json.dumps(notch)})")
-        if name in('timer over','typing over','close','favourite over','note over','iOS 26 over'): continue
+        if name in('timer over','typing over','close','favourite over','note over','name over','iOS 26 over'): continue
         c.ok+=not r; c.bad+=bool(r)
         for x in r:
             seen.setdefault(x,[]).append(f"{n}{' sideways' if wide else ''} {lang}, {name}"); bad+=1
@@ -51,7 +55,7 @@ class Frame:
     def ev(s,js): return s.d.execute_script('return ('+js+')') if not js.rstrip().endswith(';0') else s.d.execute_script(js)
     def wait(s,ms): time.sleep(ms/1000)
 def main():
-    a=sys.argv[1:]; kit='webkit' in a; skin=([x for x in a if x in('milk','oven','pixel')] or ['milk'])[0]; langs=[x for x in a if x in LANGS] or LANGS; port=[int(x) for x in a if len(x)==4 and x.isdigit()] or [2750+kit]; only=[x for x in a if x not in('webkit',skin) and x not in LANGS and str(port[0])!=x]; sizes=[x for x in SIZES if not only or any(a in x[0] for a in only)]; c=Check(); seen={}
+    a=sys.argv[1:]; kit='webkit' in a; skin=([x for x in a if x in('milk','oven','pixel')] or ['milk'])[0]; langs=[x for x in a if x in LANGS] or LANGS; port=[int(x) for x in a if len(x)==4 and x.isdigit()] or [2750+kit]; only=[x for x in a if x not in('webkit',skin) and x not in LANGS and str(port[0])!=x]; every=SIZES+ANDROID+TABLET; sizes=[x for g in only for x in GROUPS.get(g,[z for z in every if g in z[0]])] or every; c=Check(); seen={}
     env={'COOKIMOTE_FRAME':'1'}; 
     if os.path.exists('/tmp/desk.bgra'): env['COOKIMOTE_DESK']='/tmp/desk.bgra'
     with Server(port[0],env=env) as s:

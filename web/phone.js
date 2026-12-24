@@ -149,12 +149,13 @@ on.settled = how => {
   addHint();
 };
 function addHint() {
-  if (host.home || !host.ios || store.get('add', 0) || !settled) return;
-  setTimeout(() => {
-    if (!live || app.classList.contains('sheet') || typing()) return;
-    store.set('add', 1);
-    sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="share 24"></span>${esc(t('add1'))}</li><li><span data-i="addbox 24"></span>${esc(t('add2'))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; });
-  }, 1600);
+  if (host.home || !host.kind || store.get('add', 0) || !settled) return;
+  setTimeout(() => { if (live && !app.classList.contains('sheet') && !typing()) { store.set('add', 1); addSheet(host.menu); } }, 1600);
+}
+/* How to get there: `menu` says where the way begins in this browser, see host.js. */
+function addSheet(menu) {
+  const [mark, first, second] = { '': ['share', 'add1', 'add2'], c: ['share', 'add1_c', 'add2'], a: ['dots', 'add1_a', 'add2_a'], s: ['lines', 'add1_a', 'add2_s'] }[menu];
+  sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="${mark} 24"></span>${esc(t(first))}</li><li><span data-i="addbox 24"></span>${esc(t(second))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; });
 }
 on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
   if (S.lang) { if (!v.lang) ask({ t: 'lang', v: v.lang = S.lang }); delete S.lang; save(); }      // until 3.0 every phone had a language of its own. It counts if nobody has chosen one on the PC
@@ -166,13 +167,20 @@ function fit() {
   if (!vv) return;
   const open = vv.height < innerHeight * .8;
   app.style.bottom = open ? 'auto' : ''; app.style.height = open ? vv.height + 'px' : ''; app.style.transform = open ? `translateY(${vv.offsetTop}px)` : '';
-  app.classList.toggle('kb', open);
+  app.classList.toggle('kb', open); app.classList.toggle('slit', open && vv.height < 135 && lying());
   if (on.fit) on.fit();
 }
 if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
 addEventListener('resize', () => { reshape(); fitCover(); drawTime(true); few(); if (on.fit) on.fit(); });
 document.addEventListener('touchstart', () => {}, { passive: true });   // without one, iOS shows no pressed buttons
 ['gesturestart', 'dblclick', 'contextmenu'].forEach(n => document.addEventListener(n, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); }));
+
+/* ---- Android: the Back button closes what lies on top, and leaves only when it is pressed twice ---- */
+function backOut() {
+  if (app.classList.contains('sheet')) closeSheet(); else if (typing()) closeType(); else if (S.view === 'scr' && live) go('pad'); else return false;
+  return true;
+}
+host.back(backOut, () => toast(t('leave'))); host.full(backOut);
 
 /* ---- start ---- */
 $('stars').innerHTML = '<svg>' + [[11, 3, 1.3], [26, 23, 1], [90, 4, 1.2], [74, 27, 1.5], [55, 2.5, 1], [33, 22, .9], [92, 35, 1.1], [7, 34, 1.2], [66, 33, .9], [12, 50, 1.1], [91, 49, 1], [50, 29, .8], [6, 61, .9], [95, 62, .8]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .16}"/>`).join('') + '</svg>';

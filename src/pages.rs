@@ -45,6 +45,7 @@ fn build(html: String, css: &[String], js: &[String], start: &str, part: &str, t
             .replace("/*CSS*/", &format!("{}\n{}\n{more_css}", letters(), css.concat()))
             .replace("<!--ICONS-->", &web!("icons.svg"))
             .replace("/*JS*/", &format!("{js}\n{more_js}\n{start}"))
+            .replace("/*AGED*/{}", &crate::lang::aged())
             .replace("%SKIN%", &theme.id)
             .replace("%PART%", part)
             .replace("%VER%", crate::app::VERSION)

@@ -7,26 +7,33 @@ const store = {
 };
 const host = (() => {
   const ua = navigator.userAgent, pad = /iPad/.test(ua) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), droid = /Android/.test(ua);
-  const home = navigator.standalone === true || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches);
+  const other = /CriOS|EdgiOS|FxiOS|OPT\//.test(ua), home = navigator.standalone === true || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches);
   // Browsers tell neither the name of a phone nor the model of an iPhone. An Android tablet leaves out the word "Mobile".
   const kind = pad ? 'iPad' : /iPhone|iPod/.test(ua) ? 'iPhone' : droid ? 'Android' : '';
   // The version in the name of the browser no longer changes, so iOS 26 is known by something only it can do.
   document.documentElement.classList.toggle('home', home); document.documentElement.classList.toggle('i26', CSS.supports('-webkit-touch-callout', 'none') && CSS.supports('anchor-name', '--a'));
-  let film = null, want = false;
+  document.documentElement.classList.toggle('droid', droid);
+  let film = null, want = false, lock = null;
   const play = () => film.play().catch(() => {});      // refused without a touch: the next one tries again
   for (const k of ['touchend', 'click']) document.addEventListener(k, () => { if (want && film && film.paused) play(); }, { passive: true });
   return {
-    kind, home, ios: pad || kind === 'iPhone', tablet: pad || (droid && !/Mobile/.test(ua)),
-    /* A tick under the finger. iOS 18 and later gives one when a hidden switch flips. */
+    kind, home, droid, ios: pad || kind === 'iPhone', tablet: pad || (droid && !/Mobile/.test(ua)),
+    // Where the way to the home screen begins: Safari's own menu, that of another browser on an iPhone, Samsung's, or the three dots of all others.
+    menu: pad || kind === 'iPhone' ? (other ? 'c' : '') : /SamsungBrowser/.test(ua) ? 's' : 'a',
+    /* A tick under the finger. Android has a call for it, iOS 18 and later gives one when a hidden switch flips. */
     tick() {
+      if (droid) { if (navigator.vibrate) navigator.vibrate(12); return; }
       const a = document.activeElement, box = $('hapt').firstElementChild;
       if (a && a !== box && a.matches('input,textarea')) return;   // it would take the keyboard away
       try { $('hapt').click(); if (document.activeElement === box) { box.blur(); if (a && a.matches('[role=slider]')) a.focus({ preventScroll: true }); } } catch (e) {}
     },
-    /* Keeps this phone awake. A plain http page may not ask for that. iOS does stay awake while a film with a sound track plays, so a silent
-       one does. "ambient" lets music on the phone play on. */
-    awake(yes) {
+    /* Keeps this phone awake. A plain http page may not ask for that. Phones do stay awake while a film with a sound track plays, so a silent
+       one does. "ambient" lets music on the phone play on. Android only counts a film that takes up some of the page. */
+    async awake(yes) {
       want = yes;
+      if (navigator.wakeLock) {
+        if (!yes) { if (lock) lock.release().catch(() => {}); lock = null; } else if (!lock) try { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => { lock = null; }; if (!want) { lock.release(); lock = null; } return; } catch (e) {}
+      }
       if (!yes) { if (film) film.pause(); return; }
       if (!film) {
         film = document.createElement('video'); film.id = 'film'; film.setAttribute('playsinline', ''); film.setAttribute('disableremoteplayback', ''); film.tabIndex = -1;
@@ -46,9 +53,20 @@ const host = (() => {
         i.onchange = () => done([...i.files]); i.click();
       });
     },
-    /* The whole screen for the picture of the PC, where the browser gives it away. */
-    full(yes) {
-      try { const d = document.documentElement; if (!yes) { if (document.fullscreenElement) document.exitFullscreen(); } else if (d.requestFullscreen && !home && !document.fullscreenElement) d.requestFullscreen().catch(() => {}); } catch (e) {}
+    /* The whole screen, without an address bar, where the browser gives it away: on Android with the first touch, and again after something else
+       has ended it. Whoever leaves it on purpose keeps it like that. `close` is told when Back ends it, because then Back meant what lies on top. */
+    full(close) {
+      const d = document.documentElement; if (!droid || home || !d.requestFullscreen) return;
+      let wish = true; document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }, { passive: true });
+      document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden) wish = close(); });
+    },
+    /* The Back button of Android. close() closes what lies on top and says whether there was anything; if not, warn() is called and the next press
+       leaves. The entry in the history that catches the press is made with a touch: Chrome passes over one that nobody asked for. */
+    back(close, warn) {
+      if (!droid) return;
+      const arm = () => { if (!(history.state || {}).cookimote) history.pushState({ cookimote: 1 }, ''); };
+      document.addEventListener('touchend', arm, { passive: true });
+      addEventListener('popstate', () => { if (close()) arm(); else warn(); });
     },
   };
 })();

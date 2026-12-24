@@ -250,6 +250,23 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 @media (max-width:350px){#thumb{grid-template-columns:72px minmax(0,1fr) 82px}#tabs button{font-size:14.5px}.k{font-size:13.5px}#strip{grid-template-columns:repeat(5,1fr)}#app.v-scr.typing #vbox,#app.v-scr.typing #smsg{bottom:156px!important}#opts.n3 span{display:none}}
 @media (orientation:landscape) and (max-height:599.98px) and (max-width:700px){#type{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}#strip{gap:3px}#strip .k{font-size:12px}}
 
+@media (max-width:374px) and (min-width:351px){#strip .k{font-size:12.5px}}
+/* very low: a small phone sideways, with the bars of its browser around the page */
+@media (orientation:landscape) and (max-height:300px){#app:not(.art) #ttl{font-size:23px;-webkit-line-clamp:1}#ttl{-webkit-line-clamp:2}#none :is(.ck,p){display:none}#none h1{margin-top:0}}
+/* very narrow: the half of a phone that folds, or letters made larger, which leaves the page less room */
+@media (max-width:300px) and (max-height:560px){#app:not(.art) #ttl{-webkit-line-clamp:2!important}#app:not(.art) #pl::after{display:none}}
+@media (max-width:300px){
+  #app.on #bar:has(#pwc:not([hidden])) #stt{display:none}#st,#stt{font-size:14.5px}#tabs{padding:0 2px}#tabs button{font-size:13px}#pwc{font-size:13.5px;padding:0 9px 0 4px}.ib{width:40px}
+  #thumb{grid-template-columns:62px minmax(0,1fr) 70px;gap:6px}#deck{padding-left:7px;padding-right:7px}#keys{gap:4px}.k{font-size:12.5px}#clicks button{font-size:15px}
+  #pl{padding:0 16px}#app:not(.art) #ttl{font-size:24px;-webkit-line-clamp:3}#app:not(.art) #by{font-size:16px}#ttl{font-size:21px}#chips button{padding:0 9px 0 7px;gap:5px;font-size:13.5px}
+  #none{padding:0 14px 20px}#none p,#hint span:last-child{display:none}#none .ck{width:72px;height:72px}#none h1{font-size:20px}#nonef .btn{min-height:40px;padding:0 13px;font-size:15px}
+  .scroll{padding-left:11px;padding-right:11px}.fav{font-size:13.5px}.cut button{font-size:13px;padding:5px 3px}.cut.six{grid-template-columns:repeat(4,1fr)}.two .btn{font-size:14.5px;gap:6px}.note2 .btn{padding:0 11px;font-size:14px}
+  #sheetb{padding-left:14px;padding-right:14px}.row{flex-wrap:wrap;row-gap:6px}.seg button{min-width:0;padding:0 10px}.sl{width:120px}.soon{flex-wrap:wrap}.soon .btn{flex:1 0 100%}.eat{gap:10px;height:auto;min-height:76px;padding:8px 10px}.eat b{font-size:16.5px}.eat small{font-size:13px;hyphens:auto;overflow-wrap:anywhere}#stt{overflow:hidden;text-overflow:ellipsis}.dial{padding-left:4px;padding-right:4px}.dial .btn{width:42px;height:42px;font-size:12.5px}#pwring{--d:132px}.fld2{grid-template-columns:minmax(0,1fr) 70px}.steps li{gap:10px}
+  #lost{padding:8px 16px 20px}#lost h1{font-size:20px}#code{width:190px;font-size:25px}#sbar{left:4px!important;right:4px!important}#sbar .ib{width:42px}#sbar #xmode{padding:0 10px;font-size:13px}
+}
+/* sideways the keyboard leaves nothing but a slit: that belongs to the field that is being typed into */
+#app.slit:not(.typing):not(.v-scr){grid-template:minmax(0,1fr)/minmax(0,1fr);grid-template-areas:"views"}#app.slit:not(.typing):not(.v-scr) :is(#bar,#tabs,#deck){display:none}
+
 /* ---- a tablet, an unfolded phone, a large window: the player and the touchpad at once, and all their keys in one place that never changes ----
    Upright the player lies above the touchpad, sideways beside it. The first two tabs are one page here, so both are lit. */
 @media (min-width:600px) and (min-height:600px){
@@ -276,11 +293,13 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
   #sheet{left:50%;right:auto;width:min(540px,calc(100% - 32px));transform:translate(-50%,103%)}#app.sheet #sheet{transform:translate(-50%,var(--dy,0))}
   #type{padding:8px 16px 10px;grid-template-columns:minmax(0,1fr);gap:8px}
   #sbar{max-width:640px;margin:0 auto}
+  /* the keyboard has taken the room of the keys */
+  #app.kb:not(.typing):not(.v-scr) #deck,#app.typing #none :is(.ck,p){display:none!important}
 }
 /* wide enough for one line on top */
-@media (min-width:744px) and (min-height:600px){
+@media (min-width:820px) and (min-height:600px){
   #app:not(.pair){grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "views" "deck"}
-  #bar{height:56px}#tabs{grid-area:bar;width:min(470px,58%);align-self:center;z-index:3}#mark{bottom:2px}
+  #bar{height:56px}#tabs{grid-area:bar;width:min(470px,52%);align-self:center;z-index:3}#mark{bottom:2px}
   #app.on #bar:has(#pwc:not([hidden])) #ms{display:none}
 }
 /* sideways: side by side */
@@ -292,6 +311,6 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
   #none .ck{display:block}#none h1{margin-top:14px}
   .scroll{grid-template-columns:minmax(0,1fr);padding-right:16px}
 }
-@media (min-width:600px) and (min-height:600px) and (max-height:920px){#views{--share:48%}#app.idle #views{--share:42%}}
+@media (min-width:600px) and (min-height:600px) and (max-height:920px){#views{--share:48%}#app.idle #views{--share:42%}#app:not(.art) #ttl{font-size:27px;-webkit-line-clamp:2}}
 /* a low one gives up some of the height of its keys */
 @media (min-width:600px) and (min-height:600px) and (max-height:760px){#deck{grid-template-rows:48px auto auto auto;row-gap:6px}#clicks,#clicks button{height:48px}.k{height:40px}#keys{row-gap:6px}.t,#vol{height:60px}#bar{height:50px}}

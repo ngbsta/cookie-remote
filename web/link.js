@@ -5,6 +5,7 @@ const S = Object.assign({ view: 'pad', speed: 1.8, scroll: 4, natural: true, gli
 /* Before 1.1 a finger sliding over Aa was enough to switch autocorrect off for good, without a word about it. So it starts out on again, once. */
 if (!(S.v >= 2)) { S.v = 2; S.corr = true; }
 const save = () => store.set('s', S);
+onTablet = host.tablet;
 const app = $('app');
 
 let live = false, visits = 0, info = { mons: [], favs: [], addr: [] }, rtt = 0, again = 0, tries = 0, heard = 0, seq = 0, sent = {}, why = '', slow = 0;

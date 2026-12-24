@@ -2,8 +2,10 @@
 const LANGS = /*LANGS*/{};      // { tr: { name: 'Türkçe', w: { key: text, … } }, … }
 let LANG = 'en';
 /* Text in the current language. %1, %2 … are filled in. */
+/* Some texts are different on a tablet: those have a second one with "_t" behind the key. */
+let onTablet = false;
 function t(k, ...a) {
-  const w = (LANGS[LANG] || LANGS.en).w[k];
+  const all = (LANGS[LANG] || LANGS.en).w, w = (onTablet && all[k + '_t']) || all[k];
   return w === undefined ? k : w.replace('Wi-Fi', 'Wi-\u2060Fi').replace(/%(\d)/g, (_, i) => a[i - 1] ?? '');      // no line may end in the middle of Wi-Fi
 }
 /* "25 min", "2 h", "1 h 25 min". A line may end between the two, but not between a number and its unit. */

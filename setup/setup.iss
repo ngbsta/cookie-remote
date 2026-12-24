@@ -21,6 +21,7 @@ AppPublisherURL=https://github.com/ngbsta/cookimote
 VersionInfoVersion={#Version}
 DefaultDirName={code:Home}
 UsePreviousAppDir=no
+DisableDirPage=no
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 PrivilegesRequired=lowest
@@ -121,6 +122,12 @@ begin
   Result := Installation;
   if Result = '' then Result := ExpandConstant('{autopf}\Cookimote')
   else if CompareText(ExtractFileName(Result), '{#Before}') = 0 then Result := ExtractFilePath(Result) + 'Cookimote';
+end;
+
+// Whoever already has it is not asked where to put it.
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = wpSelectDir) and (Installation <> '');
 end;
 
 function Built(Param: String): String;
