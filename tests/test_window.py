@@ -33,7 +33,7 @@ with sync_playwright() as pw:
                 g.click('#lang'); g.click('#langs [data-l=en]'); g.wait_for_timeout(300); a=g.evaluate(T,[363,451]); d=g.evaluate(T,[372,312]); g.click('#worn'); g.wait_for_timeout(300); l=[g.evaluate(T,[293,y]) for y in at]; g.keyboard.press('Escape'); c('themes.ps1 clicks the right places',(a,d,l)==('worn','devb',['milk','oven','pixel']),(a,d,l))
             for lang in LANGS:
                 g.click('#lang'); g.click(f'#langs [data-l={lang}]'); g.wait_for_timeout(200)
-                for name,o,at in FARS: g.evaluate(FAR,[o,at]); look(name,250)
+                for name,o,at in FARS: g.evaluate(FAR,[o,at]); look(name,450)
                 g.reload(); g.wait_for_timeout(300)
             c(f'{size}: no page errors',not er,er); g.close()
     b.close()
