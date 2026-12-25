@@ -190,7 +190,37 @@ def pages(pw):
     p.wait(1500); c('the page is kept on the phone', p.ev("caches.keys().then(l => l.some(k => k.startsWith('cookimote-door-')))")); w.door.stop(); w.net.go('none'); p.g.reload(); c('no internet: the page opens all the same, and leads home', p.until("!!document.getElementById('app')") and says(p, 'This phone has no internet', 25000) and p.g.locator('#lostx a[href^="http://"]').count() == 1, state(p)); w.net.go('home'); p.g.locator('#lostx a').first.click(); p.wait(1500); c('  … to the address of the PC there', on(p, 9000) and p.ev('way.home'), (p.g.url, state(p)))
     c('no page errors', not errors(p), errors(p)[:3]); w.end()
 
-PARTS = dict(way=way, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages)
+def more(pw):
+    """A line that loses three packets of a hundred, one phone on the sofa while another is far away, a network nobody has been asked about, no UDP at all, and a page that has moved."""
+    w = Place(pw, ms=60, loss=3, hub=dict(door='http://localhost:8090 http://localhost:8091')); s = w.pc; p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); p.wait(500); s.clear(); far0 = lambda: far(s)
+    # what is typed and touched
+    p.ev("openType()"); words = 'The quick brown fox jumps over the lazy dog. ' * 4; r = []
+    for i, ch in enumerate(words): p.g.keyboard.type(ch); (i % 12 == 0) and r.append(p.ev('rtt')); p.wait(12)
+    ok = s_until(lambda: s.get()['text'] == words, 8); c('a line that loses three of a hundred: every letter arrives, in order', ok, s.get()['text'][-60:]); print('      there and back', sorted(round(x) for x in r)); p.ev('closeType()'); p.wait(300)
+    s.clear(); [p.drag([(80, 300, 260, 380)], steps=20) for _ in range(6)]; ok = s_until(lambda: len(s.log('move')) > 60, 5); c('  … and the pointer moves', ok, len(s.log('move')))
+    p.ev("store.set('hints', 9); window.N = 0; const f = on.frame; on.frame = b => { N++; f(b); }; 0"); s.set(anim=2); p.ev("go('scr')"); p.until('N > 0'); p.wait(2500); a = p.ev('N'); p.wait(5000); n = (p.ev('N') - a) / 5; c('  … and a film goes on', n > 4, n); print('      pictures a second', round(n, 1)); s.set(anim=0); p.ev("go('pad')"); p.wait(600)
+    # somebody on the sofa
+    h, k = s.join('Sofa'); h.send('p1,4'); c('one at home and one far away, both at once', s.until(lambda st: sorted(x['road'] for x in st['phones']) == ['far', 'home']), s.state['phones']); s.clear(); h.send('m7,7'); p.tap((187, 330)); p.wait(500); l = s.log(); c('  … both are heard', [7, 7] in s.log('move') and s.log('button') == ['l', 'l'], l); p.ev("ask({ t: 'skin', v: 'oven' })"); c('  … a theme chosen far away is worn at home too', h.until('skin')['v'] == 'oven'); h.send(json.dumps({'t': 'skin', 'v': 'milk'})); c('  … and the other way round', p.until("NEXT === 'milk'", 5000)); h.close()
+    # a café
+    s.set(nets=[['192.168.1.10', 'aabbccddee01']]); s.until(lambda st: st['net'] == 'ok'); time.sleep(.3); s.set(nets=[['192.168.1.10', 'aabbccddee02']]); c('the PC is in a new network and asks about it', s.until(lambda st: st['net'] == 'ask'), s.state['net']); p.g.reload(); c('  … that keeps out nobody who comes from afar', on(p, 20000) and len(far(s)) == 1, state(p)); s.win.send('{"t":"net","v":false}'); s.until(lambda st: st['net'] == 'no'); p.g.reload(); c('  … nor does a no', on(p, 20000) and len(far(s)) == 1, state(p)); s.set(nets=[])
+    # the page has moved
+    me = p.ev('info.me.id'); n = len(s.state['devices']); w.door.stop(); w.door = w.net.door(moved='http://localhost:8091/'); there = within('ck-phone', lambda: Door(8091, 'ws://203.0.113.10:8787', w.net.STUN)); p.g.goto('about:blank'); p.g.goto(w.door.url)
+    for _ in range(6):      # the page of the last time is shown at once, the new one counts from the next time on
+        p.wait(1500)
+        if ':8091' in p.g.url: break
+        p.g.reload()
+    c('the page has moved: its phones go along, without a question', p.until("location.port === '8091' && !!document.getElementById('app') && app.classList.contains('on')", 30000) and not s.state['remote']['ask'] and p.ev('info.me.id') == me and len(s.state['devices']) == n, (p.g.url, s.state['remote'], state(p))); p.g.reload(); c('  … and stay there', on(p, 20000) and ':8091' in p.g.url, p.g.url); there.stop()
+    c('no page errors', not errors(p), errors(p)[:3]); w.end()
+    # no UDP, as in some companies
+    w = Place(pw); sh('ip netns exec ck-r-phone iptables -I FORWARD -p udp -j DROP'); p = w.phone(invitation(w.pc), standalone=True); letin(w.pc, p); t0 = time.time(); c('a network that lets nothing but web pages through: it says that there is no direct way', says(p, 'no direct connection', 25000), state(p)); print('      after', round(time.time() - t0, 1), 's'); w.end()
+def s_until(f, sec):
+    e = time.time() + sec
+    while time.time() < e:
+        if f(): return True
+        time.sleep(.1)
+    return bool(f())
+
+PARTS = dict(way=way, more=more, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS:

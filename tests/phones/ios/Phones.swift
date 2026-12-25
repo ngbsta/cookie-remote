@@ -91,10 +91,11 @@ final class Phones: XCTestCase {
         let words = "Grüße 🍪 こんにちは\nsecond line"; _ = tap("Shortcuts"); rest(1); show("To the PC"); clear()
         ask("/set?j=" + enc("{\"clip\":{\"text\":\"Grüße 🍪 こんにちは\\nsecond line\"}}")); check("the button for it", tap(pad ? "To this tablet" : "To this phone")); rest(1.5); shot("b-clip")
         // The answer may take longer than the finger. Then there is a button.
-        if thing("Copy").exists && thing("From the PC").exists { _ = tap("Copy"); rest(1) }; let got = ask("/clip"); check("the text of the PC is on the phone", got == words, got)
-        ask("/clip?t=" + enc("from the phone 🍪")); check("the other button", tap("To the PC")); rest(1.5); shot("c-paste"); let box = thing("Press and hold here, then tap Paste"); check("the box waits for it", box.exists)
+        if thing("Copy").exists && thing("From the PC").exists { _ = tap("Copy"); rest(1.5) }; print("CLIP", ask("/clip"))
+        // What is on the phone's clipboard now goes back to the PC, by the other button.
+        check("the other button", tap("To the PC")); rest(1.5); shot("c-paste"); let box = thing("Press and hold here, then tap Paste"); check("the box waits for it", box.exists)
         if box.exists { box.press(forDuration: 1.2); rest(1); shot("d-menu"); for q in [page.menuItems["Paste"], page.buttons["Paste"], page.collectionViews.buttons["Paste"]] where q.firstMatch.exists { q.firstMatch.tap(); break } }
-        rest(1.5); shot("e-pasted"); let c = json("/get")["clip"] as? [Any] ?? []; check("pasted there it is on the PC", (c.last as? String) == "from the phone 🍪", "\(c)")
+        rest(1.5); shot("e-pasted"); let c = json("/get")["clip"] as? [Any] ?? []; check("the text of the PC was on the phone, and it is back on the PC", (c.last as? String) == words, "\(c)")
         check("settings", tap("Settings")); rest(1); shot("a-settings"); print("SETTINGS", page.webViews.firstMatch.debugDescription)
         check("still the same connection", (json("/get")["phones"] as? Int ?? 0) > 0)
     }
@@ -112,12 +113,18 @@ final class Phones: XCTestCase {
         let bar = safari.buttons["More"].firstMatch.exists ? safari.buttons["More"].firstMatch : safari.buttons["MoreMenuButton"].firstMatch
         if bar.exists { bar.tap(); rest(1.5); shot("r4-more") }
         let share = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")).firstMatch
-        if share.waitForExistence(timeout: 3) { share.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(5) }; shot("r5-share"); print("SHARE", safari.debugDescription)
+        if share.waitForExistence(timeout: 3) { share.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(5) }; shot("r5-share")
+        // Its list of things to do is folded away at first.
+        let list = safari.otherElements["ActivityListView"].firstMatch, unfold = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'View More'")).firstMatch
+        if unfold.exists { unfold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); rest(2.5); shot("r5-unfolded") }; print("SHARE", safari.debugDescription)
         // The page says the same words, so only what lies outside it counts.
         let inside = safari.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")).count
         let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")); func item() -> XCUIElement? { let l = (0..<add.count).map { add.element(boundBy: $0) }.filter { [.cell, .button].contains($0.elementType) }; return l.first { $0.isHittable } ?? l.first }
         print("ICON", inside, add.count)
-        for _ in 0..<5 where !(item()?.isHittable ?? false) { at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.35)); rest(0.8) }
+        for _ in 0..<5 where !(item()?.isHittable ?? false) {
+            if list.exists { list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))) } else { at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.35)) }
+            rest(0.8)
+        }
         item()?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(3.5); shot("r6-add"); print("ADD", safari.debugDescription)
         let yes = safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch; if yes.exists { yes.tap() }; rest(3); shot("r7-added")
         XCUIDevice.shared.press(.home); rest(2); let icon = home.icons["Cookimote"].firstMatch
