@@ -123,7 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [code name language settings nets moving, pad typing shortcuts player, clip log security devices, trouble screen, window, layout-iphone, layout-android, layout-tablet, layout-oven-iphone, layout-oven-android, layout-oven-tablet, layout-pixel-iphone, layout-pixel-android, layout-pixel-tablet, skins, contrast, webkit, signal protocol fuzz, remote]
+        what: [code name language settings nets moving, pad typing shortcuts player, clip log security devices, trouble screen, window, layout-iphone, layout-android, layout-tablet, layout-oven-iphone, layout-oven-android, layout-oven-tablet, layout-pixel-iphone, layout-pixel-android, layout-pixel-tablet, skins-both_ways-goes_on-remembers-places, skins-alike, skins-turns-dies-code-rests-room, skins-weak-grid-folders, contrast, webkit, signal protocol fuzz, remote]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -138,6 +138,7 @@ jobs:
               # It makes networks of its own.
               remote) sudo env "COOKIMOTE_EXE=$COOKIMOTE_EXE" "PATH=$PATH" "PYTHONPATH=$(python3 -m site --user-site)" "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" python3 test_remote.py ;;
               layout-*) python3 test_layout.py ${t//-/ } ;;
+              skins-*) t=${t#*-}; python3 test_skins.py ${t//-/ } ;;
               webkit) sudo apt-get install -y webkit2gtk-driver xvfb > /dev/null; pip -q install --break-system-packages selenium; w='xvfb-run -a -s "-screen 0 1280x1000x24" python3 test_webkit.py'; eval "$w" || { echo "(this engine falls over now and then, so once more)"; eval "$w"; } ;;
               *) python3 test_$t.py ;;
             esac || bad=1

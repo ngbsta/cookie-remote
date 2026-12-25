@@ -92,6 +92,7 @@ def run(f, k):
     c = PLAYERS[k]; films(); exe = installed(c); check(f'{k}: is there', exe, c['exe'])
     if not exe: return
     print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe); calm(name) if c.get('calm') else None; c.get('open', lambda: 0)()
+    c['file'] = name
     try: play(f, k, c, pad)
     finally:
         if 'raw' in c and 'played' not in c: c['raw']()
@@ -115,6 +116,19 @@ def bsplayer():
     for name, w in (('console', us.value or 0), ('one for messages only', only or 0), ('own', own or 0)):
         ctypes.memset(at, 0, 4096); r = ctypes.c_size_t(77); t = time.time(); ok = U.SendMessageTimeoutW(h, 0x4A, w, ctypes.addressof(d), 2, 2000, ctypes.addressof(r)); t1 = time.time(); a = ctypes.string_at(at, 120); time.sleep(1); print('      file name by', name, w, ok, r.value, 'at', hex(at), 'after', round((t1 - t) * 1000), 'ms', a.rstrip(b'\0')[:120], ctypes.string_at(at, 120).rstrip(b'\0')[:120], flush=True)
     for what in (0x10100, 0x10101, 0x10102, 0x10105, 0x10110, 0x10111, 0x10112): r = ctypes.c_size_t(77); U.SendMessageTimeoutW(h, 0x402, what, None, 2, 500, ctypes.addressof(r)); print('      asks', hex(what), r.value, flush=True)
+def still(name, on):
+    """Stops every thread of a program, as if it hung, or lets it go on."""
+    K, N = ctypes.windll.kernel32, ctypes.windll.ntdll; K.OpenProcess.restype = ctypes.c_void_p
+    for pid in {w[1] for w in windows() if pc.stem(w[1]) == name.lower()}: h = ctypes.c_void_p(K.OpenProcess(0x800, False, pid)); (N.NtSuspendProcess if on else N.NtResumeProcess)(h); K.CloseHandle(h)
+def hangs(f, c, is_):
+    """The player does not answer any more: nothing else may wait for it, and afterwards all is as before."""
+    def step():
+        a, b, t = W.POINT(), W.POINT(), time.time(); U.GetCursorPos(ctypes.byref(a)); f.say('m8,0' if a.x < 500 else 'm-300,0')
+        return time.time() - t if until(lambda: U.GetCursorPos(ctypes.byref(b)) and b.x != a.x, 3) else 3
+    U.SetCursorPos(300, 300); still(c['file'], True)
+    try: time.sleep(.5); f.say('Pplay'); f.say('Pskip,10000'); slow = max((step(), time.sleep(.2))[0] for _ in range(25)); n = now(f)
+    finally: still(c['file'], False)
+    is_('it hangs: the pointer does not wait for it', slow < .4, slow); is_('  … and it stays where it was', n.get('on') and n['app'] == c['name'], n); time.sleep(3); was = now(f).get('play'); f.say('Pplay'); is_('  … it comes to itself and obeys again', until(lambda: now(f).get('on') and now(f).get('play') is not was, 10))
 def kodi(m, **p):
     """Tells Kodi something, as soon as it listens."""
     import socket
@@ -172,6 +186,7 @@ def play(f, k, c, pad):
     if has['next'] and len(c['a']) > 1 and not c.get('song') and any(x.endswith(os.path.basename(TWO)) for x in c['a']): say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
     if c.get('one'): subprocess.Popen([find(*c['exe']), c['a'][1]]); is_('another film, opened from outside in the same window', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 10)); time.sleep(1); say('Pplay'); is_('  … and it can still be steered', until(lambda: now(f).get('play') is False, 4))
     is_('nothing was ever typed into Notepad', pad.text().strip() == '', pad.text())
+    hangs(f, c, is_)
 
 def desk(f):
     """The open windows, and one that belongs to an administrator."""
