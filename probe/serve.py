@@ -19,6 +19,9 @@ link('FP', '/get/doc.pdf', { target: '_blank' }); link('GP', '/get/doc.pdf', { d
 add('IF', () => { say('click IF'); const i = document.createElement('iframe'); i.style.cssText = 'width:1px;height:1px'; i.src = '/get/doc.pdf'; document.body.append(i); });
 add('XS', () => { say('click XS'); location.href = 'x-safari-https://example.com/'; }); add('XH', () => { say('click XH'); location.href = `x-safari-http://${other}/get/doc.pdf`; });
 add('BL', async () => { const b = await (await fetch('/show/doc.pdf')).blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'doc.pdf'; document.body.append(a); a.click(); say('click BL'); });
+link('NN', '/get/' + encodeURIComponent('Fotoğraf ığüşöç 写真 🍪 & %20 .jpg'), { download: '' });
+add('T3', async () => { say('click T3'); for (const n of ['hills.jpg', 'clip.mp4', 'doc.pdf']) { const a = document.createElement('a'); a.href = '/get/' + n + '?x=3'; a.download = ''; document.body.append(a); a.click(); a.remove(); await new Promise(r => setTimeout(r, 400)); } });
+add('K3', async () => { say('click K3'); for (const n of ['hills.jpg', 'clip.mp4', 'doc.pdf']) { const a = document.createElement('a'), b = await (await fetch('/show/' + n)).blob(); a.href = URL.createObjectURL(b); a.download = 'blob ' + n; document.body.append(a); a.click(); a.remove(); await new Promise(r => setTimeout(r, 400)); } });
 const F = {}; const get = async (n, name) => F[name || n] || (F[name || n] = new File([await (await fetch('/show/' + n)).blob()], name || n, { type: { jpg: 'image/jpeg', mp4: 'video/mp4', pdf: 'application/pdf', zip: 'application/zip' }[n.split('.')[1]] }));
 const share = async l => { const files = l.map(n => F[n]); say('can', !!navigator.canShare && navigator.canShare({ files })); try { await navigator.share({ files }); say('shared'); } catch (e) { say('share', e.name, e.message); } };
 if (navigator.share) (async () => { for (const n of ['hills.jpg', 'clip.mp4', 'doc.pdf', 'pack.zip']) await get(n); await get('hills.jpg', 'Fotoğraf ığüşöç 写真 🍪.jpg'); await get('hills.jpg', 'two.jpg'); say('files ready'); })();
@@ -46,7 +49,7 @@ class S(http.server.BaseHTTPRequestHandler):
             return s.out((APP % dict(name=q.get('n', 'Probe'), other=other, second='2703')).encode(), Cache_Control='no-store')
         if p.startswith('/land/'): return s.out((LAND % dict(f=p[6:])).encode(), Cache_Control='no-store')
         if p.startswith(('/get/', '/show/')):
-            f = os.path.join(HERE, 'files', os.path.basename(p)); 
+            f = os.path.join(HERE, 'files', 'hills.jpg' if '写真' in p else os.path.basename(p))
             if not os.path.exists(f): return s.out(b'', code=404)
             b = open(f, 'rb').read(); kind = mimetypes.guess_type(f)[0] or 'application/octet-stream'; r = s.headers.get('Range'); note('ask', s.command, s.headers['Host'], p, 'range', r, 'agent', s.headers.get('User-Agent', '')[:90]); h = dict(Accept_Ranges='bytes', ETag='"x%d"' % len(b))
             if p.startswith('/get/'): h['Content_Disposition'] = "attachment; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(p))

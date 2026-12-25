@@ -421,3 +421,37 @@ jobs:
           for f in sorted(glob.glob('pictures/*.png')):
               m = Image.open(f).convert('RGB'); m.thumbnail((1400, 1400)); o = io.BytesIO(); m.save(o, 'JPEG', quality=55); b = base64.b64encode(o.getvalue()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:${{ matrix.os }}-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+  droid:
+    if: contains(github.event.head_commit.message, 'droid')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 36, app: com.android.chrome }
+          - { api: 33, app: com.android.chrome }
+          - { api: 36, app: com.brave.browser }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Phone
+        run: |
+          python3 -m venv ~/v && ~/v/bin/pip -q install pillow
+          set +e; sudo chmod 666 /dev/kvm; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools > sdk.log 2>&1; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swangle_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; echo "boot $?"; sleep 15
+          if [ ${{ matrix.app }} = com.brave.browser ]; then curl -fsSL -o app.apk https://github.com/brave/brave-browser/releases/download/v1.101.68/BraveMonox64.apk; timeout 300 adb install -g app.apk; fi
+          export HOSTS='["10.0.2.2","localhost"]'; (python3 -u probe/serve.py x $PWD/pictures none > serve.log 2>&1 &); sleep 2
+          BROWSER=${{ matrix.app }} timeout 1500 ~/v/bin/python3 -u probe/droid.py pictures; echo "exit $?"; cat serve.log
+      - name: Pictures
+        if: always()
+        run: |
+          cd pictures && ~/v/bin/python3 - <<'P'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('*.png')):
+              try: m = Image.open(f).convert('RGB')
+              except Exception as e: print(f, e); continue
+              m.thumbnail((900, 900)); o = io.BytesIO(); m.save(o, 'JPEG', quality=45); b = base64.b64encode(o.getvalue()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:android${{ matrix.api }}-${{ matrix.app }}-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+          P
