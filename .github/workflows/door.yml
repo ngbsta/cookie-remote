@@ -1,5 +1,6 @@
-# Puts the little page online that remote access begins with (door/, see docs/remote.md). GitHub Pages serves it from the branch "pages".
-name: Little page
+# The little page that remote access begins with (door/, see docs/remote.md) is at cookimote.github.io, and the repository of that name builds it from here.
+# Until 3.0 its address was ngbsta.github.io/cookimote. This keeps a page there that takes its phones along to the new address, from the branch "pages".
+name: Old address of the little page
 on:
   push:
     branches: [main]
@@ -15,11 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          git fetch -q --depth 1 origin pages; git worktree add -q --detach /tmp/pages FETCH_HEAD; python3 door/build.py /tmp/pages; cd /tmp/pages; git add -A
+          git fetch -q --depth 1 origin pages; git worktree add -q --detach /tmp/pages FETCH_HEAD; python3 door/build.py /tmp/pages --moved https://cookimote.github.io/; cd /tmp/pages; git add -A
           git diff --cached --quiet || { git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "The little page of ${GITHUB_SHA::7}"; git push -q origin HEAD:pages; }
       # Whoever can change this page can use the PCs behind it, so what is online has to be exactly what was built here.
       - run: |
-          where=$(python3 -c "import json; print(json.load(open('remote.json'))['door'])")
+          where=https://ngbsta.github.io/cookimote/
           for i in $(seq 30); do
             bad=0; for f in index.html door.js sw.js manifest.webmanifest; do curl -fsS "$where$f?$i" | cmp -s - "/tmp/pages/$f" || bad=1; done
             [ $bad = 0 ] && echo "online, and the same" && exit 0; sleep 10
