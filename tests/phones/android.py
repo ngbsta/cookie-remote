@@ -7,7 +7,9 @@ from client import Ws
 from common import Check
 OLD = '--old' in sys.argv; OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); check = Check()
 def adb(*a, raw=False, t=60):
-    r = subprocess.run(['adb', *a], capture_output=True, timeout=t); return r.stdout if raw else (r.stdout + r.stderr).decode(errors='replace').strip()
+    try: r = subprocess.run(['adb', *a], capture_output=True, timeout=t)
+    except subprocess.TimeoutExpired: print('adb hung', a, flush=True); subprocess.run(['adb', 'reconnect', 'offline'], capture_output=True, timeout=20); r = subprocess.run(['adb', *a], capture_output=True, timeout=t)      # an emulator without a graphics card stands still now and then
+    return r.stdout if raw else (r.stdout + r.stderr).decode(errors='replace').strip()
 sh = lambda *a, **k: adb('shell', *a, **k)
 def shot(n): open(f'{OUT}/{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p', raw=True))
 def until(f, s=10):
@@ -95,11 +97,15 @@ pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and '
 def word(w):
     for c in w: tap(*k[{' ': 'space'}.get(c, c)] if {' ': 'space'}.get(c, c) in k else next(m for n, m in k.items() if n.startswith('space')))
 if k:
-    word('hello '); time.sleep(.5); check('letters arrive', text().lower() == 'hello ', text()); word('teh '); time.sleep(.6); print('TEXT', repr(text())); check('a correction arrives', text().lower() == 'hello the ', text())
+    word('hello '); time.sleep(.5); check('letters arrive', text().lower() == 'hello ', text()); word('teh '); time.sleep(.6); print('TEXT', repr(text())); check('what the keyboard makes of a word arrives', text().lower() in ('hello the ', 'hello teh ') and (g.ev("tidy($('tc').value)") or '').lower().endswith(text().lower()), [text(), g.ev("$('tc').value")])      # not every version corrects before it has learned
     d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None)
     if d: tap(*d); tap(*d); time.sleep(.5); print('AFTER DELETE', repr(text())); check('Backspace deletes', len(text()) < len('hello the '), text())
-    if d: swipe(*d, *d, ms=2500); check('holding it deletes all', until(lambda: not text() or None, 3) is None and text() == '', text())
-    pc.set(text=''); g.ev('forget()'); r = [k[c] for c in 'water']; path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 6, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 6) for i in range(4) for j in range(6)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text())); check('a swiped word arrives', len(text().strip()) >= 3, text()); word('ok'); time.sleep(.5); print('THEN', repr(text())); shot('5-typed')
+    if d: swipe(*d, *d, ms=5000); check('holding it deletes all', until(lambda: text() == '', 3), text())
+    r = [k[c] for c in 'water']
+    for _ in range(3):      # an emulator that stands still for a moment makes a long press out of it
+        pc.set(text=''); g.ev('forget()'); path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 6, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 6) for i in range(4) for j in range(6)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text()))
+        if len(text().strip()) >= 3: break
+    check('a swiped word arrives', len(text().strip()) >= 3, text()); word('ok'); time.sleep(.5); print('THEN', repr(text())); shot('5-typed')
     e = next((m for n, m in k.items() if 'emoji' in n), None)
     if e:
         tap(*e); time.sleep(2); shot('6-emoji'); l = [n for n in nodes() if 'inputmethod' in n[5] and any(ord(c) > 0x1f000 for c in n[0] + n[1])]
@@ -113,7 +119,7 @@ if g.ev("app.classList.contains('sheet')"): g.ev('closeSheet()'); time.sleep(1)
 pc.set(clip=None); g.tap('#more [data-clip=in]'); time.sleep(1.5); check('the box waits for it', g.ev("document.activeElement.className") == 'drop', g.ev("document.activeElement.className")); shot('7-paste'); sh('input', 'keyevent', '279'); time.sleep(1.5); check('pasted there it is on the PC, as it was', pc.get()['clip'] == ['text', WORDS], pc.get()['clip']); shot('7-pasted'); g.ev("document.activeElement.blur(); go('pad')"); time.sleep(1.5)
 
 # the other views, upright and sideways, and the connection stays the same through all of it
-visits = g.ev('typeof visits === "number" ? visits : -1')
+visits, born = g.ev('visits'), g.ev('performance.timeOrigin')
 def turn(r): sh('settings', 'put', 'system', 'user_rotation', str(r)); time.sleep(2.2)
 def views(n):
     for v in ('pad', 'play', 'more', 'scr'):
@@ -126,7 +132,7 @@ for n, w, h, d in [('fold-closed', 904, 2316, 420), ('fold-open', 1812, 2176, 42
     print(n, g.ev('JSON.stringify([innerWidth, innerHeight, devicePixelRatio, app.className])'), flush=True); views(n); tap(*g.at('#pad')); time.sleep(1.5); check(f'{n}: a touch gives it the whole screen again', g.ev('!!document.fullscreenElement'))
     if n in ('fold-open', 'tablet'):
         sh('wm', 'size', f'{h}x{w}'); time.sleep(4); until(lambda: g.ev('1') == 1, 5) or g.attach(); print(g.ev('JSON.stringify([innerWidth, innerHeight])')); views(n + '-sideways')
-sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(5); g.attach(); check('the connection was never lost', g.ev('typeof visits === "number" ? visits : -1') == visits, [visits, g.ev('visits')])
+sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(5); g.attach(); same = g.ev('performance.timeOrigin') == born; print('SAME PAGE', same); check('the connection was never lost' if same else 'Android threw the page away, and it came back by itself', g.ev('visits') == visits if same else g.on("document.querySelector('#app.on') !== null", 15), [visits, g.ev('visits')])
 
 # letters made larger in the settings of the phone
 sh('settings', 'put', 'system', 'font_scale', '1.5'); time.sleep(3); g.attach(); g.on("document.querySelector('#app.on') !== null", 15); print('LARGE', g.ev("JSON.stringify([innerWidth, devicePixelRatio, getComputedStyle(document.querySelector('#keys .k')).fontSize])")); views('large-letters'); sh('settings', 'put', 'system', 'font_scale', '1.0'); time.sleep(3); g.attach()

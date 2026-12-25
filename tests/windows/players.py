@@ -1,5 +1,5 @@
 """Real players on a real Windows: each plays a film made for this, with two languages and two subtitles, and has to do everything that the phone offers for it."""
-import ctypes, ctypes.wintypes as W, glob, hashlib, os, subprocess, time
+import ctypes, ctypes.wintypes as W, glob, hashlib, json, os, re, subprocess, time
 from PIL import ImageGrab
 import pc
 from pc import check, until, out, U
@@ -79,7 +79,7 @@ PLAYERS = dict(
     gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
     potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=SILENT, can='seek next subs full rate'),
     smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can=V + ' step', late=1.5),
-    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[], can=V + ' rate', slow=40, open=lambda: kodi('Player.Open', item=dict(file=ONE)), late=3),
+    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[], can=V + ' rate', slow=40, open=lambda: kodi('Player.Open', item=dict(file=ONE)), late=3, clock=lambda: kodi_clock(), patience=30),
     mpv=dict(name='mpv', pack='mpvio', exe=['**\\mpvio*\\tools\\mpv.exe', '**\\mpv.exe'], a=['--force-window=yes', ONE, TWO], can=V),
     winamp=dict(name='Winamp', pack='winamp', exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='next'),      # without a sound card it stands still at 0:00 and knows no length
     aimp=dict(name='AIMP', get=[f'https://aimp.ru/files/windows/builds/aimp_5.40.{b}_w64.exe' for b in (2732, 2731, 2703, 2683)], quiet=['/SILENT', '/AUTO'], exe=['AIMP*\\AIMP.exe'], a=[SONG], song=True, can='seek next'),
@@ -121,7 +121,14 @@ def kodi(m, **p):
     for _ in range(60):
         try: s = socket.create_connection(('127.0.0.1', 9090), 2); break
         except OSError: time.sleep(1)
-    time.sleep(3); s.settimeout(5); s.sendall(pc.json.dumps(dict(jsonrpc='2.0', id=7, method=m, params=p)).encode()); print('      says', s.recv(9999).decode()[:300], flush=True)
+    time.sleep(3); s.settimeout(5); s.sendall(json.dumps(dict(jsonrpc='2.0', id=7, method=m, params=p)).encode()); print('      says', s.recv(9999).decode()[:300], flush=True)
+def kodi_clock():
+    """How far Kodi says it is. Without a graphics card it plays slower than time passes."""
+    import socket
+    with socket.create_connection(('127.0.0.1', 9090), 3) as s:
+        s.settimeout(5); s.sendall(json.dumps(dict(jsonrpc='2.0', id=8, method='Player.GetProperties', params=dict(playerid=1, properties=['time']))).encode()); b = ''
+        while '"id":8' not in b.replace(' ', ''): b += s.recv(9999).decode()
+        t = json.loads(re.search(r'"time":\s*(\{[^}]*\})', b)[1]); return ((t['hours'] * 60 + t['minutes']) * 60 + t['seconds']) * 1000 + t['milliseconds']
 def play(f, k, c, pad):
     can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
     ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)
@@ -129,7 +136,7 @@ def play(f, k, c, pad):
     c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
     if 'seek' in can and not has['seek']: h = next((w[0] for w in windows() if want.split(' (')[0].split()[0] in w[3]), 0); print('      in its window:', inside(h), flush=True)
     if has['seek']: is_('knows how long it takes', abs(n['dur'] - 180000) < 1500)
-    is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); a = pos(f); time.sleep(2); time_ok = not has['seek'] or 1200 < pos(f) - a < 3300; is_('its time runs', time_ok, (a, pos(f)))
+    is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); own = c.get('clock'); a = (pos(f), own and own()); time.sleep(2); b = (pos(f), own and own()); is_('its time runs', not has['seek'] or (b[0] > a[0] and abs(a[0] - a[1]) < 1500 and abs(b[0] - b[1]) < 1500 if own else 1200 < b[0] - a[0] < 3300), (a, b))
     is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); a = pos(f); time.sleep(1.5); is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - a) < 700, (a, pos(f), now(f)))
     say('kplay' if False else 'k,play'); is_('the media key among the shortcuts plays it again', until(lambda: now(f).get('play'), 4))
     if has['seek']: say('Pseek,60000'); time.sleep(.6); is_('goes to a place', near(f, 60000 + 1500, 3500), pos(f)); time.sleep(1)
@@ -151,7 +158,7 @@ def play(f, k, c, pad):
     if 'raw' in c: c['raw']()
     was = whole()
     if has['full']: pad.up(); say('Pfull'); is_('fills the screen, or does not any more', until(lambda: whole() != was, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
-    if has['full'] and has['seek']: say('Pseek,120000'); time.sleep(.6); is_('  … and can go to a place', near(f, 121500, 5000, 8), pos(f))
+    if has['full'] and has['seek']: say('Pseek,120000'); time.sleep(.6); is_('  … and can go to a place', near(f, 121500, 5000, c.get('patience', 8)), (pos(f), c.get('clock', lambda: '')()))
     if has['full']: say('Pfull'); is_('  … and back', until(lambda: whole() == was, 5), windows()[:5])
     if has['next'] and len(c['a']) > 1 and not c.get('song') and any(x.endswith(os.path.basename(TWO)) for x in c['a']): say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
     if c.get('one'): subprocess.Popen([find(*c['exe']), c['a'][1]]); is_('another film, opened from outside in the same window', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 10)); time.sleep(1); say('Pplay'); is_('  … and it can still be steered', until(lambda: now(f).get('play') is False, 4))

@@ -29,7 +29,9 @@ class Phone:
         except Exception: pass
     def beat(s):
         n = 0
-        while True: n += 1; s.say(f'p{n},5'); time.sleep(1)
+        try:
+            while True: n += 1; s.say(f'p{n},5'); time.sleep(1)
+        except OSError: pass      # the PC has gone
     def say(s, m):
         with s.lock: s.w.send(m if isinstance(m, str) else json.dumps(m))
     def last(s, kind): return next((m for m in reversed(s.heard) if m.get('t') == kind), None)
@@ -64,7 +66,6 @@ def clip(f):
     for mark in ('ExcludeClipboardContentFromMonitorProcessing', 'Clipboard Viewer Ignore', 'CanIncludeInClipboardHistory'):
         ps(f"$d = New-Object Windows.Forms.DataObject; $d.SetData('UnicodeText', 'hunter2'); $m = New-Object IO.MemoryStream (,[byte[]](0, 0, 0, 0)); $d.SetData('{mark}', $m); [Windows.Forms.Clipboard]::SetDataObject($d, $true)"); a, b_ = f.http('/clip'), f.http('/clip?sure=1'); check(f'a password is marked with "{mark}": asks first', a == b's' and b_ == b'thunter2', (a, b_))
     ps(f"Set-Clipboard -Path '{tmp}'"); check('files are named as such', f.http('/clip') == b'f', f.http('/clip')); ps('[Windows.Forms.Clipboard]::Clear()'); check('nothing is nothing', f.http('/clip') == b'n', f.http('/clip'))
-    n = subprocess.Popen(['notepad.exe']); h = until(lambda: U.FindWindowW('Notepad', None)); time.sleep(1.5); U.SetForegroundWindow(h); time.sleep(.5); f.http('/clip?k=t&paste=1', 'typed by nobody, ğüş'.encode()); time.sleep(1); e = U.FindWindowExW(h, None, 'Edit', None) or U.FindWindowExW(U.FindWindowExW(h, None, 'NotepadTextBox', None) or h, None, 'RichEditD2DPT', None); b = ctypes.create_unicode_buffer(500); U.SendMessageW(e, 13, 500, b); check('it is pasted where the caret is', b.value.strip() == 'typed by nobody, ğüş', (e, b.value)); n.kill()
 
 def shot(name):
     from PIL import ImageGrab

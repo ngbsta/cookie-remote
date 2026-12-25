@@ -172,7 +172,8 @@ on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a
   if (S.lang) { if (!v.lang) ask({ t: 'lang', v: v.lang = S.lang }); delete S.lang; save(); }      // until 3.0 every phone had a language of its own. It counts if nobody has chosen one on the PC
   if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); };
 
-/* ---- the keyboard covers part of the page: fit into what is left ---- */
+/* ---- the keyboard covers part of the page: fit into what is left ----
+   The page itself stays as tall as it was: the line about the viewport in its head asks for that, as some browsers would make it lower instead. */
 const vv = window.visualViewport;
 function fit() {
   if (!vv) return;
