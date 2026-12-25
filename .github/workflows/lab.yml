@@ -280,7 +280,7 @@ jobs:
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: curl -fsSL -o c.zip https://github.com/ngbsta/cookimote/releases/download/v3.1.0/Cookimote.zip; sha256sum c.zip; unzip -q c.zip; mkdir -p exe; cp Cookimote/Cookimote.exe exe/cookimote.exe; ls -l exe
+      - run: curl -fsSL -o c.zip https://github.com/ngbsta/cookimote/releases/download/v3.1.0/Cookimote.zip; sha256sum c.zip; 7z x -y c.zip > /dev/null; mkdir -p exe; cp Cookimote/Cookimote.exe exe/cookimote.exe; ls -l exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: realexe, path: exe, retention-days: 1 }
       - run: pip -q install pillow zxing-cpp playwright && python -m playwright install chromium > /dev/null; python -u tests/windows/remote.py exe/cookimote.exe pictures here; echo "exit $?"
