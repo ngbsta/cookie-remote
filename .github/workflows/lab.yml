@@ -280,17 +280,7 @@ jobs:
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: choco install nasm --version=2.16.3 -y --no-progress > /dev/null && echo "C:\\Program Files\\NASM" >> "$GITHUB_PATH"
-      - run: rustup toolchain install 1.100.1 --profile minimal > /dev/null 2>&1; rustup default 1.100.1
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            target
-          key: lab-win-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: lab-win-${{ hashFiles('Cargo.lock') }}-
-      - run: sed -i 's/^lto = "fat"/lto = false/; s/^codegen-units = 1/codegen-units = 16/' Cargo.toml; cargo build --release --target x86_64-pc-windows-msvc 2>&1 | grep -vE "Compiling|Downloaded|Downloading"; mkdir -p exe; cp target/x86_64-pc-windows-msvc/release/cookimote.exe exe/
+      - run: curl -fsSL -o c.zip https://github.com/ngbsta/cookimote/releases/download/v3.1.0/Cookimote.zip; sha256sum c.zip; unzip -q c.zip; mkdir -p exe; cp Cookimote/Cookimote.exe exe/cookimote.exe; ls -l exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: realexe, path: exe, retention-days: 1 }
       - run: pip -q install pillow zxing-cpp playwright && python -m playwright install chromium > /dev/null; python -u tests/windows/remote.py exe/cookimote.exe pictures here; echo "exit $?"
