@@ -48,7 +48,7 @@ fn round() -> End {
     let wire = match Wire::open(&places.signal, &format!("/1/{hub}"), &key, tx.clone()) {
         Ok(w) => w,
         Err(e) => {
-            log::line("remote", &format!("no line to the introduction service: {}", log::harmless(&e.to_string())));
+            log::line("remote", &format!("no line to the introduction service: {}", log::fault(&e)));
             return End::Lost(false);
         }
     };
