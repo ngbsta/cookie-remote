@@ -138,7 +138,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [36, 34, 33]
+        api: [36, 35]
+        app: [com.brave.browser, org.chromium.chrome]
         gpu: [swangle_indirect]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -151,7 +152,16 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools > sdk.log 2>&1; tail -c 300 sdk.log; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1
           sed -i 's/^hw.keyboard *=.*/hw.keyboard=no/' $ANDROID_AVD_HOME/phone.avd/config.ini; cat $ANDROID_AVD_HOME/phone.avd/config.ini | grep -E "keyboard|lcd|image"
           (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu ${{ matrix.gpu }} -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; echo "boot $?"; sleep 15; tail -20 emulator.log; adb devices
-          timeout 1700 ~/v/bin/python3 -u tests/phones/android.py pictures; echo "exit $?"
+          if [ ${{ matrix.app }} = org.chromium.chrome ]; then
+            curl -fsS 'https://storage.googleapis.com/storage/v1/b/chromium-browser-snapshots/o?delimiter=/&maxResults=200' | python3 -c "import json,sys; print(json.load(sys.stdin).get('prefixes'))"
+            B=https://storage.googleapis.com/chromium-browser-snapshots/AndroidDesktop_x64; R=$(curl -fsS $B/LAST_CHANGE); echo "revision $R"
+            for f in chrome-android-desktop.zip chrome-android.zip; do curl -fsS -o c.zip $B/$R/$f && echo "$f" && break; done; mkdir c && (cd c && unzip -q ../c.zip); find c -name '*.apk' | head; A=$(find c -name 'ChromePublic*.apk' | head -1)
+          else
+            U=$(curl -fsS 'https://api.github.com/repos/brave/brave-browser/releases/latest' | python3 -c "import json,sys; r=json.load(sys.stdin); print(r['tag_name'], [a['browser_download_url'] for a in r['assets'] if a['name'].endswith('.apk')])"); echo "$U"
+            curl -fsSL -o b.apk $(echo "$U" | grep -oE "https://[^']*BraveMonox64.apk" | head -1); A=b.apk
+          fi
+          ls -la $A; timeout 300 adb install -g "$A"
+          timeout 1500 ~/v/bin/python3 -u tests/phones/kb2.py pictures ${{ matrix.app }}; echo "exit $?"; adb logcat -d -b crash | tail -20 | cut -c1-200
       - name: Pictures
         if: always()
         run: |
@@ -162,7 +172,7 @@ jobs:
               try: m = Image.open(f).convert('RGB')
               except Exception as e: print(f, e); continue
               m.thumbnail((1100, 1100)); o = io.BytesIO(); m.save(o, 'JPEG', quality=50); b = base64.b64encode(o.getvalue()).decode()
-              for i in range(0, len(b), 6000): print(f'PIC:android${{ matrix.api }}-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+              for i in range(0, len(b), 6000): print(f'PIC:a${{ matrix.api }}-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
           P
   old:
     needs: linux
