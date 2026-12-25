@@ -181,7 +181,7 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
     get: path => far(path).then(r => r.body.buffer),
     post: (path, body) => link ? link.ask(path, new Blob([body])).then(() => {}) : Promise.reject({ why: 'failed' }),
     put: (file, name, how) => link ? link.ask('/up?n=' + encodeURIComponent(name), file, how).then(r => JSON.parse(new TextDecoder().decode(r.body)).name) : Promise.reject({ why: 'failed' }),
-    settle: async () => 'name', where: () => location.host + location.pathname.replace(/\/$/, ''), carried: p.carried,
+    settle: async () => 'name', where: () => ({ at: location.host + location.pathname.replace(/\/$/, '') }), carried: p.carried,
     local: () => atHome(p),
     /* An iPhone keeps what an icon on the home screen knows apart from Safari. So while the page shows how to make one, the address carries an invitation for
        it, good for one time. Nothing of it stays behind here. */
