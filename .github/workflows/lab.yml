@@ -238,3 +238,5 @@ jobs:
           get user/tokens/verify | jq -c '{success, status: .result.status, errors: [.errors[]?.message]}' | cut -c1-170 | seal verify
           get "accounts/$A/workers/subdomain" | jq -c '{success, r: .result, errors: [.errors[]?.message]}' | cut -c1-170 | seal sub
           get "accounts/$A/workers/scripts" | jq -c '{success, n: [.result[]?.id], errors: [.errors[]?.message]}' | cut -c1-170 | seal scripts
+          get "accounts/$A/pages/projects" | jq -c "{success, n: [.result[]?.name], errors: [.errors[]?.message]}" | cut -c1-170 | seal pages
+          get "accounts/$A/tokens/permission_groups" | jq -c "{success, errors: [.errors[]?.message]}" | cut -c1-170 | seal groups
