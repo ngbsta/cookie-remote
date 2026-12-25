@@ -142,3 +142,9 @@ To remove it after using the setup, uninstall it in Windows' list of installed a
 On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The fonts are Gabarito for Milk, Corben, Jost and Caveat for Oven, and Jersey for Pixel, all under the SIL Open Font License (the texts are beside them). The licences of everything that is built in are in `licences.txt`, which comes with both files.
 
 [docs/layers.md](docs/layers.md) says which part does what, [docs/protocol.md](docs/protocol.md) what phone and PC say to each other, [web/themes/README.md](web/themes/README.md) how to make a theme.
+
+## Licence
+
+Cookimote is free, and its source is open for everybody to read. It is under the [PolyForm Shield License 1.0.0](LICENSE.md): use it, change it and pass it on, for any purpose except a product that competes with it. This goes for version 3.0.0 as well, whose files came out before this text was added.
+
+The name Cookimote and the cookie logo are not part of it: give a changed version a name and a logo of its own. Libraries and typefaces keep their own licences, see `licences.txt`.
