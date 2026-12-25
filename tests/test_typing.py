@@ -26,6 +26,10 @@ def run(p,s,c):
     fresh('abc'); ed(1,'. '); c('". " from the padding counts as a space',pc()=='abc ',pc())
     fresh('abcdef'); ed(1,'','deleteContentBackward'); ed(1,'','deleteContentBackward'); c('backspace in an empty field',pc()=='abcd',pc())
     fresh('ab'); typ('xy'); [ed(1) for _ in range(3)]; c('deleting past what was typed',pc()=='a',pc())
+    # Chrome on Android: after a Backspace in the empty field the caret stands in front of the space of the padding
+    left="([del,ins])=>{const e=document.activeElement,n=e.value.length-1;e.setSelectionRange(n,n);e.setRangeText(ins,n-del,n,'end');e.dispatchEvent(new InputEvent('input',{inputType:del?'deleteContentBackward':'insertText',data:ins,bubbles:true}))}"
+    fresh('abcdef'); ed(1,'','deleteContentBackward'); s.clear(); ev(left,[1,'']); c('Backspace with the caret one place too far left',pc()=='abcd' and not s.log('text'),(pc(),s.log())); ev(left,[1,'']); ev(left,[1,'']); c('  … held down',pc()=='ab',pc())
+    fresh('abc'); ed(1,'','deleteContentBackward'); ev(left,[0,'x']); c('  … and a letter',pc()=='abx',pc())
     fresh('fixed '); typ('goodbye'); ev("()=>{const e=document.activeElement;e.value='';e.dispatchEvent(new InputEvent('input'))}"); c('select all and delete',pc()=='fixed ',pc())
     fresh(); typ('howdy '); ed(0,'👍'); ed(2,'👍🏽'); ed(0,'👨‍👩‍👧'); c('emoji',pc()=='howdy 👍🏽👨‍👩‍👧',pc())
     ed(8,''); c('deleting emoji',pc()=='howdy 👍🏽',pc())
@@ -106,10 +110,23 @@ def gboard(p,s,c):
     fresh(); word('nice'); commit('😀'); commit('👨‍👩‍👧'); word('ok',''); c('  … emoji',pc()=='nice 😀👨‍👩‍👧ok',pc())
     fresh(); [put(x) for x in ('k','か','かn','かん','かんj','かんじ')]; p.wait(80); c('  … Japanese waits until the word is chosen',s.get()['text'] in ('k',''),s.get()['text']); put('漢字'); commit('漢字'); [put(x) for x in ('w','を')]; commit('を'); c('  … and then it is right',pc()=='漢字を',pc()); word('ok',''); c('  … also with Latin letters behind it',pc()=='漢字をok',pc())
     fresh(); [put(x) for x in ('ㅎ','하','한')]; commit('한'); [put(x) for x in ('ㄱ','그','글')]; commit('글'); c('  … Korean',pc()=='한글',pc())
-    fresh(); [put('hel'[:i]) for i in (1,2,3)]; p.wait(60); p.tap((187,300)); p.wait(120); put('x'); commit('x '); l=[k for k in s.log() if isinstance(k,dict) and 'button' in k]; c('  … a click in the middle of a word: the rest goes where the click was',pc()=='helx ' and len(l)==2,(pc(),l))
+    fresh(); [put('hel'[:i]) for i in (1,2,3)]; clicks=lambda:[k for k in s.log() if isinstance(k,dict) and 'button' in k]; until(lambda:s.get()['text']=='hel'); p.tap((187,300)); until(lambda:len(clicks())==2); put('x'); commit('x '); until(lambda:s.get()['text']=='helx '); c('  … a click in the middle of a word: the rest goes where the click was',pc()=='helx ' and len(clicks())==2,(pc(),clicks()))
     fresh(); word('see',''); p.g.keyboard.press('Enter'); p.wait(260); word('you'); c('  … Enter',pc()=='see\nyou ',repr(pc()))
+    fresh(); word('on',''); commit('\n'); p.wait(60); word('off'); c('  … the end of a line that comes as a letter is Enter',pc()=='on\noff ',repr(pc()))
+    fresh(); ev(ED); word('on',''); ev("()=>ed(0,'\\n')"); p.wait(60); word('off'); c('  … also one that nobody announces',pc()=='on\noff ',repr(pc())); fresh(); word('on',''); ev("()=>ed(0,' and on\\n')"); c('  … but not one behind a text that comes in with it',pc()=='on and on ',repr(pc()))
+    fresh(); commit('one\ntwo '); c('  … several lines at once stay one',pc()=='one two ',repr(pc())); c('  … a field without a strip of the browser over it',ev("$('tc').tagName+$('tc').autocomplete")=='TEXTAREA',ev("$('tc').tagName+$('tc').autocomplete"))
+    # What Chrome leaves out in full screen, as measured: the phone's own bar, 48 high with three buttons, if the page reaches below it, and the strip over fields of a single line
+    full=lambda v: ev("(v)=>{Object.defineProperty(document,'fullscreenElement',{get:()=>v?document.body:null,configurable:true})}",v); H=ev('innerHeight'); page=lambda n: ev("(n)=>{Object.defineProperty(window,'innerHeight',{get:()=>n,configurable:true,set(){}})}",n); free=lambda: ev("600-host.free(600)")
+    full(False); ev("(n)=>{Object.defineProperty(screen,'height',{get:()=>n,configurable:true});dispatchEvent(new Event('resize'))}",H+98); p.wait(600); out=free(); full(True); page(H+98); many=free(); p.tap('#bcorr'); p.wait(60); one=free(); page(H+49); short=free(); page(H+1); both=free(); page(H); p.tap('#bcorr'); p.wait(60); full(False); p.wait(450); fresh(); c('  … the whole screen: what else covers the page',(out,many,one,short,both)==(0,49,97,48,0),(out,many,one,short,both))
     p.tap('#bcorr'); p.wait(60); s.set(text='',clear=1); [commit(x) for x in 'S3cret']; c('  … without corrections, in a field that keyboards leave alone',pc()=='S3cret' and ev("document.activeElement.type")=='password' and n()==PADDED,(pc(),ev("document.activeElement.type"),n())); p.tap('#bcorr'); c('no page errors on Android',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e and 'Ignored attempt' not in e],p.errors)
+def elder(p,s,c):
+    """Before 124 the keyboard on Android goes on with a word that the page has let go of."""
+    ev=p.ev; put=lambda t: p.cdp.send('Input.imeSetComposition',{'text':t,'selectionStart':len(t),'selectionEnd':len(t)}); pc=lambda: (p.wait(120),s.get()['text'])[1]
+    def left(w,t):
+        ev("closeType()"); p.wait(40); ev("openType()"); p.wait(40); s.set(text='',bar=[],clear=1); [put(w[:i+1]) for i in range(len(w))]; until(lambda: s.get()['text']==w); p.tap((187,300)); p.wait(400); s.set(text=t,clear=1)
+    left('xy','ab'); put('xyo'); put('xyon'); p.cdp.send('Input.insertText',{'text':'xyon '}); c('an older Chrome on Android: a click in the middle of a word, and only what comes after it is typed there',pc()=='abon ',repr(pc()))
+    left('xy','abc'); p.g.keyboard.press('Backspace'); put('x'); put('xz'); c('  … after a Backspace it has let go too, and a new word may begin like the old one',pc()=='abxz',repr(pc())); left('xy','ab'); put('o'); put('ok'); c('  … a new word is a new word',pc()=='abok',repr(pc()))
 if __name__=='__main__':
     c=Check()
-    with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL,standalone=False).on(); p.ev("closeSheet()"); gboard(p,s,c); p.close()
+    with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL,standalone=False).on(); p.ev("store.set('add',1);closeSheet()"); gboard(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL.replace('143','113'),standalone=False).on(); p.ev("store.set('add',1);closeSheet()"); elder(p,s,c); p.close()
     c.end()

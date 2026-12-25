@@ -23,6 +23,16 @@ fn themes() {
     fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("themes.rs"), o + "]").unwrap();
 }
 
+/// Every file under src/win/players is a player. A new one is found without being named anywhere else.
+fn players() {
+    let mut l: Vec<_> = fs::read_dir(env::current_dir().unwrap().join("src").join("win").join("players")).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "rs")).collect();
+    l.sort();
+    let name = |p: &Path| p.file_stem().unwrap().to_str().unwrap().to_string();
+    let mods: String = l.iter().map(|p| format!("#[path = {:?}]\nmod {};\n", p.to_str().unwrap(), name(p))).collect();
+    let all: String = l.iter().map(|p| format!("{}::CARDS, ", name(p))).collect();
+    fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("players.rs"), format!("{mods}pub static ALL: &[&[Card]] = &[{all}];\n")).unwrap();
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=assets/cookie.ico");
     println!("cargo:rerun-if-changed=src");
@@ -30,6 +40,7 @@ fn main() {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
     println!("cargo:rustc-env=BUILD_ID={now}");
     themes();
+    players();
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }

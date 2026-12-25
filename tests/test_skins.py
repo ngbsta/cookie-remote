@@ -6,16 +6,10 @@ from test_layout import SIZES, side
 from PIL import Image
 import numpy as np
 C='/tmp/ck-cover.jpg'; Image.new('RGB',(640,360),'#c8553d').save(C)
-SKINS=('milk','oven','pixel')
+SKINS=THEMES
 ONLY=[a for a in sys.argv[1:] if a in [z[0] for z in SIZES]]      # some phones instead of all
 FILM=dict(src='c',list=[['c','Chrome']],app='Chrome',title='Midnight on the Orient',by='Netflix',album='',play=True,pos=2472000,dur=7421000,rate=1.0,seek=True,next=True,prev=True,rates=True,mix=None,loop=None,art=C)
 SONG=dict(FILM,src='s',list=[['s','Spotify'],['c','Chrome']],app='Spotify',title='Slow Boat to the Harbour (Acoustic, 2024 Mix)',by='Shoreline Cinema',album='Night Train',pos=63000,dur=214000,mix=True,loop=1,rates=False)
-def until(f,sec=3):
-    t=time.time()
-    while time.time()-t<sec:
-        if f(): return time.time()-t
-        time.sleep(.01)
-    return None
 def window(b,s,h=585,scale=1):
     g=b.new_page(viewport=dict(width=720,height=h),device_scale_factor=scale); g.errors=[]; g.on('pageerror',lambda e:g.errors.append(str(e))); g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(500); return g
 # a page that was not loaded again, with the connection it had: the phone counts them, the window has just the one
@@ -114,7 +108,7 @@ def places(pw,c):
                 if now is not None: s.set(now=now or None)
                 p.ev(f"void(()=>{{{js}}})()"); p.wait(1300 if where=='screen' else 800); m=None
                 for k in SKINS:
-                    p.ev(f"dress('{k}')"); p.wait(260); p.ev("$('fps').textContent='24 fps'"); a=p.ev(BOX)
+                    p.ev(f"dress('{k}')"); p.wait(260); a=p.ev(f"($('fps').textContent='24 fps',{BOX})")
                     if k=='milk': m=a; n+=len(a); continue
                     if where in('settings','power'): continue      # these are lists of lines, and lines may be higher
                     for e in set(m)|set(a):
@@ -157,7 +151,9 @@ def alike(pw,c):
                         if d>40: bad.append((name,f'{n} to {k}',d))
                 [p.c.close() for p in l.values()]
             c(f'{how}: a page that changed its theme looks as if it had been opened in it, {len(PLACES)} times 6',not bad,bad)
-        def pic(g): g.evaluate("$('log').textContent=''"); return np.asarray(Image.open(io.BytesIO(g.screenshot())).convert('RGB'),int)
+        def pic(g):
+            g.evaluate("$('log').textContent='';document.querySelector('#qr path').style.opacity=0")      # the code is another one every three minutes
+            return np.asarray(Image.open(io.BytesIO(g.screenshot())).convert('RGB'),int)
         s.set(now=None); bad=[]; want={}; still=lambda: (lambda g:(g.emulate_media(reduced_motion='reduce'),g)[1])(window(b,s))
         for state in ('waiting','connected'):
             for n in SKINS:
@@ -206,7 +202,7 @@ def code(pw,c):
         for n in SKINS:
             s.wear(n)
             for h,z in ((585,1),(585,1.5),(585,2),(460,2)):
-                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); r=cv2.QRCodeDetector(); plain=r.detectAndDecode(np.asarray(im.convert('RGB'))[...,::-1])[0]; big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[s.info['link'] in [d.detectAndDecode(v)[0] for d in (r,cv2.QRCodeDetectorAruco())] for v in (camera(big,k) for k in range(6))]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain==s.info['link'] and all(seen),(plain,seen)); g.close()
+                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); read=lambda v:s.info['link'] in [d().detectAndDecode(v)[0] for d in (cv2.QRCodeDetector,cv2.QRCodeDetectorAruco)]; plain=read(np.asarray(im.convert('RGB'))[...,::-1].copy()); big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[read(camera(big,k)) for k in range(6)]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain and all(seen),(plain,seen)); g.close()
     b.close()
 
 COUNT="window.__n=0;for(const k of ['clearRect','putImageData','drawImage','fillRect']){const f=CanvasRenderingContext2D.prototype[k];CanvasRenderingContext2D.prototype[k]=function(...a){window.__n++;return f.apply(this,a)}};0"
@@ -244,9 +240,13 @@ def weak(pw,c):
         for n in ('oven','pixel'):
             s.wear(n); r=[]
             for rate in (1,20) if n=='pixel' else (1,30):
-                p=Phone(pw,s).on(); p.wait(600); p.cdp.send('Emulation.setCPUThrottlingRate',{'rate':rate}); p.ev("go('play')"); p.wait(2500); p.ev("go('pad')"); s.clear(); p.wait(1500)
-                for _ in range(8): p.drag([(80,250,300,420)],steps=30,ms=12)
-                until(lambda:len(s.log('move'))>=232,8); r.append((p.ev('less'),len(s.log('move')),p.ev("document.documentElement.className"))); p.close()
+                p=Phone(pw,s).on(); p.wait(600)
+                for more in (1,1.6,2.5):      # on a fast machine it takes more to be weak
+                    p.cdp.send('Emulation.setCPUThrottlingRate',{'rate':rate*(more if rate>1 else 1)}); p.ev("go('play')"); p.wait(2500); p.ev("go('pad')"); s.clear(); p.wait(1500)
+                    for _ in range(8): p.drag([(80,250,300,420)],steps=30,ms=12)
+                    until(lambda:len(s.log('move'))>=232,8)
+                    if rate==1 or p.ev('less')>0: break
+                r.append((p.ev('less'),len(s.log('move')),p.ev("document.documentElement.className"))); p.close()
             c(f'{n}: a weak device gets less of the scene, a good one all of it',r[0][0]==0 and r[1][0]>0 and 'less' in r[1][2],r); c(f'{n}: and every move of the finger gets through',min(q[1] for q in r)>=232,r)
 
 def grid(pw,c):
@@ -307,7 +307,7 @@ def folders(pw,c):
         for h in (585,460):
             g=window(b,s,h); g.click('#worn'); g.wait_for_timeout(200); r=g.evaluate("(()=>{const l=[...document.querySelectorAll('#skins .look')],b=$('skins'),q=b.getBoundingClientRect();b.scrollTop=9999;const e=l[11].getBoundingClientRect();return [l.length,b.scrollHeight>b.clientHeight,q.top>=0&&q.right<=innerWidth&&e.bottom<=q.bottom&&e.top>=q.top,l.every(x=>x.scrollWidth<=x.clientWidth)]})()"); g.keyboard.press('ArrowUp'); [g.keyboard.press('ArrowDown') for _ in range(12)]; g.keyboard.press('Enter'); t=until(lambda:g.evaluate('SKIN')=='more-7'); c(f'twelve themes in a window {h} high: the list slides, also with the arrow keys',r==[12,True,True,True] and t is not None and g.evaluate("$('skins').hidden&&document.activeElement.id")=='worn',(r,g.evaluate('SKIN'))); s.wear('milk'); g.close()
         b.close()
-    shutil.rmtree(web[:-4],ignore_errors=True); c('and none of these are in what is published',sorted(os.listdir(ROOT+'/web/themes'))==['README.md','milk','oven','pixel'],os.listdir(ROOT+'/web/themes'))
+    shutil.rmtree(web[:-4],ignore_errors=True); c('and none of these are in what is published',sorted(os.listdir(ROOT+'/web/themes'))==sorted(['README.md',*THEMES]),os.listdir(ROOT+'/web/themes'))
 if __name__=='__main__':
     c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
     with sync_playwright() as pw:

@@ -1,0 +1,26 @@
+name = "cookimote-signal"
+main = "worker.js"
+compatibility_date = "2026-07-01"
+# Its address is site/, see there.
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "HUBS"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+# Calls from one home in a minute. Whoever tries more hears "busy".
+[[ratelimits]]
+name = "CALLS"
+namespace_id = "2665"
+simple = { limit = 40, period = 60 }
+
+[vars]
+# Versions before this one are told to switch remote access off. That is the only thing that can be done to a PC from here.
+OLDEST_SAFE = "3.0.0"
+# The addresses the page on the phone may come from.
+DOORS = "https://ngbsta.github.io"

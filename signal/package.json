@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "What puts the introduction service online. The runtime that comes with it also runs the service in the tests. Nothing of this is part of Cookimote.",
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

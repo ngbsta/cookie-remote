@@ -59,5 +59,11 @@ def main():
             except urllib.error.HTTPError as e: return e.code
         c('without a connection of its own nobody gets in',[code('/clip'),code('/clip?s=wrong'),code('/clip?s=wrong&k=t',b'x')]==[403]*3)
         t=safe.ev("way.src('/x').then(u=>u.split('s=')[1])"); c('the PC keeps to its limits by itself',[code(f'/clip?s={t}&k=t',b'x'*1_100_000),code(f'/clip?s={t}&k=i',b'x'*(21<<20)),code(f'/clip?s={t}&k=i',b'no picture'),code(f'/clip?s={t}&k=t',b'\xff\xfe')]==[413,413,500,500] and clip()==['text','not for you']); b.close()
+    # Without https somebody has to press and hold in the box. The keyboard comes up under it, late on a slow phone, and leaves little room.
+    from test_layout import KBD
+    with Server(2766) as s, sync_playwright() as pw:
+        for w,h,kb in ((375,629,302),(375,812,336),(320,454,253),(360,560,240)):
+            p=Phone(pw,s,size=dict(width=w,height=h),safe=dict(top=0,bottom=0,left=0,right=0),standalone=False).on(); p.wait(2300); p.ev("closeSheet();go('more');0"); p.wait(400); p.ev("pasteHere($('more'))"); p.wait(1100); p.ev(f"({KBD})({kb});0"); p.wait(400)
+            at=p.ev("(()=>{const r=document.querySelector('.drop').getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return [Math.round(r.top),Math.round(r.bottom),!!e&&!!e.closest('.drop')]})()"); c(f'{w} by {h}, a keyboard of {kb}: the box to paste into is in sight',at[2] and at[0]>=60 and at[1]<=h-kb,at); p.close()
     c.end()
 if __name__=='__main__': main()

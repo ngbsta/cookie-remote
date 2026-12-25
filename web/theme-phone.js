@@ -1,5 +1,4 @@
 /* ---- what a theme on the phone gets to hear: the film, the volume, the fingers, the tab ---- */
-const after = (k, f) => { const g = on[k]; on[k] = (...a) => { if (g) g(...a); f(...a); }; };      // comes after what is already there
 /* where the film is, 0 to 1. The finger on the bar counts more than the film itself. */
 const filmAt = () => !P || !P.dur ? 0 : clamp((scrub === null ? playPos() : scrub) / P.dur, 0, 1);
 /* A device that is too weak for the scene gets less of it: the touchpad comes first. Watched are how long a drawing takes, how late the moves of a

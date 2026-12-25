@@ -5,3 +5,4 @@ __pycache__/
 settings.json
 setup/cookimote-source.zip
 out/
+node_modules/

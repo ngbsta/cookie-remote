@@ -1,4 +1,4 @@
-//! Monitors and the desktop they form.
+//! Monitors and the desktop they form, with the windows on it.
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Monitor {
@@ -18,7 +18,7 @@ impl Monitor {
     }
 }
 
-/// The pointer on a monitor, in ten-thousandths of its size. `shape` names a picture the phone asks for once.
+/// The pointer on a monitor, in ten-thousandths of its size. `shape` names a picture that is sent to the phone before it is needed for the first time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cursor {
     pub x: i32,
@@ -33,6 +33,30 @@ pub struct CursorImage {
     pub x: usize,
     pub y: usize,
     pub rgba: Vec<u8>,
+}
+
+/// An open window on the PC.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Window {
+    pub id: u64,
+    pub app: String,
+    pub title: String,
+    pub small: bool,
+    /// Its program runs as administrator: Windows keeps everybody else's clicks and keys away from it.
+    pub admin: bool,
+    pub front: bool,
+}
+
+/// Where something that a phone does ends up.
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(not(windows), allow(dead_code))]
+pub enum Aim {
+    /// Under the pointer.
+    Pointer,
+    /// At this place of the desktop.
+    At(i32, i32),
+    /// In the window that takes the keys.
+    Keys,
 }
 
 /// What a capture source found out while waiting.

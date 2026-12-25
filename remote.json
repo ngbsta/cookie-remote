@@ -1,0 +1,8 @@
+{
+  "door": "https://ngbsta.github.io/cookimote/",
+  "signal": "cookimote-signal.pages.dev",
+  "stun": [
+    "stun.cloudflare.com:3478",
+    "stun.l.google.com:19302"
+  ]
+}

@@ -4,9 +4,7 @@ use crate::touch::{Contact, Phase};
 use crate::util::Lock;
 use std::mem::size_of;
 use std::sync::{Mutex, OnceLock};
-use windows::core::{s, w};
 use windows::Win32::Foundation::{POINT, RECT};
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Input::Pointer::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -127,11 +125,7 @@ pub fn text(s: &str) {
 
 pub fn touch_ready() -> bool {
     static OK: OnceLock<bool> = OnceLock::new();
-    *OK.get_or_init(|| unsafe {
-        // Wine, used for testing, ends a program that asks for touch.
-        let wine = GetModuleHandleW(w!("ntdll.dll")).ok().and_then(|h| GetProcAddress(h, s!("wine_get_version"))).is_some();
-        !wine && (InitializeTouchInjection(10, TOUCH_FEEDBACK_DEFAULT).is_ok() || InitializeTouchInjection(10, TOUCH_FEEDBACK_NONE).is_ok())
-    })
+    *OK.get_or_init(|| unsafe { InitializeTouchInjection(10, TOUCH_FEEDBACK_DEFAULT).is_ok() || InitializeTouchInjection(10, TOUCH_FEEDBACK_NONE).is_ok() })
 }
 
 pub fn touch(c: &[Contact]) -> Result<(), u32> {

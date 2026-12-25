@@ -8,7 +8,7 @@ use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use windows::core::{Interface, BOOL, GUID, HSTRING, PWSTR};
+use windows::core::{Interface, BOOL, GUID, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Devices::Display::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
@@ -16,13 +16,16 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::NetworkManagement::IpHelper::*;
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::NetworkManagement::WindowsFirewall::*;
-use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR_IN};
+use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR, SOCKADDR_IN};
 use windows::Win32::Security::Cryptography::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Com::*;
+use windows::Win32::System::Diagnostics::Debug::{SetUnhandledExceptionFilter, EXCEPTION_POINTERS};
+use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Ole::IEnumVARIANT;
 use windows::Win32::System::Power::SetSuspendState;
+use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ};
 use windows::Win32::System::Shutdown::*;
 use windows::Win32::System::SystemInformation::*;
 use windows::Win32::System::Threading::*;
@@ -42,6 +45,48 @@ pub fn pc_name() -> String {
         unsafe { GetComputerNameExW(ComputerNamePhysicalDnsHostname, Some(PWSTR(b.as_mut_ptr())), &mut n) }.map(|_| String::from_utf16_lossy(&b[..n as usize])).unwrap_or_default()
     })
     .clone()
+}
+
+/// Which Windows this is: "Windows 11 24H2, build 26100.2605".
+pub fn system() -> String {
+    let k = super::Reg::open(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", KEY_READ);
+    let text = |n: &str| k.as_ref().and_then(|k| k.get(n)).unwrap_or_default();
+    let build = text("CurrentBuild");
+    // It still calls itself 10 there.
+    let name = text("ProductName");
+    let name = if build.parse::<u32>().unwrap_or(0) >= 22000 { name.replace("Windows 10", "Windows 11") } else { name };
+    format!("{name} {}, build {build}.{}", text("DisplayVersion"), k.and_then(|k| k.number("UBR")).unwrap_or(0))
+}
+/// The time as people read it, for the log.
+pub fn clock() -> String {
+    let t = unsafe { GetLocalTime() };
+    format!("{}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds)
+}
+/// Shows a file in its folder.
+pub fn show_file(f: &Path) {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        ShellExecuteW(None, windows::core::w!("open"), windows::core::w!("explorer.exe"), &HSTRING::from(format!("/select,\"{}\"", f.display())), None, SW_SHOWNORMAL);
+    }
+}
+/// If the program itself breaks and not only one of its threads, the log says where.
+pub fn on_crash() {
+    unsafe extern "system" fn last(e: *const EXCEPTION_POINTERS) -> i32 {
+        unsafe {
+            if let Some(r) = e.as_ref().and_then(|e| e.ExceptionRecord.as_ref()) {
+                let mut m = HMODULE::default();
+                let _ = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, PCWSTR(r.ExceptionAddress as *const u16), &mut m);
+                let mut b = [0u16; 300];
+                let n = if m.is_invalid() { 0 } else { GetModuleFileNameW(Some(m), &mut b) as usize };
+                let name = if n > 0 { String::from_utf16_lossy(&b[..n]) } else { "nothing".into() };
+                crate::log::crash(&format!("{:#x} in {} at {:#x}", r.ExceptionCode.0, name.rsplit('\\').next().unwrap_or(""), (r.ExceptionAddress as usize).wrapping_sub(m.0 as usize)));
+            }
+        }
+        0
+    }
+    unsafe {
+        SetUnhandledExceptionFilter(Some(last));
+    }
 }
 
 // ---- monitors ----
@@ -118,8 +163,19 @@ fn monitor_names() -> Vec<(String, String)> {
 
 // ---- network ----
 
-/// Addresses other devices at home can reach, the real network card first and virtual ones last.
-pub fn addresses() -> Vec<Ipv4Addr> {
+/// One of our addresses, and what it belongs to.
+struct Adapter {
+    ip: Ipv4Addr,
+    gateway: Option<Ipv4Addr>,
+    /// A VPN, or a network that only exists inside this PC.
+    fake: bool,
+    metric: u32,
+}
+fn four(s: *const SOCKADDR) -> Option<Ipv4Addr> {
+    let s = unsafe { (s as *const SOCKADDR_IN).as_ref() }.filter(|s| s.sin_family == AF_INET)?;
+    Some(Ipv4Addr::from(u32::from_be(unsafe { s.sin_addr.S_un.S_addr })))
+}
+fn adapters() -> Vec<Adapter> {
     let mut size = 32 << 10;
     for _ in 0..3 {
         let mut b = vec![0u64; size as usize / 8 + 1];
@@ -128,9 +184,9 @@ pub fn addresses() -> Vec<Ipv4Addr> {
             continue;
         }
         if r != 0 {
-            return Vec::new();
+            break;
         }
-        let mut v: Vec<((bool, bool, u32), Ipv4Addr)> = Vec::new();
+        let mut v = Vec::new();
         let mut a = b.as_ptr() as *const IP_ADAPTER_ADDRESSES_LH;
         while let Some(x) = unsafe { a.as_ref() } {
             a = x.Next;
@@ -139,23 +195,30 @@ pub fn addresses() -> Vec<Ipv4Addr> {
             }
             let d = unsafe { x.Description.to_string() }.unwrap_or_default().to_lowercase();
             let fake = ["virtual", "hyper-v", "vmware", "vpn", "tap-", "wsl", "wireguard", "tailscale", "bluetooth"].iter().any(|w| d.contains(w));
+            let gateway = unsafe { x.FirstGatewayAddress.as_ref() }.and_then(|g| four(g.Address.lpSockaddr));
             let mut u = x.FirstUnicastAddress;
             while let Some(y) = unsafe { u.as_ref() } {
                 u = y.Next;
-                let s = y.Address.lpSockaddr as *const SOCKADDR_IN;
-                if let Some(s) = unsafe { s.as_ref() }.filter(|s| s.sin_family == AF_INET) {
-                    let ip = Ipv4Addr::from(u32::from_be(unsafe { s.sin_addr.S_un.S_addr }));
-                    if ip.is_private() || ip.is_link_local() {
-                        v.push(((ip.is_link_local() || x.FirstGatewayAddress.is_null(), fake, x.Ipv4Metric), ip));
-                    }
+                if let Some(ip) = four(y.Address.lpSockaddr).filter(|ip| ip.is_private() || ip.is_link_local()) {
+                    v.push(Adapter { ip, gateway, fake, metric: x.Ipv4Metric });
                 }
             }
         }
-        v.sort();
-        v.dedup();
-        return v.into_iter().map(|x| x.1).collect();
+        return v;
     }
     Vec::new()
+}
+/// Addresses other devices at home can reach, the real network card first and virtual ones last.
+pub fn addresses() -> Vec<Ipv4Addr> {
+    let mut v = adapters();
+    v.sort_by_key(|a| (a.ip.is_link_local() || a.gateway.is_none(), a.fake, a.metric, a.ip));
+    let mut l: Vec<Ipv4Addr> = v.into_iter().map(|a| a.ip).collect();
+    l.dedup();
+    l
+}
+/// The real networks we are on: our address there, and the network card of the router if it answers.
+pub fn networks() -> Vec<(Ipv4Addr, Option<String>)> {
+    adapters().into_iter().filter(|a| !a.fake).filter_map(|a| Some((a.ip, card_of(a.gateway?.into())))).collect()
 }
 
 /// The network card a phone answers with, as a name for it that lasts longer than its address. None if it is not on the same network.
@@ -251,9 +314,22 @@ pub fn sleep() -> bool {
     unsafe { SetSuspendState(false, false, false) }
 }
 /// Never forces programs to close: with unsaved work Windows asks first and the PC stays on.
-pub fn shut_down() -> bool {
+fn leave_windows(how: EXIT_WINDOWS_FLAGS) -> bool {
     may_shut_down();
-    unsafe { ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF | EXIT_WINDOWS_FLAGS(0x0040_0000), SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_MINOR_OTHER | SHTDN_REASON_FLAG_PLANNED) }.is_ok()
+    unsafe { ExitWindowsEx(how, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_MINOR_OTHER | SHTDN_REASON_FLAG_PLANNED) }.is_ok()
+}
+pub fn shut_down() -> bool {
+    leave_windows(EWX_SHUTDOWN | EWX_POWEROFF | EXIT_WINDOWS_FLAGS(0x0040_0000))
+}
+pub fn restart() -> bool {
+    leave_windows(EWX_REBOOT)
+}
+/// What would keep phones out after a restart until somebody comes to the PC: "hand" if this program is not started with Windows,
+/// "ask" if Windows may want a password first. Only one that signs in by itself is sure not to.
+pub fn boot() -> &'static str {
+    const LOGON: &str = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon";
+    let alone = Reg::open(windows::Win32::System::Registry::HKEY_LOCAL_MACHINE, LOGON, windows::Win32::System::Registry::KEY_READ).and_then(|r| r.get("AutoAdminLogon")).is_some_and(|v| v.trim() == "1");
+    if !autostart() { "hand" } else if alone { "" } else { "ask" }
 }
 
 // ---- start with Windows ----

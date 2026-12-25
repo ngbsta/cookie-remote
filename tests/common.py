@@ -2,10 +2,19 @@
 import json, os, subprocess, sys, time, urllib.parse, urllib.request, shutil, tempfile
 from playwright.sync_api import sync_playwright
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
+THEMES=sorted((d for d in os.listdir(os.path.join(ROOT,'web','themes')) if os.path.isdir(os.path.join(ROOT,'web','themes',d))),key=lambda d:(json.load(open(os.path.join(ROOT,'web','themes',d,'theme.json'),encoding='utf-8')).get('place',1000),d))
 EXE=os.environ.get('COOKIMOTE_EXE','/tmp/cookimote-target/release/cookimote')
 for k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY'): os.environ.pop(k,None)
 OPEN=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 MINI=dict(width=375,height=812); SAFE=dict(top=50,left=0,bottom=34,right=0); SAFEL=dict(top=0,left=50,bottom=21,right=50)
+def until(f,sec=3):
+    """Waits until f gives something, for so many seconds at most. Says how long it took, or None."""
+    t=time.time()
+    while time.time()-t<sec:
+        try:
+            if f(): return time.time()-t or 1e-6
+        except Exception: pass
+        time.sleep(.02)
 class Server:
     def __init__(s,port=2700,live=True,env=None,home=None):
         s.port=port; s.home=home or tempfile.mkdtemp(prefix='cookimote-t-'); e={**os.environ,'COOKIMOTE_HOME':s.home,'COOKIMOTE_PORTS':str(port),'COOKIMOTE_MDNS':'0',**(env or {})}
@@ -14,10 +23,12 @@ class Server:
         # The window on the PC is always open during tests: half of the program only runs then.
         from client import Ws
         import threading
-        s.win=Ws('127.0.0.1',port,path='/pcws?t='+s.info['pc'],auth=False); s.win.s.settimeout(None); s.state={}
+        s.win=Ws('127.0.0.1',port,path='/pcws?t='+s.info['pc'],auth=False); s.win.s.settimeout(None); s.state={}; s.last={}      # what it shows, and the last message of any kind
         def drain():
             try:
-                while True: s.state=s.win.json()
+                while True:
+                    s.last=s.win.json()
+                    if s.last.get('t')=='state': s.state=s.last
             except Exception: pass
         threading.Thread(target=drain,daemon=True).start()
         if os.environ.get('COOKIMOTE_SKIN'): s.wear(os.environ['COOKIMOTE_SKIN'])      # the same test in another theme
@@ -67,7 +78,10 @@ class Phone:
         """Playwright's own waiting needs eval, which the page rightly forbids."""
         e=time.time()+ms/1000
         while time.time()<e:
-            if s.ev(js): return True
+            try:
+                if s.ev(js): return True
+            except Exception as x:
+                if 'context was destroyed' not in str(x): raise      # the page loads anew right now
             s.wait(40)
         raise TimeoutError(js)
     def touch(s,kind,pts): s.cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':p[0],'y':p[1],'id':i if len(p)<3 else p[2]} for i,p in enumerate(pts)]})

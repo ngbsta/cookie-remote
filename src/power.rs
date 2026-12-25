@@ -1,4 +1,4 @@
-//! Sleep, shut down and "shut down later". Every action waits a moment first, so it can always be taken back.
+//! Sleep, shut down, restart and "shut down later". Every action waits a moment first, so it can always be taken back.
 use crate::app::app;
 use crate::plat;
 use crate::util::Lock;
@@ -12,6 +12,17 @@ const GRACE: Duration = Duration::from_secs(8);
 pub enum What {
     Sleep,
     Off,
+    Restart,
+}
+impl What {
+    /// Its name on the way to the phone and in the list of events.
+    fn name(self) -> &'static str {
+        match self {
+            What::Sleep => "sleep",
+            What::Off => "off",
+            What::Restart => "restart",
+        }
+    }
 }
 
 struct Plan {
@@ -33,6 +44,7 @@ pub fn ask(what: &str, min: u64) {
     let plan = match what {
         "sleep" => Plan { what: What::Sleep, at: now + GRACE, timer: false, warned: true },
         "off" => Plan { what: What::Off, at: now + GRACE, timer: false, warned: true },
+        "restart" => Plan { what: What::Restart, at: now + GRACE, timer: false, warned: true },
         "timer" => {
             let min = min.clamp(1, 24 * 60 - 1);
             app().event("timer-on", &[&min.to_string()]);
@@ -50,7 +62,7 @@ impl Power {
     pub fn json(&self) -> Value {
         match &*self.p.get() {
             Some(p) => json!({
-                "do": if p.what == What::Sleep { "sleep" } else { "off" }, "timer": p.timer,
+                "do": p.what.name(), "timer": p.timer,
                 "left": p.at.saturating_duration_since(Instant::now()).as_millis() as u64,
             }),
             None => Value::Null,
@@ -104,14 +116,19 @@ impl Power {
         }
     }
     fn act(&self, what: What) {
-        let w = if what == What::Sleep { "sleep" } else { "off" };
+        let w = what.name();
         app().event(w, &[]);
         app().phones_json(&json!({"t": "bye", "why": w}));
         for s in app().phones() {
             s.release();
         }
         std::thread::sleep(Duration::from_millis(350));
-        if !(if what == What::Sleep { plat::sleep() } else { plat::shut_down() }) {
+        let done = match what {
+            What::Sleep => plat::sleep(),
+            What::Off => plat::shut_down(),
+            What::Restart => plat::restart(),
+        };
+        if !done {
             app().event("power-failed", &[]);
             app().phones_json(&json!({"t": "bye", "why": "failed"}));
         }

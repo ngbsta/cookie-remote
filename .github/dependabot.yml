@@ -1,0 +1,15 @@
+# GitHub opens a pull request when a part is out of date, and says so at once if a hole in one of them becomes known.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: monthly }
+    groups: { libraries: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /signal
+    schedule: { interval: monthly }
+    groups: { tools: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }

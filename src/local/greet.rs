@@ -4,7 +4,9 @@ use super::ws::{Outbox, Reader};
 use super::Guard;
 use crate::app::{app, App};
 use crate::devices::{knows, Hello, Joined};
-use crate::link::{In, Msg, Out, OLDEST, SPOKEN};
+use crate::link::{too_old, In, Msg, Out, OLDEST, SPOKEN};
+use crate::log;
+use crate::nets::Verdict;
 use crate::session::{serve, Session};
 use crate::util::{cover, hex, hmac, meet, random};
 use serde_json::{json, Value};
@@ -24,16 +26,37 @@ struct Pass {
     new: bool,
 }
 
-pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
+pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr, agent: &str) -> io::Result<()> {
+    let ours = s.local_addr()?.ip();
     let out = Outbox::start(s.try_clone()?)?;
+    let not = |why: &str| log::line("phone", &format!("{} was not let in: {why}", log::browser(agent)));
+    match app().nets.verdict(ours) {
+        Verdict::Yes => {}
+        Verdict::Ask => {
+            app().nets.knock(ours);
+            not("nobody has said yet whether this network can be trusted");
+            out.json(&json!({"t": "no", "why": "ask"}));
+            out.close();
+            return Ok(());
+        }
+        Verdict::No | Verdict::Later => {
+            not("this network is not trusted");
+            out.close();
+            return Ok(());
+        }
+    }
     let mut r = Reader::new(s, out.clone(), rest);
     r.patience(Duration::from_secs(10))?;
-    let Ok(Some(p)) = greet(&mut r, &out, ip) else {
-        out.close();
-        return Ok(());
+    let p = match greet(&mut r, &out, ip) {
+        Ok(p) => p,
+        Err(why) => {
+            not(why);
+            out.close();
+            return Ok(());
+        }
     };
     let a = app();
-    let ses = Session::new(out, &p.device, hmac(&p.secret, &format!("http:{}", p.nonce))[..32].to_string());
+    let ses = Session::new(out, &p.device, hmac(&p.secret, &format!("http:{}", p.nonce))[..32].to_string(), hmac(&p.secret, &format!("cover:{}", p.nonce)));
     if !p.device.is_empty() {
         a.seen(&p.device, &p.key, Some(ip));
     }
@@ -43,49 +66,54 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
     serve(ses, &mut r, last, ok)
 }
 
-fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Option<Pass>> {
+/// Either who it is, or why it does not get in.
+fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> Result<Pass, &'static str> {
     let a = app();
     let g: &Guard = &a.guard;
     if let Some(w) = g.blocked(ip) {
         out.json(&json!({"t": "no", "why": "wait", "s": w.as_secs() + 1}));
-        return Ok(None);
+        return Err("too many wrong attempts, it has to wait");
     }
     let nonce = hex(&random::<16>());
     out.json(&json!({"t": "hi", "n": nonce, "v": SPOKEN, "min": OLDEST}));
+    let mut why = "it said nothing";
     for _ in 0..6 {
-        let Some(Msg::Text(t)) = r.next()? else { return Ok(None) };
+        let Ok(Some(Msg::Text(t))) = r.next() else { return Err(why) };
         let v: Value = serde_json::from_str(&t).unwrap_or_default();
-        if let Some(who) = too_old(&v) {
+        // The page of version 2 did not say what it speaks.
+        if let Some(who) = too_old(v["v"].as_u64().unwrap_or(2), v["min"].as_u64().unwrap_or(0), (OLDEST, SPOKEN)) {
             out.json(&json!({"t": "no", "why": "old", "who": who}));
-            return Ok(None);
+            return Err(if who == "pc" { "it is newer than this version understands" } else { "its page is too old" });
         }
         match one(a, &v, &nonce, ip, out) {
             Answer::In(p) => {
                 g.ok(ip);
-                return Ok(Some(p));
+                return Ok(p);
             }
             // A key that is no longer on the list is no attempt to guess one.
-            Answer::Gone => out.json(&json!({"t": "no", "why": "gone"})),
+            Answer::Gone => {
+                why = "its key is not on the list any more";
+                out.json(&json!({"t": "no", "why": "gone"}));
+            }
             Answer::Wrong(who) => {
                 std::thread::sleep(Duration::from_millis(400));
                 let wait = g.fail(ip);
                 a.event("wrong-key", &[&who.unwrap_or_else(|| ip.to_string())]);
+                why = match v["t"].as_str() {
+                    Some("ticket") => "the QR code was used or too old",
+                    Some("code") => "wrong digits",
+                    _ => "wrong key",
+                };
                 if let Some(w) = wait {
                     out.json(&json!({"t": "no", "why": "wait", "s": w.as_secs()}));
-                    return Ok(None);
+                    return Err(why);
                 }
                 out.json(&json!({"t": "no", "why": v["t"]}));
             }
-            Answer::Nonsense => return Ok(None),
+            Answer::Nonsense => return Err("it said something else than expected"),
         }
     }
-    Ok(None)
-}
-
-/// Which of the two has to be updated before they understand each other.
-fn too_old(v: &Value) -> Option<&'static str> {
-    let speaks = v["v"].as_u64().unwrap_or(2);
-    if speaks < OLDEST { Some("phone") } else if v["min"].as_u64().unwrap_or(0) > SPOKEN { Some("pc") } else { None }
+    Err(why)
 }
 
 enum Answer {
@@ -106,7 +134,7 @@ fn one(a: &App, v: &Value, nonce: &str, ip: IpAddr, out: &Outbox) -> Answer {
         let j: Joined = a.join(&hello());
         let (mine, secret) = theirs;
         let secret = if mix.is_empty() { secret.clone() } else { hmac(mix, secret) };
-        out.json(&json!({"t": "yours", "d": j.key, "p": mine, "k": cover(&j.secret, &secret, &format!("{}:{mine}", text("p")))}));
+        out.json(&json!({"t": "yours", "d": j.key, "p": mine, "k": cover(j.secret.as_bytes(), &secret, &format!("{}:{mine}", text("p")))}));
         a.windows_changed();
         Answer::In(Pass { device: j.device, key: j.key, secret: j.secret, nonce: nonce.into(), c: c.clone(), new: j.new })
     };

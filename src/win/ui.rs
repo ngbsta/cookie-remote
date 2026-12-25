@@ -88,9 +88,6 @@ pub fn skin_changed() {
 pub fn notify(id: &str, args: &[&str]) {
     post(M_NOTE, 0, Box::into_raw(Box::new((id.to_string(), crate::lang::tray(app().lang(), id, args)))) as isize);
 }
-pub fn quit() {
-    post(M_QUIT, 0, 0);
-}
 
 /// What is around the page wears the theme too: the title bar, the line around the window and the letters.
 pub(super) fn frame() -> [COLORREF; 3] {
@@ -144,6 +141,7 @@ pub fn main() {
             return;
         }
         let kept = sys::folder(&FOLDERID_RoamingAppData);
+        sys::on_crash();
         let started = crate::start(kept.join(NAME), Some(kept.join(before::NAME)));
         create_host();
         for m in turns {
@@ -316,6 +314,7 @@ unsafe fn menu(h: HWND) {
         if !app().power.json().is_null() {
             add(3, "keep-on");
         }
+        add(5, "log");
         let _ = AppendMenuW(m, MF_SEPARATOR, 0, None);
         add(4, "quit");
         let _ = SetMenuDefaultItem(m, 1, 0);
@@ -331,6 +330,7 @@ unsafe fn menu(h: HWND) {
             }
             3 => app().power.cancel(),
             4 => PostQuitMessage(0),
+            5 => sys::show_file(&crate::log::file(&app().dir)),
             _ => {}
         }
     }

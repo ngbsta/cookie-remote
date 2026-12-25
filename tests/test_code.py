@@ -1,0 +1,37 @@
+"""The code itself, without running it: borders that are easily crossed without anybody noticing. See docs/layers.md."""
+import re, subprocess
+from common import *
+def read(p): return open(os.path.join(ROOT,p),encoding='utf-8').read()
+def files(*ends): return [f for f in subprocess.check_output(['git','-C',ROOT,'ls-files','-co','--exclude-standard'],text=True).split('\n') if f.endswith(ends) and os.path.exists(os.path.join(ROOT,f))]
+def bare(s):
+    """JavaScript without its comments. Good enough for this code: no // inside of quotes except in addresses."""
+    s=re.sub(r'/\*.*?\*/',' ',s,flags=re.S); return re.sub(r"(?<![:\"'\\\w])//.*",'',s)
+def main():
+    c=Check()
+    # Lines are long here and often end in a remark. A statement that slips behind one is lost without a sign.
+    lost=[f'{f}:{n}: {m[1].strip()[-70:]}' for f in files('.js','.mjs','.rs','.html') for n,l in enumerate(read(f).split('\n'),1) if (m:=re.search(r'(?<![:"\'\w/\\])//(?![/!])(.*(?:;|\)\s*\}|\w+\.\w+ (?:=|\+=|-=) .*))\s*$',l))]; c('no statement has slipped into a remark',not lost,lost)
+    way=read('web/way.js'); head=way[:way.index('*/')]; js={f:bare(read(f)) for f in files('.js') if f.startswith('web/')}; screens={f:s for f,s in js.items() if f not in('web/way.js','web/pc.js')}
+    # All files of the page share one scope. A function that is there twice would quietly take the place of the first.
+    page=re.findall(r'web!\("([\w-]+\.js)"\)',read('src/pages.rs').split('fn phone_in')[1].split('\n}')[0]); names={}
+    for f in page:
+        for n in re.findall(r'(?m)^(?:async )?(?:function\*?|const|let) (\w+)',read('web/'+f)): names.setdefault(n,[]).append(f)
+    c('no name is used twice on the page',len(names)>150 and not (l:={n:f for n,f in names.items() if len(f)>1}),l)
+    # what a way to the PC has to offer
+    listed={x for l in re.findall(r'(?m)^   (?:  |Only at home:\s+|Only from afar: |\s{16})([a-z]\S.*?)(?:  .*)?$',head) for x in re.findall(r'(?:^|, )([a-z]+)(?=\(|$)',re.sub(r'\([^)]*\)','()',l))}; used={x for s in screens.values() for x in re.findall(r'\bway\.([a-z]+)\b',s)}; c('everything the page wants from a way stands on its list',used and used<=listed,used-listed); c('  … and nothing else does',listed<=used,listed-used)
+    tell={x for x in re.findall(r'\btell\.([a-z]+)\(',bare(way))}|{'hint'}; link=js['web/link.js']; got=link[link.index('way.open({'):]; c('  … the same for what a way tells',all(re.search(rf'(?m)^    {t}(\(|,|:)',got) and f'tell.{t}(' in head for t in tell),tell)
+    # one file for the browser
+    asks=r'\b(navigator|location|history|localStorage|sessionStorage|indexedDB|caches|screen\.orientation|window\.orientation)\b[.\[]'; found={f:sorted({m[0] for m in re.finditer(asks,s)}) for f,s in js.items() if f not in('web/host.js','web/store.js','web/pc.js') and re.search(asks,s)}; c('only host.js and store.js ask the browser for anything special',not found,found)
+    c('no screen knows an address or a key',not (l:=[f for f,s in screens.items() if re.search(r'http://(?!www\.w3\.org)|ws://|\bhmac\(|\bunmask\(',s) and f not in('web/crypto.js','web/clip.js')]),l)
+    # themes keep to themselves
+    ids=[t for t in THEMES]; first=[f for f,s in js.items() if '/themes/' not in f and re.search(r"['\"](%s)['\"]"%'|'.join(ids),s)]+[f for f in files('.rs') if '/mock/' not in f and re.search(r'"(%s)"'%'|'.join(ids),read(f).split('#[cfg(test)]')[0])]; c('no theme is known by name outside its folder',not first,first)
+    for t in ids:
+        if t==THEMES[0]: continue
+        own=set(re.findall(r"[\"'` .#]((?:ov|px)(?:-[\w-]+)?)\b",' '.join(read(f) for f in files('.js') if f.startswith(f'web/themes/{t}/')))); css=re.sub(r'/\*.*?\*/','',' '.join(read(f) for f in files('.css') if f.startswith(f'web/themes/{t}/')),flags=re.S); css=re.sub(r'@keyframes [\w-]+\{(?:[^{}]*\{[^{}]*\})*\s*\}','',css); css=re.sub(r'@media[^{]*\{','',css)
+        rules=[r.strip().lstrip('}').strip() for r in re.findall(r'([^{}]+)\{',css.replace('}','}\n'))]; bad=[r for r in rules if r and not r.startswith('@') and not re.match(rf'(html\.{t}|html\.least?|html\.less|::view-transition|:root)\b',r) and not any(re.match(rf'[.#]{re.escape(o)}\b',r) for o in own)]; c(f'{t}: every rule is its own',not bad,bad[:6])
+    # Windows only where it belongs
+    # (before.rs holds the old names of the program, two of them in the form Windows wants.)
+    w=[f for f in files('.rs') if not f.startswith(('src/win/','src/mock/','src/before.rs','build.rs')) and re.search(r'(?<!os::)\bwindows::|\bwindows_core\b',read(f))]; c('nobody but win/ calls Windows',not w,w); s=[f for f in ('src/session.rs','src/asks.rs','src/link.rs') if re.search(r'TcpStream|std::net',read(f))]; c('a session knows no sockets',not s,s)
+    # The compiler is named in four places, because the setup and GitHub's machines each fetch their own.
+    v=[(f,x) for f in files('.yml','.iss') for x in re.findall(r'(?:RUST: |toolchain install |#define Rust \w*?"?|RustVer\w* ?=? ?[\'"])(\d+\.\d+\.\d+)',read(f))]; c('one version of the compiler everywhere',len({x for _,x in v})==1 and len({f for f,_ in v})>=3,v)
+    c.end()
+if __name__=='__main__': main()

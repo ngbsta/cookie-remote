@@ -1,6 +1,6 @@
 #pc{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:clip;cursor:default}
 /* clip above: with hidden the page would still slide when something in the drawer gets the focus */
-#top{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 262px;align-items:center;gap:26px;padding:4px 40px 26px 44px;min-height:0}
+#top{position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 262px;align-items:safe center;gap:26px;padding:4px 40px 26px 44px;min-height:0}
 #stars,#stars svg{position:absolute;inset:0;width:100%;height:100%}
 #hz{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:34px;pointer-events:none}
 #say{position:relative}
@@ -35,16 +35,20 @@
 .r .sw{transform:scale(.86);transform-origin:100% 50%}
 .lk{height:33px;padding:0 13px;margin-right:-1px;border-radius:11px;background:var(--key);font-size:14px;font-weight:600;color:var(--milk)}.lk:hover{background:var(--big)}.lk.sure{background:var(--warn-bg);color:#f8d3da}
 /* the devices: a drawer over the lower half. The code for another one stays in sight above it */
-#land{position:relative}#devs{position:absolute;inset:0;z-index:4;display:grid;grid-template-rows:auto auto minmax(0,1fr);padding:6px 40px 0 44px;background:inherit;visibility:hidden;opacity:0;transform:translateY(16px);transition:opacity .16s,transform .22s cubic-bezier(.2,.9,.3,1),visibility 0s .22s}
-#pc.devs #devs{visibility:visible;opacity:1;transform:none;transition:opacity .16s,transform .22s cubic-bezier(.2,.9,.3,1)}#pc.devs :is(#rows,#log){visibility:hidden}
-#devh{display:flex;align-items:center;gap:13px;height:50px;margin-left:-3px}#devh h2{flex:1;font-size:19px}
+#land{position:relative}.drawer{position:absolute;inset:0;z-index:4;display:grid;grid-template-rows:auto auto minmax(0,1fr);padding:6px 40px 0 44px;background:inherit;visibility:hidden;opacity:0;transform:translateY(16px);transition:opacity .16s,transform .22s cubic-bezier(.2,.9,.3,1),visibility 0s .22s}
+#pc.devs #devs,#pc.far #fard{visibility:visible;opacity:1;transform:none;transition:opacity .16s,transform .22s cubic-bezier(.2,.9,.3,1)}#pc:is(.devs,.far) :is(#rows,#log){visibility:hidden}
+.dh{display:flex;align-items:center;gap:13px;height:50px;margin-left:-3px}.dh h2{flex:1;font-size:19px}
 .lk.sq{display:grid;place-items:center;width:36px;padding:0;flex:none}.lk.sq.sure{width:auto;padding:0 13px}
 #devn{color:#f8d3da;font-size:14px;line-height:1.35;padding:0 0 8px 46px;text-wrap:pretty}#devn:empty{display:none}
-#devl{overflow-y:auto;overscroll-behavior:contain;margin-right:-14px;padding:0 14px 20px 0;scrollbar-width:thin;scrollbar-color:#33457f transparent;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
-#devl:empty{display:none}.dev{display:flex;align-items:center;gap:10px;height:56px;border-top:1px solid #202f66}
+.dl{overflow-y:auto;overscroll-behavior:contain;margin-right:-14px;padding:0 14px 20px 0;scrollbar-width:thin;scrollbar-color:#33457f transparent;-webkit-mask-image:linear-gradient(#000 88%,transparent);mask-image:linear-gradient(#000 88%,transparent)}
+.dl:empty{display:none}.dev{display:flex;align-items:center;gap:10px;height:56px;border-top:1px solid #202f66}
 .dev .dk{flex:none;display:grid;place-items:center;width:38px;height:38px;margin-right:4px;border-radius:12px;background:var(--key);color:var(--moon)}.dev.on .dk{background:var(--milk-big);color:var(--ink)}
 .dn{flex:1;min-width:0;display:grid;gap:1px}.dn b{font-size:16px;line-height:1.3;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:pre}.dn span{font-size:14px;line-height:1.3;color:var(--moon);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dn input{width:calc(100% + 9px);height:34px;margin:0 0 0 -9px;padding:0 8px;border:0;border-radius:10px;background:var(--night);box-shadow:inset 0 0 0 1.5px var(--press);font:inherit;font-size:16px;font-weight:600;color:var(--milk);-webkit-user-select:text;user-select:text}.dn input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--milk)}.dn input+span{display:none}
+#fart{color:var(--moon);font-size:14.5px;line-height:1.4;padding:0 0 10px 46px;text-wrap:pretty}#fart:empty{display:none}#fart.bad{color:#f8d3da}
+#farr{gap:10px}#farr span:first-child{flex:1}#farr .sw{margin-left:-4px}#answer{display:flex;gap:4px;margin-top:20px;margin-left:-2px}#pc.asks #sub{max-width:380px}#pc.asks #say h1{font-size:30px;line-height:1.15;overflow-wrap:anywhere;text-wrap:balance}#pc.asks #say h1.long{font-size:23px;line-height:1.2}
+#pc.asks #head{animation:none}#pc.asks.qr #qr{opacity:1;visibility:visible}#pc.asks.qr #moon{opacity:0;visibility:hidden}#pc.asks.code #dig{letter-spacing:9px;margin-right:-9px;font-size:60px}
+#pc.asks:not(.qr):not(.code) #qr{opacity:0;visibility:hidden}#pc.asks:not(.qr):not(.code) #moon{opacity:1;transform:none}
 #devo{padding:26px 46px;color:var(--moon);max-width:420px;text-wrap:balance}
 #log{overflow-y:auto;font-size:14px;line-height:1.35;color:var(--moon);padding:10px 4px 0 0;scrollbar-width:thin;scrollbar-color:#33457f transparent;-webkit-user-select:text;user-select:text;-webkit-mask-image:linear-gradient(#000 86%,transparent);mask-image:linear-gradient(#000 86%,transparent)}
 #log:focus-visible{outline-offset:-2px;border-radius:8px}
@@ -55,6 +59,9 @@
   #land{height:242px;padding-bottom:9px}.r{height:38px}#top{padding-bottom:24px}#show{height:196px}#qr>div,#moon .ck{transform:scale(.84)}
   #say h1{font-size:31px}#sub{font-size:15.5px;margin-top:6px}#acts{margin-top:12px}#alert{margin-top:10px;padding:7px 7px 7px 14px;font-size:14px}#log{padding-top:6px}
 }
+@media (max-height:565px){#rows.six .r{height:37px}#pc.asks #say h1{font-size:26px}#answer{margin-top:12px}}
 @media (max-height:493px){#land{height:211px}.r{height:33px}.lk{height:28px}.r .sw{transform:scale(.83)}#qr>div,#moon .ck{transform:translateY(-9px) scale(.8)}}
-@media (max-height:493px){#devh{height:42px}.dev{height:48px}.dev .dk{width:34px;height:34px}}
-@media (max-height:455px){#land{height:199px}.r{height:31px}}
+@media (max-height:493px){#pc.asks #say h1.long{font-size:20px}.dh{height:42px}.dev{height:48px}.dev .dk{width:34px;height:34px}}
+/* here there is room for a notice or for the explanation, not for both, and the QR code moves up to stay whole */
+@media (max-height:493px){#land:has(.six){height:221px}#rows.six .r{height:33px}}
+@media (max-height:455px){#land{height:199px}#land:has(.six){height:212px}.r{height:31px}#rows.six .r{height:32px}#say:has(#alert:not([hidden])) #sub{display:none}#qr>div,#moon .ck{transform:translateY(-26px) scale(.8)}}

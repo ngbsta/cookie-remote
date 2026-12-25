@@ -32,9 +32,9 @@ jobs:
         run: |
           export VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           mkdir -p out/Cookimote && cp target/$TARGET/release/cookimote.exe out/Cookimote/Cookimote.exe
-          sed '/^<p align="center">$/,/^<\/p>$/d;/^<p align="center"><img/d' README.md > out/Cookimote/README.md
+          sed '/^<p align="center">$/,/^<\/p>$/d;/^<p align="center"><img/d' README.md > out/Cookimote/README.md; cp licences.txt out/Cookimote/Licences.txt
           (cd out && 7z a -tzip Cookimote.zip Cookimote)
-          git archive --format=zip -o setup/cookimote-source.zip HEAD Cargo.toml Cargo.lock build.rs src web assets
+          git archive --format=zip -o setup/cookimote-source.zip HEAD Cargo.toml Cargo.lock build.rs remote.json src web assets
           "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q setup/setup.iss
           ls -l out
       - name: The window in every theme

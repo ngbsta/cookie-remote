@@ -1,16 +1,17 @@
 //! One connected phone: its messages become input on the PC, whatever way they came.
 use crate::app::app;
 use crate::config::{clean_favs, Fav};
-use crate::link::{self, In, Msg, Out};
-use crate::media::Cmd;
+use crate::geom::Aim;
+use crate::link::{self, In, Msg, Out, Road};
+use crate::media::{Cmd, Pick};
 use crate::touch::touch;
-use crate::util::{clip, same, Lock};
-use crate::{keys, plat, power, stream};
+use crate::util::{clip, cover, hex, random, same, Lock};
+use crate::{keys, log, plat, power, stream};
 use serde_json::{json, Value};
 use std::io;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub struct Session {
     pub id: u64,
@@ -19,9 +20,17 @@ pub struct Session {
     pub device: String,
     /// Lets this phone fetch covers and send files over plain HTTP requests. Dies with the connection.
     pub token: String,
+    /// Known to both ends and never sent: covers what nobody else on the network may read. Empty where everything is encrypted anyway.
+    cover: String,
+    road: AtomicU8,
     pub ms: AtomicU32,
     pub mon: AtomicUsize,
     held: Mutex<Vec<char>>,
+    /// The window of an administrator that this phone tried to use last.
+    barred: Mutex<Option<u64>>,
+    since: Instant,
+    /// What it was told last about the lock screen, see `shut`.
+    shut: Mutex<&'static str>,
     pub view: stream::View,
 }
 
@@ -38,6 +47,7 @@ impl Drop for Leave {
         s.out.kill();
         app().sessions.get().retain(|x| x.id != s.id);
         app().media.wake();
+        log::line("phone", &format!("{} is gone after {} s, last {} ms there and back", log::who(&s.device), s.since.elapsed().as_secs(), s.ms.load(Ordering::Relaxed)));
         app().event("phone-off", &[&s.name()]);
     }
 }
@@ -47,8 +57,7 @@ impl Drop for Leave {
 pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok: Value) -> io::Result<()> {
     let _leave = Leave(ses.clone());
     if !app().welcome(&ses, last, ok) {
-        ses.out.json(&json!({"t": "no", "why": "gone"}));
-        ses.out.close();
+        ses.dismiss("gone");
         return Ok(());
     }
     {
@@ -58,8 +67,10 @@ pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok:
             app().save();
         }
     }
-    app().event("phone-on", &[&ses.name()]);
-    app().media.hello(&ses);
+    log::line("phone", &format!("{} is in, {}", log::who(&ses.device), ses.road().name()));
+    app().event(if ses.road() == Road::Far { "phone-far" } else { "phone-on" }, &[&ses.name()]);
+    app().media.hello();
+    ses.shut();
     // The phone speaks every second. Silence means nothing may stay pressed.
     r.patience(Duration::from_millis(3000))?;
     let mut quiet = 0;
@@ -93,12 +104,30 @@ fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
 }
 
 impl Session {
-    pub fn new(out: Arc<dyn Out>, device: &str, token: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), view: Default::default() })
+    /// It may no longer be here: it hears why, and then the connection ends.
+    pub fn dismiss(&self, why: &str) {
+        self.out.json(&json!({"t": "no", "why": why}));
+        self.out.close();
+    }
+    pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
         app().device(&self.device).map_or_else(|| "Phone".into(), |d| d.name)
+    }
+    pub fn road(&self) -> Road {
+        [Road::Home, Road::Near, Road::Far][self.road.load(Ordering::Relaxed) as usize]
+    }
+    /// True if that is something new.
+    pub fn set_road(&self, r: Road) -> bool {
+        self.road.swap(r as u8, Ordering::Relaxed) != r as u8
+    }
+    /// Hands this phone an invitation to remote access: "https://…#i=" and what only it may read.
+    pub fn invite(&self, address: &str) {
+        let Some((page, text)) = address.split_once("#i=") else { return };
+        let n = hex(&random::<12>());
+        self.out.json(&json!({"t": "invite", "u": page, "n": n, "i": cover(text.as_bytes(), &self.cover, &format!("invite:{n}"))}));
     }
     /// Number of the monitor this phone looks at and points on: the one it chose, or the main one if that is gone.
     pub fn screen(&self) -> usize {
@@ -152,12 +181,14 @@ impl Session {
                     self.button(b, false);
                     plat::button(b, true);
                     plat::button(b, false);
+                    self.barred(Aim::Pointer);
                 }
             }
             'b' => {
                 let mut c = a.chars();
                 if let (Some(b), Some(d)) = (c.next().filter(|b| "lrm".contains(*b)), c.next()) {
                     self.button(b, d == '1');
+                    self.barred(Aim::Pointer);
                 }
             }
             'T' => {
@@ -173,13 +204,27 @@ impl Session {
                     })
                     .collect();
                 touch().apply(self.id, &ev);
-            }
-            'k' => {
-                if let Some((m, k)) = a.split_once(',') {
-                    plat::keys(&keys::tap(m, k));
+                if let Some(e) = ev.iter().find(|e| e.0 == 'd') {
+                    self.barred(Aim::At(e.2, e.3));
                 }
             }
-            't' => plat::text(a),
+            'k' => {
+                // The media keys go to the player the phone shows, not to the one Windows would choose.
+                match a.split_once(',') {
+                    Some(("", "play")) => app().media.send(Cmd::Toggle),
+                    Some(("", "next")) => app().media.send(Cmd::Next),
+                    Some(("", "prev")) => app().media.send(Cmd::Prev),
+                    Some((m, k)) => {
+                        plat::keys(&keys::tap(m, k));
+                        self.barred(Aim::Keys);
+                    }
+                    None => {}
+                }
+            }
+            't' => {
+                plat::text(a);
+                self.barred(Aim::Keys);
+            }
             'r' => {
                 // An address bar may have completed what was typed; one more character makes it drop its suggestion first.
                 if let Some((n, s)) = a.split_once(',') {
@@ -189,6 +234,7 @@ impl Session {
                         plat::keys(&[(8, true), (8, false)].repeat(n + 1));
                     }
                     plat::text(s);
+                    self.barred(Aim::Keys);
                 }
             }
             'p' => {
@@ -221,6 +267,18 @@ impl Session {
                     "mix" => Cmd::Shuffle(x == "1"),
                     "loop" => Cmd::Repeat(n.clamp(0.0, 2.0) as u8),
                     "rate" => Cmd::Rate(n.clamp(0.25, 4.0)),
+                    "full" => Cmd::Full,
+                    "sub" | "lang" => match Pick::read(x) {
+                        Some(p) if c == "sub" => Cmd::Subs(p),
+                        Some(p) => Cmd::Lang(p),
+                        None => return,
+                    },
+                    // The volume of one program: how loud, and which.
+                    "app" => match x.split_once(',') {
+                        Some(("m", id)) => Cmd::ProgramMute(id.into()),
+                        Some((v, id)) => Cmd::Program(id.into(), v.parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0).clamp(0.0, 100.0) as u8),
+                        None => return,
+                    },
                     _ => return,
                 });
             }
@@ -230,6 +288,28 @@ impl Session {
                 }
             }
             _ => {}
+        }
+    }
+    /// The open windows, the one in front first.
+    fn windows(&self) {
+        // The numbers Windows gives them are larger than what JavaScript can count.
+        let l: Vec<Value> = plat::windows().into_iter().map(|w| json!({"i": w.id.to_string(), "app": w.app, "title": w.title, "min": w.small, "admin": w.admin, "front": w.front})).collect();
+        self.out.json(&json!({"t": "wins", "l": l}));
+    }
+    /// Windows quietly drops what is meant for a program that runs as administrator. The phone hears of it, once for every such window.
+    fn barred(&self, aim: Aim) {
+        self.shut();
+        let id = plat::barred(aim);
+        let old = std::mem::replace(&mut *self.barred.get(), id);
+        if id.is_some() && id != old {
+            self.out.json(&json!({"t": "barred"}));
+        }
+    }
+    /// While the lock screen or the question for an administrator's permission is there, Windows takes nothing from any program. The phone hears of it once.
+    pub fn shut(&self) {
+        let now = plat::shut();
+        if std::mem::replace(&mut *self.shut.get(), now) != now {
+            self.out.json(&json!({"t": "shut", "v": now}));
         }
     }
     fn command(&self, v: &Value) {
@@ -267,7 +347,34 @@ impl Session {
                 app().event(if ok { "link" } else { "open-failed" }, &[clip(u.split('/').nth(2).unwrap_or(u), 60), &self.name()]);
                 self.out.json(&json!({"t": "opened", "ok": ok, "name": ""}));
             }
+            // What a phone with remote access can do about the others that have it: one of them may be lost or stolen.
+            "fars" | "fargone" | "faroff" if app().device(&self.device).is_some_and(|d| !d.far.is_empty()) => {
+                match text("t") {
+                    "fargone" => app().forget(text("id")),
+                    "faroff" => return app().remote.switch_off(&self.name()),
+                    _ => {}
+                }
+                self.out.json(&json!({"t": "fars", "l": app().far_list(&self.device)}));
+            }
+            "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "k": app().home_key(&self.device)})),
+            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device)})),
+            // What the phone says about itself, and what went wrong on it, also while there was no connection.
+            "agent" => log::line("phone", &format!("{} is {}{}", log::who(&self.device), log::browser(text("v")), if v["home"] == true { ", from its home screen" } else { "" })),
+            "oops" => {
+                for x in v["l"].as_array().into_iter().flatten().take(12) {
+                    log::line("phone", &format!("{}, {} s ago: {}", log::who(&self.device), x[0].as_u64().unwrap_or(0), log::harmless(x[1].as_str().unwrap_or(""))));
+                }
+            }
             "power" => power::ask(text("do"), v["min"].as_u64().unwrap_or(60)),
+            "wins" => self.windows(),
+            "win" => {
+                let ok = plat::window(v["i"].as_str().and_then(|i| i.parse().ok()).unwrap_or(0), text("do"));
+                if !ok {
+                    log::line("window", &format!("{} did not work: Windows said no, or it is gone", log::one_of(text("do"), &["front", "min", "close", "move"])));
+                }
+                self.out.json(&json!({"t": "win", "ok": ok, "do": text("do")}));
+                self.windows();
+            }
             _ => {}
         }
     }

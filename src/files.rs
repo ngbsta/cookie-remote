@@ -1,15 +1,14 @@
 //! Photos and files from the phone. They land in Downloads\Cookimote, under a name that never replaces another file.
-use crate::local::{reply, Request};
-use crate::{plat, session};
 use crate::app::app;
+use crate::asks::{Answer, Ask};
+use crate::plat;
+use crate::session::Session;
 use crate::util::Lock;
 use serde_json::json;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
-use std::net::{Shutdown, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex};
 
 /// Turns whatever the phone calls the file into something Windows accepts.
 pub fn safe_name(n: &str) -> String {
@@ -44,55 +43,36 @@ impl Drop for Partial {
     }
 }
 
-/// The answer to a file that is not wanted. The phone may still be sending it, and closing the connection right away would
-/// take the answer along: so the rest is let in and thrown away, for a while.
-pub fn refuse(mut s: TcpStream, code: u16, why: &str) -> io::Result<()> {
-    reply(&mut s, code, "application/json", json!({"why": why}).to_string().as_bytes(), "", true)?;
-    s.shutdown(Shutdown::Write)?;
-    s.set_read_timeout(Some(Duration::from_secs(3)))?;
-    let (t0, mut b) = (Instant::now(), vec![0u8; 64 << 10]);
-    while t0.elapsed() < Duration::from_secs(60) && s.read(&mut b)? > 0 {}
-    Ok(())
-}
-
-pub fn receive(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> {
-    let Some(from) = session::by_token(q.q("s")) else {
-        return refuse(s, 403, "");
-    };
-    let Ok(size) = q.h("content-length").parse::<u64>() else {
-        return refuse(s, 411, "");
-    };
+pub fn receive(from: &Arc<Session>, a: Ask) -> Answer {
+    let Some(size) = a.size else { return Answer::no(411, "") };
     let dir = plat::inbox();
     if plat::free_space(&dir).is_some_and(|f| f < size.saturating_add(200 << 20)) {
         app().event("file-full", &[]);
-        return refuse(s, 507, "");
+        return Answer::no(507, "");
     }
-    let name = safe_name(q.q("n"));
-    match store(&mut s, first, size, &dir, &name) {
+    let name = safe_name(a.q("n"));
+    match store(a.body, size, &dir, &name) {
         Ok(p) => {
             let shown = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(name);
             app().event("file", &[&shown, &from.name()]);
             plat::notify("file", &[&shown, &from.name()]);
-            reply(&mut s, 200, "application/json", json!({"name": shown}).to_string().as_bytes(), "", true)
+            Answer::json(200, json!({"name": shown}))
         }
         Err(e) => {
             // The phone went away or gave up: nothing half-finished is left behind.
             if !matches!(e.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted) {
                 app().event("file-failed", &[&name, &e.to_string()]);
             }
-            refuse(s, if e.kind() == io::ErrorKind::StorageFull { 507 } else { 500 }, &e.to_string())
+            Answer::no(if e.kind() == io::ErrorKind::StorageFull { 507 } else { 500 }, &e.to_string())
         }
     }
 }
 
-fn store(s: &mut TcpStream, first: Vec<u8>, size: u64, dir: &Path, name: &str) -> io::Result<PathBuf> {
+fn store(s: &mut dyn Read, size: u64, dir: &Path, name: &str) -> io::Result<PathBuf> {
     fs::create_dir_all(dir)?;
     let tmp = Partial(dir.join(format!(".{}.part", crate::util::hex(&crate::util::random::<6>()))));
     let mut f = File::create(&tmp.0)?;
-    let n = (first.len() as u64).min(size);
-    f.write_all(&first[..n as usize])?;
-    let mut left = size - n;
-    s.set_read_timeout(Some(Duration::from_secs(30)))?;
+    let mut left = size;
     let mut b = vec![0u8; 256 << 10];
     while left > 0 {
         let want = (b.len() as u64).min(left) as usize;

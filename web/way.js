@@ -1,6 +1,8 @@
 /* ---- the way to the PC over the home network ----
-   link.js wants no more from a way than this, and knows no more about it:
-     open(tell)              one attempt. tell.ready(info), then tell.text(string) and tell.frame(buffer); tell.lost() or tell.refused(why, more)
+   The page wants no more from a way than this, and knows no more about it:
+     open(tell)              one attempt. tell.ready(info, new) once it is in, `new` if it was paired just now; then tell.text(string) and tell.frame(buffer).
+                             It ends with tell.lost() or tell.refused(why, more). In between tell.hint(text) may say what holds it up. Reasons:
+                             key, gone, ticket, code, ask, wait (more: seconds), old (more: who), fake; from afar also away, net, hub, busy, direct, faroff, used, refused
      close(), send(string)
      src(path)               an address an <img> can show, as a promise
      keep(path)              the same for what never changes: files of the themes. Good for as long as the page is there
@@ -9,43 +11,50 @@
      put(file, name, how)    sends a file, how(0…1) hears how far it is; promises the name it got, or fails with { why }
      paired()                whether there is a key to come in with
      code(digits)            the next attempt pairs with the six digits
-   A page that comes from the internet brings a way of its own, see door/. */
+     carried                 what a page at another address has kept and sent along, as text
+     settle(kept)            moves a page that stands at a passing address to a lasting one, with what it keeps. Promises "name", "ip" or "icon", see on.settled, or "" if it goes
+     where()                 { at, lasts }: the address in the settings, and whether it stays (left out if there is nothing to say about that)
+     home                    whether it leads over the home network and nowhere else
+   Only at home:   wider(v, kept)    the address that makes this phone one from afar as well, out of the invitation the PC has sent
+   Only from afar: local()           the PC's address at home
+                   icon(on, kept)    as long as it is on, the address of the page is one for the home screen
+   A page that comes from the internet brings a way of its own, see door/. tests/test_code.py compares this list with what the page uses. */
 const way = window.WAY || (() => {
-  const frag = new URLSearchParams(location.hash.slice(1)), given = frag.get('k') || '', split = k => { const [d, s] = (k || '').split('.'); return s ? { d, s } : null; };
+  const { at: from, own: ours } = host.page, frag = new URLSearchParams(host.page.link), given = frag.get('k') || '', split = k => { const [d, s] = (k || '').split('.'); return s ? { d, s } : null; };
   /* What there is to come in with, best first: the key of its own this phone has, the one in the address (an icon on the home screen carries it), the
      ticket from the QR code, and the key all phones shared before 3.0. That one stays where it was: a key of its own is never overwritten by it. */
   const own = split(store.get('own', '')), carried = split(given), old = !given || carried ? store.get('key', '') : given, ticket = split(frag.get('t'));
   let keys = [own && { own }, carried && (!own || carried.d !== own.d) && { own: carried }, ticket && { ticket }, old && !old.includes('.') && { old }].filter(Boolean);
   if (old && !store.get('key', '')) store.set('key', old);
+  const number = a => /^\d+(\.\d+){3}(:|$)/.test(a), pack = o => encodeURIComponent(JSON.stringify(o));
   const proof = (key, who, a, b) => hmac(key, who + ':' + a + ':' + b), word = () => hex(crypto.getRandomValues(new Uint8Array(12)));
-  let ws = null, turn = 0, token = '', base = '', tries = 0;
+  let ws = null, turn = 0, token = '', base = '', tries = 0, covers = '';
 
   /* Where to knock: at the address that worked last, and in between at all the others. Some of those may lead nowhere, a PC with
      a VPN has such, and each one costs seconds. So the good one gets every other turn. */
-  let good = location.host;
+  let good = from || store.get('addr', []).map(a => a.replace('http://', ''))[0] || '';
   function at(n) {
-    const l = [...new Set([location.host, ...store.get('addr', []).map(a => a.replace('http://', ''))])].filter(x => x !== good);
+    const l = [...new Set([...(from ? [from] : []), ...store.get('addr', []).map(a => a.replace('http://', ''))])].filter(x => x !== good);
     return n < 2 || n % 2 || !l.length ? good : l[(n / 2 - 1) % l.length];
   }
   /* A lasting address of this same PC, if this page does not have one yet. */
   async function lasting(ms) {
     const ask = async a => { const c = new AbortController(), k = setTimeout(() => c.abort(), ms); try { return await (await fetch(a + '/id', { cache: 'no-store', signal: c.signal })).json(); } catch (e) { return {}; } finally { clearTimeout(k); } };
-    const here = await ask(location.origin), l = here.names || []; if (l.includes(location.origin)) return '';
+    const me = 'http://' + from, here = await ask(me), l = here.names || []; if (l.includes(me)) return '';
     for (const a of l) if ((await ask(a)).id === here.id) return a;
     return '';
   }
   function keep(k) {
     store.set('own', k.d + '.' + k.s); keys = [{ own: k }];
-    // Stays in the address so that "Add to Home Screen" takes it along.
-    history.replaceState(history.state, '', '/#k=' + k.d + '.' + k.s);
+    host.page.hold('k=' + k.d + '.' + k.s);
   }
   function drop() { turn++; const s = ws; ws = null; if (s) { s.onopen = s.onclose = s.onmessage = s.onerror = null; try { s.close(); } catch (e) {} } }
 
   async function open(tell) {
     drop(); const round = turn;
     // A page from the QR code stands on a plain IP. Better to pair where it will stay: a phone keeps the keys of every address apart.
-    if (keys.length && keys[0].ticket && !host.home && !frag.get('moved')) { const a = await lasting(1200); if (round !== turn) return; if (a) { location.replace(a + '/#moved=1&t=' + frag.get('t')); return; } }
-    const to = at(tries++), s = ws = new WebSocket('ws://' + to + '/ws'), other = keys.filter(k => k.own)[1];
+    if (ours && keys.length && keys[0].ticket && !host.home && !frag.get('moved')) { const a = await lasting(1200); if (round !== turn) return; if (a) return host.page.go(a, 'moved=1&t=' + frag.get('t')); }
+    const to = at(tries++), here = ours && to === from, s = ws = new WebSocket('ws://' + to + '/ws'), other = keys.filter(k => k.own)[1];
     let nonce = '', c = '', i = 0, key = null, mine = null, half = '', in_ = false;
     s.binaryType = 'arraybuffer';
     const limit = setTimeout(() => { if (ws === s && !in_) { drop(); tell.lost(); } }, 4000);
@@ -66,7 +75,7 @@ const way = window.WAY || (() => {
       let v; try { v = JSON.parse(e.data); } catch (x) { return; }
       if (v.t === 'hi') {
         // Somebody went back to an older version, which has a page of its own.
-        if (!v.v && to === location.host) { location.reload(); return; }
+        if (!v.v) return here ? host.page.anew() : over('old', 'pc');
         nonce = v.n; show();
       } else if (v.t === 'yours') key = { d: v.d, s: uncover(v.k, mine, half, v.p, keys[i].ticket ? keys[i].ticket.s : keys[i].old || '') };
       else if (v.t === 'ok') {
@@ -76,12 +85,12 @@ const way = window.WAY || (() => {
         // The PC was updated while this page stayed open, as one on the home screen does for weeks: fetch the new one. Once, should that
         // not help, and only if the PC still answers where this page came from: elsewhere there would be no page at all.
         const build = v.build || v.ver;
-        if (build !== '%BUILD%' && to === location.host && store.get('ver', '') !== build) { store.set('ver', build); if (store.get('ver', '') === build) { location.reload(); return; } }
-        token = hmac(key.s, 'http:' + nonce).slice(0, 32); in_ = true; good = to; base = to === location.host ? '' : 'http://' + to; tries = 1;      // the next attempt comes after a loss: it already knows that something is wrong
+        if (build !== '%BUILD%' && here && store.get('ver', '') !== build) { store.set('ver', build); if (store.get('ver', '') === build) return host.page.anew(); }
+        token = hmac(key.s, 'http:' + nonce).slice(0, 32); covers = hmac(key.s, 'cover:' + nonce); in_ = true; good = to; base = here ? '' : 'http://' + to; tries = 1;      // the next attempt comes after a loss: it already knows that something is wrong
         if (v.addr) store.set('addr', v.addr);
         tell.ready(v, !!(v.new && (how.ticket || how.code)));
       } else if (v.t === 'no') {
-        if (v.why === 'wait') over('wait', v.s); else if (v.why === 'old') over('old', v.who);
+        if (v.why === 'wait') over('wait', v.s); else if (v.why === 'ask') over('ask'); else if (v.why === 'old') over('old', v.who);
         else if (keys[i].code) { keys = keys.filter(k => !k.code); over('code'); }
         else if (++i < keys.length) show();
         else over(keys[i - 1].ticket ? 'ticket' : v.why === 'gone' ? 'gone' : 'key');
@@ -104,13 +113,17 @@ const way = window.WAY || (() => {
       x.onload = () => { if (x.status !== 200) return bad({ why: x.status === 507 ? 'full' : 'failed' }); let n = name; try { n = JSON.parse(x.response).name; } catch (e) {} ok(n); };
       x.onerror = x.onabort = () => bad({ why: 'failed' }); x.send(file);
     }),
-    /* Moves a page in the browser to the lasting address once it is there, with everything this phone keeps. Says how it stands: "name", "ip" or "" if it moves. */
     async settle(kept) {
-      const ip = /^\d+(\.\d+){3}$/.test(location.hostname), a = await lasting(2500);
+      if (!ours) return 'name';
+      const ip = number(from), a = await lasting(2500);
       if (!a) return ip ? 'ip' : 'name';
       if (host.home) return ip ? 'icon' : 'name';
-      location.replace(a + '/#k=' + store.get('own', '') + '&s=' + encodeURIComponent(JSON.stringify(kept))); return '';
+      host.page.go(a, 'k=' + store.get('own', '') + '&s=' + pack(kept)); return '';
     },
-    where: () => location.host, carried: frag.get('s'),
+    carried: frag.get('s'),
+    /* An icon may still lead to an older name of the PC. Then its new one counts. */
+    where() { const at = ours ? from : good, l = store.get('addr', []).map(a => a.replace('http://', '')).find(a => /\.local(:|$)/.test(a)); return { at: number(at) ? at : l || at, lasts: !number(at) }; },
+    /* The invitation is covered, so that nobody else on this network can read it. */
+    wider: (v, kept) => v.u + '#i=' + unmask(v.i, covers, 'invite:' + v.n) + '&s=' + pack(kept),
   };
 })();

@@ -1,15 +1,20 @@
 /* ---- what the pages say: every language has a file of its own under web/lang ---- */
 const LANGS = /*LANGS*/{};      // { tr: { name: 'Türkçe', w: { key: text, … } }, … }
 let LANG = 'en';
-/* Text in the current language. %1, %2 … are filled in. */
 /* Some texts are different on a tablet: those have a second one with "_t" behind the key. */
 let onTablet = false;
+/* Text in the current language. %1, %2 … are filled in. */
 function t(k, ...a) {
   const all = (LANGS[LANG] || LANGS.en).w, w = (onTablet && all[k + '_t']) || all[k];
-  return w === undefined ? k : w.replace('Wi-Fi', 'Wi-\u2060Fi').replace(/%(\d)/g, (_, i) => a[i - 1] ?? '');      // no line may end in the middle of Wi-Fi
+  return w === undefined ? k : filled(w, a);
 }
+const filled = (w, a) => w.replace(/Wi-Fi/g, 'Wi-\u2060Fi').replace(/%(\d)/g, (_, i) => a[i - 1] ?? '');      // no line may end in the middle of Wi-Fi
+/* The same for words that belong to somebody else, a theme for example: { key: { en: text, … }, … } */
+const sayer = words => (k, ...a) => filled(words[k][LANG] || words[k].en, a);
 /* "25 min", "2 h", "1 h 25 min". A line may end between the two, but not between a number and its unit. */
 const duration = m => [m >= 60 && t('hours', Math.floor(m / 60)), (m % 60 || m < 60) && t('mins', m % 60)].filter(Boolean).map(x => x.replace(' ', '\u00a0')).join(' ');
+/* The same out of milliseconds, down to seconds near the end. */
+const span = ms => ms >= 90000 ? duration(Math.round(ms / 60000)) : t('secs', Math.max(0, Math.ceil(ms / 1000)));
 /* "40%", "%40", "40 %" and "1.5", "1,5": every language writes numbers its own way. */
 const FMT = {}, fmt = o => FMT[LANG + o] || (FMT[LANG + o] = new Intl.NumberFormat(LANG, JSON.parse(o)));
 const pct = v => fmt('{"style":"percent"}').format(v / 100), dec = v => fmt('{"maximumFractionDigits":2}').format(v), dec1 = v => fmt('{"minimumFractionDigits":1,"maximumFractionDigits":1}').format(v);

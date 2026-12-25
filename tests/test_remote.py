@@ -1,0 +1,237 @@
+"""Remote access from one end to the other. The PC and the phone are in networks of their own, each behind a router as they stand in homes, and between them is an internet
+with nothing in it but the introduction service (Cloudflare's own runtime) and two servers that tell an address. Needs root, for the networks, and MINIFLARE (tests/hub.mjs).
+    python3 test_remote.py [part ...]"""
+from far import *
+from common import THEMES, Check, SAFEL
+from client import Ws
+import hashlib, urllib.request
+c = Check(); GO = "() => !!document.getElementById('app') && document.getElementById('app').classList.contains('on')"
+def state(p): return p.ev("() => document.getElementById('app') ? app.className + ' | ' + $('lostt').textContent + ' | ' + $('lostb').textContent : document.body.innerText")
+def on(p, ms=15000):
+    try: p.until(GO, ms); return True
+    except TimeoutError: return False
+def says(p, t, ms=15000):
+    try: return p.until(f'() => !!document.body && document.body.innerText.includes({json.dumps(t)})', ms)
+    except TimeoutError: return False
+def letin(s, p):
+    """The number on both sides, and yes in the window."""
+    ok = s.until(lambda st: st['remote']['ask'], 10); n = (s.state['remote']['ask'] or {}).get('n', '-'); same = ok and says(p, n, 5000); s.win.send('{"t":"allow","v":true}'); return same
+def far(s): return [x for x in s.state['phones'] if x['road'] == 'far']
+def errors(p): return [e for e in p.errors if 'net::ERR' not in e and 'WebSocket connection' not in e]
+class Place:
+    """Networks, both parts on the internet, a PC and a browser."""
+    def __init__(s, pw, on=True, hub={}, env={}, **net):
+        s.net = Net(**net); s.hub = s.net.hub(**hub); s.door = s.net.door(); s.pc = s.net.pc(on=on, env=env); s.b = s.net.browser(pw); s.pw = pw
+    def phone(s, url, **k): return Far(s.pw, s.pc, url, browser=s.b, **k)
+    def let(s, **k): p = s.phone(invitation(s.pc), **k); same = letin(s.pc, p); assert on(p), state(p); return p, same
+    def end(s): s.b.close(); s.pc.stop(); s.hub.stop(); s.door.stop(); s.net.close()
+
+def way(pw):
+    """How a phone gets in, and what others see of that."""
+    w = Place(pw, on=False); s = w.pc; w.net.listen(); time.sleep(1.5)
+    c('it is there, and switched off', s.state['remote'] == dict(on=False, up=False, off=[], old=False, invite=None, ask=None), s.state['remote']); c('  … and as long as it is off, nothing goes out', not w.net.said, w.net.said[:3])
+    s.win.send('{"t":"invite","id":""}'); time.sleep(.3); c('  … and nobody can be invited', not s.state['remote']['invite'])
+    s.win.send('{"t":"remote","v":true}'); c('one switch, and it is there', s.until(lambda st: st['remote']['up'], 8), s.state['remote'])
+    u = invitation(s); p = w.phone(u); ok = s.until(lambda st: st['remote']['ask'], 10); a = s.state['remote']['ask'] or {}
+    c('somebody with the code from the window: the PC asks', ok and a['name'] == 'iPhone' and len(a['n']) == 4, a); c('  … and both show the same number', says(p, a['n'], 5000), state(p)); c('  … until then nobody is let in', not s.state['phones'] and not any(d['far'] for d in s.state['devices']))
+    q = w.phone(u); c('a second one with the same code hears that it is used up', says(q, 'no longer valid'), state(q)); q.close(); c('  … and the PC still asks about the first', (s.state['remote']['ask'] or {}).get('n') == a['n'])
+    s.win.send('{"t":"allow","v":false}'); c('no: it is not let in, and hears so', says(p, 'The PC said no'), state(p)); c('  … and is not on the list', len(s.state['devices']) == 1 and not far(s) and not s.state['devices'][0]['far'], s.state['devices']); p.g.reload(); p.wait(1200); c('  … nor does it try again', says(p, 'No PC', 3000), state(p)); p.close()
+    t0 = time.time(); p = w.phone(invitation(s)); letin(s, p); t0 = time.time(); ok = on(p); c('yes: it is in', ok, state(p)); print('      after', round(time.time() - t0, 2), 's')
+    c('it is on the list, from afar', s.until(lambda st: far(s) and any(d['far'] and d['name'] == 'iPhone 2' for d in st['devices'])), (s.state['phones'], s.state['devices'])); c('  … and among the events', [e['id'] for e in s.state['log'][:2]] == ['phone-far', 'far-new'], s.state['log'][:3])
+    c('the address keeps nothing', '#' not in p.g.url and '?' not in p.g.url, p.g.url); c('  … and nothing readable is stored', p.ev("async () => { const db = await new Promise(r => { const q = indexedDB.open('cookimote'); q.onsuccess = () => r(q.result); }), l = await new Promise(r => { const q = db.transaction('pcs').objectStore('pcs').getAll(); q.onsuccess = () => r(q.result); }); return !l[0].ticket && !l[0].me.k.extractable && await crypto.subtle.exportKey('pkcs8', l[0].me.k).then(() => false, () => true) && !JSON.stringify(localStorage).includes(l[0].slot); }"))
+    # What others see
+    time.sleep(.5); names = [x.encode() for x in ('iPhone', p.ev('info.pc'))]; low = b'\n'.join(w.net.letters()); every = low + b'\n'.join(x[3] for x in w.net.said if x[0] == 'udp')
+    # (The word iPhone is in the first line that any browser says to any server, so only the letters count.)
+    c('the service in the middle reads no names, no addresses and no keys', len(low) > 3000 and not any(n in every for n in [*names, b'ice-ufrag', b'candidate:', b'192.168.1.10', b'10.0.0.10']), [n for n in names if n in every])
+    p.ev("ask({ t: 'say', s: 'a secret word' })") if p.ev("typeof ask") == 'function' else None; p.wait(300); direct = [x for x in w.net.said if x[0] == 'udp' and 3478 not in (x[1][1], x[2][1])]; c('everything else goes directly, and is sealed', len(direct) > 20 and all(x[3][:1] and (x[3][0] < 4 or 19 < x[3][0] < 64) for x in direct) and not any(b'secret word' in x[3] for x in direct), len(direct)); c('  … between these two and nobody else', {x[1][0] for x in direct} == {'203.0.113.20', '203.0.113.30'}, {x[1][0] for x in direct})
+    n = len(w.net.said); t0 = time.time(); p.g.reload(); ok = on(p); print('      again after', round(time.time() - t0, 2), 's'); c('opened once more it is in at once, without a question', ok and not s.state['remote']['ask'], state(p)); c('  … as the same phone', len(s.state['devices']) == 2, s.state['devices']); c('no page errors', not errors(p), errors(p)[:3]); p.close()
+    # The page that travels brings the pictures of the theme along: on the internet there is nothing but the little page.
+    for n in THEMES[1:]:
+        s.wear(n); q, _ = w.let(standalone=True); bad = []; q.g.on('response', lambda r: r.status >= 400 and bad.append(r.url)); q.wait(700); q.ev('closeSheet()'); q.ev("go('play')"); q.wait(1200); l = q.ev("[...document.images].filter(i=>i.src).map(i=>[i.src.slice(0,40),i.naturalWidth])"); css = q.ev("[...document.querySelectorAll('*')].flatMap(e=>[null,'::before','::after'].map(p=>getComputedStyle(e,p).backgroundImage)).filter(x=>x.includes('/theme/')).length")
+        c(f'a phone that comes while {n} is worn sees all of it', q.ev('SKIN') == n and all(x[1] for x in l) and not css and not bad, (q.ev('SKIN'), [x for x in l if not x[1]][:4], css, bad[:4])); print('      the page is', round(q.ev("async () => { const db = await new Promise(r => { const q = indexedDB.open('cookimote'); q.onsuccess = () => r(q.result); }); return new Promise(r => { const q = db.transaction('pcs').objectStore('pcs').getAll(); q.onsuccess = () => r(q.result[0].ui.html.length); }); }") / 1e6, 2), 'MB'); q.close()
+    w.end()
+
+def everything(pw):
+    """The tests of the touchpad, of typing, of the player and of the shortcuts, files among them, with a phone that is not at home."""
+    import test_pad, test_typing, test_player, test_shortcuts
+    for t in (test_pad, test_typing, test_player, test_shortcuts):
+        w = Place(pw); p, _ = w.let(standalone=True); p.ev("store.set('hints', 9)"); p.wait(500); c('from afar: a new phone is asked for its name', p.ev("app.classList.contains('sheet')")); p.ev('closeSheet()'); p.wait(600); print('   ', t.__name__, flush=True)
+        try: t.run(p, w.pc, lambda n, ok, i='': c('from afar: ' + n, ok, i))
+        except Exception as e: c('from afar: ' + t.__name__, False, repr(e)[:600])
+        c('no page errors', not errors(p), errors(p)[:3]); w.end()
+
+def screen(pw):
+    """The live screen, which starts small, on a line of 4 million bits a second and with 80 ms to the PC."""
+    w = Place(pw, ms=80, rate=4); s = w.pc; p, _ = w.let(standalone=True, size=dict(width=812, height=375), safe=SAFEL); p.wait(400); p.ev('closeSheet()'); p.wait(400); size = lambda: p.ev("$('vbox').querySelector('canvas').width")
+    p.ev("store.set('hints', 9); window.N = window.B = 0; const f = on.frame; on.frame = b => { N++; B += b.byteLength; f(b); }; 0"); s.set(anim=0); p.ev("go('scr')"); p.until('N > 0'); first = size(); p.wait(6000); c('the picture starts small, and is whole once it stands still', first < 1000 and size() == 1760, (first, size())); a = p.ev('B'); p.wait(2500); c('  … and then nothing more goes out', p.ev('B') == a, p.ev('B') - a)
+    s.set(anim=2); p.wait(3000); a = p.ev('[N, B]'); t = time.time(); r = []
+    for _ in range(8): p.wait(500); r.append(p.ev('rtt'))
+    d = time.time() - t; b = p.ev('[N, B]'); c('a film runs', (b[0] - a[0]) / d > 12, (b[0] - a[0]) / d); c('  … within what mobile data can bear', (b[1] - a[1]) * 8 / d < 5e6, (b[1] - a[1]) * 8 / d); c('  … and the touchpad does not wait behind it', max(r) < 160, [round(x) for x in r])
+    s.set(anim=0); p.wait(5000); c('it stands still, and is whole again', size() == 1760, size()); s.set(anim=1); p.wait(2500); c('something small moves: it stays whole', size() == 1760, size()); s.set(anim=0); c('no page errors', not errors(p), errors(p)[:3]); w.end()
+
+def breaks(pw):
+    """The line breaks, the phone changes its network, is locked, and comes home."""
+    w = Place(pw); s = w.pc; p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); p.wait(500); p.ev("window.same = 1; 0"); back = lambda ms=25000: (time.time(), p.until("live", ms), time.time())
+    # held things
+    p.drag([(120, 300, 240, 340)], steps=6, hold=720, end=False); p.wait(120); held = s.get()['held']; x, y = p.mid('#keys [data-k=right]'); w.net.go('none'); t0 = time.time(); gone = False
+    while time.time() - t0 < 14 and not gone: gone = s.get()['held'] == ''; p.wait(100)
+    c('the line breaks while a button is held: the PC lets go of it', held == 'l' and gone, (held, s.get()['held'])); print('      after', round(time.time() - t0, 1), 's'); p.touch('touchEnd', [])
+    c('  … the phone sees it too', p.until('!live', 9000)); p.wait(3000); print('      says', state(p)[:120])
+    w.net.go('wifi'); a = back(); c('the same network again: back by itself, on the same page', p.ev('window.same') == 1); print('      after', round(a[2] - a[0], 1), 's')
+    # from Wi-Fi to mobile data
+    s.clear(); t0 = time.time(); w.net.go('cell'); p.until('!live', 9000); a = back(); c('from Wi-Fi to mobile data: back by itself', p.ev('live && window.same') == 1); print('      after', round(time.time() - t0, 1), 's'); c('  … and only once on the PC', s.until(lambda st: len(far(s)) == 1, 14), s.state['phones'])
+    p.tap((187, 330)); p.wait(200); c('  … a tap arrives once', s.log('button') == ['l', 'l'], s.log())
+    # locked for a while
+    p.ev("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); 0"); w.net.go('none'); p.wait(16000); t0 = time.time(); c('  … locked for long it is not here any more', s.until(lambda st: not far(s), 40), s.state['phones']); print('      after', round(16 + time.time() - t0, 1), 's'); w.net.go('wifi'); t0 = time.time(); p.ev("Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); 0"); p.until('live && performance.now() - heard < 400', 20000); c('unlocked: back by itself', s.until(lambda st: len(far(s)) == 1), s.state['phones']); print('      after', round(time.time() - t0, 1), 's')
+    p.ev("window.said = []; new MutationObserver(() => { if (/\\boff\\b/.test(app.className)) said.push($('lostt').textContent); }).observe(app, { attributes: true }); lost(); 0"); p.wait(110); w.net.still(13); t0 = time.time(); p.until('live && performance.now() - heard < 400', 20000); c('it stood still in the middle of connecting: it goes on where it was and complains about nobody', p.ev('said') == [], p.ev('said')); print('      after', round(time.time() - t0, 1), 's')
+    c('from afar it shows a globe', p.ev("info.road") == 'far' and p.ev("$('road').getAttribute('aria-label')") == 'From afar', p.ev("$('road').outerHTML"))
+    # home
+    t0 = time.time(); w.net.go('home'); c('home: the same icon, now directly within the house', p.until("info.road === 'near' && live", 20000) and s.until(lambda st: [x['road'] for x in st['phones']] == ['near']), (p.ev('info.road'), s.state['phones'])); print('      after', round(time.time() - t0, 1), 's'); c('  … with a house', p.ev("$('road').innerHTML.includes('house') && $('road').getAttribute('aria-label') === 'At home, encrypted'"))
+    c('  … and at home the picture is not economical', p.ev("(store.set('hints', 9), go('scr'), 1)") and p.wait(2500) is None and p.ev("$('vbox').querySelector('canvas').width") >= 1000, p.ev("$('vbox').querySelector('canvas').width")); p.ev("go('pad')")
+    # the internet at home is gone
+    w.hub.stop(); p.g.reload(); c('the introduction service is gone: it says so, and leads to the address at home', says(p, "isn't answering", 20000) and p.g.locator('a[href^="http://"]').count() == 1, state(p)); a = p.g.locator('a[href^="http://"]').first.get_attribute('href'); print('      leads to', a); c('  … which is the PC', '192.168.1.10' in a or '.local' in a, a)
+    c('no page errors', not errors(p), errors(p)[:3]); w.end()
+
+def fails(pw):
+    """Everything that can be in the way says what it is."""
+    w = Place(pw); s = w.pc; p, _ = w.let(standalone=True); p.wait(300); p.ev('closeSheet()'); p.wait(500); home = lambda: p.g.locator('#lostx a').count(); again = lambda: p.g.locator('#lostr').count()
+    w.net.go('none'); p.until('!live', 9000); c('the phone has no internet', says(p, 'This phone has no internet', 25000), state(p)); c('  … with the address at home and another try', home() == 1 and again() == 1); w.net.go('wifi'); p.until('live', 30000); c('  … and it is back by itself', True)
+    s.p.send_signal(19); p.until('!live', 12000); c('the PC sleeps', says(p, "Can't reach your PC", 40000), state(p)); s.p.send_signal(18); p.wait(300); p.g.locator('#lostr').click(); c('  … awake again, one tap', on(p, 30000), state(p))
+    w.hub.stop(); p.ev('lost()'); c('the introduction service does not answer', says(p, "isn't answering", 25000), state(p)); w.hub.start(); p.wait(500); p.g.locator('#lostr').click(); c('  … and back', s.until(lambda st: st['remote']['up'], 40) and on(p, 30000), (s.state['remote'], state(p)))
+    # what is there, but not through this page
+    for v, t in (('lock', 'locked'), ('ask', 'permission')): s.set(shut=v); p.tap((187, 330)); p.wait(500); c(f'the PC shows {"its lock screen" if v == "lock" else "the question for an administrator"}: it says that nobody gets past it from here', t in p.ev("document.body.innerText").lower() and p.ev("app.classList.contains('sheet')") or t in p.ev("$('toast').textContent").lower(), p.ev("$('toast').textContent + ' | ' + $('sheetb').textContent")[:300]); s.set(shut=''); p.tap((187, 330)); p.wait(300); p.ev('closeSheet()'); p.wait(500)
+    # the power sheet
+    p.ev("$('bpw').click()") if p.ev("!!$('bpw')") else p.g.get_by_label('Power').first.click(); p.wait(500); c('the power sheet says that the PC cannot be switched on from here', 'from here' in p.ev("$('sheetb').innerText"), p.ev("$('sheetb').innerText")[:200]); p.ev('closeSheet()'); p.wait(500)
+    c('no page errors', not errors(p), errors(p)[:3]); w.end()
+    # networks that do not let two through
+    for strict in (('phone',), ('pc', 'phone')):
+        w = Place(pw, strict=strict); p = w.phone(invitation(w.pc), standalone=True); letin(w.pc, p); t0 = time.time(); c(f'no direct way ({" and ".join(strict)}): it says so, with what to do beside the PC and elsewhere', says(p, 'no direct connection', 25000) and says(p, "next to the PC", 100) and says(p, 'hotspot', 100), state(p)); print('      after', round(time.time() - t0, 1), 's'); c('  … and the PC writes down why', w.pc.until(lambda st: any(e['id'] in ('far-none', 'far-strict') for e in st['log']), 12), w.pc.state['log'][:3]); print('     ', [(e['id'], e['a']) for e in w.pc.state['log'] if e['id'] in ('far-none', 'far-strict')]); w.end()
+
+def taken(pw):
+    """The permission is taken away: at the PC, from another phone, after 30 days, by a warning about the version."""
+    w = Place(pw); s = w.pc; p, _ = w.let(standalone=True); p.wait(300); p.ev('closeSheet()'); q, _ = w.let(standalone=True); q.wait(300); q.ev('closeSheet()'); p.wait(500); names = lambda: sorted(d['name'] for d in s.state['devices'] if d['far']); dev = lambda x: x.ev('info.me.id'); mine = dev(p)
+    c('two phones have the permission', len(names()) == 2 and len(far(s)) == 2, s.state['devices'])
+    # one from home cannot do it
+    h, k = s.join('Visitor'); h.send('{"t":"faroff"}'); h.send(json.dumps({'t': 'fargone', 'id': mine})); time.sleep(.5); c('a phone without the permission takes nobody\'s and switches nothing off', s.state['remote']['on'] and len(names()) == 2 and len(far(s)) == 2, s.state['remote'])
+    # another phone of one's own
+    q.ev("ask({ t: 'fars' })"); q.wait(500); c('another one lists those that have it', q.ev("document.querySelectorAll('.fars .win').length") == 2, q.ev("$('sheetb').innerText")); n = q.ev("[...document.querySelectorAll('.fars .win b')].findIndex(e => e.textContent === %s)" % json.dumps(p.ev('info.me.name'))); b = f'.fars .btn[data-n="{n}"]'
+    q.g.locator(b).click(); q.wait(200); c('  … the first tap only asks', len(names()) == 2 and q.ev("document.querySelector('.fars .sure').textContent") == q.ev("t('farSure')")); q.g.locator(b).click(); c('  … the second one takes the lost phone off', s.until(lambda st: len(st['devices']) and not any(d['id'] == mine for d in st['devices'])), s.state['devices']); c('  … which is out at once, and says why', says(p, 'no longer has remote access', 6000), state(p)); c('  … and stays off the PC', len(far(s)) == 1, s.state['phones'])
+    p.g.reload(); c('  … also when it is opened again', says(p, 'no longer has remote access') and p.ev("!document.getElementById('app')") or says(p, 'No PC here yet', 100), state(p)); p.wait(500); p.g.reload(); c('  … and has nothing left', says(p, 'No PC here yet'), state(p)); p.close()
+    # at the PC
+    p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); mine = dev(p); s.win.send(json.dumps({'t': 'unfar', 'id': mine})); c('taken away at the PC: out at once', says(p, 'no longer has remote access', 6000), state(p)); c('  … it stays on the list for home', any(d['id'] == mine and not d['far'] for d in s.state['devices']), s.state['devices']); p.close()
+    # everything off from another phone
+    q.ev('closeSheet()'); q.wait(400); q.ev("ask({ t: 'fars' })"); q.wait(500); q.g.locator('#farx').click(); q.wait(150); q.g.locator('#farx').click(); c('switched off from a phone: off at the PC, with who it was', s.until(lambda st: not st['remote']['on'] and st['remote']['off'][:1] == ['phone']), s.state['remote']); c('  … the phone says it', says(q, 'Remote access is switched off', 6000), state(q)); c('  … and the line to the internet is gone', s.until(lambda st: not st['remote']['up'], 4)); w.net.listen(); time.sleep(4); c('  … nothing goes out any more from the PC', not [x for x in w.net.said if '203.0.113.20' in (x[1][0], x[2][0])], w.net.said[:2])
+    def again(**k):
+        s.p.kill(); s.p.wait(); home = s.home; return w.net.pc(on=False, home=home, **k)
+    s = w.pc = again(); time.sleep(1); c('  … it stays off after a new start', s.state['remote'] == dict(on=False, up=False, off=s.state['remote']['off'], old=False, invite=None, ask=None) and s.state['remote']['off'][0] == 'phone', s.state['remote']); s.win.send('{"t":"remote","v":true}'); s.until(lambda st: st['remote']['up'], 8); q.g.locator('#lostr').click(); c('switched on again: the phone is in without a new invitation', on(q), state(q)); c('  … and nothing is left of who switched it off', s.state['remote']['off'] == [])
+    s = w.pc = again(); c('a new start of the PC: it is there by itself', s.until(lambda st: st['remote']['up'], 10), s.state['remote']); c('  … and so is the phone', s.until(lambda st: len(far(s)) == 1, 40), (s.state['phones'], state(q)))
+    # thirty days
+    s.p.kill(); s.p.wait(); f = s.home + '/settings.json'; j = json.load(open(f)); j['remote']['used'] = int((time.time() - 31 * 86400) * 1000); json.dump(j, open(f, 'w')); s = w.pc = again(); c('not used for 30 days: it has switched itself off, and says why', s.until(lambda st: not st['remote']['on'] and st['remote']['off'] == ['idle'], 6), s.state['remote']); c('  … it stands among the events', any(e['id'] == 'far-idle' for e in s.state['log']), s.state['log'][:2])
+    # a version that is not safe any more
+    s.win.send('{"t":"remote","v":true}'); s.until(lambda st: st['remote']['up'], 8); w.hub.stop(); w.hub.args[-2] = '9.9.9'; w.hub.start(); c('a version that is no longer safe: remote access is off, and the window says so', s.until(lambda st: st['remote']['old'] and not st['remote']['on'], 60), s.state['remote']); h, k = s.join('At home'); c('  … at home everything goes on', h.info.get('t') == 'ok'); n = len(s.log()); h.send('m5,5'); time.sleep(.2); c('  … also the pointer', len(s.log()) > n); s.win.send('{"t":"remote","v":true}'); time.sleep(2); c('  … switching it on does not help', not s.state['remote']['on'] and s.state['remote']['old'], s.state['remote']); s.win.send('{"t":"get"}'); time.sleep(.3); c('  … the button leads to the new version', any('github.com' in str(x) and 'releases' in str(x) for x in s.log()), s.log()[-3:]); w.end()
+
+def strangers(pw):
+    """What somebody can do who has no permission: nothing, and he does not even learn that there is a PC."""
+    import socket, struct
+    w = Place(pw); s = w.pc; w.net.listen(); udp = lambda: [l for l in sh('ip netns exec ck-pc ss -H -uanp', ok=True).split('\n') if 'cookimote' in l]; tcp = lambda: [l.split()[3] for l in sh('ip netns exec ck-pc ss -H -tlnp', ok=True).split('\n') if 'cookimote' in l]
+    c('no door to the internet: the PC listens to nothing but its own page at home', not udp() and all(x.endswith(':2770') for x in tcp()), (udp(), tcp()))
+    p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); time.sleep(.5); hub = p.ev("way.send && indexedDB && 1") and p.ev("async () => { const db = await new Promise(r => { const q = indexedDB.open('cookimote'); q.onsuccess = () => r(q.result); }), l = await new Promise(r => { const q = db.transaction('pcs').objectStore('pcs').getAll(); q.onsuccess = () => r(q.result); }); return [l[0].hub, l[0].slot]; }"); old = [json.loads(x) for x in w.net.letters() if x[:1] == b'{' and b'"letter"' in x]; sent = [x['m'] for x in old if 'from' in x]
+    def knock(hub_, slot, m=None, wait=2.5):
+        """Somebody else at the introduction service: what he hears."""
+        def go():
+            x = Ws('203.0.113.10', 8787, path=f'/1/{hub_}/{slot}', auth=False); heard = []; x.s.settimeout(wait)
+            try:
+                if m: x.send(json.dumps({'t': 'letter', 'm': m}))
+                while True: o, d = x.recv(); heard.append(d.decode('utf-8', 'replace')); assert o != 8
+            except Exception: pass
+            x.close(); return heard
+        return within('ck-phone', go)
+    p.close(); s.until(lambda st: not far(s), 25); time.sleep(1); n = len(udp()); c('the phone is gone, and with it the way that was open', n == 0, udp())
+    import base64; b64 = lambda b: base64.urlsafe_b64encode(b).decode().rstrip('='); nobody = b64(os.urandom(16)); a, b, d = knock(nobody, nobody), knock(hub[0], nobody), knock(nobody, hub[1]); c('a wrong PC and a wrong slot sound the same: nobody there', a == b == d and a, (a, b, d))
+    says_ = knock(hub[0], hub[1], b64(os.urandom(400))); c('a letter that is no letter: silence', not says_, says_); c('  … a real one that was kept, sent once more: silence', sent and not any(knock(hub[0], hub[1], m, 1.2) for m in sent[-6:]), len(sent)); c('  … and no connection was even begun', not udp() and not far(s), udp())
+    m = bytearray(base64.urlsafe_b64decode(sent[-1] + '==')); m[-9] ^= 1; c('  … one with a single changed bit: silence', not knock(hub[0], hub[1], b64(bytes(m)), 1.2)); c('nothing of it stands in the window', not s.state['remote']['ask'] and not [e for e in s.state['log'] if e['id'] in ('far-failed', 'far-asks')], s.state['log'][:3])
+    # from the internet, straight to the PC and to its router
+    def tries():
+        r = []
+        for ip in ('203.0.113.20', '192.168.1.10'):
+            for port in (2770, 80, 443):
+                k = socket.socket(); k.settimeout(.6)
+                try: k.connect((ip, port)); r.append((ip, port))
+                except OSError: pass
+                k.close()
+        return r
+    c('from the internet nothing at the PC can be reached', within('ck-inet', tries) == [])
+    # Somebody in the same Wi-Fi throws everything he can at a connection that stands
+    p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); p.wait(400); port = [l.split()[3] for l in udp() if '192.168.1.10' in l][0]; at = ('192.168.1.10', int(port.rsplit(':', 1)[1]))
+    def storm():
+        k = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); k.settimeout(.02); back = []
+        for i in range(6000):
+            f = [os.urandom(20 + i % 900), bytes([20 + i % 44]) + b'\xfe\xfd' + os.urandom(60), b'\0\1' + struct.pack('>H', 8) + b'\x21\x12\xa4\x42' + os.urandom(12) + os.urandom(8), b'\x16\xfe\xff\0\0\0\0\0\0\0\0\0\x30' + os.urandom(48)][i % 4]; k.sendto(f, at)
+            if i % 400 == 0:
+                try: back.append(k.recvfrom(2000))
+                except OSError: pass
+        return back
+    p.ev('window.was = visits; 0'); back = within('ck-r-pc', storm); p.wait(1500); s.clear(); p.tap((187, 330)); p.wait(300); c('6000 packets of rubbish from the same network: the connection stands, and works', p.ev('live && visits === was') and s.log('button') == ['l', 'l'], (p.ev('[live, visits, was]'), s.log())); c('  … and nobody gets an answer', not back, back[:2]); c('no page errors', not errors(p), errors(p)[:3]); w.end()
+
+def pages(pw):
+    """The little page and what it keeps: a phone that is connected at home, the icon on the home screen, a new version on the PC, two PCs, no internet."""
+    w = Place(pw); s = w.pc; w.net.go('home')
+    # a phone that uses it at home already, with settings of its own
+    p = Phone(pw, s, url=f'http://192.168.1.10:{s.port}/#k={s.key}', browser=w.b, standalone=False).on(); p.wait(2200); p.ev("closeSheet()"); p.wait(500); p.ev("S.speed = 3.1; S.natural = false; save(); 0"); me = p.ev('info.me'); n = len(s.state['devices']); s.win.send('{"t":"lang","v":"tr"}'); p.until("LANG === 'tr'")
+    c('connected at home, by the old way', [x['road'] for x in s.state['phones']] == ['home'] and me, s.state['phones']); s.win.send(json.dumps({'t': 'invite', 'id': me['id']})); c('one tap at the PC, and the phone shows the way', p.until("app.classList.contains('sheet') && !!document.querySelector('#sheetb a[href*=\"#i=\"]')", 5000), p.ev("$('sheetb').innerText")); a = p.g.locator('#sheetb a').first.get_attribute('href'); c('  … the invitation went over the home network covered', not any(a.split('#i=')[1].split('&')[0][20:60] in str(x) for x in s.log()))
+    p.g.locator('#sheetb a').first.click(); c('one tap on the phone, and it is in, without a question', on(p, 20000) and not s.state['remote']['ask'], state(p)); c('  … as the same phone', len(s.state['devices']) == n and next(d for d in s.state['devices'] if d['id'] == me['id'])['far'], s.state['devices']); c('  … with its settings and its language', p.ev('[S.speed, S.natural, LANG]') == [3.1, False, 'tr'], p.ev('[S.speed, S.natural, LANG]')); c('  … at home, and encrypted', p.until("info.road === 'near'", 4000)); c('  … it is not asked for its name again', not p.ev("app.classList.contains('sheet') && !!$('f1')"))
+    s.win.send('{"t":"lang","v":"en"}'); p.until("LANG === 'en'")
+    ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'; link = "!!document.querySelector('link[rel=manifest]')"; r = w.phone(w.door.url, ua=ANDROID); r.wait(800); c('an Android phone can install the page, an iPhone keeps the address for its icon', r.ev(link) and not p.ev(link), (r.ev(link), p.ev(link))); r.close()
+    # the icon: another memory, the same phone
+    w.net.go('wifi'); p.wait(1500); p.ev("store.set('add', 1); settled = 'name'; addSheet(''); 0"); p.until("location.hash.startsWith('#m=')", 16000); icon = p.g.url; c('while the way to an icon is on the screen the address carries an invitation', '&s=' in icon, icon[:60]); p.ev('closeSheet()'); p.wait(700); c('  … and nothing afterwards', '#' not in p.g.url, p.g.url)
+    q = w.phone(icon, standalone=True); c('the icon opens: in, without a question', on(q) and not s.state['remote']['ask'], state(q)); c('  … as the same phone, with its settings', len(s.state['devices']) == n and q.ev('info.me.id') == me['id'] and q.ev('S.speed') == 3.1, (s.state['devices'], q.ev('S.speed'))); c('  … both may be there at once', len(far(s)) == 2, s.state['phones']); q.g.goto('about:blank'); q.g.goto(icon); c('  … an icon opens with its old address for ever: it goes on', on(q), state(q)); c('  … and there is still one phone on the list', len(s.state['devices']) == n)
+    r = w.phone(icon); c('the same address on another phone: worth nothing any more', says(r, 'no longer valid') or says(r, "Can't reach", 100), state(r)); r.close()
+    # the phone that has two PCs
+    t = w.net.pc(port=2771); u = invitation(t); q.g.goto('about:blank'); q.g.goto(u); letin(t, q); c('a second PC', on(q) and q.ev('info.pc') and far(t), state(q)); q.g.goto('about:blank'); q.g.goto(w.door.url); c('now it asks which one', says(q, 'Which PC') and q.g.locator('#x button').count() == 2, state(q)); q.g.locator('#x button').nth(1).click(); c('  … and goes there', on(q), state(q)); t.stop()
+    # a new version on the PC
+    q.g.goto('about:blank'); q.g.goto(w.door.url); says(q, 'Which PC'); import shutil; web = tempfile.mkdtemp() + '/web'; shutil.copytree(os.path.join(ROOT, 'web'), web); f = web + '/words.js'; open(f, 'a').write("\nwindow.NEWER = 1;\n"); s.p.kill(); s.p.wait(); s = w.pc = w.net.pc(on=False, home=s.home, env={'COOKIMOTE_WEB': web, 'COOKIMOTE_BUILD': '3.0.1-1'}, live=False); s.until(lambda st: st['remote']['up'], 10)
+    c('a new version on the PC while the page stays open: it takes the new page', p.until("window.NEWER === 1 && live", 40000), state(p)); q.close()
+    # no internet at all, and the page itself is not to be had
+    p.wait(1500); c('the page is kept on the phone', p.ev("caches.keys().then(l => l.some(k => k.startsWith('cookimote-door-')))")); w.door.stop(); w.net.go('none'); p.g.reload(); c('no internet: the page opens all the same, and leads home', p.until("!!document.getElementById('app')") and says(p, 'This phone has no internet', 25000) and p.g.locator('#lostx a[href^="http://"]').count() == 1, state(p)); w.hub.stop(); w.net.go('home'); p.g.locator('#lostx a').first.click(); p.wait(1500); c('  … to the address of the PC there', on(p, 9000) and p.ev('way.home'), (p.g.url, state(p)))
+    c('no page errors', not errors(p), errors(p)[:3]); w.end()
+
+def more(pw):
+    """A line that loses three packets of a hundred, one phone on the sofa while another is far away, a network nobody has been asked about, no UDP at all, and a page that has moved."""
+    w = Place(pw, ms=60, loss=3, hub=dict(door='http://localhost:8090 http://localhost:8091')); s = w.pc; p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); p.wait(500); s.clear(); far0 = lambda: far(s)
+    # what is typed and touched
+    p.ev("openType()"); words = 'The quick brown fox jumps over the lazy dog. ' * 4; r = []
+    for i, ch in enumerate(words): p.g.keyboard.type(ch); (i % 12 == 0) and r.append(p.ev('rtt')); p.wait(12)
+    ok = s_until(lambda: s.get()['text'] == words, 8); c('a line that loses three of a hundred: every letter arrives, in order', ok, s.get()['text'][-60:]); print('      there and back', sorted(round(x) for x in r)); p.ev('closeType()'); p.wait(300)
+    s.clear(); [p.drag([(80, 300, 260, 380)], steps=20) for _ in range(6)]; ok = s_until(lambda: len(s.log('move')) > 60, 5); c('  … and the pointer moves', ok, len(s.log('move')))
+    p.ev("store.set('hints', 9); window.N = 0; const f = on.frame; on.frame = b => { N++; f(b); }; 0"); s.set(anim=2); p.ev("go('scr')"); p.until('N > 0'); p.wait(2500); a = p.ev('N'); p.wait(5000); n = (p.ev('N') - a) / 5; c('  … and a film goes on', n > 1, n); print('      pictures a second', round(n, 1)); s.set(anim=0); p.ev("go('pad')"); p.wait(600)
+    # somebody on the sofa
+    h, k = s.join('Sofa'); h.send('p1,4'); c('one at home and one far away, both at once', s.until(lambda st: sorted(x['road'] for x in st['phones']) == ['far', 'home']), s.state['phones']); s.clear(); h.send('m7,7'); p.tap((187, 330)); p.wait(500); l = s.log(); c('  … both are heard', [7, 7] in s.log('move') and s.log('button') == ['l', 'l'], l); p.ev("ask({ t: 'skin', v: 'oven' })"); c('  … a theme chosen far away is worn at home too', h.until('skin')['v'] == 'oven'); h.send(json.dumps({'t': 'skin', 'v': 'milk'})); c('  … and the other way round', p.until("NEXT === 'milk'", 5000)); h.close()
+    # a café
+    s.set(nets=[['192.168.1.10', 'aabbccddee01']]); s.until(lambda st: st['net'] == 'ok'); time.sleep(.3); s.set(nets=[['192.168.1.10', 'aabbccddee02']]); c('the PC is in a new network and asks about it', s.until(lambda st: st['net'] == 'ask'), s.state['net']); p.g.reload(); c('  … that keeps out nobody who comes from afar', on(p, 20000) and len(far(s)) == 1, state(p)); s.win.send('{"t":"net","v":false}'); s.until(lambda st: st['net'] == 'no'); p.g.reload(); c('  … nor does a no', on(p, 20000) and len(far(s)) == 1, state(p)); s.set(nets=[])
+    # the page has moved
+    me = p.ev('info.me.id'); n = len(s.state['devices']); w.door.stop(); w.door = w.net.door(moved='http://localhost:8091/'); there = within('ck-phone', lambda: Door(8091, 'ws://203.0.113.10:8787', w.net.STUN)); p.g.goto('about:blank'); p.g.goto(w.door.url)
+    for _ in range(6):      # the page of the last time is shown at once, the new one counts from the next time on
+        p.wait(1500)
+        if ':8091' in p.g.url: break
+        p.g.reload()
+    c('the page has moved: its phones go along, without a question', p.until("location.port === '8091' && !!document.getElementById('app') && app.classList.contains('on')", 30000) and not s.state['remote']['ask'] and p.ev('info.me.id') == me and len(s.state['devices']) == n, (p.g.url, s.state['remote'], state(p))); p.g.reload(); c('  … and stay there', on(p, 20000) and ':8091' in p.g.url, p.g.url); there.stop()
+    c('no page errors', not errors(p), errors(p)[:3]); w.end()
+    # no UDP, as in some companies
+    w = Place(pw); sh('ip netns exec ck-r-phone iptables -I FORWARD -p udp -j DROP'); p = w.phone(invitation(w.pc), standalone=True); letin(w.pc, p); t0 = time.time(); c('a network that lets nothing but web pages through: it says that there is no direct way', says(p, 'no direct connection', 25000), state(p)); print('      after', round(time.time() - t0, 1), 's'); w.end()
+def six(pw):
+    """IPv6. Both routers give every IPv4 connection another address, so that way nobody gets through. By IPv6 every device has an address of its own, and the routers only let answers in."""
+    if not os.path.exists('/proc/net/if_inet6'): print('      (this machine has no IPv6, so that is not tried)'); return
+    w = Place(pw, v6=True, strict=('pc', 'phone')); s = w.pc; p, same = w.let(standalone=True); c('IPv6: in, where IPv4 finds no way', same and len(far(s)) == 1, (state(p), s.state['phones'])); log = open(s.home + '/cookimote.log').read(); print('     ', [l[26:] for l in log.split('\n') if 'addresses here' in l]); p.g.reload(); c('  … and again at once', on(p), state(p)); c('no page errors', not errors(p), errors(p)[:3]); w.end()
+def s_until(f, sec):
+    e = time.time() + sec
+    while time.time() < e:
+        if f(): return True
+        time.sleep(.1)
+    return bool(f())
+
+PARTS = dict(way=way, more=more, six=six, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages)
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        for n in sys.argv[1:] or PARTS:
+            print('--', n, flush=True); PARTS[n](pw)
+    c.end()

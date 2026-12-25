@@ -15,12 +15,19 @@ miniz_oxide = "0.8"
 hmac-sha256 = "1"
 sha1_smol = "1"
 getrandom = "0.3"
-x25519-dalek = { version = "2", default-features = false }
+x25519-dalek = { version = "3", default-features = false }
 qrcodegen = "1"
 socket2 = "0.6"
 mozjpeg-sys = { version = "2", default-features = false, features = ["jpeg80_abi", "nasm_simd"] }
 
+# Only the pretend PC of the tests has these. Windows brings its own cryptography.
+[target.'cfg(not(windows))'.dependencies]
+p256 = { version = "0.14", default-features = false, features = ["ecdh"] }
+aes-gcm = "0.11"
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
+
 [target.'cfg(windows)'.dependencies]
+str0m = { version = "0.26", default-features = false, features = ["wincrypto"] }
 webview2-com = "0.39"
 windows-core = "0.62"
 windows-future = "0.3"
@@ -28,10 +35,10 @@ windows = { version = "0.62", features = [
   "Win32_Foundation", "Win32_Devices_Display", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11",
   "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Imaging", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints",
   "Win32_Devices_Properties", "Win32_Devices_FunctionDiscovery", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis",
-  "Win32_NetworkManagement_WindowsFirewall", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem",
-  "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory",
-  "Win32_System_Ole", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Shutdown", "Win32_System_StationsAndDesktops", "Win32_System_SystemInformation",
-  "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_Pointer", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+  "Win32_NetworkManagement_WindowsFirewall", "Win32_Networking_WinHttp", "Win32_Networking_WinSock", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem",
+  "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory",
+  "Win32_System_Ole", "Win32_System_Power", "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_Shutdown", "Win32_System_StationsAndDesktops", "Win32_System_SystemInformation",
+  "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_Pointer", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
   "Foundation", "Foundation_Collections", "Media", "Media_Control", "Storage_Streams",
 ] }
 

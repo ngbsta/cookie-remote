@@ -1,23 +1,38 @@
 /* ---- what only the browser around this page can do ----
-   Keeping things, the tick under the finger, keeping the screen on, choosing files, the home screen. Nothing else in the page asks the
-   browser for any of it, so an app that shows the same page only has to bring its own version of this file. */
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
-};
+   Where it stands, the tick under the finger, keeping the screen on, choosing files, the home screen. Nothing else in the page asks the
+   browser for any of it, so an app that shows the same page only has to bring its own version of this file (and of store.js). */
 const host = (() => {
   const ua = navigator.userAgent, pad = /iPad/.test(ua) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), droid = /Android/.test(ua);
+  const chrome = +(/Chrome\/(\d+)/.exec(ua) || [])[1] || 0;
   const other = /CriOS|EdgiOS|FxiOS|OPT\//.test(ua), home = navigator.standalone === true || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches);
   // Browsers tell neither the name of a phone nor the model of an iPhone. An Android tablet leaves out the word "Mobile".
   const kind = pad ? 'iPad' : /iPhone|iPod/.test(ua) ? 'iPhone' : droid ? 'Android' : '';
   // The version in the name of the browser no longer changes, so iOS 26 is known by something only it can do.
   document.documentElement.classList.toggle('home', home); document.documentElement.classList.toggle('i26', CSS.supports('-webkit-touch-callout', 'none') && CSS.supports('anchor-name', '--a'));
   document.documentElement.classList.toggle('droid', droid);
+  /* Android: something invisible that knows how high the page could be without the browser's own bars, and where the notch is. As long as the page has not the whole screen,
+     what is missing to the height of the glass is what the phone keeps for itself, at the top and at the bottom. It is noted for both ways a phone can be held. */
+  const probe = document.createElement('i'), kept = {}, px = k => parseFloat(getComputedStyle(probe)[k]) || 0, wide = () => innerWidth > innerHeight; let glass = [0, 0];
+  const note = () => { if (document.fullscreenElement || !px('height')) return; kept[wide()] = [screen.height - px('height'), px('marginBottom')]; glass = [screen.width, screen.height].sort((a, b) => a - b); };
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);margin-bottom:env(safe-area-max-inset-bottom,0px)';
+  if (droid) { let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(note, 500); }; document.body.append(probe); note(); soon(); addEventListener('resize', soon); }      // on the way into the whole screen and out of it nothing is right
   let film = null, want = false, lock = null;
   const play = () => film.play().catch(() => {});      // refused without a touch: the next one tries again
   for (const k of ['touchend', 'click']) document.addEventListener(k, () => { if (want && film && film.paused) play(); }, { passive: true });
   return {
-    kind, home, droid, ios: pad || kind === 'iPhone', tablet: pad || (droid && !/Mobile/.test(ua)),
+    /* Where this page stands: the address to knock at first, whether the PC there has sent this very page, and what the link carried. An app has the page
+       itself, so `own` is false there, `at` is the PC it was connected to last or the one in the link, and it is never sent anywhere else. */
+    page: {
+      at: location.host, own: true, link: location.hash.slice(1),
+      anew() { location.reload(); },
+      go(to, link) { location.replace(to + '/#' + link); },
+      /* What stays in the address goes along with "Add to Home Screen". */
+      hold(link) { history.replaceState(history.state, '', '/#' + link); },
+    },
+    languages: (navigator.languages || [navigator.language]).map(l => l.slice(0, 2).toLowerCase()),
+    /* Held sideways, with the upper end to the right. */
+    turned: () => window.orientation === -90 || (screen.orientation || {}).angle === 270,
+    kind, home, droid, chrome, ios: pad || kind === 'iPhone', tablet: pad || (droid && !/Mobile/.test(ua)),
     // Where the way to the home screen begins: Safari's own menu, that of another browser on an iPhone, Samsung's, or the three dots of all others.
     menu: pad || kind === 'iPhone' ? (other ? 'c' : '') : /SamsungBrowser/.test(ua) ? 's' : 'a',
     /* A tick under the finger. Android has a call for it, iOS 18 and later gives one when a hidden switch flips. */
@@ -64,6 +79,16 @@ const host = (() => {
         document.removeEventListener('copy', set, true); e.remove(); if (was && was !== document.body) was.focus({ preventScroll: true }); return ok;
       },
     },
+    /* Another network, or the first one after none. */
+    moved(f) { addEventListener('online', f); const c = navigator.connection; if (c && c.addEventListener) c.addEventListener('change', f); },
+    /* Faults that nobody caught: what the browser calls them, what it says, and where they were, as line and column with the names on the way there. */
+    faults(f) {
+      const where = e => (String(e && e.stack || '').match(/[^\s@(/]*[@(]?[^\s]*:\d+:\d+/g) || []).slice(0, 4).map(l => (l.match(/^(?:\w+:\/\/)?[^@(:]*/)[0].replace(/^(at|blob|http.*)$/, '') + ' ' + l.match(/\d+:\d+$|\d+:\d+(?=\)?$)/)[0]).trim()).join(' < ');
+      addEventListener('error', e => { if (e.message) f(e.error && e.error.name || 'Error', e.error && e.error.message || e.message, where(e.error) || e.lineno + ':' + e.colno); });
+      addEventListener('unhandledrejection', e => { const r = e.reason; if (r instanceof Error) f(r.name, r.message, where(r)); });
+    },
+    /* What this browser is, for the log on the PC. */
+    agent: ua,
     /* Photos or any files, as a list. */
     pick(photo) {
       return new Promise(done => {
@@ -77,9 +102,20 @@ const host = (() => {
        Back meant what lies on top. */
     full(close) {
       const d = document.documentElement; if (!droid || home || !d.requestFullscreen) return;
-      let wish = true, was = ''; const size = () => [screen.width, screen.height].sort().join();
+      let wish = true, was = 0; const size = () => Math.min(screen.width, screen.height);      // the longer side is not the same in every browser with and without the bars
       document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); }, () => {}); }, { passive: true });
       document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden && size() === was) wish = close(); });
+    },
+    /* How much of the page a keyboard leaves free, if the browser says `h`. While the page has the whole screen Chrome on Android gets that wrong: it takes the phone's own bar at
+       the bottom off the height of the keyboard, although the page reaches below that bar, and before version 159 it says nothing of the strip for passwords and cards that it lays
+       over the keyboard for every field with a single line. At times it makes the page itself shorter by one of them, and then that part is accounted for.
+       Measured on Android 13 to 16, with gestures and with three buttons, with the engines of Chrome 109 to 159. */
+    free(h) {
+      if (!droid || !document.fullscreenElement || chrome < 120) return h;
+      const w = wide(), notch = Math.max(24, px('paddingTop'), px('paddingLeft'), px('paddingRight')), bar = w => kept[w] && Math.min(56, Math.max(kept[w][1], kept[w][0] - (w ? 24 : notch))), other = bar(!w) ?? 24, a = document.activeElement;
+      // Not seen this way round yet: when a phone is turned its three buttons go to the side, and only the line for the gestures stays at the bottom.
+      const turned = glass[0] > 599 ? other : w ? other > 36 ? 0 : other : other < 12 ? 48 : other;
+      return h - Math.max(0, Math.ceil((bar(w) ?? turned) + (chrome < 159 && a && a.tagName === 'INPUT' ? 48 : 0) - Math.max(0, glass[+!w] - innerHeight)) + 1);
     },
     /* The Back button of Android. close() closes what lies on top and says whether there was anything; if not, warn() is called and the next press
        leaves. The entry in the history that catches the press is made with a touch: Chrome passes over one that nobody asked for. */

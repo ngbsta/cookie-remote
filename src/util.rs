@@ -50,11 +50,10 @@ pub fn meet(theirs: &str) -> Option<(String, String)> {
     // Some made-up halves always lead to nothing but zeros.
     (s != [0; 32]).then(|| (hex(&x25519_dalek::x25519(k, x25519_dalek::X25519_BASEPOINT_BYTES)), hex(&s)))
 }
-/// Covers up to 32 characters so that only the one who has the secret can read them.
-pub fn cover(text: &str, secret: &str, halves: &str) -> String {
-    let m = hmac_sha256::HMAC::mac(halves.as_bytes(), secret.as_bytes());
-    debug_assert!(text.len() <= m.len());
-    hex(&text.bytes().zip(m).map(|(a, b)| a ^ b).collect::<Vec<u8>>())
+/// Covers something so that only the one who has the secret can read it. `once` may never come twice with the same secret.
+pub fn cover(what: &[u8], secret: &str, once: &str) -> String {
+    let mask = |i: usize| hmac_sha256::HMAC::mac(if i == 0 { once.into() } else { format!("{once}:{i}") }, secret);
+    hex(&what.chunks(32).enumerate().flat_map(|(i, c)| c.iter().zip(mask(i)).map(|(a, b)| a ^ b).collect::<Vec<u8>>()).collect::<Vec<u8>>())
 }
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -67,6 +66,27 @@ pub fn base64(b: &[u8]) -> String {
         }
     }
     o
+}
+
+/// The kind of base64 that can stand in an address, without the signs that only fill up.
+pub fn base64url(b: &[u8]) -> String {
+    base64(b).trim_end_matches('=').replace('+', "-").replace('/', "_")
+}
+pub fn unbase64url(s: &str) -> Option<Vec<u8>> {
+    let mut o = Vec::with_capacity(s.len() * 3 / 4);
+    for c in s.as_bytes().chunks(4) {
+        let mut n = 0u32;
+        for x in c {
+            n = n << 6 | B64.iter().position(|y| *y == match x { b'-' => b'+', b'_' => b'/', x => *x })? as u32;
+        }
+        match c.len() {
+            4 => o.extend(&n.to_be_bytes()[1..]),
+            3 => o.extend(&(n >> 2).to_be_bytes()[2..]),
+            2 => o.push((n >> 4) as u8),
+            _ => return None,
+        }
+    }
+    Some(o)
 }
 
 /// Letters and digits that survive being read aloud or copied by hand, five bits in each.
@@ -88,7 +108,11 @@ pub fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
 
-pub fn percent_decode(s: &str) -> String {
+/// What stands behind the ? of a path.
+pub fn pairs(query: &str) -> std::collections::HashMap<String, String> {
+    query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect()
+}
+fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut o = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -169,7 +193,7 @@ mod tests {
         let (mine, secret) = meet(&half).unwrap();
         assert_eq!(secret, hex(&x25519_dalek::x25519(k, unhex(&mine).unwrap().try_into().unwrap())));
         let key = new_key();
-        let sent = cover(&key, &secret, "ab");
+        let sent = cover(key.as_bytes(), &secret, "ab");
         assert_ne!(sent, hex(key.as_bytes()));
         let m = unhex(&hmac(&secret, "ab")).unwrap();
         assert_eq!(unhex(&sent).unwrap().iter().zip(m).map(|(a, b)| a ^ b).collect::<Vec<u8>>(), key.as_bytes());
@@ -193,6 +217,11 @@ mod tests {
         assert_eq!(base64(b"M"), "TQ==");
         assert_eq!(base64(b"Ma"), "TWE=");
         assert_eq!(base64(b"Man"), "TWFu");
+        for n in 0..9 {
+            let b: Vec<u8> = (0..n).map(|i| (i * 71 + 250) as u8).collect();
+            assert_eq!(unbase64url(&base64url(&b)), Some(b));
+        }
+        assert_eq!((base64url(&[251, 255]), unbase64url("a"), unbase64url("a b!")), ("-_8".into(), None, None));
         assert_eq!(percent_decode("a%20b%C3%A9+c%"), "a bé c%");
         assert_eq!(clip("éüö", 2), "éü");
         assert_eq!(hmac("key", "The quick brown fox jumps over the lazy dog"), "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8");

@@ -19,6 +19,10 @@ impl Page {
         let etag = format!("\"{}\"", &crate::util::hex(&hmac_sha256::Hash::hash(&gz))[..16]);
         Page { gz, etag }
     }
+    /// For browsers that cannot unpack it.
+    pub fn html(&self) -> Vec<u8> {
+        miniz_oxide::inflate::decompress_to_vec(&self.gz[10..self.gz.len() - 8]).unwrap_or_default()
+    }
 }
 
 /// Files under web/. The tests on Linux read them anew every time.
@@ -37,8 +41,8 @@ fn letters() -> String {
 }
 
 /// One page, dressed in the theme that is worn: so nobody sees another one first.
-fn build(html: String, css: &[String], js: &[String], start: &str, part: &str, theme: &Theme) -> Page {
-    let (more_css, more_js) = theme.inside(part);
+fn build(html: String, css: &[String], js: &[String], start: &str, part: &str, theme: &Theme, alone: bool) -> Page {
+    let (more_css, more_js) = theme.inside(part, alone);
     let js = js.concat().replace("/*LANGS*/{}", &crate::lang::for_page(part)).replace("/*THEMES*/[]", &themes::list());
     Page::new(
         &html
@@ -49,19 +53,19 @@ fn build(html: String, css: &[String], js: &[String], start: &str, part: &str, t
             .replace("%SKIN%", &theme.id)
             .replace("%PART%", part)
             .replace("%VER%", crate::app::VERSION)
-            .replace("%BUILD%", crate::app::BUILD)
+            .replace("%BUILD%", &crate::app::build())
             .replace("%WAKE%", &crate::util::base64(include_bytes!("../web/wake.mp4"))),
     )
 }
 
 /// Every page is made once for each theme.
-fn kept(part: &'static str, make: fn(&Theme) -> Page) -> Arc<Page> {
+fn kept(which: &'static str, make: fn(&Theme) -> Page) -> Arc<Page> {
     static ALL: Mutex<Option<HashMap<(&'static str, String), Arc<Page>>>> = Mutex::new(None);
     let t = themes::or_first(&app().skin());
     if crate::util::test_switch("COOKIMOTE_WEB").is_some() {
         return Arc::new(make(&t));
     }
-    let key = (part, t.id.clone());
+    let key = (which, t.id.clone());
     if let Some(p) = ALL.get().get_or_insert_with(HashMap::new).get(&key) {
         return p.clone();
     }
@@ -71,17 +75,22 @@ fn kept(part: &'static str, make: fn(&Theme) -> Page) -> Arc<Page> {
 }
 
 pub fn phone() -> Arc<Page> {
-    kept("phone", |t| {
-        let css = [web!("base.css"), web!("phone.css"), web!("theme.css")];
-        let js = [web!("shared.js"), web!("words.js"), web!("host.js"), web!("crypto.js"), web!("way.js"), web!("link.js"), web!("shape.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("clip.js"), web!("more.js"), web!("theme.js"), web!("theme-phone.js")];
-        build(web!("phone.html"), &css, &js, &web!("phone.js"), "phone", t)
-    })
+    kept("phone", |t| phone_in(t, false))
+}
+/// The same page with everything in it, for the phone that gets it through the little one on the internet.
+pub fn phone_alone() -> Arc<Page> {
+    kept("phone alone", |t| phone_in(t, true))
+}
+fn phone_in(t: &Theme, alone: bool) -> Page {
+    let css = [web!("base.css"), web!("phone.css"), web!("theme.css")];
+    let js = [web!("shared.js"), web!("words.js"), web!("store.js"), web!("host.js"), web!("crypto.js"), web!("way.js"), web!("link.js"), web!("oops.js"), web!("shape.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("clip.js"), web!("more.js"), web!("theme.js"), web!("theme-phone.js")];
+    build(web!("phone.html"), &css, &js, &web!("phone.js"), "phone", t, alone)
 }
 
 pub fn pc() -> Arc<Page> {
     kept("window", |t| {
         let css = [web!("base.css"), web!("pc.css"), web!("theme.css")];
-        build(web!("pc.html"), &css, &[web!("shared.js"), web!("words.js"), web!("theme.js")], &web!("pc.js"), "window", t)
+        build(web!("pc.html"), &css, &[web!("shared.js"), web!("words.js"), web!("store.js"), web!("theme.js")], &web!("pc.js"), "window", t, false)
     })
 }
 

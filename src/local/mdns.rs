@@ -1,6 +1,7 @@
 //! Answers "where is cookimote.local?" on the home network (multicast DNS), so the phone has an address that does not change with the IP.
 //! It also goes by the name it had before 3.0, as icons on home screens still lead there.
 use crate::app::app;
+use crate::nets::Verdict;
 use crate::plat;
 use crate::util::Lock;
 use socket2::{Domain, Protocol, Socket, Type};
@@ -152,7 +153,8 @@ struct Host {
 
 impl Host {
     fn join(&mut self) {
-        let now = plat::addresses();
+        // Where phones are kept out nobody has to hear of us either.
+        let now: Vec<Ipv4Addr> = plat::addresses().into_iter().filter(|a| app().nets.verdict((*a).into()) != Verdict::No).collect();
         // Always again: sleep and Wi-Fi changes can end it without a sign, and joining twice does no harm.
         for ip in &now {
             let _ = self.s.join_multicast_v4(&GROUP, ip);

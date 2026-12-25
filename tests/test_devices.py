@@ -1,18 +1,11 @@
 """The list of devices: every phone and tablet with a name and a key of its own, changed from either side, taken off one by one; and phones of an older version that move over without a QR code."""
-import random, urllib.parse
+import random, socket, threading, urllib.error, urllib.parse
 from common import *
 from client import Ws, join, mac
 c=Check(); OLD='abcdefghijkmnpqrstuvwxyz23'
 ARGS=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']
 IPAD="Object.defineProperty(navigator,'platform',{value:'MacIntel'});Object.defineProperty(navigator,'maxTouchPoints',{value:5})"; MAC='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15'
 ANDROID='Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'; ANDTAB=ANDROID.replace('Mobile ','')
-def until(f,sec=3):
-    t=time.time()
-    while time.time()-t<sec:
-        try:
-            if f(): return time.time()-t
-        except Exception: pass
-        time.sleep(.01)
 def page(pw,b,s,url,ua=None,init=None,**k):
     p=Phone(pw,s,browser=b,scale=1,ua=ua,url='about:blank',**k)
     if init: p.c.add_init_script(init)
@@ -40,7 +33,7 @@ def four(pw):
         c('the names stand under "Connected"',g.evaluate("[...document.querySelectorAll('#sub .who i')].map(e=>e.textContent)")==[p['name'] for p in s.state['phones']] and len(s.state['phones'])==4,g.inner_text('#sub'))
         # from the window
         def rename(old,new,key='Enter'):
-            e=g.locator('.dev').filter(has=g.locator(f'b:text-is("{old}")')); d=e.get_attribute('data-d'); e.locator('.dr').click(); f=g.locator(f'.dev[data-d="{d}"] input'); f.fill(new); f.press(key) if key else g.click('#devh h2')
+            e=g.locator('.dev').filter(has=g.locator(f'b:text-is("{old}")')); d=e.get_attribute('data-d'); e.locator('.dr').click(); f=g.locator(f'.dev[data-d="{d}"] input'); f.fill(new); f.press(key) if key else g.click('#devs .dh h2')
         a.ev('settings()'); rename('iPhone','Kutunun telefonu 🍪 日本語'); t=until(lambda:a.ev("$('called').textContent")=='Kutunun telefonu 🍪 日本語'); c('renamed in the window: the phone knows at once, also in settings that are open',t is not None and t<.5 and a.ev('info.me.name')=='Kutunun telefonu 🍪 日本語',(t,a.ev("$('called').textContent"))); a.ev('closeSheet()')
         rename('iPhone 2','Nobody','Escape'); c('Esc leaves the name','iPhone 2' in names(s) and ['iPhone 2','phone',True] in g.evaluate(SEEN)); rename('iPhone 2','   '); time.sleep(.2); c('an empty name changes nothing','iPhone 2' in names(s)); rename('iPhone 2','Mutfak',None); c('a click elsewhere keeps it',until(lambda:'Mutfak' in names(s)) is not None,names(s)); rename('Mutfak','KUTUNUN TELEFONU 🍪 日本語'); c('two get never the same name from this side either',until(lambda:'KUTUNUN TELEFONU 🍪 日本語 2' in names(s)) is not None,names(s))
         rename('Salon iPad’i','x'*80); until(lambda:'x'*30 in names(s)); c('a name has thirty letters at most','x'*30 in names(s),names(s)); ipad.ev('settings()'); ipad.wait(300); ipad.ev("$('called').click()"); ipad.wait(300); ipad.ev("$('f1').value='Salon iPad’i'"); ipad.tap('#ok'); ipad.wait(300); c('from the settings of the phone too, and back to them','Salon iPad’i' in names(s) and ipad.ev("$('called').textContent")=='Salon iPad’i',names(s)); ipad.ev('closeSheet()')
@@ -50,17 +43,17 @@ def four(pw):
         c('who is gone moves below those who are there',g.evaluate(SEEN)[-1][:1]==['Late one'] and not g.evaluate(SEEN)[-1][2],g.evaluate(SEEN)); c('  … with the time it was here last','Last connected: now' in g.inner_text('#devl'),g.inner_text('#devl')[-80:]); w=Ws('127.0.0.1',s.port,k); t=until(lambda:['Late one','phone',True] in g.evaluate(SEEN)); c('back again: the line changes at once',t is not None and t<.5,t); w.close()
         for days,want in ((0,'now'),(1/24,'1 hour ago'),(1.01,'yesterday'),(3,'3 days ago'),(16,'2 weeks ago'),(100,'3 months ago'),(800,'2 years ago')): v=g.evaluate(f'ago(Date.now()-{days}*864e5)'); c(f'{days:.2g} days are "{want}"',v==want or (days==1/24 and v=='yesterday'),v)
         # taking one off
-        s.set(clear=1); d=ipad; own=ipad.ev("store.get('own')"); e=g.locator('.dev').filter(has=g.locator('b:text-is("Salon")')); e.locator('.dx').click(); g.wait_for_timeout(150); c('the bin asks first',g.inner_text('.dx.sure')=='Are you sure?' and 'Salon' in names(s)); c('  … and says nothing of old phones where there are none',g.inner_text('#devn')=='' and s.state['late'] is False,g.inner_text('#devn')); g.wait_for_timeout(3300); c('  … and forgets the question after a while',g.locator('.dx.sure').count()==0); e.locator('.dx').click(); e.locator('.dx').click(); t=until(lambda:ipad.ev("app.classList.contains('pair')")); c('it is cut off at once and says why',t is not None and t<.6 and ipad.ev("$('lostt').textContent")=='This device is no longer paired',(t,ipad.ev("$('lostt').textContent"))); c('  … and is no longer on the list','Salon' not in names(s) and len(g.evaluate(SEEN))==4,names(s)); ids=[e[0] for e in says(s)]; c('  … and in the events',('gone',['Salon']) in says(s),says(s)[:3])
+        s.set(clear=1); d=ipad; own=ipad.ev("store.get('own')"); e=g.locator('.dev').filter(has=g.locator('b:text-is("Salon")')); e.locator('.dx').click(); g.wait_for_timeout(150); c('the bin asks first',g.inner_text('.dx.sure')=='Are you sure?' and 'Salon' in names(s)); c('  … and says nothing of old phones where there are none',g.inner_text('#devn')=='' and s.state['late'] is False,g.inner_text('#devn')); g.wait_for_timeout(3300); c('  … and forgets the question after a while',g.locator('.dx.sure').count()==0); e.locator('.dx').click(); e.locator('.dx').click(); t=until(lambda:ipad.ev("app.classList.contains('pair')")); c('it is cut off at once and says why',t is not None and t<.6 and ipad.ev("$('lostt').textContent")=='This device is no longer paired',(t,ipad.ev("$('lostt').textContent"))); c('  … and is no longer on the list',until(lambda:'Salon' not in names(s) and len(g.evaluate(SEEN))==4) is not None,(names(s),g.evaluate(SEEN))); ids=[e[0] for e in says(s)]; c('  … and in the events',('gone',['Salon']) in says(s),says(s)[:3])
         s.clear(); [p.ev("closeSheet();go('pad')") for p in (a,b2,droid)]; a.tap((187,300)); a.wait(100); c('the others go on',s.log('button')==['l','l'] and all(p.ev('live') for p in (a,b2,droid)),s.log())
         ipad.g.reload(); ipad.wait(700); c('its key opens nothing any more',ipad.ev("app.classList.contains('pair')") and ipad.ev("$('lostt').textContent")=='This device is no longer paired' and 'Salon' not in names(s)); ipad.g.goto(s.link()); ipad.g.reload(); ipad.on(); c('with a new code it is back',len(s.state['devices'])==5 and ipad.ev("store.get('own')")!=own,names(s))
         c('no page errors',not [e for p in P.values() for e in p.errors if 'net::' not in e and 'WebSocket' not in e]+g.errors,g.errors); b.close()
 
 def tickets(pw):
     with Server(2851) as s:
-        l=s.link(); t=l.split('#t=')[1]; w,r,k=join('127.0.0.1',2851,'One',ticket=t); c('the copied link pairs one phone',k is not None); _,r,k2=join('127.0.0.1',2851,'Two',ticket=t); c('  … and no second one',k2 is None and r==[{'t':'no','why':'ticket'}] and 'Two' not in names(s),r); c('a new link is there at once',s.link()!=l); d,sec=s.link().split('#t=')[1].split('.'); _,r,k3=join('127.0.0.1',2851,'Three',ticket=d+'.'+'a'*26); c('knowing its number is not enough',k3 is None,r); c('  … and does not use it up',join('127.0.0.1',2851,'Four',ticket=d+'.'+sec)[2] is not None); s.set(guard=1)
+        l=s.link(); t=l.split('#t=')[1]; w,r,k=join('127.0.0.1',2851,'One',ticket=t); c('the copied link pairs one phone',k is not None); _,r,k2=join('127.0.0.1',2851,'Two',ticket=t,at='127.0.0.9'); c('  … and no second one',k2 is None and r==[{'t':'no','why':'ticket'}] and 'Two' not in names(s),r); x,r,k2=join('127.0.0.1',2851,'One',ticket=t); c('  … but the same one again, if the answer got lost in the air',k2 is not None and k2!=k,r); x.close(); time.sleep(20.5); _,r,k2=join('127.0.0.1',2851,'One',ticket=t); c('  … which is over after twenty seconds',k2 is None,r); s.set(guard=1); c('a new link is there at once',s.link()!=l); d,sec=s.link().split('#t=')[1].split('.'); _,r,k3=join('127.0.0.1',2851,'Three',ticket=d+'.'+'a'*26); c('knowing its number is not enough',k3 is None,r); c('  … and does not use it up',join('127.0.0.1',2851,'Four',ticket=d+'.'+sec)[2] is not None); s.set(guard=1)
         x=Ws('127.0.0.1',2851,auth=False); n=x.json(); c('neither link nor key cross the network',sec not in json.dumps(n) and k.split('.')[1] not in json.dumps(r)); x.close()
         b=pw.chromium.launch(args=ARGS); old=s.link(); p=page(pw,b,s,old).on(); own=p.ev("store.get('own')"); p.ev('closeSheet()'); c('the address keeps the key of this phone, not the link',p.ev('location.hash')=='#k='+own); p.g.goto('about:blank'); p.g.goto(old); p.on(); c('the used link once more, on the same phone: it simply connects',p.ev("store.get('own')")==own and len([1 for d in s.state['devices'] if d['on']])==2,names(s)); n=len(s.state['devices'])
-        q=page(pw,b,s,old); q.g.wait_for_selector('#app.pair'); c('on another phone it says that the code is used',q.ev("$('lostt').textContent")=='This QR code is no longer valid' and len(s.state['devices'])==n,q.ev("$('lostt').textContent")); s.set(guard=1); s.win.send('{"t":"code"}'); s.until(lambda w:w['code']); q.g.type('#code',s.state['code']['d']); q.on(); c('  … and the six digits still work',len(s.state['devices'])==n+1); w.close(); b.close()
+        time.sleep(20.5); q=page(pw,b,s,old); q.g.wait_for_selector('#app.pair'); c('on another phone it says that the code is used',q.ev("$('lostt').textContent")=='This QR code is no longer valid' and len(s.state['devices'])==n,q.ev("$('lostt').textContent")); s.set(guard=1); s.win.send('{"t":"code"}'); s.until(lambda w:w['code']); q.g.type('#code',s.state['code']['d']); q.on(); c('  … and the six digits still work',len(s.state['devices'])==n+1); w.close(); b.close()
 
 def moves(pw):
     """Two phones that were paired with the key all of them shared, and the update."""
@@ -96,7 +89,42 @@ def once(pw):
         c('  … if it is known',s.until(lambda w:w['log'][0]['id']=='wrong-key' and w['log'][0]['a']==[P.ev('info.me.name')]),says(s)[0]); _,r,_k=join('127.0.0.1',s.port,'x',code='000000'); c('  … else with its address',s.until(lambda w:w['log'][0]['a']==['127.0.0.1']),says(s)[0]); s.set(guard=1)
         # everything that comes from it carries its name
         P.ev("ask({t:'name',v:'Mutfak'})"); s.until(lambda w:'Mutfak' in [d['name'] for d in w['devices']]); P.ev("ask({t:'link',u:'https://example.org/x'});go('more')"); P.wait(200); P.ev("addFiles([new File(['x'],'a.txt')])"); P.until("ups.length===1&&ups[0].s==='ok'"); c('events and notes name the device',('link',['example.org','Mutfak']) in says(s) and ('file',['a.txt','Mutfak']) in says(s) and {'notify':'file','says':'From Mutfak: a.txt'} in s.log(),(says(s)[:3],s.log()[-3:])); c('so does the icon beside the clock','Mutfak' in s.get()['tip'],s.get()['tip'])
-        g=window(b,s); g.click('#devb'); g.wait_for_timeout(200); g.click('#forget'); c('"Forget all" asks once more',g.inner_text('#forget')=='Are you sure?' and len(names(s))==2); g.click('#forget'); c('and then everybody is gone',until(lambda:all(p.ev("app.classList.contains('pair')") for p in (A,I,L,P))) is not None and names(s)==[] and 'appears here' in g.inner_text('#devl'),names(s)); c('the keys are gone from the settings too',kept(s)['devices']==[]); b.close()
+        g=window(b,s); g.click('#devb'); g.wait_for_timeout(200); g.click('#forget'); c('"Forget all" asks once more',g.inner_text('#forget')=='Are you sure?' and len(names(s))==2); g.click('#forget'); c('and then everybody is gone',until(lambda:all(p.ev("app.classList.contains('pair')") for p in (A,I,L,P)) and names(s)==[] and 'appears here' in g.inner_text('#devl'),6) is not None,(names(s),g.inner_text('#devl')[:80])); c('the keys are gone from the settings too',kept(s)['devices']==[]); b.close()
+
+class Pipe:
+    """Another address of the same PC, which can stop working."""
+    def __init__(s,port,to):
+        s.l=socket.create_server(('127.0.0.1',port)); s.open=[]; s.to=to; threading.Thread(target=s.run,daemon=True).start()
+    def run(s):
+        while True:
+            try: a,_=s.l.accept()
+            except OSError: return
+            b=socket.create_connection(('127.0.0.1',s.to)); s.open+=[a,b]; [threading.Thread(target=s.carry,args=x,daemon=True).start() for x in ((a,b),(b,a))]
+    def carry(s,a,b):
+        try:
+            while d:=a.recv(65536): b.sendall(d)
+        except OSError: pass
+        for x in (a,b):
+            try: x.shutdown(2)
+            except OSError: pass
+    def stop(s):
+        for x in (s.l,*s.open):
+            try: x.shutdown(2)
+            except OSError: pass
+def other(pw):
+    """The address a page came from stops working, and the PC still answers under another one: everything goes on there, not only the conversation."""
+    with Server(2855) as s:
+        b=pw.chromium.launch(args=ARGS); w,k=s.join('iPhone'); w.close(); way=Pipe(2856,2855); s.set(vol=[45,False,'TV']); p=page(pw,b,s,f'http://127.0.0.1:2856/#k={k}').on(); p.ev('closeSheet()'); c('a page from one address of the PC',p.ev("way.where().at")=='127.0.0.1:2856'); p.ev("window.same=1;0"); way.stop()
+        c('that one is gone: it finds the other',p.until("live&&way.where&&window.same===1",20000) and until(lambda:len(s.state['phones'])==1,8) is not None,p.ev("$('stt').textContent"))
+        r=p.ev("""async()=>{const o={};for(const[k,f]of Object.entries({clipboard:async()=>{await way.post('/clip?k=t','from the phone');return new TextDecoder().decode(await way.get('/clip'))},file:()=>way.put(new File(['x'.repeat(300000)],'other.txt',{type:'text/plain'}),'other.txt',()=>{}),picture:()=>way.put(new File([new Uint8Array(9)],'p.jpg',{type:'image/jpeg'}),'p.jpg',()=>{}),theme:async()=>(await(await fetch(await way.keep('/theme/oven/phone'))).json()).pics.length}))try{o[k]=await f()}catch(e){o[k]='failed: '+(e.why||e.message||e)}return o}""")
+        c('  … the clipboard goes both ways',r['clipboard']=='tfrom the phone',r); c('  … files arrive',r['file']=='other.txt' and r['picture']=='p.jpg',r); c('  … and themes come',isinstance(r['theme'],int) and r['theme']>20,r); p.ev("ask({t:'skin',v:'oven'})"); c('  … and are worn, with their pictures',p.until("SKIN==='oven'",8000) and p.until("[...document.images].filter(i=>i.src.includes('/theme/')).every(i=>i.naturalWidth)",8000),p.ev("SKIN")); c('no page errors',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e],p.errors[:3])
+        # who may read an answer
+        head=lambda path,**h:urllib.request.Request(s.base+path,headers=h); get=lambda path,**h:OPEN.open(head(path,**h),timeout=5).headers.get('Access-Control-Allow-Origin')
+        c('only pages of this network can read what the PC answers',get('/id',Origin='http://192.168.1.5:2665')=='http://192.168.1.5:2665' and not any(get('/id',**h) for h in ({},{'Origin':'https://example.org'},{'Origin':'http://example.org'},{'Origin':'null'},{'Origin':'http://evil'})),None)
+        def opt(o):
+            try: return OPEN.open(urllib.request.Request(s.base+'/up',method='OPTIONS',headers={'Origin':o}),timeout=5).status
+            except urllib.error.HTTPError as e: return e.code
+        c('  … nor does any other page hear that it may ask',opt('http://cookimote.local')==204 and opt('https://example.org')==405,(opt('http://cookimote.local'),opt('https://example.org'))); b.close()
 
 def sealed(pw):
     """The keys stand in the settings only as Windows covers them, and what cannot be opened is thrown out."""
@@ -115,6 +143,6 @@ def storm(pw):
 if __name__=='__main__':
     only=sys.argv[1:]
     with sync_playwright() as pw:
-        for f in (four,tickets,moves,once,sealed,storm):
+        for f in (four,tickets,moves,once,other,sealed,storm):
             if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw)
     c.end()

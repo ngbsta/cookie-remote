@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     with Server(2920,env={'COOKIMOTE_OLD':old},home=new) as s:
         j=kept(new); c('everything comes along',j['lang']=='cs' and j['skin']=='oven' and j['favs'][0]['name']=='M\u00fczik \u97f3\u697d',j); c('the old folder stays as it was',open(old+'/settings.json').read()==text); c('an old phone gets in',knows(s))
         p=Phone(pw,s,url=s.base+'/#k='+KEY).on(); c('and its page works',p.ev("document.title")=='Cookimote' and not [e for e in p.errors if 'net::' not in e],p.errors); c('the old name is nowhere on it','Cookie Remote' not in p.ev("document.body.innerText+document.title")); p.close()
-        c('it says that it took them over',any(e['id']=='moved' for e in s.state['log']),s.state['log'][-3:])
+        c('it says that it took them over',s.until(lambda st:any(e['id']=='moved' for e in st.get('log',[]))),s.state.get('log',[])[-3:])
         json.dump({**kept(new),'lang':'de'},open(new+'/settings.json','w'))
     d2=new; shutil.copytree(old,d+'/again/Cookie Remote'); os.makedirs(d2,exist_ok=True)
     # the setup has left its language in the new folder; none was chosen before
@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     # they are there, but cannot be read: a folder stands in for a file that somebody holds on to
     d,old,new=before(); os.rename(old+'/settings.json',old+'/held'); os.makedirs(old+'/settings.json/x')
     with Server(2922,env={'COOKIMOTE_OLD':old},home=new) as s:
-        c('old settings that cannot be read: nothing is made up',kept(new) is None and not knows(s),kept(new)); c('and it says so',any(e['id']=='late' for e in s.state['log']),s.state['log'][:2])
+        c('old settings that cannot be read: nothing is made up',kept(new) is None and not knows(s),kept(new)); c('and it says so',s.until(lambda st:any(e['id']=='late' for e in st.get('log',[]))),s.state.get('log',[])[:2])
         shutil.rmtree(old+'/settings.json'); os.rename(old+'/held',old+'/settings.json'); s.win.send('{"t":"lang","v":"fr"}'); time.sleep(.6); c('as soon as they can be read, they are there',knows(s) and kept(new)['skin']=='oven',kept(new))
     # the new folder cannot be written, as on a full disk
     d,old,new=before(); open(new,'w').write('in the way')

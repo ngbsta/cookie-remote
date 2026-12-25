@@ -1,9 +1,9 @@
-"""A bare phone: speaks the protocol without a browser. Used for Wine, for the real PC and for speed tests."""
+"""A bare phone: speaks the protocol without a browser. Used beside the browser, on real Windows and for speed tests."""
 import socket, os, base64, hashlib, hmac, json, struct, time
 mac=lambda k,m:hmac.new(k.encode(),m.encode(),hashlib.sha256).hexdigest()
 class Ws:
-    def __init__(s,host,port,key=None,path='/ws',name='Test',auth=True):
-        s.s=socket.create_connection((host,port),timeout=8); s.s.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1); s.b=b''
+    def __init__(s,host,port,key=None,path='/ws',name='Test',auth=True,at=None):
+        s.s=socket.create_connection((host,port),timeout=8,source_address=at and (at,0)); s.s.setsockopt(socket.IPPROTO_TCP,socket.TCP_NODELAY,1); s.b=b''
         k=base64.b64encode(os.urandom(16)).decode(); s.s.sendall(f'GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {k}\r\nSec-WebSocket-Version: 13\r\n\r\n'.encode())
         while b'\r\n\r\n' not in s.b:
             d=s.s.recv(4096)
@@ -48,10 +48,10 @@ def x25519(k,u):
         e=(a+b)**2%P; f=(a-b)**2%P; g=e-f; h=(c-d)*(a+b); j=(c+d)*(a-b); c=(h+j)**2%P; d=x*(h-j)**2%P; a=e*f%P; b=g*(e+121665*g)%P
         if on: a,b,c,d=c,d,a,b
     return (a*pow(b,P-2,P)%P).to_bytes(32,'little')
-def join(host,port,name='Test',tablet=False,ticket=None,code=None,shared=None,half=None,**more):
+def join(host,port,name='Test',tablet=False,ticket=None,code=None,shared=None,half=None,at=None,**more):
     """A phone that is not on the list yet: it comes with the ticket out of the QR code ("id.secret"), the six digits or the old shared key.
-    Gives the connection, everything it was told, and its own key as "id.secret"."""
-    w=Ws(host,port,auth=False); n=w.json()
+    Gives the connection, everything it was told, and its own key as "id.secret". `at` is an address of its own, like 127.0.0.9."""
+    w=Ws(host,port,auth=False,at=at); n=w.json()
     if n['t']!='hi': return w,[n],None
     n=n['n']; c=os.urandom(8).hex(); k=os.urandom(32); p=x25519(k,bytes([9]+[0]*31)).hex() if half is None else half; m={'v':3,'c':c,'p':p,'name':name,'kind':'tablet' if tablet else 'phone'}; mix=''
     if ticket: d,_,mix=ticket.partition('.'); m.update(t='ticket',d=d,h=mac(mix,f'phone:{n}:{c}'))
