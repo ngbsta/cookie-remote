@@ -43,7 +43,7 @@ function changed(f) {
     const own = v.endsWith(' ') && f.selectionStart === v.length - 1;
     gone = Math.min(8, ZW.length - p + !own); body = tidy(own ? v.slice(p, -1) : v.slice(p));
   }
-  if (held && body) { if (!old && (body.startsWith(held) || held.startsWith(body))) typed = old = held; held = ''; }
+  if (held && (body || gone)) { if (!gone && !old && midWord && body.startsWith(held) && body !== held) typed = old = held; held = ''; }
   const a = units(old), b = units(body);
   let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
   const back = gone || a.length - p, add = b.slice(p).join('');
