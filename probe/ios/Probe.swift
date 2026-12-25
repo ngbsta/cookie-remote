@@ -1,0 +1,93 @@
+import XCTest
+final class Probe: XCTestCase {
+    let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"), home = XCUIApplication(bundleIdentifier: "com.apple.springboard"), web = XCUIApplication(bundleIdentifier: "com.apple.webapp")
+    let ip = "__IP__"
+    @discardableResult func ask(_ path: String, _ body: Data? = nil) -> String {
+        let s = socket(AF_INET, SOCK_STREAM, 0); defer { close(s) }
+        var a = sockaddr_in(); a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size); a.sin_family = sa_family_t(AF_INET); a.sin_port = UInt16(2702).bigEndian; a.sin_addr.s_addr = inet_addr("127.0.0.1")
+        guard withUnsafePointer(to: &a, { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }) == 0 else { return "" }
+        var out = Data("\(body == nil ? "GET" : "POST") \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Length: \(body?.count ?? 0)\r\n\r\n".utf8); out.append(body ?? Data())
+        out.withUnsafeBytes { p in var n = 0; while n < p.count { let w = send(s, p.baseAddress! + n, p.count - n, 0); if w <= 0 { break }; n += w } }
+        var tv = timeval(tv_sec: 3, tv_usec: 0); setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        var back = Data(); var buf = [UInt8](repeating: 0, count: 65536), want = -1
+        while true { let n = recv(s, &buf, buf.count, 0); if n <= 0 { break }; back.append(contentsOf: buf[0..<n])
+            if want < 0, let r = back.range(of: Data("\r\n\r\n".utf8)) { let h = String(decoding: back[..<r.lowerBound], as: UTF8.self); let l = h.components(separatedBy: "Content-Length: ").last?.components(separatedBy: "\r\n").first ?? "0"; want = r.upperBound + (Int(l) ?? 0) }
+            if want >= 0 && back.count >= want { break } }
+        let t = String(decoding: back, as: UTF8.self); return t.range(of: "\r\n\r\n").map { String(t[$0.upperBound...]) } ?? ""
+    }
+    func enc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
+    func note(_ s: String) { ask("/log?x=" + enc("TEST " + s)) }
+    func shot(_ name: String) { ask("/shot?n=\(name)", XCUIScreen.main.screenshot().pngRepresentation) }
+    func rest(_ s: Double) { RunLoop.current.run(until: Date(timeIntervalSinceNow: s)) }
+    func until(_ s: Double, _ f: () -> Bool) -> Bool { let e = Date(timeIntervalSinceNow: s); while Date() < e { if f() { return true }; rest(0.25) }; return f() }
+    func at(_ a: XCUIApplication, _ x: Double, _ y: Double) -> XCUICoordinate { a.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+    func mid(_ e: XCUIElement) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    /// Everything with a word on it that can be pressed.
+    func words(_ a: XCUIApplication) -> String { let l = (a.buttons.allElementsBoundByIndex + a.cells.allElementsBoundByIndex + a.alerts.staticTexts.allElementsBoundByIndex + a.sheets.staticTexts.allElementsBoundByIndex).prefix(60).map { $0.label }.filter { !$0.isEmpty }; return l.joined(separator: " | ") }
+    func quiet() {
+        safari.launch(); rest(4); for b in ["Continue", "Not Now", "OK", "Close"] where safari.buttons[b].firstMatch.exists { safari.buttons[b].firstMatch.tap(); rest(1) }
+        ask("/open?u=" + enc("http://localhost:2702/nothing")); rest(4); if safari.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'View Bookmarks'")).firstMatch.exists { let x = safari.buttons["Close"].firstMatch; if x.exists { x.tap() } else { at(safari, 0.5, 0.2).tap() }; rest(1) }
+    }
+    func icon(_ name: String) -> XCUIElement {
+        let bar = safari.buttons["More"].firstMatch.exists ? safari.buttons["More"].firstMatch : safari.buttons["MoreMenuButton"].firstMatch
+        if bar.exists { bar.tap(); rest(1.5) }
+        let share = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")).firstMatch
+        if share.waitForExistence(timeout: 3) { mid(share); rest(5) }
+        let list = safari.otherElements["ActivityListView"].firstMatch, unfold = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'View More'")).firstMatch
+        func item() -> XCUIElement? { let l = [safari.cells, safari.buttons].map { $0.matching(NSPredicate(format: "label == 'Add to Home Screen'")).firstMatch }.filter { $0.exists }; return l.first { $0.isHittable } ?? l.first }
+        func yes() -> XCUIElement { safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch }
+        _ = until(10) { unfold.exists || item() != nil }
+        for n in 0..<4 where !yes().exists {
+            if unfold.exists { unfold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); rest(2.5) }
+            for _ in 0..<5 where !(item()?.isHittable ?? false) { if list.exists { list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))) } else { at(safari, 0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(safari, 0.5, 0.35)) }; rest(0.8) }
+            if n % 2 == 0 { if let i = item() { mid(i) } } else { item()?.tap() }
+            _ = until(5) { yes().exists }
+        }
+        shot("icon-" + name); if yes().exists { _ = until(45) { yes().isEnabled }; yes().tap() }
+        rest(3); _ = home.icons[name].firstMatch.waitForExistence(timeout: 20); return home.icons[name].firstMatch
+    }
+    func open(_ name: String) -> Bool {
+        let icon = home.icons[name].firstMatch
+        XCUIDevice.shared.press(.home); rest(1.5); for _ in 0..<4 where !icon.isHittable { home.swipeLeft(); rest(1) }; for _ in 0..<4 where !icon.isHittable { home.swipeRight(); rest(1) }
+        if icon.isHittable { icon.tap() }; return web.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'AP'")).firstMatch.waitForExistence(timeout: 15)
+    }
+    func thing(_ a: XCUIApplication, _ label: String) -> XCUIElement { a.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
+    func alive(_ a: XCUIApplication, _ name: String) -> Bool { let e = thing(a, "AP"); return e.exists && e.isHittable }
+    /// One way: pressed, looked at, taken, and back again.
+    func way(_ a: XCUIApplication, _ page: String, _ k: String, _ where_: String) {
+        let e = thing(a, k); guard e.waitForExistence(timeout: 5) else { note("\(where_) \(k): not there"); return }
+        note("\(where_) \(k) ----"); mid(e); rest(4.5); let n = "\(where_)-\(k)"; shot(n + "-1"); note("\(n) app in front \(a.state.rawValue) safari \(safari.state.rawValue): \(words(a))"); if safari.state == .runningForeground && a != safari { note("\(n) Safari: \(words(safari))"); print("TREE \(n)", safari.debugDescription) }; let sb = words(home); if sb.contains("Allow") || sb.contains("Open") { note("\(n) springboard: \(sb.prefix(300))") }; print("TREE \(n)", a.debugDescription)
+        let now = safari.state == .runningForeground ? safari : a
+        for b in ["Allow", "Open"] where home.alerts.buttons[b].exists { home.alerts.buttons[b].tap(); rest(3); shot(n + "-1b") }
+        if k.hasPrefix("S") && k != "XS" { sharing(a, k, n); note("\(n) page still there: \(alive(a, page))"); return }
+        for b in ["GETIT"] where thing(now, b).exists { mid(thing(now, b)); rest(3.5); shot(n + "-2-landing"); note("\(n) after the page in between: \(words(now))") }
+        for b in ["Download"] { let d = now.buttons[b].firstMatch; if d.exists { d.tap(); rest(4); shot(n + "-2-download"); note("\(n) after Download: \(words(now))"); print("TREE \(n) after Download", now.debugDescription) } }
+        for b in ["Done", "Close"] { let d = now.buttons[b].firstMatch; if a != safari && !alive(a, page) && d.exists { note("\(n) has \(b)"); d.tap(); rest(2.5); shot(n + "-3-\(b)") } }
+        note("\(n) page still there: \(alive(a, page))")
+    }
+    func sharing(_ a: XCUIApplication, _ k: String, _ n: String) {
+        // The sheet belongs to the app, on some systems to a process beside it.
+        let l = a.cells.allElementsBoundByIndex.map { $0.label }; note("\(n) sheet: \(l.joined(separator: " | "))")
+        let want = ["Save Image", "Save Video", "Save to Files", "Save 3 Images", "Save 2 Images", "Save 3 Items", "Save 2 Items"]
+        var tapped = ""
+        for w in want where tapped == "" { let c = a.descendants(matching: .any).matching(NSPredicate(format: "label == %@", w)).firstMatch; if c.exists { if !c.isHittable { a.swipeUp(); rest(1) }; mid(c); tapped = w; rest(3.5); shot(n + "-2-" + w.replacingOccurrences(of: " ", with: "_")); note("\(n) after \(w): \(words(a).prefix(500)) // \(words(home).prefix(200))") } }
+        if tapped == "Save to Files" { for b in ["Save", "Open"] { let s = a.buttons[b].firstMatch; if s.exists && s.isEnabled { s.tap(); rest(3); break } }; shot(n + "-3-saved") }
+        for b in ["Allow", "Allow Full Access", "OK"] where home.alerts.buttons[b].exists { home.alerts.buttons[b].tap(); rest(2) }
+        for b in ["Close", "Cancel", "Done"] { let s = a.buttons[b].firstMatch; if s.exists && s.isHittable && !alive(a, "") { s.tap(); rest(1.5) } }
+    }
+    func testWays() {
+        continueAfterFailure = true; note("system \(UIDevice.current.systemVersion) \(UIDevice.current.model)"); quiet()
+        for (name, host) in [("Home", ip), ("Safe", "localhost")] {
+            ask("/open?u=" + enc("http://\(host):2702/app?n=\(name)")); rest(5); shot("tab-" + name)
+            let i = icon(name); note("icon \(name) \(i.exists)"); safari.activate(); rest(2)
+        }
+        let plain = ["AP", "AZ", "AJ", "AM", "BP", "BJ", "BM", "CP", "CZ", "DP", "DZ", "EL", "EM", "FP", "GP", "GZ", "IF", "XS", "XH", "BL"]
+        for k in plain { web.terminate(); rest(1); guard open("Home") else { note("Home did not open for \(k)"); shot("closed-\(k)"); continue }; way(web, "Home", k, "icon") }
+        // the picture itself
+        web.terminate(); if open("Home") { for (l, n) in [("picture", "picture"), ("film", "film")] { let e = thing(web, l); if e.exists { e.press(forDuration: 1.3); rest(2); shot("icon-hold-" + n); note("holding the \(n): \(words(web))"); let s = web.buttons["Save to Photos"].firstMatch; if s.exists { s.tap(); rest(2); shot("icon-hold-saved-" + n); note("alive after saving \(alive(web, "Home")); springboard \(words(home).prefix(200))") } else { at(web, 0.5, 0.05).tap(); rest(1) } } } }
+        web.terminate(); if open("Safe") { _ = until(10) { self.ask("/logs").contains("Safe files ready") }; for k in ["S1", "S3", "SM", "SP", "SZ", "SX", "SA"] { way(web, "Safe", k, "safe"); if !alive(web, "Safe") { note("Safe is covered after \(k)"); shot("covered-\(k)"); web.terminate(); rest(1); _ = open("Safe"); rest(3) } } }
+        web.terminate(); safari.activate(); rest(2)
+        for k in ["AP", "AZ", "GZ", "GP", "IF", "FP"] { ask("/open?u=" + enc("http://\(ip):2702/app?n=Tab")); rest(4); way(safari, "Tab", k, "tab"); }
+        ask("/open?u=" + enc("http://localhost:2702/app?n=SafeTab")); rest(6); for k in ["S1", "SZ"] { way(safari, "SafeTab", k, "safetab") }
+    }
+}

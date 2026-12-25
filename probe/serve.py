@@ -1,0 +1,62 @@
+"""Pages that try every way in which a page can give a file to an iPhone. One server, seen under several addresses."""
+import http.server, json, mimetypes, os, subprocess, sys, threading, time, urllib.parse
+HERE = os.path.dirname(os.path.abspath(__file__)); PIC = sys.argv[2]; SIM = sys.argv[3]; os.makedirs(PIC, exist_ok=True); LOG = []
+def note(*a): LOG.append(' '.join(map(str, a))); print('LOG', *a, flush=True)
+APP = '''<!doctype html><html><head><meta charset="utf-8"><title>%(name)s</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="%(name)s">
+<style>body{background:#0b1230;color:#fff;font:15px system-ui;padding:60px 8px}a,button{display:inline-block;background:#26376f;color:#fff;border:0;border-radius:8px;padding:9px 10px;margin:3px;font:14px system-ui;text-decoration:none}img{width:120px;-webkit-touch-callout:default}</style></head><body>
+<h1>%(name)s</h1><div id="x"></div><div id="out"></div>
+<script>
+const say = (...a) => { fetch('/log?x=' + encodeURIComponent('%(name)s ' + a.join(' '))); out.textContent = a.join(' ').slice(0, 200); }, born = Date.now();
+const H = location.host, other = '%(other)s', port2 = location.hostname + ':%(second)s';
+const add = (n, f) => { const b = document.createElement('button'); b.textContent = n; b.onclick = f; x.append(b); }, link = (n, href, o = {}) => { const a = document.createElement('a'); a.textContent = n; a.href = href; Object.assign(a, o); a.addEventListener('click', () => say('click', n)); x.append(a); };
+const E = { P: 'doc.pdf', Z: 'pack.zip', J: 'hills.jpg', M: 'clip.mp4' };
+for (const [k, f] of Object.entries(E)) link('A' + k, `http://${other}/get/${f}`, { target: '_blank' });        // another address, new window
+for (const [k, f] of Object.entries(E)) link('B' + k, `http://${other}/show/${f}`, { target: '_blank' });       // the same, shown and not handed over
+link('CP', `http://${other}/get/doc.pdf`); link('CZ', `http://${other}/get/pack.zip`);                            // another address, the same window
+link('DP', `http://${port2}/get/doc.pdf`, { target: '_blank' }); link('DZ', `http://${port2}/get/pack.zip`, { target: '_blank' });   // the same name, another port
+link('EL', `http://${other}/land/doc.pdf`, { target: '_blank' }); link('EM', `http://${other}/land/clip.mp4`, { target: '_blank' });   // a page of its own in between
+link('FP', '/get/doc.pdf', { target: '_blank' }); link('GP', '/get/doc.pdf', { download: 'doc.pdf' }); link('GZ', '/get/pack.zip');
+add('IF', () => { say('click IF'); const i = document.createElement('iframe'); i.style.cssText = 'width:1px;height:1px'; i.src = '/get/doc.pdf'; document.body.append(i); });
+add('XS', () => { say('click XS'); location.href = 'x-safari-https://example.com/'; }); add('XH', () => { say('click XH'); location.href = `x-safari-http://${other}/get/doc.pdf`; });
+add('BL', async () => { const b = await (await fetch('/show/doc.pdf')).blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'doc.pdf'; document.body.append(a); a.click(); say('click BL'); });
+const F = {}; const get = async (n, name) => F[name || n] || (F[name || n] = new File([await (await fetch('/show/' + n)).blob()], name || n, { type: { jpg: 'image/jpeg', mp4: 'video/mp4', pdf: 'application/pdf', zip: 'application/zip' }[n.split('.')[1]] }));
+const share = async l => { const files = l.map(n => F[n]); say('can', !!navigator.canShare && navigator.canShare({ files })); try { await navigator.share({ files }); say('shared'); } catch (e) { say('share', e.name, e.message); } };
+if (navigator.share) (async () => { for (const n of ['hills.jpg', 'clip.mp4', 'doc.pdf', 'pack.zip']) await get(n); await get('hills.jpg', 'Fotoğraf ığüşöç 写真 🍪.jpg'); await get('hills.jpg', 'two.jpg'); say('files ready'); })();
+if (navigator.share) { add('S1', () => share(['hills.jpg'])); add('S3', () => share(['hills.jpg', 'two.jpg', 'Fotoğraf ığüşöç 写真 🍪.jpg'])); add('SM', () => share(['clip.mp4'])); add('SP', () => share(['doc.pdf'])); add('SZ', () => share(['pack.zip'])); add('SX', () => share(['hills.jpg', 'clip.mp4', 'doc.pdf'])); add('SA', async () => { await new Promise(r => setTimeout(r, 1500)); share(['doc.pdf']); }); }
+x.insertAdjacentHTML('afterend', '<p><img src="/show/hills.jpg" alt="picture"> <video src="/show/clip.mp4" width="120" playsinline controls aria-label="film"></video></p>');
+say('here', 'standalone', navigator.standalone, 'secure', isSecureContext, 'share', !!navigator.share, 'size', innerWidth + 'x' + innerHeight, 'screen', screen.width + 'x' + screen.height, 'history', history.length, navigator.userAgent);
+addEventListener('pageshow', e => say('pageshow', e.persisted)); document.addEventListener('visibilitychange', () => say('hidden', document.hidden));
+</script></body></html>'''
+LAND = '''<!doctype html><html><head><meta charset="utf-8"><title>Landing</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#26376f;color:#fff;font:20px system-ui;padding:120px 20px"><h1>Landing</h1>
+<p><a style="color:#fff" href="/get/%(f)s">GETIT</a></p><p><button onclick="history.back()">BACKIT</button> <button onclick="window.close()">CLOSEIT</button></p>
+<script>fetch('/log?x=' + encodeURIComponent('landing standalone ' + navigator.standalone + ' size ' + innerWidth + 'x' + innerHeight + ' screen ' + screen.width + 'x' + screen.height + ' history ' + history.length + ' opener ' + !!window.opener + ' display ' + matchMedia('(display-mode: standalone)').matches))</script></body></html>'''
+class S(http.server.BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    def log_message(s, *a): pass
+    def out(s, b, kind='text/html; charset=utf-8', code=200, **h):
+        s.send_response(code); s.send_header('Content-Type', kind); s.send_header('Content-Length', str(len(b))); [s.send_header(k.replace('_', '-'), v) for k, v in h.items()]; s.end_headers()
+        if s.command != 'HEAD': s.wfile.write(b)
+    def do_HEAD(s): s.do_GET()
+    def do_GET(s):
+        u = urllib.parse.urlsplit(s.path); q = dict(urllib.parse.parse_qsl(u.query)); p = urllib.parse.unquote(u.path)
+        if p == '/log': note(q['x']); return s.out(b'')
+        if p == '/logs': b = '\n'.join(LOG); return s.out(b.encode(), 'text/plain')
+        if p == '/app':
+            host = s.headers['Host']; name = host.split(':')[0]; others = json.loads(os.environ['HOSTS']); other = next(o for o in others if o != name) + ':2702'
+            return s.out((APP % dict(name=q.get('n', 'Probe'), other=other, second='2703')).encode(), Cache_Control='no-store')
+        if p.startswith('/land/'): return s.out((LAND % dict(f=p[6:])).encode(), Cache_Control='no-store')
+        if p.startswith(('/get/', '/show/')):
+            f = os.path.join(HERE, 'files', os.path.basename(p)); 
+            if not os.path.exists(f): return s.out(b'', code=404)
+            b = open(f, 'rb').read(); kind = mimetypes.guess_type(f)[0] or 'application/octet-stream'; r = s.headers.get('Range'); note('ask', s.command, s.headers['Host'], p, 'range', r, 'agent', s.headers.get('User-Agent', '')[:90]); h = dict(Accept_Ranges='bytes', ETag='"x%d"' % len(b))
+            if p.startswith('/get/'): h['Content_Disposition'] = "attachment; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(p))
+            if r and r.startswith('bytes='):
+                a, z = r[6:].split('-'); a = int(a or 0); z = min(int(z or len(b) - 1), len(b) - 1); return s.out(b[a:z + 1], kind, 206, Content_Range=f'bytes {a}-{z}/{len(b)}', **h)
+            return s.out(b, kind, **h)
+        if p == '/open': r = subprocess.run(['xcrun', 'simctl', 'openurl', SIM, q['u']], capture_output=True); return s.out(r.stdout + r.stderr, 'text/plain')
+        s.out(b'?', code=404)
+    def do_POST(s):
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(s.path).query)); d = s.rfile.read(int(s.headers['Content-Length'])); open(os.path.join(PIC, os.path.basename(q['n']) + '.png'), 'wb').write(d); s.out(b'')
+for port in (2702, 2703): srv = http.server.ThreadingHTTPServer(('0.0.0.0', port), S); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
+print('ready', flush=True)
+while True: time.sleep(60)

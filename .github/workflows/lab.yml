@@ -339,3 +339,35 @@ jobs:
           for f in sorted(glob.glob('pictures/*.png')):
               m = Image.open(f).convert('RGB'); m.thumbnail((1200, 1200)); o = io.BytesIO(); m.save(o, 'JPEG', quality=55); b = base64.b64encode(o.getvalue()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:phone-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+  probe:
+    if: contains(github.event.head_commit.message, 'probe')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26, device: iPhone-13-mini, runtime: -1 }
+          - { os: macos-15, device: iPhone-13-mini, runtime: -1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Phone
+        run: |
+          sw_vers; ls -d /Applications/Xcode*; xcrun simctl list runtimes; brew install -q xcodegen 2>&1 | tail -1
+          export IP=$(ipconfig getifaddr en0); export HOSTS="[\"$IP\",\"localhost\"]"; echo "address $IP $(scutil --get LocalHostName)"
+          R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | tail -1); D=$(xcrun simctl create Phone com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }} $R); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
+          (python3 -u probe/serve.py x $PWD/pictures $D > serve.log 2>&1 &); sleep 2
+          cd probe/ios && sed -i '' "s/__IP__/$IP/" Probe.swift && xcodegen -q; xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$D" -derivedDataPath /tmp/dd > /tmp/xcode.log 2>&1 || echo "xcodebuild $?"
+          grep -E 'error:|TREE' /tmp/xcode.log | head -40 | cut -c1-300; tail -5 /tmp/xcode.log | cut -c1-300; cd ../..; cat serve.log
+      - name: Trees
+        if: always()
+        run: grep -vE '^\s*(Attributes|Element subtree|Query chain|→|↪)' /tmp/xcode.log | grep -nE "TREE|Button|Cell|StaticText|NavigationBar|Alert|Sheet|Toolbar" | cut -c1-190 | tail -1500
+      - name: Pictures
+        if: always()
+        run: |
+          cd pictures && for f in *.png; do sips -Z 700 -s format jpeg -s formatOptions 45 $f --out ${f%.png}.jpg > /dev/null; done; python3 - <<'P'
+          import base64, glob
+          for f in sorted(glob.glob('*.jpg')):
+              b = base64.b64encode(open(f, 'rb').read()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:${{ matrix.os }}-{f}:{i // 6000}:{b[i:i + 6000]}')
+          P
