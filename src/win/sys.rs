@@ -251,9 +251,22 @@ pub fn sleep() -> bool {
     unsafe { SetSuspendState(false, false, false) }
 }
 /// Never forces programs to close: with unsaved work Windows asks first and the PC stays on.
-pub fn shut_down() -> bool {
+fn leave_windows(how: EXIT_WINDOWS_FLAGS) -> bool {
     may_shut_down();
-    unsafe { ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF | EXIT_WINDOWS_FLAGS(0x0040_0000), SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_MINOR_OTHER | SHTDN_REASON_FLAG_PLANNED) }.is_ok()
+    unsafe { ExitWindowsEx(how, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_MINOR_OTHER | SHTDN_REASON_FLAG_PLANNED) }.is_ok()
+}
+pub fn shut_down() -> bool {
+    leave_windows(EWX_SHUTDOWN | EWX_POWEROFF | EXIT_WINDOWS_FLAGS(0x0040_0000))
+}
+pub fn restart() -> bool {
+    leave_windows(EWX_REBOOT)
+}
+/// What would keep phones out after a restart until somebody comes to the PC: "hand" if this program is not started with Windows,
+/// "ask" if Windows may want a password first. Only one that signs in by itself is sure not to.
+pub fn boot() -> &'static str {
+    const LOGON: &str = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon";
+    let alone = Reg::open(windows::Win32::System::Registry::HKEY_LOCAL_MACHINE, LOGON, windows::Win32::System::Registry::KEY_READ).and_then(|r| r.get("AutoAdminLogon")).is_some_and(|v| v.trim() == "1");
+    if !autostart() { "hand" } else if alone { "" } else { "ask" }
 }
 
 // ---- start with Windows ----

@@ -1,0 +1,121 @@
+"""Real players on a real Windows: each plays a film made for this, with two languages and two subtitles, and has to do everything that the phone offers for it."""
+import ctypes, ctypes.wintypes as W, glob, os, subprocess, time
+from PIL import ImageGrab
+import pc
+from pc import check, until, out, U
+FILMS = os.path.join(os.environ.get('RUNNER_TEMP', out), 'films'); ONE, TWO, SONG = (os.path.join(FILMS, n) for n in ('Die.Hard.1988.1080p.BluRay.x264.mkv', 'Big.Buck.Bunny.2008.720p.WEB-DL.mkv', 'song.mp3'))
+SCREEN = (U.GetSystemMetrics(0), U.GetSystemMetrics(1))
+def sh(*a, sec=600): r = subprocess.run(a, capture_output=True, text=True, timeout=sec, errors='replace'); return r.returncode, r.stdout + r.stderr
+def shot(n): ImageGrab.grab().save(os.path.join(out, n + '.png'))
+def films():
+    """Two films of three minutes: the picture says how far it is, one language is a high tone and the other a low one, the subtitles say which they are."""
+    if os.path.exists(SONG): return
+    os.makedirs(FILMS, exist_ok=True); subs = []
+    for l, w in (('eng', 'ENGLISH'), ('tur', 'TÜRKÇE')):
+        p = os.path.join(FILMS, l + '.srt'); subs.append(p); open(p, 'w', encoding='utf-8').write(''.join(f'{i + 1}\n00:{i // 60:02}:{i % 60:02},000 --> 00:{i // 60:02}:{i % 60:02},990\n{w} {i}\n\n' for i in range(180)))
+    for f, c in ((ONE, 'testsrc2'), (TWO, 'smptebars')):
+        r = sh('ffmpeg', '-y', '-f', 'lavfi', '-i', f'{c}=s=640x360:r=25:d=180', '-f', 'lavfi', '-i', 'sine=f=880:d=180', '-f', 'lavfi', '-i', 'sine=f=220:d=180', '-i', subs[0], '-i', subs[1], '-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3', '-map', '4', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-c:s', 'srt',
+               '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=tur', '-metadata:s:s:0', 'language=eng', '-metadata:s:s:1', 'language=tur', '-disposition:s:0', 'default', f); assert r[0] == 0, r[1][-800:]
+    r = sh('ffmpeg', '-y', '-f', 'lavfi', '-i', 'sine=f=440:d=180', '-metadata', 'title=Night Train', '-metadata', 'artist=Shore', '-metadata', 'album=Lights', '-id3v2_version', '3', SONG); assert r[0] == 0, r[1][-800:]
+
+# ---- windows of others ----
+def windows():
+    v = []
+    def each(h, _):
+        if U.IsWindowVisible(h):
+            t, c = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(200); U.InternalGetWindowText(h, t, 300); U.GetClassNameW(h, c, 200); p = W.DWORD(); U.GetWindowThreadProcessId(h, ctypes.byref(p)); r = W.RECT(); U.GetWindowRect(h, ctypes.byref(r)); v.append((h, p.value, c.value, t.value, (r.left, r.top, r.right, r.bottom)))
+        return True
+    U.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, W.HWND, W.LPARAM)(each), 0); return v
+def front():
+    h = U.GetForegroundWindow(); return next((w for w in windows() if w[0] == h), (h, 0, '', '', (0, 0, 0, 0)))
+def whole(): return any(w[4][0] <= 0 and w[4][1] <= 0 and w[4][2] >= SCREEN[0] and w[4][3] >= SCREEN[1] and w[2] not in ('Progman', 'WorkerW') for w in windows()[:6])
+class Pad:
+    """Notepad, to see that nothing is ever typed into it."""
+    def __init__(s): s.p = subprocess.Popen(['notepad.exe']); s.h = until(lambda: U.FindWindowW('Notepad', None)); time.sleep(1.5); s.up()
+    def up(s): U.keybd_event(0, 0, 2, 0); U.SetForegroundWindow(s.h); time.sleep(.4); return U.GetForegroundWindow() == s.h
+    def text(s):
+        e = U.FindWindowExW(s.h, None, 'Edit', None) or U.FindWindowExW(U.FindWindowExW(s.h, None, 'NotepadTextBox', None) or s.h, None, 'RichEditD2DPT', None); b = ctypes.create_unicode_buffer(500); U.SendMessageW(e, 13, 500, b); return b.value
+    def end(s): s.p.kill()
+
+# ---- what the phone knows ----
+def now(f): return f.last('now') or {}
+def pos(f):
+    n = now(f); return n.get('pos', 0) + ((time.time() - n['_at']) * 1000 * n.get('rate', 1) if n.get('play') else 0)
+def near(f, want, by=2500, sec=6): return until(lambda: now(f).get('on') and abs(pos(f) - want) < by, sec)
+
+def find(*names):
+    for n in names:
+        for r in (os.environ['ProgramFiles'], os.environ['ProgramFiles(x86)'], os.environ['LOCALAPPDATA'], os.environ['ProgramData'] + '\\chocolatey', os.environ['APPDATA'], 'C:\\tools'):
+            l = glob.glob(os.path.join(r, n), recursive=True)
+            if l: return l[0]
+def installed(pack, *names):
+    e = find(*names)
+    if not e and pack:
+        for p in pack.split('+'): c, o = sh('choco', 'install', *p.split('='), '-y', '--no-progress', '--ignore-checksums') if '=' not in p else sh('choco', 'install', p.split('=')[0], '--version', p.split('=')[1], '-y', '--no-progress'); print('     ', p, c, [l for l in o.split('\n') if 'v' in l and 'package files install completed' in l or 'installed' in l.lower()][-2:], flush=True)
+        e = find(*names)
+    return e
+
+# pack: its name at chocolatey; exe: where it may be; a: what it is started with; can: what the phone has to offer for it (seek, step, next, rate, subs, langs, full)
+V = 'seek next subs langs full'
+PLAYERS = dict(
+    vlc=dict(name='VLC', pack='vlc', exe=['VideoLAN\\VLC\\vlc.exe'], a=['--no-qt-privacy-ask', '--no-qt-updates-notif', ONE, TWO], can=V + ' step'),
+    mpchc=dict(name='MPC-HC', pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate'),
+    mpcbe=dict(name='MPC-BE', pack='mpc-be', exe=['MPC-BE*\\mpc-be64.exe'], a=[ONE, TWO], can=V + ' rate'),
+    bsplayer=dict(name='BS.Player', pack='bsplayer', exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V),
+    gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
+    potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=[ONE, TWO], can=V + ' rate'),
+    smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can='step next subs langs full'),
+    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[ONE], can=V + ' rate', slow=25),
+    mpv=dict(name='mpv', pack='mpvio', exe=['**\\mpvio*\\tools\\mpv.exe', '**\\mpv.exe'], a=['--force-window=yes', ONE, TWO], can=V),
+    winamp=dict(name='Winamp', pack='winamp', exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='seek next'),
+    aimp=dict(name='AIMP', pack='aimp', exe=['AIMP*\\AIMP.exe'], a=[SONG], song=True, can='seek next'),
+    itunes=dict(name='iTunes', pack='itunes', exe=['iTunes\\iTunes.exe'], a=[SONG], song=True, can='seek next', slow=30),
+    foobar=dict(name='foobar2000', pack='foobar2000', exe=['foobar2000\\foobar2000.exe'], a=[SONG], song=True, can='seek next'),
+    musicbee=dict(name='MusicBee', pack='musicbee', exe=['MusicBee\\MusicBee.exe'], a=[SONG], song=True, can='step'),
+    kmplayer=dict(name='KMPlayer', pack='kmplayer', exe=['**\\KMPlayer*\\KMPlayer*.exe', '**\\KMPlayer*.exe'], a=[ONE], can='step'),
+)
+def run(f, k):
+    c = PLAYERS[k]; films(); exe = installed(c['pack'], *c['exe']); check(f'{k}: is there', exe, c['exe'])
+    if not exe: return
+    print('     ', exe, flush=True); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe)
+    try: play(f, k, c, pad)
+    finally:
+        shot(k + '-9'); print('     ', now(f)); print('     ', [w[1:4] for w in windows() if w[3]][:14]); sh('taskkill', '/F', '/T', '/IM', name); pad.end()
+    if 'played' in c: r = until(lambda: not now(f).get('on') or now(f).get('app') != c['name'], 2.5); check(f'{k}: closed, and gone from the phone at once', r, now(f))
+def play(f, k, c, pad):
+    can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
+    ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)
+    if not n.get('on'): return
+    c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
+    if has['seek']: is_('knows how long it takes', abs(n['dur'] - 180000) < 1500)
+    is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); a = pos(f); time.sleep(2); time_ok = not has['seek'] or 1200 < pos(f) - a < 3300; is_('its time runs', time_ok, (a, pos(f)))
+    is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); a = pos(f); time.sleep(1.5); is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - a) < 700, (a, pos(f), now(f)))
+    say('kplay' if False else 'k,play'); is_('the media key among the shortcuts plays it again', until(lambda: now(f).get('play'), 4))
+    if has['seek']: say('Pseek,60000'); time.sleep(.6); is_('goes to a place', near(f, 60000 + 1500, 3500), pos(f)); time.sleep(1)
+    if has['seek'] or has['step']:
+        a = pos(f); t = time.time(); say('Pskip,10000'); time.sleep(1.2); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds on', not has['seek'] or 5000 < d < 13500, d); a = pos(f); t = time.time(); say('Pskip,-10000'); time.sleep(1.2); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds back', not has['seek'] or -13500 < d < -5000, d)
+    is_('until here Notepad stayed in front, and empty', U.GetForegroundWindow() == pad.h and pad.text().strip() == '', (front(), pad.text())) if c['name'] not in ('MusicBee', 'KMPlayer') else None
+    if has['rate']: say('Prate,1.5'); time.sleep(2.5); a = pos(f); n = now(f); time.sleep(2); is_('goes faster', abs(now(f)['rate'] - 1.5) < .01, now(f)); say('Prate,1'); time.sleep(1); is_('and as before', abs(now(f)['rate'] - 1) < .01)
+    if has['subs'] and 'subs' in can:
+        s = now(f)['subs']; shot(k + '-2subs')
+        if s.get('l'):
+            is_('subtitles by name', len(s['l']) == 2, s); say('Psub,1'); is_('the second ones', until(lambda: now(f)['subs']['i'] == 1, 3)); shot(k + '-3subs1'); say('Psub,-1'); is_('none', until(lambda: now(f)['subs']['i'] == -1, 3)); shot(k + '-4subsoff'); say('Psub,0'); is_('the first ones', until(lambda: now(f)['subs']['i'] == 0, 3))
+        else:
+            if s.get('step'): say('Psub,n'); time.sleep(1.3); shot(k + '-3subsnext')
+            say('Psub,t'); time.sleep(1.3); shot(k + '-4subsoff'); say('Psub,t'); time.sleep(1.3); shot(k + '-5subson')
+    if has['langs'] and 'langs' in can:
+        l = now(f)['langs']
+        if l.get('l'): is_('languages by name', len(l['l']) == 2, l); say('Plang,1'); is_('the second one', until(lambda: now(f)['langs']['i'] == 1, 3))
+        else: say('Plang,n'); time.sleep(1); shot(k + '-6lang')
+    if has['full']: pad.up(); say('Pfull'); is_('fills the screen', until(whole, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
+    if has['full'] and has['seek']: say('Pseek,120000'); time.sleep(.6); is_('  … and can go to a place', near(f, 121500, 5000, 8), pos(f))
+    if has['full']: say('Pfull'); is_('  … and back', until(lambda: not whole(), 5), windows()[:5])
+    if has['next'] and len(c['a']) > 1 and not c.get('song') and TWO in c['a']: say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
+    is_('nothing was ever typed into Notepad', pad.text().strip() == '', pad.text())
+
+def desk(f):
+    """The open windows, and one that belongs to an administrator."""
+    pad = Pad(); f.say({'t': 'wins'}); r = until(lambda: f.last('wins')); l = {w['app']: w for w in r['l']}; check('the open windows are listed', 'Notepad' in l and l['Notepad']['front'] and not l['Notepad']['admin'], r)
+    me = l['Notepad']['i']; e = subprocess.Popen(['mspaint.exe']); until(lambda: U.FindWindowW('MSPaintApp', None)); time.sleep(2); f.say({'t': 'win', 'i': me, 'do': 'front'}); check('one comes to the front', until(lambda: U.GetForegroundWindow() == pad.h, 3), front()); f.say({'t': 'win', 'i': me, 'do': 'min'}); check('one goes down', until(lambda: U.IsIconic(pad.h), 3)); time.sleep(.5); check('  … and the list says so', next(w for w in f.last('wins')['l'] if w['i'] == me)['min'], f.last('wins'))
+    f.say({'t': 'win', 'i': me, 'do': 'front'}); check('  … and up again', until(lambda: U.GetForegroundWindow() == pad.h and not U.IsIconic(pad.h), 3)); f.say('tunsaved'); time.sleep(.8); f.say({'t': 'win', 'i': me, 'do': 'close'}); time.sleep(1.5); shot('desk-close'); check('unsaved work: Notepad asks and stays', U.IsWindow(pad.h) and pad.p.poll() is None); pad.end(); e.kill()
+    f.say({'t': 'power', 'do': 'restart'}); r = until(lambda: (f.last('power') or {}).get('p') and f.last('power')['p']['do'] == 'restart'); f.say({'t': 'power', 'do': 'cancel'}); check('restart can be taken back', r and until(lambda: f.last('power')['p'] is None), f.last('power')); check('knows what a restart would mean for the phone', f.info.get('boot') in ('ask', 'hand', ''), f.info.get('boot')); f.say('Pouts'); r = until(lambda: f.last('outs')); check('the mixer answers, even without a sound card', r and isinstance(r['apps'], list), r)

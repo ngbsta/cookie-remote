@@ -1,7 +1,7 @@
 //! A pretend PC for the tests on Linux: records everything the phone does and lets a test choose what is "playing".
 use crate::app::app;
 use crate::clip::Content;
-use crate::media::{Cmd, Now, Volume};
+use crate::media::{Cmd, Pick, Program, Seen, Show, Tracks, Volume};
 use crate::local::Request;
 use crate::touch::Contact;
 use crate::util::Lock;
@@ -22,8 +22,17 @@ struct Pc {
     bar: Vec<String>,
     all: bool,
     down: Vec<u16>,
-    now: Value,
+    /// The players that have something loaded, each the way the phone is told about one.
+    shows: Vec<Value>,
     at: Option<Instant>,
+    /// Programs that make a sound: id, name, how loud, muted.
+    apps: Vec<(String, String, u8, bool)>,
+    /// Open windows: number, program, title, and "min", "admin" in one text.
+    wins: Vec<(u64, String, String, String)>,
+    /// A browser is in front.
+    web: bool,
+    /// What keeps the phone from coming back by itself after a restart.
+    boot: &'static str,
     vol: (u8, bool, String),
     mons: Vec<Monitor>,
     auto: bool,
@@ -41,7 +50,7 @@ struct Pc {
     clip: (&'static str, Vec<u8>, bool),
 }
 
-static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, card: None, clip: ("", Vec::new(), false), tip: String::new() });
+static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), shows: Vec::new(), at: None, apps: Vec::new(), wins: Vec::new(), web: false, boot: "", vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, card: None, clip: ("", Vec::new(), false), tip: String::new() });
 
 impl Pc {
     fn note(&mut self, v: Value) {
@@ -170,6 +179,42 @@ pub fn shut_down() -> bool {
     PC.get().note(json!("off"));
     !PC.get().tired
 }
+pub fn restart() -> bool {
+    PC.get().note(json!("restart"));
+    !PC.get().tired
+}
+pub fn boot() -> &'static str {
+    PC.get().boot
+}
+pub fn windows() -> Vec<Window> {
+    PC.get().wins.iter().enumerate().map(|(i, w)| Window { id: w.0, app: w.1.clone(), title: w.2.clone(), small: w.3.contains("min"), admin: w.3.contains("admin"), front: i == 0 }).collect()
+}
+/// Notepad stands for a program with unsaved work: it asks first, and stays open.
+pub fn window(id: u64, what: &str) -> bool {
+    let mut p = PC.get();
+    p.note(json!({"win": [id, what]}));
+    let Some(i) = p.wins.iter().position(|w| w.0 == id) else { return false };
+    if p.wins[i].3.contains("admin") && what != "front" {
+        return false;
+    }
+    let mut w = p.wins.remove(i);
+    match what {
+        "front" => {
+            w.3 = w.3.replace("min", "");
+            p.wins.insert(0, w);
+        }
+        "min" => {
+            w.3 += "min";
+            p.wins.push(w);
+        }
+        "close" if w.1 != "Notepad" => {}
+        _ => p.wins.insert(i, w),
+    }
+    true
+}
+pub fn barred(_: Aim) -> Option<u64> {
+    PC.get().wins.first().filter(|w| w.3.contains("admin")).map(|w| w.0)
+}
 pub fn inbox() -> PathBuf {
     app().dir.join("Downloads").join(crate::app::NAME)
 }
@@ -268,19 +313,24 @@ pub fn touch(c: &[Contact]) -> Result<(), u32> {
 
 const OUTS: [(&str, &str); 3] = [("tv", "SAMSUNG (NVIDIA High Definition Audio)"), ("desk", "Speakers (Logi Z407)"), ("head", "Headphones (Realtek(R) Audio)")];
 
-pub struct Player;
-impl Player {
+pub struct Desk;
+impl Desk {
+    pub fn new() -> Self {
+        PC.get().note(json!("looking"));
+        Desk
+    }
     /// Id and name of every output, and the id of the one in use.
     pub fn outputs(&mut self) -> (Vec<(String, String)>, String) {
         let d = PC.get().vol.2.clone();
         (OUTS.iter().map(|o| (o.0.into(), o.1.into())).collect(), OUTS.iter().find(|o| o.1 == d).map(|o| o.0).unwrap_or("").into())
     }
-    pub fn new() -> Self {
-        Player
+    pub fn programs(&mut self) -> Vec<Program> {
+        PC.get().apps.iter().map(|a| Program { id: a.0.clone(), name: a.1.clone(), level: a.2, mute: a.3 }).collect()
     }
-    pub fn command(&mut self, c: &Cmd) -> bool {
+    pub fn sound(&mut self, c: &Cmd) -> bool {
         let mut p = PC.get();
         p.note(json!({"media": format!("{c:?}")}));
+        let n = |p: &mut Pc, id: &str| p.apps.iter().position(|a| a.0 == id);
         match c {
             Cmd::Volume(v) => p.vol.0 = *v,
             Cmd::Mute => p.vol.1 = !p.vol.1,
@@ -288,40 +338,30 @@ impl Player {
                 Some(o) => p.vol.2 = o.1.into(),
                 None => return false,
             },
-            _ if p.now.is_null() => return false,
-            _ => {
-                let pos = Self::pos(&p);
-                p.at = Some(Instant::now());
-                p.now["pos"] = json!(pos);
-                let on = p.now["play"].as_bool().unwrap_or(false);
-                match c {
-                    Cmd::Toggle => p.now["play"] = json!(!on),
-                    Cmd::Seek(t) => p.now["pos"] = json!(t),
-                    Cmd::Skip(d) => p.now["pos"] = json!((pos + d).clamp(0, p.now["dur"].as_i64().unwrap_or(0))),
-                    Cmd::Shuffle(b) => p.now["mix"] = json!(b),
-                    Cmd::Repeat(n) => p.now["loop"] = json!(n),
-                    Cmd::Rate(r) => p.now["rate"] = json!(r),
-                    Cmd::Source(s) => p.now["src"] = json!(s),
-                    _ => {}
-                }
-            }
+            Cmd::Program(id, v) => match n(&mut p, id) {
+                Some(i) => p.apps[i].2 = *v,
+                None => return false,
+            },
+            Cmd::ProgramMute(id) => match n(&mut p, id) {
+                Some(i) => p.apps[i].3 = !p.apps[i].3,
+                None => return false,
+            },
+            _ => return false,
         }
         true
-    }
-    fn pos(p: &Pc) -> i64 {
-        let run = if p.now["play"] == true { p.at.map(|a| a.elapsed().as_millis() as f64 * p.now["rate"].as_f64().unwrap_or(1.0)).unwrap_or(0.0) as i64 } else { 0 };
-        (p.now["pos"].as_i64().unwrap_or(0) + run).min(p.now["dur"].as_i64().unwrap_or(0).max(1))
     }
     pub fn volume(&mut self) -> Option<Volume> {
         let p = PC.get();
         (!p.vol.2.is_empty()).then(|| Volume { level: p.vol.0, mute: p.vol.1, device: p.vol.2.clone() })
     }
-    pub fn now(&mut self) -> Option<Now> {
+
+    pub fn look(&mut self) -> Vec<Seen> {
+        let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+        PC.get().shows.iter().enumerate().map(|(i, v)| Seen { id: s(&v["src"]), app: s(&v["app"]), title: s(&v["title"]), playing: v["play"] == true, depth: v["depth"].as_u64().map_or(i, |d| d as usize), first: v["first"] == true }).collect()
+    }
+    pub fn show(&mut self, id: &str) -> Option<Show> {
         let p = PC.get();
-        let n = &p.now;
-        if n.is_null() {
-            return None;
-        }
+        let n = p.shows.iter().find(|s| s["src"] == id)?;
         let s = |k: &str| n[k].as_str().unwrap_or("").to_string();
         let b = |k: &str| n[k].as_bool().unwrap_or(false);
         let art = s("art");
@@ -330,8 +370,65 @@ impl Player {
                 app().media.set_art(art.clone(), if art.ends_with("png") { "image/png" } else { "image/jpeg" }, d);
             }
         }
-        let list = n["list"].as_array().map(|l| l.iter().map(|x| (x[0].as_str().unwrap_or("").into(), x[1].as_str().unwrap_or("").into())).collect()).unwrap_or_default();
-        Some(Now { sources: list, src: s("src"), app: s("app"), title: s("title"), artist: s("by"), album: s("album"), playing: b("play"), pos: Self::pos(&p), dur: n["dur"].as_i64().unwrap_or(0), rate: n["rate"].as_f64().unwrap_or(1.0), can_seek: b("seek"), can_next: b("next"), can_prev: b("prev"), can_rate: b("rates"), shuffle: n["mix"].as_bool(), repeat: n["loop"].as_u64().map(|v| v as u8), art })
+        // Like a browser, unless the test says something else.
+        let tracks = |v: &Value| match v {
+            Value::Null => Tracks::None,
+            v if v["l"].is_array() => Tracks::List { names: v["l"].as_array().into_iter().flatten().filter_map(|x| Some(x.as_str()?.into())).collect(), at: v["i"].as_u64().map(|i| i as usize), off: v["off"] == true },
+            v if v["step"] == true => Tracks::Step { off: v["off"] == true },
+            _ => Tracks::Switch,
+        };
+        Some(Show {
+            title: s("title"), artist: s("by"), album: s("album"), playing: b("play"), pos: Self::pos(n, p.at), dur: n["dur"].as_i64().unwrap_or(0), rate: n["rate"].as_f64().unwrap_or(1.0),
+            can_seek: b("seek"), can_skip: b("skip"), can_next: b("next"), can_prev: b("prev"), can_rate: b("rates"), shuffle: n["mix"].as_bool(), repeat: n["loop"].as_u64().map(|v| v as u8),
+            subs: n.get("subs").map_or(Tracks::Switch, tracks), langs: tracks(&n["langs"]), full: n.get("full").is_none_or(|f| f == true), art, hint: if n["hint"] == "kodi" { "kodi" } else { "" },
+        })
+    }
+    pub fn act(&mut self, id: &str, c: &Cmd) -> bool {
+        let mut p = PC.get();
+        p.note(json!({"media": format!("{c:?}"), "to": id}));
+        let at = p.at.replace(Instant::now());
+        // Time went on for all of them, not only for this one.
+        for s in p.shows.iter_mut() {
+            s["pos"] = json!(Self::pos(s, at));
+        }
+        let Some(s) = p.shows.iter_mut().find(|s| s["src"] == id) else { return false };
+        let pos = s["pos"].as_i64().unwrap_or(0);
+        let pick = |v: &mut Value, w: Pick| {
+            let n = v["l"].as_array().map_or(0, Vec::len) as i64;
+            let i = v["i"].as_i64().unwrap_or(-1);
+            v["i"] = json!(match w {
+                Pick::Switch if i < 0 => 0,
+                Pick::Switch | Pick::Off => -1,
+                Pick::Next => (i + 1) % n.max(1),
+                Pick::At(i) => i as i64,
+            });
+        };
+        match c {
+            Cmd::Toggle => s["play"] = json!(s["play"] != true),
+            Cmd::Seek(t) => s["pos"] = json!(t),
+            Cmd::Skip(d) => s["pos"] = json!((pos + d).clamp(0, s["dur"].as_i64().unwrap_or(0))),
+            Cmd::Shuffle(b) => s["mix"] = json!(b),
+            Cmd::Repeat(n) => s["loop"] = json!(n),
+            Cmd::Rate(r) => s["rate"] = json!(r),
+            Cmd::Subs(w) if s["subs"]["l"].is_array() => pick(&mut s["subs"], *w),
+            Cmd::Lang(w) if s["langs"]["l"].is_array() => pick(&mut s["langs"], *w),
+            _ => {}
+        }
+        true
+    }
+    fn pos(s: &Value, at: Option<Instant>) -> i64 {
+        let run = if s["play"] == true { at.map(|a| a.elapsed().as_millis() as f64 * s["rate"].as_f64().unwrap_or(1.0)).unwrap_or(0.0) as i64 } else { 0 };
+        (s["pos"].as_i64().unwrap_or(0) + run).min(s["dur"].as_i64().unwrap_or(0).max(1))
+    }
+    /// A browser is in front, and these are its keys.
+    pub fn web(&mut self) -> bool {
+        PC.get().web
+    }
+    pub fn web_key(&mut self, c: &Cmd) {
+        let mut p = PC.get();
+        if p.web {
+            p.note(json!({"web": format!("{c:?}")}));
+        }
     }
 }
 
@@ -342,7 +439,19 @@ pub fn test(path: &str, q: &Request) -> String {
         let turned = p.mons.clone();
         for (k, x) in v.as_object().into_iter().flatten() {
             match k.as_str() {
-                "now" => (p.now, p.at) = (x.clone(), Some(Instant::now())),
+                // One player, and others on its list that are only there.
+                "now" => {
+                    p.at = Some(Instant::now());
+                    p.shows = if x.is_null() { Vec::new() } else { vec![x.clone()] };
+                    for o in x["list"].as_array().into_iter().flatten().filter(|o| o[0] != x["src"]) {
+                        p.shows.push(json!({"src": o[0], "app": o[1], "title": o[2]}));
+                    }
+                }
+                "shows" => (p.shows, p.at) = (x.as_array().cloned().unwrap_or_default(), Some(Instant::now())),
+                "apps" => p.apps = x.as_array().into_iter().flatten().map(|a| (a[0].as_str().unwrap_or("").into(), a[1].as_str().unwrap_or("").into(), a[2].as_u64().unwrap_or(0) as u8, a[3] == true)).collect(),
+                "wins" => p.wins = x.as_array().into_iter().flatten().map(|w| (w[0].as_u64().unwrap_or(0), w[1].as_str().unwrap_or("").into(), w[2].as_str().unwrap_or("").into(), w[3].as_str().unwrap_or("").into())).collect(),
+                "web" => p.web = x == true,
+                "boot" => p.boot = ["ask", "hand"].into_iter().find(|b| x == b).unwrap_or(""),
                 "vol" => p.vol = (x[0].as_u64().unwrap_or(0) as u8, x[1].as_bool().unwrap_or(false), x[2].as_str().unwrap_or("").into()),
                 "text" => (p.text, p.rest, p.all) = (x.as_str().unwrap_or("").into(), String::new(), false),
                 "bar" => p.bar = x.as_array().into_iter().flatten().filter_map(|s| Some(s.as_str()?.to_string())).collect(),
@@ -375,16 +484,19 @@ pub fn test(path: &str, q: &Request) -> String {
         }
         let turned = turned != p.mons;
         drop(p);
-        app().media.wake();
+        // Otherwise it finds out by itself, a little later.
+        if v["quiet"] != true {
+            app().media.wake();
+        }
         if turned { app().monitors_changed() } else { app().windows_changed() }
     }
     let p = PC.get();
-    json!({"log": p.log, "text": p.text, "rest": p.rest, "x": p.x, "y": p.y, "held": p.held.iter().collect::<String>(), "down": p.down, "fingers": p.fingers, "vol": [p.vol.0, p.vol.1], "tip": p.tip, "clip": [p.clip.0, if p.clip.0 == "png" { json!(p.clip.1.len()) } else { json!(String::from_utf8_lossy(&p.clip.1)) }], "phones": app().sessions.get().len()}).to_string()
+    json!({"log": p.log, "text": p.text, "rest": p.rest, "x": p.x, "y": p.y, "held": p.held.iter().collect::<String>(), "down": p.down, "fingers": p.fingers, "vol": [p.vol.0, p.vol.1], "apps": p.apps, "wins": p.wins, "shows": p.shows, "tip": p.tip, "clip": [p.clip.0, if p.clip.0 == "png" { json!(p.clip.1.len()) } else { json!(String::from_utf8_lossy(&p.clip.1)) }], "phones": app().sessions.get().len()}).to_string()
 }
 
 // ---- the pretend screen ----
 
-pub use crate::geom::{Cursor, CursorImage, Monitor, News};
+pub use crate::geom::{Aim, Cursor, CursorImage, Monitor, News, Window};
 use crate::cpu::Shot;
 use crate::jpeg::{Planes, Rect};
 use crate::stream::Area;

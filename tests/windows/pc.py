@@ -1,5 +1,5 @@
-"""What only a real Windows can show, seen from a phone: pc.py <Cookimote.exe> <folder for pictures> [clip …]
-Needs Pillow. Each part is a function of its own."""
+"""What only a real Windows can show, seen from a phone: pc.py <Cookimote.exe> <folder for pictures> [clip desk vlc …]
+Needs Pillow, and ffmpeg for the players. Each part is a function of its own; the players are in players.py and are installed when their turn comes."""
 import ctypes, io, json, os, subprocess, sys, threading, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from client import Ws, join
@@ -23,7 +23,7 @@ class Phone:
         s.w.s.settimeout(None); threading.Thread(target=s.listen, daemon=True).start(); threading.Thread(target=s.beat, daemon=True).start()
     def listen(s):
         try:
-            while True: s.heard.append(s.w.json())
+            while True: m = s.w.json(); m['_at'] = time.time(); s.heard.append(m)
         except Exception: pass
     def beat(s):
         n = 0
@@ -54,6 +54,7 @@ def clip(f):
 
 ALL = dict(clip=clip)
 if __name__ == '__main__':
+    sys.modules['pc'] = sys.modules['__main__']; import players; ALL.update(desk=players.desk, **{n: (lambda f, n=n: players.run(f, n)) for n in players.PLAYERS})
     p, f = start()
     try:
         for n, part in ALL.items():

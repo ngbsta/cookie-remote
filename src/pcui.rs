@@ -74,6 +74,7 @@ fn command(v: &Value, out: &Outbox) {
             if !plat::set_autostart(v["v"].as_bool().unwrap_or(false)) {
                 a.events.add("auto-failed", &[]);
             }
+            a.tell_phones(|| json!({"t": "boot", "v": plat::boot()}));
         }
         // Asked for every other second while the window can be seen.
         "ms" => {

@@ -1,9 +1,10 @@
-/* ---- favourites, sending things to the PC, shortcuts ---- */
+/* ---- favourites, sending things to the PC, shortcuts ----
+   What starts with @ opens a list on the phone instead of pressing keys on the PC. */
 const CUTS = [
-  ['gWin', [['desk', 'w,d'], ['swap', 'a,tab'], ['tasks', 'w,tab'], ['closeW', 'a,f4'], ['maxi', 'w,up'], ['explorer', 'w,e'], ['find', 'w,s'], ['taskmgr', 'cs,esc'], ['project', 'w,p']]],
+  ['gWin', [['desk', 'w,d'], ['swap', '@wins'], ['tasks', 'w,tab'], ['closeW', 'a,f4'], ['maxi', 'w,up'], ['explorer', 'w,e'], ['find', 'w,s'], ['taskmgr', 'cs,esc'], ['project', 'w,p']]],
   ['gEdit', [['copy', 'c,c'], ['paste', 'c,v'], ['cutE', 'c,x'], ['undo', 'c,z'], ['all', 'c,a'], ['findP', 'c,f']]],
   ['gWeb', [['wBack', 'a,left'], ['wFwd', 'a,right'], ['reload', ',f5'], ['tabNew', 'c,t'], ['tabEnd', 'c,w'], ['bar', 'c,l'], ['zIn', 'c,plus'], ['zOut', 'c,minus'], ['fullW', ',f11']]],
-  ['gMedia', [['prev', ',prev'], ['playpause', ',play'], ['next', ',next'], ['volDn', ',voldn'], ['muteK', ',mute'], ['volUp', ',volup'], ['outNo', 'wc,v']]],
+  ['gMedia', [['prev', ',prev'], ['playpause', ',play'], ['next', ',next'], ['volDn', ',voldn'], ['muteK', ',mute'], ['volUp', ',volup'], ['outNo', '@outs']]],
 ];
 const KEYS = [['Home', 'home'], ['End', 'end'], ['PgUp', 'pgup'], ['PgDn', 'pgdn'], ['Del', 'del'], ['Ins', 'ins'], ['PrtSc', 'prtsc'], ['', 'space']];
 let editing = false;
@@ -24,7 +25,8 @@ function moreHtml(short) {
 /* In a list that scrolls, a button answers when the finger lifts: otherwise every scroll would press something. */
 function bindMore(b, short) {
   bindFavs(b, short);
-  $$('[data-x]', b).forEach(e => { e.onclick = () => { if (e.dataset.x === 'wc,v') return askOuts(); buzz(); act('k' + e.dataset.x); }; });      // sound output: chosen here, not in a panel on the PC
+  const lists = { '@outs': askOuts, '@wins': askWins };
+  $$('[data-x]', b).forEach(e => { e.onclick = () => { const l = lists[e.dataset.x]; if (l) return l(); buzz(); act('k' + e.dataset.x); }; });
   if (short) return;
   $$('[data-f]', b).forEach(e => { e.onclick = () => { buzz(); pick(e.dataset.f === 'p'); }; });
   bindBox(b); drawUps();
@@ -53,6 +55,29 @@ function editFav(i) {
   });
 }
 
+/* ---- the open windows: to the front, down, to the other monitor, closed. The PC answers with a new list every time ---- */
+let winsAt = 0, winsNow = [], winWas = '';
+const winsOpen = () => app.classList.contains('sheet') && !!$('winbox');
+function askWins() { buzz(); winsAt = now(); ask({ t: 'wins' }); }
+setInterval(() => { if (winsOpen() && live && !document.hidden) ask({ t: 'wins' }); }, 2000);
+on.wins = v => {
+  winsNow = v.l;
+  if (winsOpen()) return drawWins();
+  if (now() - winsAt > 4000) return; winsAt = 0;
+  sheet(() => `<h2>${esc(t('winT'))}</h2><div id="winbox"></div>`, () => { winWas = ''; drawWins(); });
+};
+const winTitle = w => { const n = w.title.length - w.app.length; return (w.app && n > 3 && w.title.endsWith(w.app) && / [-–—|] $/.test(w.title.slice(0, n)) ? w.title.slice(0, n - 3) : w.title) || w.app; };
+function drawWins() {
+  const is = JSON.stringify([winsNow, (info.mons || []).length]), e = $('winbox'); if (is === winWas) return; winWas = is;
+  const more = (info.mons || []).length > 1, b = (d, i) => `<button class="ib" data-d="${d}" data-a="${{ move: 'winMove', min: 'winMin', close: 'close' }[d]}">${icon(i, 21)}</button>`;
+  e.innerHTML = winsNow.map(w => `<div class="win${w.min ? ' min' : ''}${w.front ? ' on' : ''}" data-n="${esc(w.i)}"><button data-d="front"><span><b>${esc(winTitle(w))}</b><small>${esc(w.app)}${w.admin ? ', ' + esc(t('winAdmin')) : w.min ? ', ' + esc(t('winDown')) : ''}</small></span></button>${w.admin ? '' : (more ? b('move', 'other') : '') + (w.min ? '' : b('min', 'minus')) + b('close', 'x')}</div>`).join('') || `<p>${esc(t('winNone'))}</p>`;
+  paint(e);
+  $$('[data-d]', e).forEach(x => { x.onclick = () => { buzz(); const d = x.dataset.d, i = x.closest('.win').dataset.n; ask({ t: 'win', i, do: d }); if (d === 'front') closeSheet(); }; });
+}
+on.win = v => { if (!v.ok) toast(t(v.do === 'front' ? 'winNoFront' : 'winNo'), true); };
+/* A window of an administrator: Windows drops whatever the phone sends there. */
+on.barred = () => toast(t('barred'), true, 9000, [t('winOther'), askWins]);
+
 /* ---- photos and files, one after the other ---- */
 let ups = [], busy = null;
 const pick = photo => host.pick(photo).then(addFiles);
@@ -72,7 +97,7 @@ function drawUps() {
   $$('.up.bad', e).forEach(b => { b.onclick = () => { const u = ups[+b.dataset.n]; u.s = 'wait'; u.p = 0; drawUps(); nextUp(); }; });
 }
 
-/* ---- sleep and shut down ---- */
+/* ---- sleep, restart and shut down ---- */
 let W = null, wAt = 0, wAll = 1, wMin = clamp(+store.get('min', 60) || 60, 1, 1439), wShown = false, eaten = 0;
 const wLeft = () => W ? Math.max(0, W.left - (now() - wAt)) : 0;
 const span = ms => ms > 90000 ? duration(Math.round(ms / 60000)) : t('secs', Math.ceil(ms / 1000));
@@ -81,7 +106,7 @@ const pwOpen = () => app.classList.contains('sheet') && !!$('pwbox');     // the
 function drawPower() {
   const e = $('pwc'), l = wLeft(), show = !!(W && W.timer); e.hidden = !show;
   if (show) { e.querySelector('span').innerHTML = cookie('ch' + clamp(Math.floor((1 - l / wAll) * 4), 0, 3), 26); e.querySelector('b').textContent = span(l); }
-  const b = $('pwleft'); if (b && W) b.textContent = t(W.do === 'sleep' ? 'willSleep' : 'willShut', span(l));
+  const b = $('pwleft'); if (b && W) b.textContent = t({ sleep: 'willSleep', restart: 'willAgain' }[W.do] || 'willShut', span(l));
 }
 const drawEnd = () => { const e = $('pwend'); if (e) e.textContent = when('shutAt', new Date(Date.now() + wMin * 60000)); };      // the time the ring leads to
 setInterval(() => {
@@ -125,6 +150,7 @@ function powerSheet() {
   const hold = () => `<small>${esc(t('hold'))}</small>`;
   sheet(() => `<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(when('at', new Date(Date.now() + wLeft())))}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : ''}
     <div class="eats"><button class="eat" data-do="sleep">${cookie('ch0', 54)}<span><b>${esc(t('sleep'))}</b>${hold()}</span></button><button class="eat" data-do="off">${cookie('ch0', 54)}<span><b>${esc(t('shut'))}</b>${hold()}</span></button>
+    <button class="eat" data-do="restart">${cookie('ch0', 54)}<span><b>${esc(t('again'))}</b>${info.boot ? `<small>${esc(t(info.boot === 'hand' ? 'bootHand' : 'bootAsk'))}</small>` : hold()}</span></button>
     <div class="timer"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwend"></b>${hold()}</span></button><div class="dial"><button class="btn" id="pwless">−${esc(t('hours', 1))}</button><div id="pwring" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${DAY}" data-a="pick"><svg viewBox="-88 -88 176 176"><circle class="way" r="74"/>${[...Array(12)].map((_, i) => `<circle class="dot" r="1.7" cy="-74" transform="rotate(${i * 30})"/>`).join('')}<circle class="arc" r="74" transform="rotate(-90)"/></svg>${cookie('ckb', 34)}<span id="pwdur"></span></div><button class="btn" id="pwplus">+${esc(t('hours', 1))}</button></div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {
     ring($('pwring'), drawEnd);
     drawEnd(); drawPower();
@@ -137,4 +163,5 @@ function powerSheet() {
   });
 }
 const oldInfo = on.info; on.info = v => { if (oldInfo) oldInfo(v); on.power({ p: v.power }); };
+on.boot = v => { info.boot = v.v; if (pwOpen()) powerSheet(); };
 const oldBye = on.bye; on.bye = v => { if (v.why === 'failed') toast(t('pwFail'), true); oldBye(v); };

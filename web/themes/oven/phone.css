@@ -26,7 +26,7 @@ html.oven #by,html.oven #app:not(.art) #by{color:var(--moon);font-size:16px;marg
 html.oven #seek .tr{top:17px;height:12px;border-radius:6px;background:linear-gradient(#061d1b,#0f3b38);box-shadow:inset 0 2px 3px #000000b3,0 1px 0 #ffffff24}
 html.oven #seek .fi{top:20px;left:3px;width:calc(100% - 6px);height:6px;border-radius:3px;background:linear-gradient(90deg,#b3300c,#ff6a1c 45%,#ffb347);box-shadow:none}html.oven #seek::after{content:"";position:absolute;left:0;top:11px;height:24px;width:calc(var(--p,0)*100%);border-radius:12px;background:linear-gradient(90deg,#ff5a1000,#ff7a1e4d);filter:blur(5px);pointer-events:none}
 html.oven #seek .kn{z-index:1;filter:drop-shadow(0 2px 2px #00000080)}html.oven #bub{background:linear-gradient(#efd8a4,#d2b57d);color:var(--ink);box-shadow:0 4px 10px #00000066}
-html.oven #times,html.oven #times button{color:#f3e4c2;font-weight:600}html.oven #times #tend{color:var(--far);font-weight:600}
+html.oven #times,html.oven #times button{color:#f3e4c2;font-weight:600}
 html.oven #chips button{background:#0b32304d;color:#d6e9e0;font-weight:600;box-shadow:inset 0 1px 2px #0000008c,0 1px 0 #ffffff1f}
 html.oven #none p{color:var(--moon)}html.oven #none>span:first-child{visibility:hidden}html.oven #app #none h1{font-size:20px;line-height:30px}
 /* ---- the control panel: cream enamel, lit from the window above it ---- */
@@ -81,7 +81,7 @@ html.oven .up i{background:linear-gradient(90deg,#b3300c,#ff6a1c 45%,#ffb347) 0/
 html.oven #veil{background:#030d0cc9}
 html.oven #sheet{background:linear-gradient(180deg,#185650 0,#114440 90px,#0c3431 100%);border-radius:22px 22px 0 0;box-shadow:0 -1.5px 0 #d8cfbd,0 -3px 0 #2c2723,0 -16px 34px #00000080}
 html.oven #grab i{width:46px;height:5px;background:linear-gradient(#f2e9d8,#8c8478 45%,#2c2723);box-shadow:0 2px 3px #00000080}
-html.oven :is(.row,.pick,.up){border-color:#ffffff17}html.oven .foot{color:var(--far)}
+html.oven :is(.row,.pick,.up,.win){border-color:#ffffff17}html.oven .foot{color:var(--far)}
 /* sleep and shut down: a cookie on a tray, and the tray gets hot under the finger */
 html.oven :is(.eat,.timer,.soon){border-radius:18px;background:linear-gradient(180deg,#322d28,#1f1b18);box-shadow:inset 0 1px 0 #ffffff29,inset 0 0 0 1px #00000073,0 2px 6px #00000080}html.oven .timer .eat{background:none;box-shadow:none}
 html.oven .eat::before{background:linear-gradient(90deg,#5f1905,#a5390b 78%,#b5450f)}html.oven .eat.go small{color:#fbe6c4}html.oven :is(.eat,.soon) small{color:#cdbfa8}html.oven :is(.eat,.soon) .ck{filter:drop-shadow(0 3px 3px #00000099)}
@@ -92,7 +92,7 @@ html.oven #pwring .way{stroke:#5c432799;stroke-width:16}html.oven #pwring.lap .w
 html.oven #pwring .ov-num{position:absolute;inset:0;width:100%;height:100%;font:600 11px Jost,sans-serif}html.oven #pwdur{grid-auto-flow:row;gap:0;justify-items:center;line-height:1.42;font-size:13.5px;color:#4a2a16}html.oven #pwdur b{font-size:22px;color:var(--ink)}html.oven #pwring .ck{filter:drop-shadow(0 3px 3px #00000099)}
 html.oven .dial .btn{position:relative;isolation:isolate;border-radius:0;color:var(--ink);background:none;border-image:none;font-weight:600;font-size:15px}html.oven .dial .btn::before{content:"";position:absolute;z-index:-1;inset:-13%;background:url(pics/knob.webp) 0/100% 100%}html.oven .dial .btn:active{background:none}html.oven .dial .btn:active::before{background-image:url(pics/knob-dn.webp)}html.oven .dial{padding-bottom:22px}
 /* a slip of paper says what happened */
-html.oven #toast{border-radius:4px;color:#3a1d0e;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 1px #00000066,3px 9px 16px #00000085}html.oven #toast.bad{color:#ffe6cf;background:linear-gradient(#a03015,#701c09)}
+html.oven #toast{border-radius:4px;color:#3a1d0e;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 1px #00000066,3px 9px 16px #00000085}html.oven #toast.bad{color:#ffe6cf;background:linear-gradient(#a03015,#701c09)}html.oven #toast button{border-radius:8px;color:#3a1d0e;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 3px #00000080}
 html.oven #sheetb .note{border-radius:4px;color:#5d2a17!important;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 1px #00000066,2px 5px 10px #00000059}
 /* nobody there: the oven goes out and the kitchen with it */
 html.oven #app:not(.on) #deck::before{filter:brightness(.34) saturate(.7)}html.oven #app:not(.on) #deck>*:not(#hz){opacity:.26}

@@ -96,7 +96,7 @@ setInterval(() => { if (devsOpen && st && !document.hidden) devices(); }, 20000)
 function tick() {
   if (!st) return;
   const d = performance.now() - at;
-  if (st.power) $('alertt').textContent = t(st.power.do === 'sleep' ? 'sleeps' : 'ends', span(Math.max(0, st.power.left - d)));
+  if (st.power) $('alertt').textContent = t({ sleep: 'sleeps', restart: 'restarts' }[st.power.do] || 'ends', span(Math.max(0, st.power.left - d)));
   if (st.code) { const l = Math.max(0, st.code.left - d / 1000); $('digt').textContent = t('codeT', Math.floor(l / 60) + ':' + String(Math.floor(l % 60)).padStart(2, '0')); if (l <= 0) { st.code = null; render(); } }
 }
 setInterval(tick, 500);
