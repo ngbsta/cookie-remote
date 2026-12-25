@@ -44,7 +44,7 @@ function pasteHere(b) {
   seen(); visualViewport.addEventListener('resize', seen); setTimeout(seen, 600);
 }
 const TEXT = 1, PICTURE = 20, big = (size, most) => size > most * 1048576 && { why: 'big', size };      // in MB, as in clip.rs
-const tooBig = size => toast(t('clipBig', weight(size)), true);
+const tooBig = size => toast(t('clipBig', dec1(size / 1048576) + ' MB'), true);
 /* Every program on the PC understands a PNG. A photo is made smaller until it fits. */
 async function asPng(f) {
   if (f.type === 'image/png' && !big(f.size, PICTURE)) return f;
@@ -72,7 +72,7 @@ function fromPc(e, sure) {
   const go = () => {
     const p = { v: null }; p.all = way.get('/clip' + (sure ? '?sure=1' : '')).then(a => {
       const u = new Uint8Array(a), k = String.fromCharCode(u[0]), rest = u.subarray(1);
-      return p.v = k === 't' ? { k, text: new TextDecoder().decode(rest) } : k === 'i' ? { k, picture: new Blob([rest], { type: 'image/png' }) } : k === 'b' ? { k, size: +new TextDecoder().decode(rest) } : k === 'f' ? { k, id: new TextDecoder().decode(rest) } : { k };
+      return p.v = k === 't' ? { k, text: new TextDecoder().decode(rest) } : k === 'i' ? { k, picture: new Blob([rest], { type: 'image/png' }) } : k === 'b' ? { k, size: +new TextDecoder().decode(rest) } : { k };
     }, () => p.v = { k: '' }); return p;
   };
   e.addEventListener('touchstart', () => { asked = go(); }, { passive: true }); e.addEventListener('touchcancel', () => { asked = null; });
@@ -80,7 +80,6 @@ function fromPc(e, sure) {
     buzz(); const p = asked || go(); asked = null; const v = p.v || await p.all;
     if (v.text || v.picture) { if (await host.clip.write(v)) { if (sure) closeSheet(); toast(t('clipGot')); } else shown(v); return; }
     if (v.k === 's') return isSecret();
-    if (v.k === 'f' && v.id) { if (sure) closeSheet(); return fromClip(v.id); }
     if (v.k === 'b') tooBig(v.size); else toast(t(v.k === 'n' || v.k === 't' ? 'clipNone' : v.k === 'f' ? 'clipFiles' : 'clipNo'), true);
   };
 }

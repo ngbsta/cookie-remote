@@ -33,7 +33,7 @@ The page is put together into one file by `src/pages.rs`. It needs nothing else,
 
 - **`link.rs`** says what a way to a phone is: something to speak into (`Out`), something to listen to (`In`), and which road it is.
 - **`local/`** is the web server for the home network: WebSocket, HTTP, the greeting with keys (`greet.rs`), the name in the network (`mdns.rs`). It answers private addresses only.
-- **`remote/`** is the way from the internet, see [remote.md](remote.md). It is off until somebody switches it on at the PC.
+- **`remote/`** is the way by the page on the internet, at home and away, see [remote.md](remote.md).
 - **`session.rs`** is one connected phone. The same code turns its messages into actions, whichever way they came. **`asks.rs`** does the same for requests: files, clipboard, pictures.
 - **`devices.rs`** is the list of phones and their keys, **`nets.rs`** the list of networks and whether they are trusted, **`config.rs`** the settings file.
 - **`media.rs`** decides which player counts, **`stream.rs`** what of the screen goes to which phone (`tiles.rs` what has changed, `jpeg.rs` and `cpu.rs` how it is packed, `thrift.rs` how much of it
@@ -49,7 +49,7 @@ The cookie, the icons and the pictures of the setup are drawn by the scripts in 
 - **`door/`** is the little page that phones open. It finds the way to the PC and then puts the page from the PC in its own place, so the two may be of different versions.
 - **`signal/`** is the introduction service. It passes on sealed letters and knows nothing else.
 
-Both addresses stand in `remote.json` and nowhere else. If one of them is missing there, remote access does not exist and nothing on any screen speaks of it.
+Both addresses stand in `remote.json` and nowhere else. If one of them is missing there, only the address in the home network is left, and nothing on any screen speaks of more.
 
 ## Moving the little page to another address
 

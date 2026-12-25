@@ -35,6 +35,8 @@ final class Phones: XCTestCase {
     func tap(_ label: String) -> Bool { let e = thing(label); guard e.waitForExistence(timeout: 6) else { return false }; e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(0.6); return true }
     func at(_ x: Double, _ y: Double) -> XCUICoordinate { page.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
     func drag(_ a: XCUICoordinate, _ b: XCUICoordinate) { a.press(forDuration: 0.03, thenDragTo: b, withVelocity: .default, thenHoldForDuration: 0.05) }
+    /// What stands on the page, or on whatever else, in one line.
+    func words(_ of: XCUIElement? = nil) -> String { (of ?? page.webViews.firstMatch).descendants(matching: .any).allElementsBoundByIndex.prefix(400).filter { $0.label != "" }.reduce(into: [String]()) { if $0.last != $1.label { $0.append($1.label) } }.joined(separator: " | ") }
     func connected() -> Bool { until(12) { (self.json("/get")["phones"] as? Int ?? 0) > 0 } }
     func turn(_ o: UIDeviceOrientation) { XCUIDevice.shared.orientation = o; rest(2) }
 
@@ -106,20 +108,43 @@ final class Phones: XCTestCase {
 
     // ---- not at home ----
     var far: Int { ((json("/state")["phones"] as? [[String: Any]]) ?? []).filter { ($0["road"] as? String) != "home" }.count }
-    /// The page on the little page's address: through the introduction service, and then directly. After that its icon, which Safari's memory is closed to.
+    /// One code, one icon: the little page, the introduction service, and then directly. And its icon, for which Safari's memory is closed. It needs a phone that knows nothing yet: a page from the
+    /// address at home, for example, goes over to this one by itself as soon as the service is there, and then this Safari is paired before the first question.
     func testRemote() {
-        continueAfterFailure = true; let invitation = ask("/invite"); guard invitation.hasPrefix("http") else { return }
-        quiet(); ask("/open?u=" + enc(invitation)); var digits = ""
-        check("from afar: the PC asks", until(45) { digits = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return digits != "" }); rest(1); shot("r1-number"); check("from afar: the same number on both", thing(digits).exists, digits)
-        ask("/allow"); check("from afar: it is in", until(20) { self.far > 0 }, page.webViews.firstMatch.debugDescription); rest(2.5); shot("r2-in")
-        if thing("Done").exists { _ = tap("Done") }; rest(1.5); shot("r3-icon"); check("from afar: the advice for the icon", thing("Add to Home Screen").exists)
-        let icon = icon("Cookimote", "r"); check("from afar: there is an icon", icon.exists)
-        if icon.exists {
-            let before = devices; safari.terminate(); rest(6); open(icon, "r8"); check("from afar: the icon is in without a question", until(25) { self.far > 0 }, "\(json("/state"))"); check("from afar:   … as the same phone", devices == before, "\(devices)")
-            let t = shows("r9"); check("from afar:   … and the page is on the screen", t < 12, "\(t)"); print("WEBAPP", web.debugDescription)
-            // Once more: now it lives from its own memory.
-            web.terminate(); check("from afar: closed, and gone", until(30) { self.far == 0 }, "\(json("/state")["phones"] ?? "")"); open(icon, "ra"); check("from afar: opened again it is in at once", until(20) { self.far > 0 }); let u = shows("rb"); check("from afar:   … and on the screen", u < 12, "\(u)")
+        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return }
+        let has = { (s: String) in self.page.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }; quiet()
+        // Somebody got the link that is meant for an icon.
+        let first = devices; ask("/open?u=" + enc(ask("/iconlink"))); check("the link for an icon in Safari: it says what it is", has("only for a Home Screen icon").waitForExistence(timeout: 40), words()); shot("r0-link"); check("  … and lets nobody in", far == 0 && devices == first, "\(json("/state")["phones"] ?? "") \(devices) \(first)")
+        // A network nobody has said anything about: one question.
+        ask("/trust?v=0"); let u = ask("/invite"); ask("/open?u=" + enc(u)); var digits = ""
+        check("not on a trusted network: the PC asks", until(60) { digits = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return digits != "" }, "\(u.prefix(40)) \(json("/state")["remote"] ?? "") \(words())"); rest(1); shot("r1-number"); check("  … the same number on both", digits != "" && thing(digits).exists, digits); ask("/deny"); rest(2); ask("/trust?v=1"); rest(1)
+        // At home: the code is all.
+        ask("/open?u=" + enc(ask("/invite"))); check("at home: in, without a question", until(40) { self.far > 0 }, words()); rest(3); shot("r2-in"); check("  … the way to an icon comes at once", thing("Add to Home Screen").exists, words()); let all = devices
+        // With the instructions open.
+        var a = icon("Cookimote", "r"); check("there is an icon", a.exists, words(home)); guard a.exists else { return }
+        opened(a, "with the instructions open", all, "ra")
+        web.terminate(); check("closed, and gone", until(30) { self.far == 0 }, "\(json("/state")["phones"] ?? "")"); open(a, "rb"); check("opened again it is in at once", until(20) { self.far > 0 }); _ = shows("rb"); web.terminate()
+        // Taken off the home screen and made anew, without a look at the instructions; and Safari gets a new invitation before it is opened.
+        check("the icon can be removed", away(a, "rc"), words(home)); shot("rc-gone")
+        safari.activate(); rest(2); ask("/open?u=" + enc(ask("/door"))); check("Safari is in again", until(30) { self.far > 0 }); rest(3); done(); shot("rd-closed"); a = icon("Cookimote", "re"); check("there is an icon again", a.exists, words(home)); guard a.exists else { return }
+        safari.activate(); rest(1); let old = ask("/iconlink"), new = ask("/iconlink?h=13"); check("  … the invitation is a new one now", old != new && new != ""); ask("/open?u=" + enc(ask("/door"))); rest(6); safari.terminate(); _ = until(30) { self.far == 0 }
+        opened(a, "without the instructions, after Safari got a new one", all, "rf"); web.terminate(); _ = away(a, "rf"); _ = until(30) { self.far == 0 }
+        // A phone that comes by the address at home, as all did before 3.2, goes to the page that works everywhere by itself.
+        ask("/open?u=" + enc(ask("/homelink"))); check("by the address at home", until(20) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(2); done(); shot("rg-home"); ask("/wide")
+        check("from the address at home to the one that works everywhere, by itself", until(40) { self.far > 0 }, "\(json("/state")["phones"] ?? "") \(words())"); rest(2); shot("rg-moved")
+    }
+    func opened(_ icon: XCUIElement, _ how: String, _ all: Int, _ tag: String) {
+        safari.terminate(); _ = until(30) { self.far == 0 }; open(icon, tag); check("an icon made \(how): in, without a question", until(30) { self.far > 0 }, "\(json("/state")["remote"] ?? "") \(words(web))"); check("  … as the same phone", devices == all, "\(devices) \(all)")
+        let t = shows(tag); check("  … and the page is on the screen", t < 12, "\(t)"); let f = web.webViews.firstMatch.frame, s = home.frame; check("  … on all of it", f.height > s.height * 0.92 && !web.buttons["Done"].exists, "\(f) \(s)")
+    }
+    /// Takes an icon off the home screen.
+    func away(_ icon: XCUIElement, _ tag: String) -> Bool {
+        XCUIDevice.shared.press(.home); rest(2); for _ in 0..<4 where !icon.isHittable { home.swipeLeft(); rest(1) }; guard icon.isHittable else { return false }; icon.press(forDuration: 1.4); rest(1.2); shot(tag + "-menu")
+        for n in 0..<3 where icon.exists {
+            let b = home.buttons.matching(NSPredicate(format: "label IN {'Delete Bookmark', 'Remove App', 'Delete App', 'Delete Web App', 'Remove Bookmark', 'Delete', 'Remove', 'Delete from Home Screen'}")).allElementsBoundByIndex.last { $0.isHittable }
+            if let b { b.tap() } else { print("NO BUTTON", home.buttons.allElementsBoundByIndex.map { $0.label }) }; rest(1.5); shot("\(tag)-menu\(n)")
         }
+        return until(6) { !icon.exists }
     }
     // ---- icons on the home screen ----
     lazy var web = XCUIApplication(bundleIdentifier: "com.apple.webapp")

@@ -23,7 +23,6 @@ mod pages;
 mod pcui;
 mod power;
 mod remote;
-mod send;
 mod session;
 mod stream;
 mod themes;
@@ -32,7 +31,6 @@ mod tiles;
 mod title;
 mod touch;
 mod util;
-mod zip;
 
 #[cfg(not(windows))]
 #[path = "mock/mod.rs"]

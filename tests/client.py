@@ -13,7 +13,7 @@ class Ws:
         if auth and key:
             # "id.secret" is a key of its own. Without the dot it is the one all phones shared before 3.0, and this behaves like a page of that time.
             n=s.json()['n']; c=os.urandom(8).hex(); d,_,k=key.rpartition('.'); h=lambda m:mac(k,m)
-            s.send(json.dumps({'t':'auth','c':c,'h':h(f'phone:{n}:{c}'),**({'v':3,'d':d} if d else {'name':name})})); s.info=s.json(); assert s.info.get('h')==h(f'pc:{c}:{n}'),s.info; s.token=h('http:'+n)[:32]; s.cover=h('cover:'+n)
+            s.send(json.dumps({'t':'auth','c':c,'h':h(f'phone:{n}:{c}'),**({'v':3,'d':d} if d else {'name':name})})); s.info=s.json(); assert s.info.get('h')==h(f'pc:{c}:{n}'),s.info; s.token=h('http:'+n)[:32]
     def send(s,m,op=1):
         p=m.encode() if isinstance(m,str) else m; l=len(p); k=os.urandom(4)
         s.s.sendall(bytes([0x80|op])+(bytes([0x80|l]) if l<126 else bytes([0xfe])+struct.pack('>H',l) if l<65536 else bytes([0xff])+struct.pack('>Q',l))+k+bytes(x^k[i&3] for i,x in enumerate(p)))
@@ -40,9 +40,6 @@ class Ws:
             if j.get('t')==t: return j
         raise TimeoutError(t)
     def close(s): s.s.close()
-    def uncover(s,text,n,about):
-        """What only this phone may read, see "files" and "invite" in docs/protocol.md."""
-        raw=bytes.fromhex(text); return b''.join(bytes(a^b for a,b in zip(raw[i*32:i*32+32],bytes.fromhex(mac(s.cover,f'{about}:{n}'+(f':{i}' if i else ''))))) for i in range((len(raw)+31)//32)).decode()
 def x25519(k,u):
     P=2**255-19; k=bytearray(k); k[0]&=248; k[31]=k[31]&127|64; u=bytearray(u); u[31]&=127; s=int.from_bytes(k,'little'); x=int.from_bytes(u,'little')%P; a,b,c,d=1,0,x,1
     for t in range(254,-1,-1):
@@ -63,4 +60,4 @@ def join(host,port,name='Test',tablet=False,ticket=None,code=None,shared=None,ha
     w.send(json.dumps({**m,**more})); r=w.json()
     if r.get('t')!='yours': return w,[r],None
     x=x25519(k,bytes.fromhex(r['p'])).hex(); x=mac(mix,x) if mix else x; b=hmac.new(x.encode(),f"{p}:{r['p']}".encode(),hashlib.sha256).digest(); s=bytes(a^b for a,b in zip(bytes.fromhex(r['k']),b)).decode('latin-1')
-    w.info=w.json(); assert w.info.get('h')==mac(s,f'pc:{c}:{n}'),w.info; w.token=mac(s,'http:'+n)[:32]; w.cover=mac(s,'cover:'+n); return w,[r,w.info],r['d']+'.'+s
+    w.info=w.json(); assert w.info.get('h')==mac(s,f'pc:{c}:{n}'),w.info; w.token=mac(s,'http:'+n)[:32]; return w,[r,w.info],r['d']+'.'+s

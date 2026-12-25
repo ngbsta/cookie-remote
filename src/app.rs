@@ -42,7 +42,6 @@ pub struct App {
     pub media: crate::media::Media,
     pub remote: crate::remote::Remote,
     pub nets: crate::nets::Nets,
-    pub sends: crate::send::Sends,
     next_id: AtomicU64,
     /// Where an older version kept its settings.
     old: Option<PathBuf>,
@@ -95,7 +94,6 @@ pub fn init(dir: PathBuf, old: Option<PathBuf>) -> &'static App {
         media: Default::default(),
         remote: Default::default(),
         nets: Default::default(),
-        sends: Default::default(),
         next_id: AtomicU64::new(1),
     };
     let _ = APP.set(a);
@@ -176,8 +174,7 @@ impl App {
         if let (Some(i), Value::Object(ok)) = (i.as_object_mut(), ok) {
             i.extend(ok);
         }
-        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name, "far": !d.far.is_empty()})).into();
-        i["files"] = crate::send::list(s).into();
+        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name})).into();
         s.out.json(&i);
         true
     }
@@ -207,10 +204,6 @@ impl App {
         }
         let names: Vec<String> = self.phones().iter().map(|s| s.name()).collect();
         crate::plat::status_changed(names.join(", "));
-    }
-    /// Something small for the window that comes often.
-    pub fn windows_text(&self, t: &str) {
-        self.windows.get().iter().for_each(|o| o.text(t));
     }
     /// Addresses a phone can use, best first: the lasting names, then plain IPs.
     pub fn addresses(&self) -> Vec<String> {
@@ -242,7 +235,7 @@ impl App {
             "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "build": build(), "addr": self.addresses(), "mons": self.monitors(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(), "boot": crate::plat::boot(),
             // Empty until somebody chose one. As long as that is so, every device speaks its own.
-            "lang": self.cfg.get().lang, "skin": self.skin(),
+            "lang": self.cfg.get().lang, "skin": self.skin(), "wide": self.remote.up(),
         })
     }
     pub fn new_code(&self) -> String {

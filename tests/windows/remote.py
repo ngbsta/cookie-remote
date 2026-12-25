@@ -1,5 +1,5 @@
-"""Remote access as somebody uses it, with the real parts on the internet: remote.py <Cookimote.exe> <folder for pictures> [here | far | phone <address>]
-The switch, the code and the question are pressed in the window itself, the code is read off a picture of the window as a camera does, and the phone is Chromium with the size of one.
+"""One code for home and away as somebody uses it, with the real parts on the internet: remote.py <Cookimote.exe> <folder for pictures> [here | far | phone <address>]
+The question is answered in the window itself, the code is read off a picture of the window as a camera does, and the phone is Chromium with the size of one.
 `here`: the phone is a browser on this same PC. `far`: it is somewhere else, where this runs as `phone`, and gets the address through a file. Needs Pillow, zxing-cpp and Playwright."""
 import ctypes, json, os, subprocess, sys, time
 from PIL import ImageGrab
@@ -62,10 +62,9 @@ if __name__ == '__main__' and how == 'phone':
 if __name__ == '__main__':
     p, settings = start()
     try:
-        there = until(lambda: 'Remote access' in text(), 30); shot('1-window'); check('the row is there, and off', there, text()[:600]); net = lambda: [l for l in subprocess.run(['netstat', '-ano'], capture_output=True, text=True).stdout.split('\n') if l.split() and l.split()[-1] == str(p.pid) and 'LISTENING' not in l and '127.0.0.1' not in l and 'TCP' in l]; check('  … and nothing goes out', not net(), net())
-        press('Remote access'); ok = until(lambda: 'Ready.' in text(), 25); shot('2-on'); check('switched on: the line to the introduction service stands', ok, text()[:900]); print('      ', net(), flush=True)
-        if 'New device' not in text(): press('Remote access', None)
-        press('New device'); u = until(code, 15); shot('3-code'); check('the code can be read off the window', u, text()[:500])
+        net = lambda: [l for l in subprocess.run(['netstat', '-ano'], capture_output=True, text=True).stdout.split('\n') if l.split() and l.split()[-1] == str(p.pid) and '127.0.0.1' not in l]
+        u = until(code, 30); shot('1-window'); check('the window shows one code, and it leads to the page that works everywhere', u, text()[:600]); check('nothing speaks of remote access any more', 'Remote access' not in text()); print('      ', net(), flush=True)
+        check('no port is open to the internet', all(x.split()[0] == 'TCP' or '5353' in x for x in net()), net())
         kept = json.load(open(settings)); check('the keys in the settings are locked by Windows', 'remote' in kept and not any(isinstance(v, str) and len(v) in (64, 194, 43) and v.isalnum() for v in kept['remote'].values()), {k: str(v)[:24] for k, v in kept['remote'].items()})
         if u and how == 'far':
             open(os.path.join(out, 'address.txt'), 'w').write(u); print('ADDRESS WRITTEN', flush=True); n = until(lambda: 'Let ' in text() and text(), 280); shot('4-asks'); check('somebody comes from afar', n, text()[:500])
@@ -73,11 +72,11 @@ if __name__ == '__main__':
         elif u:
             from playwright.sync_api import sync_playwright
             with sync_playwright() as pw:
-                q = Phone(pw); t0 = time.time(); q.g.goto(u); n = q.until("(document.querySelector('.n') || {}).textContent", 25); check('the phone shows a number', n, q.text()); print('      after', round(time.time() - t0, 1), 's', flush=True); ok = until(lambda: n and n in text(), 15); shot('4-asks'); q.g.screenshot(path=os.path.join(out, 'phone-number.png')); check('  … and the window asks, with the same one', ok, text()[:600])
-                press('Allow'); t0 = time.time(); ok = q.until("!!document.getElementById('app') && app.classList.contains('on')", 25); check('it is in', ok, q.text()[:300]); print('      after', round(time.time() - t0, 2), 's', flush=True); shot('5-in')
+                q = Phone(pw); t0 = time.time(); q.g.goto(u); ok = q.until("!!document.getElementById('app') && app.classList.contains('on')", 25); check('on this same network: in, without a question', ok and 'Allow' not in text(), q.text()[:300]); print('      after', round(time.time() - t0, 2), 's', flush=True); shot('5-in')
                 if ok:
                     use(q); t0 = time.time(); q.g.reload(); check('opened again it is in at once', q.until("!!document.getElementById('app') && app.classList.contains('on')", 25)); print('      after', round(time.time() - t0, 2), 's', flush=True)
-                    press('Back'); press('Remote access'); check('switched off: the phone hears it', q.until("document.body.innerText.includes('Remote access is switched off')", 12), q.text()[:300]); shot('6-off'); q.g.screenshot(path=os.path.join(out, 'phone-off.png')); time.sleep(3); check('  … and nothing goes out any more', not net(), net())
+                    check('its address carries an invitation for an icon', q.until("location.hash.startsWith('#m=')", 12), q.g.url[:80])
+                    q.ev("ask({ t: 'remove', id: info.me.id })"); check('taken off the list: out at once', q.until("document.body.innerText.includes('no longer paired')", 12), q.text()[:300]); shot('6-off'); q.g.screenshot(path=os.path.join(out, 'phone-off.png'))
                 q.b.close()
     finally:
         p.kill(); f = os.path.join(os.path.dirname(settings), 'cookimote.log'); print('--- the log'); print(open(f, encoding='utf-8').read()[-5000:] if os.path.exists(f) else 'there is none', flush=True)

@@ -18,7 +18,7 @@ function favHtml() {
 function moreHtml(short) {
   const cut = (k, l, c = '') => `<div class="hd"><h2>${esc(t(k))}</h2></div><div class="cut${c}">${l.map(([n, x]) => `<button data-x="${x}">${esc(t(n))}</button>`).join('')}</div>`;
   const two = short ? [CUTS[3], CUTS[0], CUTS[2], CUTS[1]] : CUTS;      // sideways the page has two columns of about the same length
-  return `<div class="col"><div class="fv">${favHtml()}</div>` + (short ? '' : `<div id="inbox"></div><div class="hd"><h2>${esc(t('sendT'))}</h2></div><div class="two"><button class="btn" data-f="p">${icon('photo', 23)}${esc(t('photo'))}</button><button class="btn" data-f="f">${icon('file', 22)}${esc(t('file'))}</button></div>
+  return `<div class="col"><div class="fv">${favHtml()}</div>` + (short ? '' : `<div class="hd"><h2>${esc(t('sendT'))}</h2></div><div class="two"><button class="btn" data-f="p">${icon('photo', 23)}${esc(t('photo'))}</button><button class="btn" data-f="f">${icon('file', 22)}${esc(t('file'))}</button></div>
     ${boxHtml()}<div id="ups"></div><div class="hd"><h2>${esc(t('clip'))}</h2></div>${clipHtml()}`)
     + two.map(([k, l], i) => cut(k, l) + (i === 1 ? '</div><div class="col">' : '')).join('') + `<div class="hd"><h2>${esc(t('gKeys'))}</h2></div><div class="cut six">${[...Array(12)].map((_, i) => `<button data-x=",f${i + 1}">F${i + 1}</button>`).join('')}</div><div class="cut four">${KEYS.map(([n, x]) => `<button data-x=",${x}">${esc(n || t(x))}</button>`).join('')}</div></div>`;
 }
@@ -29,7 +29,7 @@ function bindMore(b, short) {
   $$('[data-x]', b).forEach(e => { e.onclick = () => { const l = lists[e.dataset.x]; if (l) return l(); buzz(); act('k' + e.dataset.x); }; });
   if (short) return;
   $$('[data-f]', b).forEach(e => { e.onclick = () => { buzz(); pick(e.dataset.f === 'p'); }; });
-  bindBox(b); drawUps(); drawInbox();
+  bindBox(b); drawUps();
 }
 function bindFavs(b, short) {
   $$('.fav', b).forEach(e => { e.onclick = () => { buzz(); if (e.classList.contains('add')) editFav(-1); else if (editing) editFav(+e.dataset.n); else { ask({ t: 'open', i: +e.dataset.n }); if (short) closeSheet(); } }; });

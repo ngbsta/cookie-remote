@@ -1,0 +1,75 @@
+# Every version in Cargo.toml is released once: tested, built and tried out on Windows, then published.
+# On a branch like v2.0 it becomes a pre-release. While it is one, every push to that branch makes its files again and puts them in place of the old ones.
+# Once main has the same version, exactly those files become the latest release, and from then on nothing touches them.
+name: Release
+on:
+  push:
+    branches: [main, "v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: look
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          early=$(gh release view "v$v" --json isPrerelease --jq .isPrerelease 2>/dev/null) || early=none
+          echo "$v is on GitHub as a pre-release: $early"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$early" = none ] || { [ "$early" = true ] && [ "$GITHUB_REF_NAME" != main ]; }; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+          if [ "$early" = true ] && [ "$GITHUB_REF_NAME" = main ]; then gh release edit "v$v" --prerelease=false --latest; fi
+
+  build:
+    needs: look
+    if: needs.look.outputs.new == 'yes'
+    uses: ./.github/workflows/build.yml
+
+  setup:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [full-tr, cancel-compile, over-install, update, odd]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files, path: out }
+      - shell: powershell
+        run: |
+          tests\windows\wizard.ps1 (Resolve-Path out\Cookimote-Setup.exe) '${{ matrix.what }}' "$pwd\pictures"
+          exit $LASTEXITCODE
+
+  # A part with a known hole is not published.
+  audit:
+    needs: look
+    if: needs.look.outputs.new == 'yes'
+    uses: ./.github/workflows/audit.yml
+
+  publish:
+    needs: [look, build, setup, audit]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.look.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: files, path: out }
+      - run: |
+          files="out/Cookimote-Setup.exe out/Cookimote.zip"; about=(--title "Cookimote $VERSION" --notes-file .github/release-notes.md)
+          case "$(gh release view "v$VERSION" --json isPrerelease --jq .isPrerelease 2>/dev/null)" in
+            true) git tag -f "v$VERSION" "$GITHUB_SHA"; git push -f origin "v$VERSION"; gh release upload "v$VERSION" $files --clobber; gh release edit "v$VERSION" "${about[@]}" ;;
+            false) echo "v$VERSION is out already"; exit 1 ;;
+            *) if [ "$GITHUB_REF_NAME" != main ]; then early=--prerelease; fi; gh release create "v$VERSION" $files --target "$GITHUB_SHA" "${about[@]}" $early ;;
+          esac

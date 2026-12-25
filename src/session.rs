@@ -6,11 +6,10 @@ use crate::link::{self, In, Msg, Out, Road};
 use crate::media::{Cmd, Pick};
 use crate::touch::touch;
 use crate::util::{clip, cover, hex, random, same, Lock};
-use crate::{keys, log, plat, power, send, stream};
+use crate::{keys, log, plat, power, stream};
 use serde_json::{json, Value};
 use std::io;
-use std::net::IpAddr;
-use std::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -24,10 +23,8 @@ pub struct Session {
     /// Known to both ends and never sent: covers what nobody else on the network may read. Empty where everything is encrypted anyway.
     cover: String,
     road: AtomicU8,
-    /// Where it speaks from, if it came past the web server.
-    at: Mutex<Option<IpAddr>>,
-    /// When it did something on this PC last.
-    used: AtomicU64,
+    /// It came with the invitation for an icon and has not said yet that it is one: the slot it came through. Until then nothing it says counts.
+    icon: Mutex<Option<String>>,
     pub ms: AtomicU32,
     pub mon: AtomicUsize,
     held: Mutex<Vec<char>>,
@@ -76,7 +73,6 @@ pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok:
     app().event(if ses.road() == Road::Far { "phone-far" } else { "phone-on" }, &[&ses.name()]);
     app().media.hello();
     ses.shut();
-    send::first(&ses.device);
     // The phone speaks every second. Silence means nothing may stay pressed.
     r.patience(Duration::from_millis(3000))?;
     let mut quiet = 0;
@@ -116,7 +112,7 @@ impl Session {
         self.out.close();
     }
     pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), at: Mutex::default(), used: AtomicU64::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), icon: Mutex::default(), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
@@ -125,32 +121,21 @@ impl Session {
     pub fn road(&self) -> Road {
         [Road::Home, Road::Near, Road::Far][self.road.load(Ordering::Relaxed) as usize]
     }
+    pub fn untried(&self, slot: Option<String>) {
+        *self.icon.get() = slot;
+    }
+    pub fn is_untried(&self) -> bool {
+        self.icon.get().is_some()
+    }
     /// True if that is something new.
     pub fn set_road(&self, r: Road) -> bool {
         self.road.swap(r as u8, Ordering::Relaxed) != r as u8
     }
-    pub fn at(&self) -> Option<IpAddr> {
-        *self.at.get()
-    }
-    pub fn set_at(&self, a: Option<IpAddr>) {
-        *self.at.get() = a;
-    }
-    pub fn used(&self) -> u64 {
-        self.used.load(Ordering::Relaxed)
-    }
-    /// Something only this phone may read, and the number that belongs to it. Where everything is encrypted it goes as it is, without a number.
-    pub fn covered(&self, what: &str, about: &str) -> (String, String) {
-        if self.cover.is_empty() {
-            return (what.into(), String::new());
-        }
-        let n = hex(&random::<12>());
-        (cover(what.as_bytes(), &self.cover, &format!("{about}:{n}")), n)
-    }
     /// Hands this phone an invitation to remote access: "https://…#i=" and what only it may read.
     pub fn invite(&self, address: &str) {
         let Some((page, text)) = address.split_once("#i=") else { return };
-        let (i, n) = self.covered(text, "invite");
-        self.out.json(&json!({"t": "invite", "u": page, "n": n, "i": i}));
+        let n = hex(&random::<12>());
+        self.out.json(&json!({"t": "invite", "u": page, "n": n, "i": cover(text.as_bytes(), &self.cover, &format!("invite:{n}"))}));
     }
     /// Number of the monitor this phone looks at and points on: the one it chose, or the main one if that is gone.
     pub fn screen(&self) -> usize {
@@ -180,11 +165,15 @@ impl Session {
         plat::button(b, down);
     }
     fn handle(&self, t: &str) {
-        let Some(op) = t.chars().next() else { return };
-        let a = &t[op.len_utf8()..];
-        if !matches!(op, 'p' | 'f' | '{') {
-            self.used.store(crate::util::unix_ms(), Ordering::Relaxed);
+        // It has to go: whatever it still says, before it has noticed or because it does not want to, does not count.
+        if self.out.dead() {
+            return;
         }
+        let Some(op) = t.chars().next() else { return };
+        if self.is_untried() && !matches!(op, 'p' | '{') {
+            return;
+        }
+        let a = &t[op.len_utf8()..];
         match op {
             'm' => {
                 if let Some([x, y]) = nums(a) {
@@ -340,6 +329,16 @@ impl Session {
     }
     fn command(&self, v: &Value) {
         let text = |k: &str| v[k].as_str().unwrap_or("");
+        if self.is_untried() {
+            if text("t") != "agent" {
+                return;
+            }
+            let slot = self.icon.get().clone().unwrap_or_default();
+            if !app().remote.tried(&slot, v["home"] == true) {
+                return self.dismiss("gone");
+            }
+            self.untried(None);
+        }
         match text("t") {
             "mon" => {
                 self.release();
@@ -373,17 +372,18 @@ impl Session {
                 app().event(if ok { "link" } else { "open-failed" }, &[clip(u.split('/').nth(2).unwrap_or(u), 60), &self.name()]);
                 self.out.json(&json!({"t": "opened", "ok": ok, "name": ""}));
             }
-            // What a phone with remote access can do about the others that have it: one of them may be lost or stolen.
-            "fars" | "fargone" | "faroff" if app().device(&self.device).is_some_and(|d| !d.far.is_empty()) => {
-                match text("t") {
-                    "fargone" => app().forget(text("id")),
-                    "faroff" => return app().remote.switch_off(&self.name()),
-                    _ => {}
+            // The list of paired devices, also on a phone: another one may be lost or stolen.
+            "devs" | "remove" if app().device(&self.device).is_some() => {
+                if text("t") == "remove" {
+                    app().forget(text("id"));
                 }
-                self.out.json(&json!({"t": "fars", "l": app().far_list(&self.device)}));
+                self.out.json(&json!({"t": "devs", "l": app().device_list(), "me": self.device}));
             }
+            // It uses the address in this network, and wants to go on where it works from everywhere.
+            "wider" if self.road() == Road::Home => app().remote.hand(self),
             "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "k": app().home_key(&self.device)})),
-            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device)})),
+            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device, true)})),
+            "icon" if self.road() != Road::Home => self.out.json(&json!({"t": "icon", "i": app().remote.moving(&self.device, false)})),
             // What the phone says about itself, and what went wrong on it, also while there was no connection.
             "agent" => log::line("phone", &format!("{} is {}{}", log::who(&self.device), log::browser(text("v")), if v["home"] == true { ", from its home screen" } else { "" })),
             "oops" => {
@@ -391,8 +391,6 @@ impl Session {
                     log::line("phone", &format!("{}, {} s ago: {}", log::who(&self.device), x[0].as_u64().unwrap_or(0), log::harmless(x[1].as_str().unwrap_or(""))));
                 }
             }
-            // About something the PC has for it: "got", "back" (not now after all) or "no".
-            "file" => send::said(self, text("id"), text("do")),
             "power" => power::ask(text("do"), v["min"].as_u64().unwrap_or(60)),
             "wins" => self.windows(),
             "win" => {

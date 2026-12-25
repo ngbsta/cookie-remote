@@ -5,10 +5,9 @@ Two files, take one of them:
 
 Both were made from this source by GitHub, see [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml).
 
-New in 2.0: themes. Choose one in the window on the PC or in the phone's settings; the PC and every phone wear the same one and change together.
+New in 3.1:
 
-- **Milk** is Cookimote as it was.
-- **Oven** is an old enamel range in a dark kitchen. A tray of cookies bakes for as long as the film runs, the touchpad is a glass hob that glows under your finger, and the volume is a gas flame.
-- **Pixel** is a small game. A mouse runs off with the milk, and the cookie chases it through the night until the film ends.
+- **Remote access has a new address,** [cookimote.github.io](https://cookimote.github.io), which it shares with no other page. If you gave a phone access in 3.0, the old address takes it along to the new one by itself. If its icon shows an address bar from then on, put the page on the home screen once more.
+- The licence, PolyForm Shield 1.0.0, comes with both files.
 
-Every key is where it was and does what it did. Your phones stay paired.
+**Coming from Cookie Remote?** That is what Cookimote was called until 2.0. Your phones, settings and favourites come along, and the old icons keep working. What came with 3.0 is on [its own page](https://github.com/ngbsta/cookimote/releases/tag/v3.0.0).

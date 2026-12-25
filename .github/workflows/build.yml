@@ -1,0 +1,56 @@
+# Tests the program on a real Windows and makes both files of a release. Publishes nothing: release.yml and check.yml use it.
+name: Build
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+      TARGET: x86_64-pc-windows-msvc
+      RUST: 1.100.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: choco install nasm --version=2.16.3 -y --no-progress && echo "C:\Program Files\NASM" >> "$GITHUB_PATH"
+      - run: rustup toolchain install $RUST --profile minimal && rustup default $RUST
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target
+          key: msvc-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
+      - run: cargo test --release --locked --target $TARGET
+      - run: cargo build --release --locked --target $TARGET
+      - name: Pack
+        run: |
+          export VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          mkdir -p out/Cookimote && cp target/$TARGET/release/cookimote.exe out/Cookimote/Cookimote.exe
+          sed '/^<p align="center">$/,/^<\/p>$/d;/^<p align="center"><img/d' README.md > out/Cookimote/README.md; cp licences.txt out/Cookimote/Licences.txt; cp LICENSE.md out/Cookimote/LICENSE.md
+          (cd out && 7z a -tzip Cookimote.zip Cookimote)
+          git archive --format=zip -o setup/cookimote-source.zip HEAD Cargo.toml Cargo.lock build.rs remote.json src web assets
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -Q setup/setup.iss
+          ls -l out
+      - name: The window in every theme
+        shell: powershell
+        run: |
+          tests\windows\themes.ps1 (Resolve-Path 'out\Cookimote\Cookimote.exe') "$pwd\pictures"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-window
+          path: pictures
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files
+          path: |
+            out/Cookimote-Setup.exe
+            out/Cookimote.zip

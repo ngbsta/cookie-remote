@@ -40,19 +40,19 @@ class Phone:
         except urllib.error.HTTPError as e: return e.code
 class lower:
     """Starts a program with the trust that programs have for most people: medium, not high like everything here."""
-    def __init__(s, path, line=None):
+    def __init__(s, path):
         K, A, P = ctypes.windll.kernel32, ctypes.windll.advapi32, ctypes.c_void_p; K.GetCurrentProcess.restype = P; own, new, sid = P(), P(), P(); B = ctypes.byref
         A.OpenProcessToken(P(K.GetCurrentProcess()), 0xf01ff, B(own)); A.DuplicateTokenEx(own, 0xf01ff, None, 2, 1, B(new)); A.ConvertStringSidToSidW('S-1-16-8192', B(sid))
         class Label(ctypes.Structure): _fields_ = [('sid', P), ('how', ctypes.c_ulong)]
         class Start(ctypes.Structure): _fields_ = [('cb', ctypes.c_ulong), ('a', P * 3), ('n', ctypes.c_ulong * 8), ('w', ctypes.c_ushort * 2), ('b', P * 4)]
         class Info(ctypes.Structure): _fields_ = [('process', P), ('thread', P), ('pid', ctypes.c_ulong), ('tid', ctypes.c_ulong)]
         l = Label(sid, 0x20); assert A.SetTokenInformation(new, 25, B(l), ctypes.sizeof(l) + A.GetLengthSid(sid)), ctypes.GetLastError(); st, i = Start(), Info(); st.cb = ctypes.sizeof(st)
-        assert A.CreateProcessAsUserW(new, path, ctypes.create_unicode_buffer(line) if line else None, None, None, False, 0x08000000 if line else 0, None, None, B(st), B(i)), ctypes.GetLastError(); s.pid, s.h = i.pid, i.process
+        assert A.CreateProcessAsUserW(new, path, None, None, None, False, 0, None, None, B(st), B(i)), ctypes.GetLastError(); s.pid, s.h = i.pid, i.process
     def kill(s): ctypes.windll.kernel32.TerminateProcess(ctypes.c_void_p(s.h), 1)
-def start(low=False, tray=False):
-    """`low`: without the rights of an administrator, which everything has here. `tray`: without its window."""
+def start(low=False):
+    """`low`: without the rights of an administrator, which everything has here."""
     d = os.path.join(os.environ['APPDATA'], 'Cookimote'); os.makedirs(d, exist_ok=True); key = 'abcdefghijkmnpqrstuvwxyz23'
-    json.dump({'key': key, 'lang': 'en', 'skin': 'milk', 'favs': [], 'paired': True, 'tray_note': True}, open(os.path.join(d, 'settings.json'), 'w')); p = lower(exe, f'"{exe}" --tray' if tray else None) if low else subprocess.Popen([exe]); time.sleep(5 if low else 4); pid = p.pid
+    json.dump({'key': key, 'lang': 'en', 'skin': 'milk', 'favs': [], 'paired': True, 'tray_note': True}, open(os.path.join(d, 'settings.json'), 'w')); p = lower(exe) if low else subprocess.Popen([exe]); time.sleep(5 if low else 4); pid = p.pid
     ports = [int(l.split()[1].rsplit(':', 1)[1]) for l in subprocess.run(['netstat', '-ano', '-p', 'TCP'], capture_output=True, text=True).stdout.split('\n') if 'LISTENING' in l and l.split()[-1] == str(pid)]; return p, Phone(ports[0], key)
 
 def clip(f):
@@ -65,7 +65,7 @@ def clip(f):
     b = io.BytesIO(); p = Image.new('RGBA', (120, 80), (10, 170, 120, 255)); p.paste((255, 0, 0, 255), (0, 0, 10, 10)); p.save(b, 'PNG'); check('a picture for it is taken', f.http('/clip?k=i', b.getvalue()) == b'{}'); png = os.path.join(out, 'clip.png'); r = ps(f"$i = [Windows.Forms.Clipboard]::GetImage(); if ($i) {{ $i.Save('{png}') }}; ([Windows.Forms.Clipboard]::GetDataObject().GetFormats()) -join ','"); m = Image.open(png).convert('RGB') if os.path.exists(png) else None; check('  … and other programs can paste it, the right way up', m and m.size == (120, 80) and m.getpixel((2, 2)) == (255, 0, 0) and m.getpixel((100, 70)) == (10, 170, 120), r); check('  … it comes back as it was', f.http('/clip') == b'i' + b.getvalue()); check('what is no picture is refused', f.http('/clip?k=i', b'no picture at all') == 500)
     for mark in ('ExcludeClipboardContentFromMonitorProcessing', 'Clipboard Viewer Ignore', 'CanIncludeInClipboardHistory'):
         ps(f"$d = New-Object Windows.Forms.DataObject; $d.SetData('UnicodeText', 'hunter2'); $m = New-Object IO.MemoryStream (,[byte[]](0, 0, 0, 0)); $d.SetData('{mark}', $m); [Windows.Forms.Clipboard]::SetDataObject($d, $true)"); a, b_ = f.http('/clip'), f.http('/clip?sure=1'); check(f'a password is marked with "{mark}": asks first', a == b's' and b_ == b'thunter2', (a, b_))
-    ps(f"Set-Clipboard -Path '{tmp}'"); r = f.http('/clip'); check('a file is one for this phone', r[:1] == b'f' and until(lambda: any(x['id'] == r[1:].decode() and x['f'][0][0] == 'words.txt' for x in (f.last('files') or {'l': []})['l'])), (r, f.last('files'))); ps('[Windows.Forms.Clipboard]::Clear()'); check('nothing is nothing', f.http('/clip') == b'n', f.http('/clip'))
+    ps(f"Set-Clipboard -Path '{tmp}'"); check('files are named as such', f.http('/clip') == b'f', f.http('/clip')); ps('[Windows.Forms.Clipboard]::Clear()'); check('nothing is nothing', f.http('/clip') == b'n', f.http('/clip'))
 
 def shot(name):
     from PIL import ImageGrab

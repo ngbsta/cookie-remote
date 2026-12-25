@@ -30,7 +30,7 @@ def main():
         rules=[r.strip().lstrip('}').strip() for r in re.findall(r'([^{}]+)\{',css.replace('}','}\n'))]; bad=[r for r in rules if r and not r.startswith('@') and not re.match(rf'(html\.{t}|html\.least?|html\.less|::view-transition|:root)\b',r) and not any(re.match(rf'[.#]{re.escape(o)}\b',r) for o in own)]; c(f'{t}: every rule is its own',not bad,bad[:6])
     # Windows only where it belongs
     # (before.rs holds the old names of the program, two of them in the form Windows wants.)
-    w=[f for f in files('.rs') if not f.startswith(('src/win/','src/mock/','src/before.rs','build.rs')) and re.search(r'(?<!os::)\bwindows::|\bwindows_core\b',read(f))]; c('nobody but win/ calls Windows',not w,w); s=[f for f in ('src/session.rs','src/asks.rs','src/link.rs') if re.search(r'TcpStream|std::net(?!::IpAddr\b)',read(f))]; c('a session knows no sockets',not s,s)
+    w=[f for f in files('.rs') if not f.startswith(('src/win/','src/mock/','src/before.rs','build.rs')) and re.search(r'(?<!os::)\bwindows::|\bwindows_core\b',read(f))]; c('nobody but win/ calls Windows',not w,w); s=[f for f in ('src/session.rs','src/asks.rs','src/link.rs') if re.search(r'TcpStream|std::net',read(f))]; c('a session knows no sockets',not s,s)
     # The compiler is named in four places, because the setup and GitHub's machines each fetch their own.
     v=[(f,x) for f in files('.yml','.iss') for x in re.findall(r'(?:RUST: |toolchain install |#define Rust \w*?"?|RustVer\w* ?=? ?[\'"])(\d+\.\d+\.\d+)',read(f))]; c('one version of the compiler everywhere',len({x for _,x in v})==1 and len({f for f,_ in v})>=3,v)
     c.end()

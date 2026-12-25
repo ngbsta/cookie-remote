@@ -106,7 +106,7 @@ A letter is sealed with HPKE (RFC 9180: DHKEM(P-256, HKDF-SHA256), HKDF-SHA256, 
 
 `n` has to be larger than in any letter before (milliseconds since 1970 do). A letter with an old number, or one that does not open, is not answered at all.
 
-Answers: `{"sdp":…}`, with `"slot":…,"new":BOOL` if the phone has just been let in; `{"also":[…]}`; `{"wait":true}` while somebody at the PC is asked, who has to see the same
+Answers: `{"sdp":…}`, with `"slot":…,"new":BOOL` if the phone has just been let in; `{"also":[…]}` after it; `{"wait":true}` after that, while somebody at the PC is asked, who has to see the same
 four digits (the first four bytes of SHA-256(letter) as a number, big end first, modulo 10000); `{"no":"used"|"refused"|"gone"}`; `{"no":"old","who":"phone"|"pc"}`.
 
 ### Connection
@@ -159,14 +159,15 @@ The first letter says what it is; numbers are written as decimals.
 | `{"t":"lang","v":…}`, `{"t":"skin","v":…}`, `{"t":"name","v":…}` | language and theme of everything, the name of this phone |
 | `{"t":"power","do":D,"min":N}` | `sleep`, `off`, `restart`; `timer` shuts down after N minutes; `cancel` takes it back |
 | `{"t":"wins"}`, `{"t":"win","i":ID,"do":"front"\|"min"\|"close"\|"move"}` | the open windows, and one of them |
-| `{"t":"fars"}`, `{"t":"fargone","id":…}`, `{"t":"faroff"}` | only with remote access: who has it, take one off the list, switch it off for all |
-| `{"t":"move"}`, `{"t":"home"}` | only from afar: an invitation for another place on this phone, a key for the address at home |
+| `{"t":"devs"}`, `{"t":"remove","id":…}` | the paired devices, take one off the list |
+| `{"t":"wider"}` | only by the address at home: an invitation to the page that works everywhere, see `invite` |
+| `{"t":"move"}`, `{"t":"icon"}`, `{"t":"home"}` | only by the page on the internet: an invitation for the same page at another address, one for an icon on this phone, a key for the address at home |
 | `{"t":"agent","v":USER AGENT,"home":BOOL}`, `{"t":"oops","l":[[SECONDS AGO,TEXT]…]}` | for the log on the PC: what the phone is, what went wrong on it |
 
 ### The first message
 
 `{"t":"ok", …}`: `pc` its name, `ver` and `build`, `id` of this run, `addr` its addresses, best first, `mons` its monitors `[{w,h,name,main}]`, `favs`, `lang`, `skin`, `power`, `boot` (after a restart Cookimote
-comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name,far}`, `new` (at home: it was let in just now; from afar the letter said so), `road` (from afar only).
+comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name}`, `new` (it is on the list since just now), `wide` (whether the PC can be reached over the internet right now), `road` and `icon` (by the page on the internet only; `icon`: it came with the invitation for an icon, and nothing but `agent` with `home` true counts until that is there).
 
 ### Messages from the PC
 
@@ -186,10 +187,12 @@ comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `
 | `{"t":"noscreen"}` | the screen cannot be captured right now |
 | `{"t":"mons","l":…}`, `{"t":"favs","l":…}`, `{"t":"lang","v":…}`, `{"t":"skin","v":…}`, `{"t":"boot","v":…}`, `{"t":"me","name":…}` | one part of the first message has changed |
 | `{"t":"road","v":"near"\|"far"}` | the phone came home, or left |
-| `{"t":"invite","u":PAGE,"n":N,"i":COVERED}` | only at home: remote access for this phone. The address is `PAGE + "#i=" + text`, with `text` = `i` xor `hmac(cover, "invite:"+n)` in blocks of 32 bytes; from the second block on the text is `"invite:"+n+":"+block`. |
-| `{"t":"fars","l":[{"id","name","tablet","me","on","seen"}…]}`, `{"t":"home","k":KEY}`, `{"t":"move","i":TEXT}` | the answers to the messages of the same name |
+| `{"t":"wide","v":BOOL}` | the way over the internet has come or gone |
+| `{"t":"invite","u":PAGE,"n":N,"i":COVERED}` | the answer to `wider`. The address is `PAGE + "#i=" + text`, with `text` = `i` xor `hmac(cover, "invite:"+n)` in blocks of 32 bytes; from the second block on the text is `"invite:"+n+":"+block`. |
+| `{"t":"devs","l":[{"id","name","tablet","on","seen"}…],"me":ID}`, `{"t":"home","k":KEY}`, `{"t":"move","i":TEXT}`, `{"t":"icon","i":TEXT}` | the answers to the messages of the same name |
+| `{"t":"iconed"}` | such an invitation was used just now |
 | `{"t":"bye","why":"sleep"\|"off"\|"restart"\|"failed"}` | the PC is about to go away; `failed`: it stays after all |
-| `{"t":"no","why":"gone"\|"faroff"}` | this phone was taken off the list, remote access was switched off; then the connection ends |
+| `{"t":"no","why":"gone"\|"faroff"}` | this phone was taken off the list, this version is no longer safe from outside; then the connection ends |
 
 ## The live screen
 

@@ -5,7 +5,6 @@ use crate::asks::{Answer, Ask};
 use crate::session::Session;
 use crate::plat;
 use serde_json::json;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 /// More than this would make a phone or the program that pastes it freeze. In bytes.
@@ -17,7 +16,7 @@ pub enum Content {
     /// As a PNG.
     Picture(Vec<u8>),
     /// Copied in the Explorer. They take the other way, as files.
-    Files(Vec<PathBuf>),
+    Files,
     Nothing,
 }
 
@@ -26,13 +25,12 @@ pub enum Content {
 pub fn answer(to: &Session, sure: bool) -> Vec<u8> {
     let (what, secret) = plat::clip_read();
     let out = |kind: u8, b: &[u8], most: usize| if b.len() > most { format!("b{}", b.len()).into_bytes() } else { [&[kind], b].concat() };
-    let r = match what {
+    let r = match &what {
         Content::Nothing => b"n".to_vec(),
-        // Behind the letter comes which sending it is. Without that there were only folders.
-        Content::Files(l) => [&b"f"[..], crate::send::copied(to, l).unwrap_or_default().as_bytes()].concat(),
+        Content::Files => b"f".to_vec(),
         _ if secret && !sure => b"s".to_vec(),
         Content::Text(t) => out(b't', t.as_bytes(), TEXT),
-        Content::Picture(p) => out(b'i', &p, PICTURE),
+        Content::Picture(p) => out(b'i', p, PICTURE),
     };
     if matches!(r[0], b't' | b'i') {
         app().event("clip-out", &[&to.name()]);
