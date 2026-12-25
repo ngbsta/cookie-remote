@@ -76,7 +76,9 @@ const FAR = { Escape: 'esc', Tab: 'tab', ArrowLeft: 'left', ArrowUp: 'up', Arrow
   f.addEventListener('compositionend', () => { midWord = false; changed(f); });
   f.addEventListener('input', e => {
     if (e.isComposing) midWord = true;
-    if (host.droid && e.inputType === 'insertLineBreak') { f.value = f.value.replace(/\n/g, ''); midWord = false; changed(f); line(); } else if (!unfinished(f)) changed(f);
+    // The end of a line, and nothing that came in together with it
+    const v = f.value, body = host.droid && /^[^\n]*\n$/.test(v) && tidy(v.slice(PAD.length, -1));
+    if (body !== false && (body === typed || !body.startsWith(typed))) { f.value = v.slice(0, -1); midWord = false; changed(f); line(); } else if (!unfinished(f)) changed(f);
   });
   /* Phones correct the last word when Enter is pressed, but only if the page lets the key through. So Enter waits for that: a
      moment after it came up again, or until the next key. The field itself has only one line, there is nothing to undo in it. */

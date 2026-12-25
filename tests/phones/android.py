@@ -116,13 +116,13 @@ above('4-keyboard')
 def word(w):
     for c in w: tap(*k[{' ': 'space'}.get(c, c)] if {' ': 'space'}.get(c, c) in k else next(m for n, m in k.items() if n.startswith('space')))
 if k:
-    g.ev("window.heard = []; for (const n of ['keydown', 'beforeinput', 'input', 'compositionend']) document.addEventListener(n, e => heard.push([n, e.inputType || e.key || '', e.data ?? '', e.isComposing]), true); 0")
+    g.ev("window.keyed = []; for (const n of ['keydown', 'beforeinput', 'input', 'compositionend']) document.addEventListener(n, e => keyed.push([n, e.inputType || e.key || '', e.data ?? '', e.isComposing]), true); 0")
     def tries(name, go, ok, was=''):
         """A slow emulator loses a touch now and then, or makes a long one of it. What goes wrong every time is ours."""
         for _ in range(3):
-            pc.set(text=was); g.ev('forget(); heard.length = 0'); go()
+            pc.set(text=was); g.ev('forget(); keyed.length = 0'); go()
             if until(ok, 8): return check(name, True)
-            print('AGAIN', name, repr(text()), g.ev('JSON.stringify(heard.slice(-40))'), flush=True)
+            print('AGAIN', name, repr(text()), g.ev('JSON.stringify(keyed.slice(-40))'), flush=True)
         check(name, False, text())
     tries('letters arrive', lambda: word('hello '), lambda: text().lower() == 'hello '); word('teh '); until(lambda: text().endswith(' ') and len(text()) == 10, 10); time.sleep(1); print('TEXT', repr(text())); check('what the keyboard makes of a word arrives', len(text()) > 7 and g.ev("tidy($('tc').value)") == ' ' + text(), [text(), g.ev("$('tc').value")])      # not every version corrects before it has learned, and a slow machine loses a touch before we see it
     d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None); n = next((m for n, m in k.items() if n in ('enter', 'new line', 'return')), None)
