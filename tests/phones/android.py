@@ -71,8 +71,11 @@ class Page:
         d = s.ev('devicePixelRatio'); w = until(lambda: next((n for n in nodes() if n[2] == 'android.webkit.WebView'), None), 3 if s.last == 0 else 10)
         if w: s.last = w
         if s.last: return s.last[4][0], s.last[4][1], d
-        s.last = 0; m = re.search(r'resource-id="[^"]*:id/(?:control_container|toolbar)"[^>]*?bounds="\[-?\d+,-?\d+\]\[\d+,(\d+)\]', sh('cat', '/sdcard/w.xml'))      # newer ones keep the page to themselves as long as nobody reads it out: it begins below the browser's own bar
-        return 0, 0 if s.ev('!!document.fullscreenElement') or not m else int(m[1]), d
+        # Newer ones keep the page to themselves as long as nobody reads it out. So a touch that the page itself does not get to hear of tells where it is.
+        s.last = 0
+        if s.ev('!!document.fullscreenElement'): return 0, 0, d
+        s.ev("if (!window.ears) { ears = 1; for (const n of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) addEventListener(n, e => { if (!window.probing) return; if (n === 'pointerdown') probed = [e.clientX, e.clientY]; e.stopImmediatePropagation(); e.preventDefault(); }, { capture: true, passive: false }); } probing = true; probed = null; 0")
+        x, y = (int(v) // 2 for v in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]); tap(x, y); time.sleep(.5); p = s.ev('probed'); s.ev('probing = false; 0'); return (x - p[0] * d, y - p[1] * d, d) if p else (0, 0, d)
     def where(s, sel): return s.ev(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }})()")
     def at(s, sel, fx=.5, fy=.5): x, y, d = s.origin(); r = s.where(sel); return x + (r[0] + r[2] * fx) * d, y + (r[1] + r[3] * fy) * d
     def tap(s, sel): tap(*s.at(sel))
