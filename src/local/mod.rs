@@ -4,7 +4,7 @@ pub mod mdns;
 pub mod ws;
 use crate::app::{app, NAME};
 use crate::util::{percent_decode, same, Lock};
-use crate::{files, pages, pcui, session};
+use crate::{clip, files, pages, pcui, session};
 use serde_json::json;
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
@@ -199,6 +199,7 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
                 return if q.path == "/ws" { greet::run(s, buf, ip) } else { pcui::run(s, buf) };
             }
             ("POST", "/up") => return files::receive(s, buf, &q),
+            ("POST", "/clip") => return clip::receive(s, buf, &q),
             ("GET", _) => route(&mut s, &q)?,
             ("HEAD", _) => {
                 let mut v = Vec::new();
@@ -253,6 +254,7 @@ pub fn reply(s: &mut impl Write, code: u16, kind: &str, body: &[u8], extra: &str
         404 => "Not Found",
         405 => "Method Not Allowed",
         411 => "Length Required",
+        413 => "Content Too Large",
         431 => "Header Too Large",
         507 => "Insufficient Storage",
         _ => "Error",
@@ -297,6 +299,10 @@ fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
         "/art" if session::by_token(q.q("s")).is_some() => match app().media.art(q.q("v")) {
             Some(a) => reply(s, 200, a.0, &a.1, "Cache-Control: max-age=600\r\n", false),
             None => reply(s, 404, "text/plain", b"", "", false),
+        },
+        "/clip" => match session::by_token(q.q("s")) {
+            Some(to) => reply(s, 200, "application/octet-stream", &clip::answer(&to, q.q("sure") == "1"), "Cache-Control: no-store\r\n", false),
+            None => reply(s, 403, "text/plain", b"", "", false),
         },
         #[cfg(not(windows))]
         p if p.starts_with("/test/") => {

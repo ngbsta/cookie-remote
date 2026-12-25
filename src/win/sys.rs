@@ -230,35 +230,7 @@ pub fn open(target: &str) -> bool {
 }
 
 pub fn copy(s: &str) -> bool {
-    let w = wide(s);
-    // Another program may be looking at the clipboard right now, so try for a moment.
-    (0..12).any(|i| {
-        if i > 0 {
-            std::thread::sleep(Duration::from_millis(15));
-        }
-        copy_once(&w, if i % 2 == 0 { Some(super::ui::host()) } else { None })
-    })
-}
-fn copy_once(w: &[u16], owner: Option<HWND>) -> bool {
-    unsafe {
-        if OpenClipboard(owner).is_err() {
-            return false;
-        }
-        let _ = EmptyClipboard();
-        let ok = (|| {
-            let h = GlobalAlloc(GMEM_MOVEABLE, w.len() * 2).ok()?;
-            let p = GlobalLock(h) as *mut u16;
-            if p.is_null() {
-                return None;
-            }
-            std::ptr::copy_nonoverlapping(w.as_ptr(), p, w.len());
-            let _ = GlobalUnlock(h);
-            SetClipboardData(13, Some(HANDLE(h.0))).ok()
-        })()
-        .is_some();
-        let _ = CloseClipboard();
-        ok
-    }
+    super::clip::write(&crate::clip::Content::Text(s.into()))
 }
 
 // ---- power ----

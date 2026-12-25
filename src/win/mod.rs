@@ -1,5 +1,6 @@
 //! Everything that needs Windows.
 mod capture;
+mod clip;
 mod input;
 mod media;
 mod sys;
@@ -8,6 +9,7 @@ mod web;
 
 pub use crate::geom::{Cursor, Monitor, News};
 pub use capture::{cursor, cursor_image, Capture};
+pub use clip::{read as clip_read, write as clip_write};
 pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};
 pub use media::Player;
 pub use sys::{addresses, autostart, card_of, copy, firewall, fix_firewall, free_space, inbox, monitors, open, pc_name, seal, set_autostart, shut_down, sleep, system_lang, unseal};

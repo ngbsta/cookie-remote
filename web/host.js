@@ -24,7 +24,7 @@ const host = (() => {
     tick() {
       if (droid) { if (navigator.vibrate) navigator.vibrate(12); return; }
       const a = document.activeElement, box = $('hapt').firstElementChild;
-      if (a && a !== box && a.matches('input,textarea')) return;   // it would take the keyboard away
+      if (a && a !== box && a.matches('input,textarea,[contenteditable]')) return;   // it would take the keyboard away
       try { $('hapt').click(); if (document.activeElement === box) { box.blur(); if (a && a.matches('[role=slider]')) a.focus({ preventScroll: true }); } } catch (e) {}
     },
     /* Keeps this phone awake. A plain http page may not ask for that. Phones do stay awake while a film with a sound track plays, so a silent
@@ -45,6 +45,25 @@ const host = (() => {
       try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
       play();
     },
+    /* The phone's clipboard. Only a page with https may look into it (read is missing otherwise) or put a picture on it. Text goes everywhere, but on
+       plain http only while a finger lifts. write says whether it worked. */
+    clip: {
+      read: window.isSecureContext && navigator.clipboard && navigator.clipboard.read && (async () => {
+        for (const i of await navigator.clipboard.read()) {
+          const p = i.types.find(x => x.startsWith('image/')), s = ['text/plain', 'text/uri-list'].find(x => i.types.includes(x));
+          if (p) return { picture: await i.getType(p) }; if (s) { const v = await (await i.getType(s)).text(); if (v) return { text: v }; }
+        }
+        return null;
+      }),
+      async write(v) {
+        if (window.isSecureContext && navigator.clipboard) try { await (v.picture ? navigator.clipboard.write([new ClipboardItem({ 'image/png': v.picture })]) : navigator.clipboard.writeText(v.text)); return true; } catch (e) {}
+        if (v.picture) return false;
+        const e = document.createElement('textarea'), was = document.activeElement, set = x => { x.clipboardData.setData('text/plain', v.text); x.preventDefault(); }; let ok = false;
+        e.value = '-'; e.readOnly = true; e.style.cssText = 'position:fixed;left:0;top:0;opacity:0;font-size:16px;-webkit-user-select:text;user-select:text'; document.body.append(e); e.focus({ preventScroll: true }); e.setSelectionRange(0, 1);
+        document.addEventListener('copy', set, true); try { ok = document.execCommand('copy'); } catch (x) {}
+        document.removeEventListener('copy', set, true); e.remove(); if (was && was !== document.body) was.focus({ preventScroll: true }); return ok;
+      },
+    },
     /* Photos or any files, as a list. */
     pick(photo) {
       return new Promise(done => {
@@ -54,11 +73,13 @@ const host = (() => {
       });
     },
     /* The whole screen, without an address bar, where the browser gives it away: on Android with the first touch, and again after something else
-       has ended it. Whoever leaves it on purpose keeps it like that. `close` is told when Back ends it, because then Back meant what lies on top. */
+       has ended it, such as unfolding the phone. Whoever leaves it on purpose keeps it like that. `close` is told when Back ends it, because then
+       Back meant what lies on top. */
     full(close) {
       const d = document.documentElement; if (!droid || home || !d.requestFullscreen) return;
-      let wish = true; document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }, { passive: true });
-      document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden) wish = close(); });
+      let wish = true, was = ''; const size = () => [screen.width, screen.height].sort().join();
+      document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); }, () => {}); }, { passive: true });
+      document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden && size() === was) wish = close(); });
     },
     /* The Back button of Android. close() closes what lies on top and says whether there was anything; if not, warn() is called and the next press
        leaves. The entry in the history that catches the press is made with a touch: Chrome passes over one that nobody asked for. */

@@ -5,6 +5,7 @@
      src(path)               an address an <img> can show, as a promise
      keep(path)              the same for what never changes: files of the themes. Good for as long as the page is there
      get(path)               the bytes behind a path, as a promise
+     post(path, body)        hands something in under a path, as a promise that fails with { why }
      put(file, name, how)    sends a file, how(0…1) hears how far it is; promises the name it got, or fails with { why }
      paired()                whether there is a key to come in with
      code(digits)            the next attempt pairs with the six digits
@@ -96,6 +97,7 @@ const way = window.WAY || (() => {
     src: p => Promise.resolve(url(p)),
     keep: p => Promise.resolve(base + p + '?v=%BUILD%'),
     get: p => fetch(url(p)).then(r => r.ok ? r.arrayBuffer() : Promise.reject({ why: r.status })),
+    post: (p, body) => fetch(url(p), { method: 'POST', body }).then(async r => { if (!r.ok) throw await r.json().catch(() => ({ why: r.status })); }),
     put: (file, name, how) => new Promise((ok, bad) => {
       const x = new XMLHttpRequest(); x.open('POST', url('/up?n=' + encodeURIComponent(name)));
       x.upload.onprogress = e => how(e.loaded / e.total);

@@ -1,5 +1,6 @@
 //! A pretend PC for the tests on Linux: records everything the phone does and lets a test choose what is "playing".
 use crate::app::app;
+use crate::clip::Content;
 use crate::media::{Cmd, Now, Volume};
 use crate::local::Request;
 use crate::touch::Contact;
@@ -36,9 +37,11 @@ struct Pc {
     tired: bool,
     /// The network card every phone seems to have.
     card: Option<String>,
+    /// The clipboard: "text", "png" or "files", and whether it is marked as secret.
+    clip: (&'static str, Vec<u8>, bool),
 }
 
-static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, card: None, tip: String::new() });
+static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), now: Value::Null, at: None, vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, card: None, clip: ("", Vec::new(), false), tip: String::new() });
 
 impl Pc {
     fn note(&mut self, v: Value) {
@@ -126,6 +129,26 @@ pub fn set_autostart(on: bool) -> bool {
 }
 pub fn copy(s: &str) -> bool {
     PC.get().note(json!({"copy": s}));
+    true
+}
+pub fn clip_read() -> (Content, bool) {
+    let p = PC.get();
+    let what = match p.clip.0 {
+        "text" => Content::Text(String::from_utf8_lossy(&p.clip.1).into()),
+        "png" => Content::Picture(p.clip.1.clone()),
+        "files" => Content::Files,
+        _ => Content::Nothing,
+    };
+    (what, p.clip.2)
+}
+pub fn clip_write(what: &Content) -> bool {
+    let mut p = PC.get();
+    p.clip = match what {
+        Content::Text(t) => ("text", t.clone().into_bytes(), false),
+        Content::Picture(b) if b.starts_with(b"\x89PNG") => ("png", b.clone(), false),
+        _ => return false,
+    };
+    p.note(json!("clip"));
     true
 }
 pub fn quit() {
@@ -327,6 +350,16 @@ pub fn test(path: &str, q: &Request) -> String {
                 "touch_error" => p.touch_error = x.as_u64().unwrap_or(0) as u32,
                 "tired" => p.tired = x.as_bool().unwrap_or(false),
                 "card" => p.card = x.as_str().map(str::to_string),
+                "clip" => {
+                    let secret = x["secret"].as_bool().unwrap_or(false);
+                    p.clip = if let Some(t) = x["text"].as_str() {
+                        ("text", t.repeat(x["times"].as_u64().unwrap_or(1) as usize).into_bytes(), secret)
+                    } else if let Some(f) = x["png"].as_str() {
+                        ("png", std::fs::read(f).unwrap_or_default(), secret)
+                    } else {
+                        (if x["files"].is_null() { "" } else { "files" }, Vec::new(), secret)
+                    };
+                }
                 "mons" => p.mons = x.as_array().into_iter().flatten().enumerate().map(|(i, m)| Monitor { x: m[0].as_i64().unwrap_or(0) as i32, y: m[1].as_i64().unwrap_or(0) as i32, w: m[2].as_i64().unwrap_or(1920) as i32, h: m[3].as_i64().unwrap_or(1080) as i32, name: m[4].as_str().unwrap_or("").into(), main: i == 0 }).collect(),
                 "anim" | "shape" => set_screen(k, x.as_u64().unwrap_or(0) as u32),
                 "clear" => p.log.clear(),
@@ -346,7 +379,7 @@ pub fn test(path: &str, q: &Request) -> String {
         if turned { app().monitors_changed() } else { app().windows_changed() }
     }
     let p = PC.get();
-    json!({"log": p.log, "text": p.text, "rest": p.rest, "x": p.x, "y": p.y, "held": p.held.iter().collect::<String>(), "down": p.down, "fingers": p.fingers, "vol": [p.vol.0, p.vol.1], "tip": p.tip, "phones": app().sessions.get().len()}).to_string()
+    json!({"log": p.log, "text": p.text, "rest": p.rest, "x": p.x, "y": p.y, "held": p.held.iter().collect::<String>(), "down": p.down, "fingers": p.fingers, "vol": [p.vol.0, p.vol.1], "tip": p.tip, "clip": [p.clip.0, if p.clip.0 == "png" { json!(p.clip.1.len()) } else { json!(String::from_utf8_lossy(&p.clip.1)) }], "phones": app().sessions.get().len()}).to_string()
 }
 
 // ---- the pretend screen ----

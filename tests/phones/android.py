@@ -98,13 +98,13 @@ if k:
     word('hello '); time.sleep(.5); check('letters arrive', text().lower() == 'hello ', text()); word('teh '); time.sleep(.6); print('TEXT', repr(text())); check('a correction arrives', text().lower() == 'hello the ', text())
     d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None)
     if d: tap(*d); tap(*d); time.sleep(.5); print('AFTER DELETE', repr(text())); check('Backspace deletes', len(text()) < len('hello the '), text())
-    if d: swipe(*d, *d, ms=2500); time.sleep(.6); check('holding it deletes all', text() == '', text())
+    if d: swipe(*d, *d, ms=2500); check('holding it deletes all', until(lambda: not text() or None, 3) is None and text() == '', text())
     pc.set(text=''); g.ev('forget()'); r = [k[c] for c in 'water']; path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 6, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 6) for i in range(4) for j in range(6)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text())); check('a swiped word arrives', len(text().strip()) >= 3, text()); word('ok'); time.sleep(.5); print('THEN', repr(text())); shot('5-typed')
     e = next((m for n, m in k.items() if 'emoji' in n), None)
     if e:
         tap(*e); time.sleep(2); shot('6-emoji'); l = [n for n in nodes() if 'inputmethod' in n[5] and any(ord(c) > 0x1f000 for c in n[0] + n[1])]
         if l: pc.set(text=''); g.ev('forget()'); tap(*l[0][3]); time.sleep(.6); check('an emoji arrives', any(ord(c) > 0x2000 for c in text()), repr(text()) + str(l[0][:2]))
-    sh('input', 'keyevent', '4'); time.sleep(1); check('Back closes the keyboard', not any('inputmethod' in n[5] and n[1].lower() == 'q' for n in nodes())); print('TYPING', g.ev("app.className")); shot('7-keyboard-gone')
+    sh('input', 'keyevent', '4'); time.sleep(1); check('Back closes the keyboard, and typing ends with it', not any('inputmethod' in n[5] and n[1].lower() == 'q' for n in nodes()) and g.on("!app.classList.contains('typing')", 3)); print('TYPING', g.ev("app.className")); shot('7-keyboard-gone')
     if g.ev("app.classList.contains('typing')"): g.tap('#bkbx'); time.sleep(.6)
 
 # the other views, upright and sideways, and the connection stays the same through all of it
@@ -118,9 +118,10 @@ views('phone'); turn(1); views('phone-sideways'); turn(0)
 for n, w, h, d in [('fold-closed', 904, 2316, 420), ('fold-open', 1812, 2176, 420), ('tablet', 1600, 2560, 320), ('small', 720, 1280, 320), ('qhd', 1440, 3120, 560)]:
     sh('wm', 'size', f'{w}x{h}'); sh('wm', 'density', str(d)); time.sleep(4)
     if not until(lambda: g.ev('1') == 1, 5): g.attach()
-    print(n, g.ev('JSON.stringify([innerWidth, innerHeight, devicePixelRatio, app.className])'), flush=True); views(n)
-    if n in ('fold-open', 'tablet'): turn(1); views(n + '-sideways'); turn(0)
-sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(4); check('the connection was never lost', g.ev('typeof visits === "number" ? visits : -1') == visits, [visits, g.ev('visits')])
+    print(n, g.ev('JSON.stringify([innerWidth, innerHeight, devicePixelRatio, app.className])'), flush=True); views(n); tap(*g.at('#pad')); time.sleep(1.5); check(f'{n}: a touch gives it the whole screen again', g.ev('!!document.fullscreenElement'))
+    if n in ('fold-open', 'tablet'):
+        sh('wm', 'size', f'{h}x{w}'); time.sleep(4); until(lambda: g.ev('1') == 1, 5) or g.attach(); print(g.ev('JSON.stringify([innerWidth, innerHeight])')); views(n + '-sideways')
+sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(5); g.attach(); check('the connection was never lost', g.ev('typeof visits === "number" ? visits : -1') == visits, [visits, g.ev('visits')])
 
 # letters made larger in the settings of the phone
 sh('settings', 'put', 'system', 'font_scale', '1.5'); time.sleep(3); g.attach(); g.on("document.querySelector('#app.on') !== null", 15); print('LARGE', g.ev("JSON.stringify([innerWidth, devicePixelRatio, getComputedStyle(document.querySelector('#keys .k')).fontSize])")); views('large-letters'); sh('settings', 'put', 'system', 'font_scale', '1.0'); time.sleep(3); g.attach()
