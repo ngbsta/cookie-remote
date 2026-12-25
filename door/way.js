@@ -39,7 +39,8 @@ function call(p, keep, on) {
     ch[0].onmessage = e => { const c = e.data[0]; if (c !== '\u0001' && c !== '\u0002') return on.text(e.data); long += e.data.slice(1); if (c === '\u0002') { const l = long; long = ''; on.text(l); } };
     ch[1].onmessage = e => { const b = new Uint8Array(e.data); half.push(b.subarray(1)); if (b[0]) { const f = letters.join(...half); half = []; on.frame(f.buffer); } };
     ch[2].onmessage = e => answered(new Uint8Array(e.data));
-    rtc.oniceconnectionstatechange = () => { if (rtc.iceConnectionState === 'failed') over(up ? 'lost' : 'direct'); };
+    // A moment without an answer may pass. If it does not, a new connection is there sooner than the old one comes back.
+    rtc.oniceconnectionstatechange = () => { const s = rtc.iceConnectionState; if (s === 'failed') over(up ? 'lost' : 'direct'); else if (s === 'disconnected' && up) setTimeout(() => { if (!done && rtc.iceConnectionState === s) over('lost'); }, 900); };
     // What finds the way home comes at once, what others see of us a moment later. Whatever is still missing then goes after the letter.
     const gathered = new Promise(r => { rtc.onicecandidate = async e => {
       const c = e.candidate && e.candidate.candidate; if (!e.candidate) r(); else if (/ srflx /.test(c)) setTimeout(r, 120);
@@ -74,9 +75,10 @@ function call(p, keep, on) {
   function ask(path, blob, how) {
     return new Promise((ok, no) => {
       if (!up || done) return no({ why: 'failed' });
-      const id = ++number, a = { ok, no, parts: [], have: 0, got: 0, room: 1 << 17, marks: [], quick: 1e9, pace() {
-        let ms = 0; while (a.marks.length && a.marks[0][0] <= a.got) ms = performance.now() - a.marks.shift()[1];
-        if (ms) { a.quick = Math.min(a.quick, ms); a.room = ms > a.quick + 60 ? Math.max(48e3, a.room * .85) : Math.min(1 << 20, a.room + 24e3); }
+      const id = ++number, a = { ok, no, parts: [], have: 0, got: 0, room: 1 << 16, marks: [], quick: 1e9, cut: 0, pace() {
+        const t = performance.now(); let ms = 0; while (a.marks.length && a.marks[0][0] <= a.got) ms = t - a.marks.shift()[1];
+        if (!ms) return; a.quick = Math.min(a.quick, ms);
+        if (ms < a.quick + 40) a.room = Math.min(1 << 20, a.room + PIECE); else if (t - a.cut > ms) { a.cut = t; a.room = Math.max(2 * PIECE, a.room * .8); }
       } }; asks.set(id, a); put(id, 0, letters.raw(JSON.stringify({ p: path, ...(blob && { size: blob.size }) })));
       if (blob) (async () => {
         for (let at = 0; at < blob.size && !a.over && !done;) {

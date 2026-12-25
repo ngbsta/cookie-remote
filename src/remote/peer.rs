@@ -24,7 +24,7 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig}
 /// Messages are cut into pieces of this size: a long one would hold up everything behind it.
 const PIECE: usize = 16_000;
 /// So long may it take until the first word. After that a phone has given up.
-const PATIENCE: Duration = Duration::from_secs(25);
+const PATIENCE: Duration = Duration::from_secs(18);
 /// Our own address is worth waiting for, but not longer than this.
 const LOOK: Duration = Duration::from_millis(450);
 
@@ -171,7 +171,7 @@ impl Read for Body {
         b[..n].copy_from_slice(&self.now[self.at..self.at + n]);
         (self.at, self.left, self.taken) = (self.at + n, self.left - n as u64, self.taken + n as u64);
         // The phone only sends on once this is written down, so nothing piles up here.
-        if self.taken - self.told >= 32 << 10 || self.left == 0 {
+        if self.taken - self.told >= PIECE as u64 || self.left == 0 {
             self.told = self.taken;
             self.line.answer(self.id, 3, self.taken.to_string().as_bytes());
         }
