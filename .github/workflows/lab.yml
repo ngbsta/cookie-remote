@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["vlc mpchc", "mpcbe bsplayer", "gom potplayer", "smplayer mpv", "kodi itunes", "winamp aimp foobar", "desk musicbee kmplayer"]
+        what: ["vlc mpchc", "mpcbe bsplayer", "gom potplayer", "smplayer aimp", "kodi", "desk", "kmplayer musicbee"]
     defaults:
       run:
         shell: bash

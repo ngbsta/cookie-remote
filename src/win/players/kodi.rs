@@ -1,6 +1,7 @@
 //! Kodi: answers questions in JSON on a port of this PC, unless somebody has switched that off in its settings.
 use super::*;
 use crate::media::{Pick, Tracks};
+use crate::plat::desk::fills;
 use crate::title;
 use serde_json::{json, Value};
 use std::io::{Read, Write};
@@ -72,9 +73,10 @@ fn ms(v: &Value) -> i64 {
 fn at(ms: i64) -> Value {
     json!({"hours": ms / 3_600_000, "minutes": ms / 60_000 % 60, "seconds": ms / 1000 % 60, "milliseconds": ms % 1000})
 }
-/// Every track by its name, or by its language if it has none.
+/// Every track: the code of its language, and what else it is called. The phone knows what the languages are called in its own.
 fn tracks(all: &Value, now: &Value, off: Option<bool>) -> Tracks {
-    let names: Vec<String> = all.as_array().into_iter().flatten().map(|t| ["name", "language"].iter().filter_map(|k| t[*k].as_str()).find(|s| !s.is_empty()).unwrap_or("").into()).collect();
+    let s = |t: &Value, k: &str| t[k].as_str().unwrap_or("").to_string();
+    let names: Vec<String> = all.as_array().into_iter().flatten().map(|t| format!("{}\t{}", s(t, "language"), s(t, "name"))).collect();
     let at = now["index"].as_u64().map(|i| i as usize).filter(|i| *i < names.len());
     if names.is_empty() || (off.is_none() && names.len() < 2) { Tracks::None } else { Tracks::List { names, at: at.filter(|_| off != Some(false)), off: off.is_some() } }
 }
@@ -107,7 +109,7 @@ impl Talk for Kodi {
             subs: tracks(&p["subtitles"], &p["currentsubtitle"], Some(p["subtitleenabled"] == true)), langs: tracks(&p["audiostreams"], &p["currentaudiostream"], None), full: film, ..Default::default()
         })
     }
-    fn act(&mut self, _: &Win, c: &Cmd) -> bool {
+    fn act(&mut self, w: &Win, c: &Cmd) -> bool {
         let id = self.id;
         let sub = |x: Value, on: bool| json!({"playerid": id, "subtitle": x, "enable": on});
         let (m, p) = match c {
@@ -140,7 +142,18 @@ impl Talk for Kodi {
             Cmd::Subs(Pick::At(i)) => ("Player.SetSubtitle", sub(json!(i), true)),
             Cmd::Lang(Pick::At(i)) => ("Player.SetAudioStream", json!({"playerid": id, "stream": i})),
             Cmd::Lang(_) => ("Player.SetAudioStream", json!({"playerid": id, "stream": "next"})),
-            Cmd::Full => ("GUI.SetFullscreen", json!({"fullscreen": "toggle"})),
+            Cmd::Full => {
+                // It has two kinds: its window fills the screen, and in the window the film instead of the menus. Both are meant here.
+                let film = self.ask("GUI.GetProperties", json!({"properties": ["fullscreen"]})).is_some_and(|p| p["fullscreen"] == true);
+                let window = fills(w.hwnd());
+                if !film {
+                    self.ask("GUI.SetFullscreen", json!({"fullscreen": true}));
+                }
+                if window && !film {
+                    return true;
+                }
+                ("Input.ExecuteAction", json!({"action": "togglefullscreen"}))
+            }
             _ => return false,
         };
         self.ask(m, p).is_some()

@@ -1,11 +1,13 @@
 """Real players on a real Windows: each plays a film made for this, with two languages and two subtitles, and has to do everything that the phone offers for it."""
-import ctypes, ctypes.wintypes as W, glob, os, subprocess, time
+import ctypes, ctypes.wintypes as W, glob, hashlib, os, subprocess, time
 from PIL import ImageGrab
 import pc
 from pc import check, until, out, U
 FILMS = os.path.join(os.environ.get('RUNNER_TEMP', out), 'films'); ONE, TWO, SONG = (os.path.join(FILMS, n) for n in ('Die.Hard.1988.1080p.BluRay.x264.mkv', 'Big.Buck.Bunny.2008.720p.WEB-DL.mkv', 'song.mp3'))
 SCREEN = (U.GetSystemMetrics(0), U.GetSystemMetrics(1))
-def sh(*a, sec=600): r = subprocess.run(a, capture_output=True, text=True, timeout=sec, errors='replace'); return r.returncode, r.stdout + r.stderr
+def sh(*a, sec=300):
+    try: r = subprocess.run(a, capture_output=True, text=True, timeout=sec, errors='replace'); return r.returncode, r.stdout + r.stderr
+    except subprocess.TimeoutExpired as e: return -1, f'took too long: {(e.stdout or b"")[-400:]}'
 def shot(n): ImageGrab.grab().save(os.path.join(out, n + '.png'))
 def films():
     """Two films of three minutes: the picture says how far it is, one language is a high tone and the other a low one, the subtitles say which they are."""
@@ -48,10 +50,18 @@ def find(*names):
         for r in (os.environ['ProgramFiles'], os.environ['ProgramFiles(x86)'], os.environ['LOCALAPPDATA'], os.environ['ProgramData'] + '\\chocolatey', os.environ['APPDATA'], 'C:\\tools'):
             l = glob.glob(os.path.join(r, n), recursive=True)
             if l: return l[0]
-def installed(pack, *names):
-    e = find(*names)
+def reg(path, name, value): sh('reg', 'add', path, '/v', name, '/t', 'REG_DWORD', '/d', str(value), '/f')
+def inside(h, most=60):
+    """What screen readers find in a window: to see why a time could not be read."""
+    return pc.ps(f"Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $e = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]{h}); $l = $e.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition); \"$($l.Count) elements\"; $l | Select -First {most} | % {{ $_.Current.ControlType.ProgrammaticName + '|' + $_.Current.Name + '|' + $_.Current.ClassName + '|' + $_.Current.BoundingRectangle }}")
+def installed(c):
+    """From chocolatey, or from the makers themselves if it has none that works."""
+    names, pack = c['exe'], c.get('pack'); e = find(*names); f = os.path.join(FILMS, 'setup.exe')
+    for u in c.get('get', []) if not e else []:
+        r = sh('curl', '-sSLf', '-A', 'Mozilla/5.0', '-o', f, u); h = hashlib.md5(open(f, 'rb').read()).hexdigest() if r[0] == 0 else ''; print('     ', u, r[0], r[1][-120:].strip(), h, flush=True)
+        if r[0] == 0 and c.get('md5', h) == h: print('      setup', sh(f, *c['quiet'], sec=120), flush=True); e = find(*names); break
     if not e and pack:
-        for p in pack.split('+'): c, o = sh('choco', 'install', *p.split('='), '-y', '--no-progress', '--ignore-checksums') if '=' not in p else sh('choco', 'install', p.split('=')[0], '--version', p.split('=')[1], '-y', '--no-progress'); print('     ', p, c, [l for l in o.split('\n') if 'v' in l and 'package files install completed' in l or 'installed' in l.lower()][-2:], flush=True)
+        for p in pack.split('+'): c, o = sh('choco', 'install', *p.split('='), '-y', '--no-progress', '--ignore-checksums') if '=' not in p else sh('choco', 'install', p.split('=')[0], '--version', p.split('=')[1], '-y', '--no-progress'); print('     ', p, c, [l.strip() for l in o.split('\n') if 'installed' in l.lower() or 'v' in l and 'approved' in l.lower() or 'too long' in l][-3:], flush=True)
         e = find(*names)
     return e
 
@@ -59,34 +69,44 @@ def installed(pack, *names):
 V = 'seek next subs langs full'
 PLAYERS = dict(
     vlc=dict(name='VLC', pack='vlc', exe=['VideoLAN\\VLC\\vlc.exe'], a=['--no-qt-privacy-ask', '--no-qt-updates-notif', ONE, TWO], can=V + ' step'),
-    mpchc=dict(name='MPC-HC', pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate'),
+    mpchc=dict(name='MPC-HC', pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate', before=lambda: reg('HKCU\\Software\\MPC-HC\\MPC-HC\\Settings', 'UpdaterAutoCheck', 0)),
     mpcbe=dict(name='MPC-BE', pack='mpc-be', exe=['MPC-BE*\\mpc-be64.exe'], a=[ONE, TWO], can=V + ' rate'),
-    bsplayer=dict(name='BS.Player', pack='bsplayer', exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V),
+    bsplayer=dict(name='BS.Player', get=['http://download11.bsplayer.com/download/file/mirror1/bsplayer279.setup.exe'], md5='adcb3be5ad8998bc98ccd7782b960e84', quiet=['/S'], exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V),
     gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
     potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=[ONE, TWO], can=V + ' rate'),
     smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can='step next subs langs full'),
     kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[ONE], can=V + ' rate', slow=25),
     mpv=dict(name='mpv', pack='mpvio', exe=['**\\mpvio*\\tools\\mpv.exe', '**\\mpv.exe'], a=['--force-window=yes', ONE, TWO], can=V),
     winamp=dict(name='Winamp', pack='winamp', exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='seek next'),
-    aimp=dict(name='AIMP', pack='aimp', exe=['AIMP*\\AIMP.exe'], a=[SONG], song=True, can='seek next'),
+    aimp=dict(name='AIMP', get=[f'https://aimp.ru/files/windows/builds/aimp_5.40.{b}_w64.exe' for b in (2732, 2731, 2703, 2683)], quiet=['/SILENT', '/AUTO'], exe=['AIMP*\\AIMP.exe'], a=[SONG], song=True, can='seek next'),
     itunes=dict(name='iTunes', pack='itunes', exe=['iTunes\\iTunes.exe'], a=[SONG], song=True, can='seek next', slow=30),
     foobar=dict(name='foobar2000', pack='foobar2000', exe=['foobar2000\\foobar2000.exe'], a=[SONG], song=True, can='seek next'),
     musicbee=dict(name='MusicBee', pack='musicbee', exe=['MusicBee\\MusicBee.exe'], a=[SONG], song=True, can='step'),
     kmplayer=dict(name='KMPlayer', pack='kmplayer', exe=['**\\KMPlayer*\\KMPlayer*.exe', '**\\KMPlayer*.exe'], a=[ONE], can='step'),
 )
 def run(f, k):
-    c = PLAYERS[k]; films(); exe = installed(c['pack'], *c['exe']); check(f'{k}: is there', exe, c['exe'])
+    c = PLAYERS[k]; films(); exe = installed(c); check(f'{k}: is there', exe, c['exe'])
     if not exe: return
-    print('     ', exe, flush=True); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe)
+    print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe); calm(name)
     try: play(f, k, c, pad)
     finally:
         shot(k + '-9'); print('     ', now(f)); print('     ', [w[1:4] for w in windows() if w[3]][:14]); sh('taskkill', '/F', '/T', '/IM', name); pad.end()
     if 'played' in c: r = until(lambda: not now(f).get('on') or now(f).get('app') != c['name'], 2.5); check(f'{k}: closed, and gone from the phone at once', r, now(f))
+def calm(exe):
+    """Closes the boxes a player shows at its first start, or because this PC has no sound."""
+    import threading
+    def go():
+        for _ in range(40):
+            for w in windows():
+                if w[2] == '#32770' and pc.stem(w[1]) == exe.lower(): print('      closes:', w[3], flush=True); U.PostMessageW(w[0], 0x10, 0, 0)
+            time.sleep(.5)
+    threading.Thread(target=go, daemon=True).start()
 def play(f, k, c, pad):
     can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
     ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)
     if not n.get('on'): return
     c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
+    if 'seek' in can and not has['seek']: h = next((w[0] for w in windows() if want.split(' (')[0].split()[0] in w[3]), 0); print('      in its window:', inside(h), flush=True)
     if has['seek']: is_('knows how long it takes', abs(n['dur'] - 180000) < 1500)
     is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); a = pos(f); time.sleep(2); time_ok = not has['seek'] or 1200 < pos(f) - a < 3300; is_('its time runs', time_ok, (a, pos(f)))
     is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); a = pos(f); time.sleep(1.5); is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - a) < 700, (a, pos(f), now(f)))

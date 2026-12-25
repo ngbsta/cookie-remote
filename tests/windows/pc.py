@@ -4,7 +4,7 @@ import ctypes, io, json, os, subprocess, sys, threading, time, urllib.error, url
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from client import Ws, join
 from PIL import Image
-exe, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); only = sys.argv[3:]; os.makedirs(out, exist_ok=True); U = ctypes.windll.user32; bad = 0
+sys.stdout.reconfigure(encoding='utf-8', errors='replace'); exe, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); only = sys.argv[3:]; os.makedirs(out, exist_ok=True); U = ctypes.windll.user32; bad = 0
 def check(name, ok, info=''):
     global bad; print('ok   ' if ok else 'FAIL ', name, '' if ok else str(info)[:600], flush=True); bad += not ok
 def until(f, sec=8):
@@ -16,6 +16,8 @@ def until(f, sec=8):
 def ps(code):
     """Windows PowerShell, which has the clipboard at hand. Texts travel in files, so that no letter is lost."""
     r = subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ' + code], capture_output=True, text=True, timeout=60); return (r.stdout + r.stderr).strip()
+def stem(pid):
+    h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid); b = ctypes.create_unicode_buffer(600); n = ctypes.c_ulong(600); ctypes.windll.kernel32.QueryFullProcessImageNameW(ctypes.c_void_p(h), 0, b, ctypes.byref(n)); ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(h)); return os.path.basename(b.value).lower()
 class Phone:
     """A phone that speaks every second, as long as it is there."""
     def __init__(s, port, key, name='iPhone'):
