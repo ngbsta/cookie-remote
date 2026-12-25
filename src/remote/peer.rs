@@ -584,10 +584,11 @@ fn kinds<'a>(l: impl Iterator<Item = &'a str>) -> String {
 
 fn reply(from: &Arc<Session>, path: &str, size: Option<u64>, body: &mut Body) -> Answer {
     let (path, query) = path.split_once('?').unwrap_or((path, ""));
-    let query = query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect();
+    let query: HashMap<String, String> = query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect();
     if path == "/" {
         // The page itself, for the little one that stands on the internet.
-        return Answer { code: 200, kind: "text/html", body: pages::phone().gz.clone(), keep: asks::Keep::Never };
+        let p = pages::phone();
+        return Answer { code: 200, kind: "text/html", body: if query.contains_key("plain") { p.html() } else { p.gz.clone() }, keep: asks::Keep::Never };
     }
     asks::answer(Ask { from: Some(from.clone()), post: size.is_some(), size, body, path, query: &query }).unwrap_or_else(|| Answer::no(404, ""))
 }

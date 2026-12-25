@@ -42,6 +42,9 @@ pub struct Places {
     pub door: String,
     /// The service that introduces it to its PC.
     pub signal: String,
+    /// Free public servers that say from which address one is seen. Two of them, because a router that gives every partner another address is one
+    /// through which hardly anybody gets.
+    pub stun: Vec<String>,
 }
 /// None as long as one of them is missing. Then there is no remote access, and nothing on the screen speaks of it.
 pub fn places() -> Option<&'static Places> {
@@ -192,7 +195,7 @@ pub fn may(device: &str, slot: &str) -> bool {
 fn servers() -> Vec<SocketAddr> {
     let r = &app().remote;
     if r.s.get().servers.0.is_none_or(|t| t.elapsed() > Duration::from_secs(1800)) {
-        let l = stun::servers();
+        let l = places().map(|p| stun::servers(&p.stun)).unwrap_or_default();
         r.s.get().servers = ((!l.is_empty()).then(Instant::now), l);
     }
     r.s.get().servers.1.clone()
@@ -559,6 +562,13 @@ impl Remote {
     }
 
     // ---- what the window shows ----
+
+    /// What stands in the QR code of the open invitation.
+    #[cfg(not(windows))]
+    pub fn code(&self) -> Option<String> {
+        let t = self.s.get().invites.iter().find(|i| !i.sure).map(|i| i.ticket.clone())?;
+        self.address(&t)
+    }
 
     pub fn state(&self) -> Value {
         if places().is_none() {

@@ -18,7 +18,7 @@
   })();
 
   function show(title, text, extra = '', calm = true) {
-    $('t').textContent = title; $('b').textContent = text; $('x').innerHTML = extra; $('c').className = calm ? 'calm' : '';
+    $('t').textContent = title; $('b').textContent = text; $('x').innerHTML = extra; $('c').classList.toggle('calm', calm);
   }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const again = `<button id="a">${esc(says('retry'))}</button>`;
@@ -92,7 +92,7 @@
     }
     if (old) return visit(old);
   }
-  if (!all.length) return show(says('noneT'), says('noneB'), '', false);
+  if (!all.length) return show(says('emptyT'), says('emptyB'), '', false);
   if (all.length === 1) return visit(all[0]);
   show(says('whichT'), '', all.sort((a, b) => (b.used || 0) - (a.used || 0)).map((p, i) => `<button data-i="${i}">${esc(p.name || 'PC')}</button>`).join(''));
   for (const b of $('x').querySelectorAll('button')) b.onclick = () => visit(all[b.dataset.i]);

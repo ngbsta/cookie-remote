@@ -19,6 +19,10 @@ impl Page {
         let etag = format!("\"{}\"", &crate::util::hex(&hmac_sha256::Hash::hash(&gz))[..16]);
         Page { gz, etag }
     }
+    /// For browsers that cannot unpack it.
+    pub fn html(&self) -> Vec<u8> {
+        miniz_oxide::inflate::decompress_to_vec(&self.gz[10..self.gz.len() - 8]).unwrap_or_default()
+    }
 }
 
 /// Files under web/. The tests on Linux read them anew every time.

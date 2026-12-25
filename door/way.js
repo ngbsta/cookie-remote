@@ -31,7 +31,7 @@ function call(p, keep, on) {
     rtc.setRemoteDescription({ type: 'answer', sdp: a.sdp }).catch(() => over('direct'));
   }
   async function go() {
-    rtc = new RTCPeerConnection({ iceServers: [{ urls: STUN }] });
+    rtc = new RTCPeerConnection({ iceServers: STUN.length ? [{ urls: STUN }] : [] });
     const ch = ['talk', 'screen', 'asks'].map(n => { const c = rtc.createDataChannel(n); c.binaryType = 'arraybuffer'; return c; }); [talk.c, , talk.asks] = ch; let open = 0, n = 0, sent = false;
     for (const c of ch) { c.onopen = () => { if (++open === 3 && !done) { up = true; clearTimeout(limit); line.onclose = null; line.close(); on.up(talk.answer); } }; c.onclose = () => over('lost'); }
     ch[0].onmessage = e => { const c = e.data[0]; if (c !== '\u0001' && c !== '\u0002') return on.text(e.data); long += e.data.slice(1); if (c === '\u0002') { const l = long; long = ''; on.text(l); } };
@@ -104,7 +104,7 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
         if (!seen) {
           const v = JSON.parse(m); if (v.t !== 'ok') { if (v.t === 'no') { if (v.why === 'gone') lose(); end(v.why); } return; }
           seen = true; p.name = v.pc; p.used = Date.now(); keep(); if (!p.home) mine.send('{"t":"home"}');
-          page(v, path => mine.ask(path).then(r => r.body)).then(stays => { if (!stays || link !== mine) return; hello = { v, fresh }; if (tell) { const l = said; said = []; tell.ready(v, fresh); l.forEach(x => tell.text(x)); } }, () => end('away')); return;
+          page(v, path => mine.ask(path).then(r => r.body)).then(stays => { if (!stays || link !== mine) return; hello = { v, fresh }; if (tell) { const l = said; said = []; tell.ready(v, fresh); for (const x of l) if (tell) tell.text(x); else said.push(x); } }, () => end('away')); return;
         }
         if (m[0] === '{') { const v = JSON.parse(m); if (v.t === 'home') { p.home = v.u; keep(); return; } if (v.t === 'move') { if (moved) moved(v.i); return; } if (v.t === 'no' && v.why === 'gone') lose(); }
         if (tell && hello) tell.text(m); else said.push(m);

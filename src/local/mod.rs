@@ -315,7 +315,7 @@ fn page(s: &mut impl Write, q: &Request, p: &pages::Page) -> io::Result<()> {
     } else if q.h("accept-encoding").contains("gzip") {
         reply(s, 200, HTML, &p.gz, &format!("{head}Content-Encoding: gzip\r\n"), false)
     } else {
-        reply(s, 200, HTML, &miniz_oxide::inflate::decompress_to_vec(&p.gz[10..p.gz.len() - 8]).unwrap_or_default(), &head, false)
+        reply(s, 200, HTML, &p.html(), &head, false)
     }
 }
 

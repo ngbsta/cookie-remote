@@ -1,8 +1,6 @@
 //! Asks a public server from which address our packets come once they have left the house (STUN, RFC 8489).
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 
-/// Free and open to everybody. Two of them, because a router that gives every partner another address is one through which hardly anybody gets.
-pub const SERVERS: [&str; 2] = ["stun.cloudflare.com:3478", "stun.l.google.com:19302"];
 const MAGIC: u32 = 0x2112_A442;
 
 pub type Id = [u8; 12];
@@ -37,10 +35,8 @@ pub fn answer(b: &[u8]) -> Option<(Id, SocketAddr)> {
     None
 }
 
-/// Where the servers are right now, of each one address of either kind.
-pub fn servers() -> Vec<SocketAddr> {
-    let list = crate::util::test_switch("COOKIMOTE_STUN");
-    let names: Vec<&str> = list.as_deref().map_or(SERVERS.to_vec(), |l| l.split(',').filter(|s| !s.is_empty()).collect());
+/// Where these servers are right now, of each one address of either kind.
+pub fn servers(names: &[String]) -> Vec<SocketAddr> {
     names.iter().flat_map(|n| {
         let all: Vec<SocketAddr> = n.to_socket_addrs().map(Iterator::collect).unwrap_or_default();
         [true, false].into_iter().filter_map(move |four| all.iter().find(|a| a.is_ipv4() == four).copied()).collect::<Vec<_>>()

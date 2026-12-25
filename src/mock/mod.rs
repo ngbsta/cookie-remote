@@ -438,6 +438,10 @@ impl Desk {
 }
 
 pub fn test(path: &str, q: &Request) -> String {
+    if path == "/test/invite" {
+        // What a camera would read off the window.
+        return json!({"u": app().remote.code()}).to_string();
+    }
     if path == "/test/set" {
         let v: Value = serde_json::from_str(q.q("j")).unwrap_or_default();
         let mut p = PC.get();
