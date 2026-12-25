@@ -74,6 +74,12 @@ final class Phones: XCTestCase {
         for (n, l) in [("play", "Player"), ("screen", "Screen"), ("more", "Shortcuts")] {
             check("opens \(l)", tap(l)); rest(2.5); shot("8-\(n)"); if n == "screen" { turning("screen"); shot("9-screen-again"); _ = tap("Leave the screen"); rest(1) } else { turning(n) }
         }
+        // the clipboard, on a page Safari does not trust
+        let words = "Grüße 🍪 こんにちは\nsecond line"; _ = tap("Shortcuts"); page.swipeUp(); rest(1.5); clear()
+        ask("/set?j=" + enc("{\"clip\":{\"text\":\"Grüße 🍪 こんにちは\\nsecond line\"}}")); check("the button for it", tap(pad ? "To this tablet" : "To this phone")); rest(1.5); shot("b-clip"); let got = ask("/clip"); check("one tap and the text of the PC is on the phone", got == words, got)
+        ask("/clip?t=" + enc("from the phone 🍪")); check("the other button", tap("To the PC")); rest(1.5); shot("c-paste"); let box = thing("Press and hold here, then tap Paste"); check("the box waits for it", box.exists)
+        if box.exists { box.press(forDuration: 1.2); rest(1); shot("d-menu"); for q in [page.menuItems["Paste"], page.buttons["Paste"], page.collectionViews.buttons["Paste"]] where q.firstMatch.exists { q.firstMatch.tap(); break } }
+        rest(1.5); shot("e-pasted"); let c = json("/get")["clip"] as? [Any] ?? []; check("pasted there it is on the PC", (c.last as? String) == "from the phone 🍪", "\(c)")
         check("settings", tap("Settings")); rest(1); shot("a-settings"); print("SETTINGS", page.webViews.firstMatch.debugDescription)
         check("still the same connection", (json("/get")["phones"] as? Int ?? 0) > 0)
         ask("/end")

@@ -21,6 +21,12 @@ function bindBox(b) {
   };
   fromPc(q('[data-clip=out]'));
 }
+/* Only what is meant to scroll does: scrollIntoView would push the whole page as well. */
+function inView(e) {
+  const m = e.closest('.scroll,#sheetb'); if (!m) return;
+  const r = e.getBoundingClientRect(), q = m.getBoundingClientRect(), low = Math.min(q.bottom, $('deck').contains(document.elementFromPoint(r.left + r.width / 2, q.bottom - 9)) ? $('deck').getBoundingClientRect().top : 9999) - 26;
+  if (r.top < q.top) m.scrollTop += r.top - q.top - 12; else if (r.bottom > low) m.scrollTop += r.bottom - low;
+}
 /* Without https no page may look into the phone's clipboard. It only gets what is pasted into it: so the box becomes the place for that, for pictures too,
    and what comes in goes on to the PC at once. */
 function pasteHere(b) {
@@ -33,7 +39,8 @@ function pasteHere(b) {
   });
   d.addEventListener('input', e => { if ((e.data || '').length > 1 && d.innerText.trim().length > 1) end({ text: d.innerText.trim() }); });      // Android's keyboards have a clipboard of their own and type what is chosen there, all at once
   d.addEventListener('blur', () => setTimeout(end, 250));
-  b.querySelector('.note2').append(d); d.focus({ preventScroll: true }); d.scrollIntoView({ block: 'nearest' });
+  b.querySelector('.note2').append(d); d.focus({ preventScroll: true });
+  inView(d); setTimeout(() => inView(d), 600);      // the keyboard comes up in the meantime
 }
 const TEXT = 1, PICTURE = 20, big = (size, most) => size > most * 1048576 && { why: 'big', size };      // in MB, as in clip.rs
 const tooBig = size => toast(t('clipBig', dec1(size / 1048576) + ' MB'), true);
@@ -53,7 +60,7 @@ async function toPc(b, v) {
     await way.post('/clip?k=' + (v.picture ? 'i' : 't'), body);
   } catch (e) { if (e.why === 'big' && e.size) tooBig(e.size); else toast(t('clipNo'), true); return; }
   buzz(); const link = !v.picture && isLink(v.text) && v.text.trim(); v = null;
-  r.innerHTML = `<span>${icon('check', 20)}${esc(t('clipOn'))}</span>${link ? `<button class="btn">${esc(t('openL'))}</button>` : ''}<button class="btn main">${esc(t('clipPut'))}</button>`; r.hidden = false;
+  r.innerHTML = `<span>${icon('check', 20)}${esc(t('clipOn'))}</span>${link ? `<button class="btn">${esc(t('openL'))}</button>` : ''}<button class="btn main">${esc(t('clipPut'))}</button>`; r.hidden = false; inView(r);
   if (link) r.querySelector('.btn').onclick = () => { buzz(); openLink(link); r.hidden = true; };
   r.querySelector('.main').onclick = () => { buzz(); act('kc,v'); r.hidden = true; };
 }
@@ -71,10 +78,11 @@ function fromPc(e, sure) {
   e.onclick = async () => {
     buzz(); const p = asked || go(); asked = null; const v = p.v || await p.all;
     if (v.text || v.picture) { if (await host.clip.write(v)) { if (sure) closeSheet(); toast(t('clipGot')); } else shown(v); return; }
-    if (v.k === 's') return sheet(() => `<h2>${esc(t('clipSecT'))}</h2><p>${esc(t('clipSecB'))}</p><div class="acts"><button class="btn" id="no">${esc(t('cancel'))}</button><button class="btn main" id="ok">${esc(t('clipYes'))}</button></div>`, () => { $('no').onclick = closeSheet; fromPc($('ok'), true); });
+    if (v.k === 's') return isSecret();
     if (v.k === 'b') tooBig(v.size); else toast(t(v.k === 'n' || v.k === 't' ? 'clipNone' : v.k === 'f' ? 'clipFiles' : 'clipNo'), true);
   };
 }
+const isSecret = () => sheet(() => `<h2>${esc(t('clipSecT'))}</h2><p>${esc(t('clipSecB'))}</p><div class="acts"><button class="btn" id="no">${esc(t('cancel'))}</button><button class="btn main" id="ok">${esc(t('clipYes'))}</button></div>`, () => { $('no').onclick = closeSheet; fromPc($('ok'), true); });
 function shown(v) {
   const u = v.picture && URL.createObjectURL(v.picture);
   sheet(() => `<h2>${esc(t('clipShow'))}</h2>${u ? `<p>${esc(t('clipPic'))}</p><img class="got" src="${u}" alt="">` : '<textarea class="got" readonly rows="5"></textarea>'}<button class="btn main wide" id="ok">${esc(t(u ? 'done' : 'copy'))}</button>`, b => {

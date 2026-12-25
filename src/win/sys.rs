@@ -1,5 +1,5 @@
 //! Questions to Windows that are not about input: monitors, network, folders, power, startup, clipboard, firewall.
-use super::{wide, Reg};
+use super::Reg;
 use crate::app::{app, NAME};
 use crate::before;
 use crate::geom::Monitor;
@@ -21,8 +21,6 @@ use windows::Win32::Security::Cryptography::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Com::*;
-use windows::Win32::System::DataExchange::*;
-use windows::Win32::System::Memory::*;
 use windows::Win32::System::Ole::IEnumVARIANT;
 use windows::Win32::System::Power::SetSuspendState;
 use windows::Win32::System::Shutdown::*;
