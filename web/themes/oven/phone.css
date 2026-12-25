@@ -146,3 +146,5 @@ html.oven #app #lost:has(.tip){background:linear-gradient(#11504b,#0d403d)}html.
 @media (max-width:300px){html.oven #app #sheetb>h2{font-size:20px}html.oven #app #lost h1{hyphens:auto;overflow-wrap:anywhere}}
 /* its letters are a little wider, and in a sheet there is a little less room */
 html.oven #sheet .clip .btn{gap:6px;padding-left:6px;padding-right:6px}
+/* The narrowest pages: the recipe would leave the title half a word a line. */
+@media (max-width:260px){html.oven #app #ov-card{display:none!important}html.oven #app:not(.idle) #meta{padding-right:0}}

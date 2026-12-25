@@ -138,7 +138,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [36, 33]
+        api: [36]
+        gpu: [swiftshader_indirect, swangle_indirect, guest, host, lavapipe]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -149,8 +150,8 @@ jobs:
           set +e; sudo chmod 666 /dev/kvm; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools > sdk.log 2>&1; tail -c 300 sdk.log; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1
           sed -i 's/^hw.keyboard *=.*/hw.keyboard=no/' $ANDROID_AVD_HOME/phone.avd/config.ini; cat $ANDROID_AVD_HOME/phone.avd/config.ini | grep -E "keyboard|lcd|image"
-          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; echo "boot $?"; sleep 15; tail -20 emulator.log; adb devices
-          timeout 1500 ~/v/bin/python3 -u tests/phones/android.py pictures; echo "exit $?"
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu ${{ matrix.gpu }} -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; echo "boot $?"; sleep 15; tail -20 emulator.log; adb devices
+          timeout 1500 ~/v/bin/python3 -u tests/phones/android.py pictures; echo "exit $?"; adb logcat -d -b crash | tail -60 | cut -c1-240; adb logcat -d | grep -iE 'chromium|chrome.*(died|crash|kill)|lowmemorykiller|SurfaceFlinger.*(hang|timeout|error)|ANR in|Fatal signal|GPU' | tail -60 | cut -c1-260; tail -30 emulator.log | cut -c1-260
       - name: Pictures
         if: always()
         run: |

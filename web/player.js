@@ -53,7 +53,7 @@ function cover(v) {
 function fitCover(i) {
   i = i || $('cov'); const b = $('art').getBoundingClientRect(), w = i.naturalWidth, h = i.naturalHeight;
   if (!w || !b.width) return;
-  const k = Math.min(b.width / w, b.height / h, w < 200 ? 2 : 9); $('cov').style.width = Math.round(w * k) + 'px'; $('cov').style.height = Math.round(h * k) + 'px';
+  const k = Math.min(b.width / w, b.height / h, w < 200 ? 2 : 9); $('cov').style.width = Math.round(w * k) + 'px'; $('cov').style.height = Math.round(h * k) + 'px'; $('cov').style.visibility = h * k < 44 ? 'hidden' : '';      // a stamp helps nobody
 }
 function drawTime(jump) {
   if (!P || !P.dur) return;
