@@ -5,6 +5,7 @@ use super::Guard;
 use crate::app::{app, App};
 use crate::devices::{knows, Hello, Joined};
 use crate::link::{In, Msg, Out, OLDEST, SPOKEN};
+use crate::nets::Verdict;
 use crate::session::{serve, Session};
 use crate::util::{cover, hex, hmac, meet, random};
 use serde_json::{json, Value};
@@ -25,7 +26,21 @@ struct Pass {
 }
 
 pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
+    let ours = s.local_addr()?.ip();
     let out = Outbox::start(s.try_clone()?)?;
+    match app().nets.verdict(ours) {
+        Verdict::Yes => {}
+        Verdict::Ask => {
+            app().nets.knock(ours);
+            out.json(&json!({"t": "no", "why": "ask"}));
+            out.close();
+            return Ok(());
+        }
+        Verdict::No | Verdict::Later => {
+            out.close();
+            return Ok(());
+        }
+    }
     let mut r = Reader::new(s, out.clone(), rest);
     r.patience(Duration::from_secs(10))?;
     let Ok(Some(p)) = greet(&mut r, &out, ip) else {

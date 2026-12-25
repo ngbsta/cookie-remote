@@ -8,7 +8,7 @@ const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/'))
 const later = (ms, v) => new Promise(r => setTimeout(r, ms, v));
 
 /* One attempt to reach a PC. `p` is what is kept about it, see door.js. `on` hears: wait(digits) while the window on the PC asks, up(answer) once the
-   channels stand, text(string), frame(buffer), and over(why, more) exactly once, when it failed or came to its end. */
+   channels stand, text(string), frame(buffer), hint(key) if the browser may be asking something, and over(why, more) exactly once, when it failed or came to its end. */
 function call(p, keep, on) {
   let done = false, up = false, line = null, rtc = null, half = [], long = '', digits = '', limit = 0; const asks = new Map(); let number = 0;
   const soon = (ms, why) => { clearTimeout(limit); limit = setTimeout(() => over(why), ms); };
@@ -28,6 +28,8 @@ function call(p, keep, on) {
     for (const c of a.also || []) rtc.addIceCandidate({ candidate: c, sdpMid: '0', sdpMLineIndex: 0 }).catch(() => {});
     if (!a.sdp) return;
     talk.answer = a; soon(15000, 'direct');
+    // Chrome may ask whether this page can reach devices at home, and until somebody answers nothing happens there.
+    setTimeout(async () => { if (up || done || !navigator.permissions) return; const s = await navigator.permissions.query({ name: 'local-network' }).catch(() => null); if (s && s.state !== 'granted' && !up && !done) on.hint('lnaB'); }, 2000);
     rtc.setRemoteDescription({ type: 'answer', sdp: a.sdp }).catch(() => over('direct'));
   }
   async function go() {
@@ -98,7 +100,7 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
   const start = () => {
     let fresh = false, seen = false;
     const mine = link = call(p, keep, {
-      wait,
+      wait, hint(k) { if (tell && tell.hint) tell.hint(k); },
       up(a) { if (a.slot) { p.slot = a.slot; delete p.ticket; delete p.says; fresh = !!a.new; keep(); } },
       text(m) {
         if (!seen) {

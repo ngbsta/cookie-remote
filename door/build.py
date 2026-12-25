@@ -2,7 +2,7 @@
 The addresses come from remote.json at the top of the repository, the texts from web/lang, the cookie from web/icons.svg."""
 import hashlib, json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.dirname(HERE)
-TEXTS = '''wait retry homeGo askT askB usedT usedB refusedT refusedB awayT awayB netT netB hubT hubB busyT busyB farGoneT farGoneB farOffT farOffB directT besideT besideB elseT elseB
+TEXTS = '''wait lnaB retry homeGo askT askB usedT usedB refusedT refusedB awayT awayB netT netB hubT hubB busyT busyB farGoneT farGoneB farOffT farOffB directT besideT besideB elseT elseB
     oldT oldPc oldPhone emptyT emptyB whichT boxT boxB nPhone nTablet nAndroid'''.split()
 
 def text(*p):

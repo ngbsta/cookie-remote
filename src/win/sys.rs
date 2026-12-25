@@ -16,7 +16,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::NetworkManagement::IpHelper::*;
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::NetworkManagement::WindowsFirewall::*;
-use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR_IN};
+use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR, SOCKADDR_IN};
 use windows::Win32::Security::Cryptography::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
@@ -118,8 +118,19 @@ fn monitor_names() -> Vec<(String, String)> {
 
 // ---- network ----
 
-/// Addresses other devices at home can reach, the real network card first and virtual ones last.
-pub fn addresses() -> Vec<Ipv4Addr> {
+/// One of our addresses, and what it belongs to.
+struct Adapter {
+    ip: Ipv4Addr,
+    gateway: Option<Ipv4Addr>,
+    /// A VPN, or a network that only exists inside this PC.
+    fake: bool,
+    metric: u32,
+}
+fn four(s: *const SOCKADDR) -> Option<Ipv4Addr> {
+    let s = unsafe { (s as *const SOCKADDR_IN).as_ref() }.filter(|s| s.sin_family == AF_INET)?;
+    Some(Ipv4Addr::from(u32::from_be(unsafe { s.sin_addr.S_un.S_addr })))
+}
+fn adapters() -> Vec<Adapter> {
     let mut size = 32 << 10;
     for _ in 0..3 {
         let mut b = vec![0u64; size as usize / 8 + 1];
@@ -128,9 +139,9 @@ pub fn addresses() -> Vec<Ipv4Addr> {
             continue;
         }
         if r != 0 {
-            return Vec::new();
+            break;
         }
-        let mut v: Vec<((bool, bool, u32), Ipv4Addr)> = Vec::new();
+        let mut v = Vec::new();
         let mut a = b.as_ptr() as *const IP_ADAPTER_ADDRESSES_LH;
         while let Some(x) = unsafe { a.as_ref() } {
             a = x.Next;
@@ -139,23 +150,30 @@ pub fn addresses() -> Vec<Ipv4Addr> {
             }
             let d = unsafe { x.Description.to_string() }.unwrap_or_default().to_lowercase();
             let fake = ["virtual", "hyper-v", "vmware", "vpn", "tap-", "wsl", "wireguard", "tailscale", "bluetooth"].iter().any(|w| d.contains(w));
+            let gateway = unsafe { x.FirstGatewayAddress.as_ref() }.and_then(|g| four(g.Address.lpSockaddr));
             let mut u = x.FirstUnicastAddress;
             while let Some(y) = unsafe { u.as_ref() } {
                 u = y.Next;
-                let s = y.Address.lpSockaddr as *const SOCKADDR_IN;
-                if let Some(s) = unsafe { s.as_ref() }.filter(|s| s.sin_family == AF_INET) {
-                    let ip = Ipv4Addr::from(u32::from_be(unsafe { s.sin_addr.S_un.S_addr }));
-                    if ip.is_private() || ip.is_link_local() {
-                        v.push(((ip.is_link_local() || x.FirstGatewayAddress.is_null(), fake, x.Ipv4Metric), ip));
-                    }
+                if let Some(ip) = four(y.Address.lpSockaddr).filter(|ip| ip.is_private() || ip.is_link_local()) {
+                    v.push(Adapter { ip, gateway, fake, metric: x.Ipv4Metric });
                 }
             }
         }
-        v.sort();
-        v.dedup();
-        return v.into_iter().map(|x| x.1).collect();
+        return v;
     }
     Vec::new()
+}
+/// Addresses other devices at home can reach, the real network card first and virtual ones last.
+pub fn addresses() -> Vec<Ipv4Addr> {
+    let mut v = adapters();
+    v.sort_by_key(|a| (a.ip.is_link_local() || a.gateway.is_none(), a.fake, a.metric, a.ip));
+    let mut l: Vec<Ipv4Addr> = v.into_iter().map(|a| a.ip).collect();
+    l.dedup();
+    l
+}
+/// The real networks we are on: our address there, and the network card of the router if it answers.
+pub fn networks() -> Vec<(Ipv4Addr, Option<String>)> {
+    adapters().into_iter().filter(|a| !a.fake).filter_map(|a| Some((a.ip, card_of(a.gateway?.into())))).collect()
 }
 
 /// The network card a phone answers with, as a name for it that lasts longer than its address. None if it is not on the same network.

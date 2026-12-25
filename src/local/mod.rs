@@ -4,6 +4,7 @@ pub mod mdns;
 pub mod ws;
 use crate::app::{app, NAME};
 use crate::asks::{self, Answer, Ask, Keep};
+use crate::nets::Verdict;
 use crate::util::{percent_decode, same, Lock};
 use crate::{pages, pcui, session};
 use serde_json::json;
@@ -148,6 +149,9 @@ fn accept(l: &TcpListener) {
         match l.accept() {
             Ok((s, a)) => {
                 let Some(seat) = Seat::take(a.ip()) else { continue };
+                if s.local_addr().is_ok_and(|l| app().nets.verdict(l.ip()) == Verdict::No) {
+                    continue;
+                }
                 let _ = std::thread::Builder::new().name("client".into()).stack_size(512 << 10).spawn(move || {
                     let _seat = seat;
                     let _ = serve(s, a.ip());

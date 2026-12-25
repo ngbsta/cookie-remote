@@ -67,7 +67,7 @@
       else show(says(k + 'T'), says(k + 'B'), (['net', 'hub', 'busy', 'away'].includes(k) ? home : '') + (['used', 'refused', 'farGone'].includes(k) ? '' : again), false);
       if ($('a')) $('a').onclick = () => { plain(); first(); };
     };
-    const first = () => way.open({ ready() { if (MOVED) return away(way); way.lend(); go(); }, text() {}, frame() {}, lost: () => fail('away'), refused: fail });
+    const first = () => way.open({ ready() { if (MOVED) return away(way); way.lend(); go(); }, text() {}, frame() {}, hint: k => { if (!p.ui) $('b').textContent = says(k); }, lost: () => fail('away'), refused: fail });
     // The page is here already: it shows by itself that it is connecting, and says what is wrong if it cannot.
     if (p.ui && p.slot && !MOVED) return go();
     plain(); first();

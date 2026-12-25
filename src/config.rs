@@ -22,6 +22,8 @@ pub struct Config {
     pub shared: Option<Shared>,
     pub devices: Vec<Device>,
     pub remote: crate::remote::Settings,
+    /// Networks that were trusted or not, see nets.rs. None until the first one was seen.
+    pub networks: Option<Vec<crate::nets::Known>>,
     /// One of the languages in lang.rs, or empty as long as nobody chose one.
     pub lang: String,
     /// The theme of the pages, see themes.rs. All phones and the window wear the same.
@@ -43,6 +45,7 @@ impl Default for Config {
             shared: None,
             devices: Vec::new(),
             remote: Default::default(),
+            networks: None,
             lang: String::new(),
             skin: String::new(),
             favs: vec![f("YouTube", "https://www.youtube.com"), f("Netflix", "https://www.netflix.com"), f("Steam", "steam://open/main")],

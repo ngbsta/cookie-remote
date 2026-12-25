@@ -102,10 +102,10 @@ function bindRows(b) {
 function settings() {
   sheet(() => `<h2>${esc(t('settings'))}</h2>${rowTo('lang', 'tongue', LANGS[LANG].name)}${rowTo('skin', 'worn', themeName(NEXT))}` + (on.extraRows ? on.extraRows() : '') +
     `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div><div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>` +
-    rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') + (info.me ? rowTo('nameL', 'called', info.me.name) : '') +
+    rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') + (info.me ? rowTo('nameL', 'called', info.me.name) : '') + (info.me && info.me.far ? rowTo('farL', 'fars', t(info.road === 'far' ? 'roadFar' : 'on')) : '') +
     `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(whereText())}</p>`,
   b => {
-    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); }; $('worn').onclick = () => { buzz(); looks(); }; if ($('called')) $('called').onclick = () => { buzz(); nameSheet(); };
+    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); }; $('worn').onclick = () => { buzz(); looks(); }; if ($('called')) $('called').onclick = () => { buzz(); nameSheet(); }; if ($('fars')) $('fars').onclick = () => { buzz(); ask({ t: 'fars' }); };
     slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
     slider($('s2'), () => (S.scroll - 1) / 9, p => { S.scroll = Math.round((1 + p * 9) * 2) / 2; });
   });
@@ -127,6 +127,20 @@ $('bpw').addEventListener('click', () => { buzz(); powerSheet(); }); $('pwc').ad
 $('bset').addEventListener('click', () => { buzz(); settings(); });
 $('st').addEventListener('click', settings);
 
+/* ---- remote access, for phones that have it: who else does, and taking it away when one of them is gone ---- */
+on.fars = v => {
+  const twice = (e, go) => { let k = 0; const was = e.textContent; e.onclick = () => { buzz(); if (e.classList.contains('sure')) return go(); e.classList.add('sure'); e.textContent = t('farSure'); clearTimeout(k); k = setTimeout(() => { e.classList.remove('sure'); e.textContent = was; }, 3500); }; };
+  sheet(() => `<h2>${esc(t('farL'))}</h2><p>${esc(t('farsB'))}</p><div class="fars">${v.l.map((d, i) => `<div class="win"><span class="fd">${icon(d.tablet ? 'tablet' : 'phone', 22)}</span><span><b>${esc(d.name)}</b><small>${esc(d.me ? t('farMe') : d.on ? t('on') : when('at', new Date(d.seen)))}</small></span><button class="btn" data-n="${i}">${esc(t('farRm'))}</button></div>`).join('')}</div>
+    <button class="btn wide" id="farx">${esc(t('farEnd'))}</button><p class="foot">${esc(t('farEndB'))}</p>`, b => {
+    $$('[data-n]', b).forEach(e => twice(e, () => ask({ t: 'fargone', id: v.l[e.dataset.n].id }))); twice($('farx'), () => ask({ t: 'faroff' }));
+  });
+};
+/* The PC has given this phone the permission. The page on the internet takes over what is set here, speed and all. */
+on.invite = v => {
+  if (!way.uncover) return;
+  sheet(() => `<h2>${esc(t('inviteT'))}</h2><p>${esc(t('inviteB'))}</p>${host.home && host.ios ? `<p class="note calm">${esc(t('inviteS'))}</p>` : ''}<a class="btn main wide" id="ok" href="${esc(v.u + '#i=' + way.uncover(v.i, 'invite:' + v.n) + '&s=' + encodeURIComponent(JSON.stringify(S)))}">${esc(t('inviteGo'))}</a>`, () => {});
+};
+
 /* ---- language: like the theme there is one for everybody, chosen here, on another phone or in the window, and the PC keeps it. Until
    somebody chooses, every device speaks its own ---- */
 function tongues() {
@@ -144,7 +158,7 @@ function language() {
 }
 
 /* The address this page has, or the lasting one of the PC where an icon still leads to an older name of it. */
-const whereText = () => { const ip = /^\d+(\.\d+){3}(:|$)/.test(way.where()), lasting = (info.addr || []).map(a => a.replace('http://', '')).find(a => /\.local(:|$)/.test(a)); return t('addr', ip ? way.where() : lasting || way.where()) + ' (' + t(ip ? 'changing' : 'lasting') + ')'; };
+const whereText = () => { if (!way.home) return t('addr', way.where()); const ip = /^\d+(\.\d+){3}(:|$)/.test(way.where()), lasting = (info.addr || []).map(a => a.replace('http://', '')).find(a => /\.local(:|$)/.test(a)); return t('addr', ip ? way.where() : lasting || way.where()) + ' (' + t(ip ? 'changing' : 'lasting') + ')'; };
 
 /* ---- add to home screen ---- */
 on.settled = how => {
@@ -159,7 +173,7 @@ function addHint() {
 /* How to get there: `menu` says where the way begins in this browser, see host.js. */
 function addSheet(menu) {
   const [mark, first, second] = { '': ['share', 'add1', 'add2'], c: ['share', 'add1_c', 'add2'], a: ['dots', 'add1_a', 'add2_a'], s: ['lines', 'add1_a', 'add2_s'] }[menu];
-  sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="${mark} 24"></span>${esc(t(first))}</li><li><span data-i="addbox 24"></span>${esc(t(second))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; });
+  sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="${mark} 24"></span>${esc(t(first))}</li><li><span data-i="addbox 24"></span>${esc(t(second))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; if (way.icon && host.ios) way.icon(true, S); }, () => { if (way.icon) way.icon(false); });
 }
 on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
   if (S.lang) { if (!v.lang) ask({ t: 'lang', v: v.lang = S.lang }); delete S.lang; save(); }      // until 3.0 every phone had a language of its own. It counts if nobody has chosen one on the PC

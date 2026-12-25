@@ -8,6 +8,7 @@
      post(path, body)        hands something in under a path, as a promise that fails with { why }
      put(file, name, how)    sends a file, how(0…1) hears how far it is; promises the name it got, or fails with { why }
      paired()                whether there is a key to come in with
+     home                    whether it leads over the home network and nowhere else. If not, local() gives the PC's address there
      code(digits)            the next attempt pairs with the six digits
    A page that comes from the internet brings a way of its own, see door/. */
 const way = window.WAY || (() => {
@@ -18,7 +19,7 @@ const way = window.WAY || (() => {
   let keys = [own && { own }, carried && (!own || carried.d !== own.d) && { own: carried }, ticket && { ticket }, old && !old.includes('.') && { old }].filter(Boolean);
   if (old && !store.get('key', '')) store.set('key', old);
   const proof = (key, who, a, b) => hmac(key, who + ':' + a + ':' + b), word = () => hex(crypto.getRandomValues(new Uint8Array(12)));
-  let ws = null, turn = 0, token = '', base = '', tries = 0;
+  let ws = null, turn = 0, token = '', base = '', tries = 0, covers = '';
 
   /* Where to knock: at the address that worked last, and in between at all the others. Some of those may lead nowhere, a PC with
      a VPN has such, and each one costs seconds. So the good one gets every other turn. */
@@ -77,11 +78,11 @@ const way = window.WAY || (() => {
         // not help, and only if the PC still answers where this page came from: elsewhere there would be no page at all.
         const build = v.build || v.ver;
         if (build !== '%BUILD%' && to === location.host && store.get('ver', '') !== build) { store.set('ver', build); if (store.get('ver', '') === build) { location.reload(); return; } }
-        token = hmac(key.s, 'http:' + nonce).slice(0, 32); in_ = true; good = to; base = to === location.host ? '' : 'http://' + to; tries = 1;      // the next attempt comes after a loss: it already knows that something is wrong
+        token = hmac(key.s, 'http:' + nonce).slice(0, 32); covers = hmac(key.s, 'cover:' + nonce); in_ = true; good = to; base = to === location.host ? '' : 'http://' + to; tries = 1;      // the next attempt comes after a loss: it already knows that something is wrong
         if (v.addr) store.set('addr', v.addr);
         tell.ready(v, !!(v.new && (how.ticket || how.code)));
       } else if (v.t === 'no') {
-        if (v.why === 'wait') over('wait', v.s); else if (v.why === 'old') over('old', v.who);
+        if (v.why === 'wait') over('wait', v.s); else if (v.why === 'ask') over('ask'); else if (v.why === 'old') over('old', v.who);
         else if (keys[i].code) { keys = keys.filter(k => !k.code); over('code'); }
         else if (++i < keys.length) show();
         else over(keys[i - 1].ticket ? 'ticket' : v.why === 'gone' ? 'gone' : 'key');
@@ -112,5 +113,7 @@ const way = window.WAY || (() => {
       location.replace(a + '/#k=' + store.get('own', '') + '&s=' + encodeURIComponent(JSON.stringify(kept))); return '';
     },
     where: () => location.host, carried: frag.get('s'),
+    /* Reads what the PC covered so that nobody else on this network can. */
+    uncover: (hidden, once) => unmask(hidden, covers, once),
   };
 })();
