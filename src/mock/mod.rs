@@ -34,6 +34,8 @@ struct Pc {
     apps: Vec<(String, String, u8, bool)>,
     /// Open windows: number, program, title, and "min", "admin" in one text.
     wins: Vec<(u64, String, String, String)>,
+    /// "lock" or "ask": Windows shows something that belongs to it alone.
+    shut: &'static str,
     /// A browser is in front.
     web: bool,
     /// What keeps the phone from coming back by itself after a restart.
@@ -57,7 +59,7 @@ struct Pc {
     clip: (&'static str, Vec<u8>, bool),
 }
 
-static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), shows: Vec::new(), at: None, apps: Vec::new(), wins: Vec::new(), web: false, boot: "", vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, nets: Vec::new(), card: None, clip: ("", Vec::new(), false), tip: String::new() });
+static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), shows: Vec::new(), at: None, apps: Vec::new(), wins: Vec::new(), shut: "", web: false, boot: "", vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, nets: Vec::new(), card: None, clip: ("", Vec::new(), false), tip: String::new() });
 
 impl Pc {
     fn note(&mut self, v: Value) {
@@ -118,6 +120,9 @@ pub fn seal(s: &str) -> String {
 }
 pub fn unseal(s: &str) -> Option<String> {
     String::from_utf8(crate::util::unhex(s.strip_prefix("test:")?)?).ok()
+}
+pub fn shut() -> &'static str {
+    PC.get().shut
 }
 pub fn networks() -> Vec<(Ipv4Addr, Option<String>)> {
     PC.get().nets.iter().filter_map(|n| Some((n.0.parse().ok()?, Some(n.1.clone()).filter(|m| !m.is_empty())))).collect()
@@ -467,6 +472,7 @@ pub fn test(path: &str, q: &Request) -> String {
                 "wins" => p.wins = x.as_array().into_iter().flatten().map(|w| (w[0].as_u64().unwrap_or(0), w[1].as_str().unwrap_or("").into(), w[2].as_str().unwrap_or("").into(), w[3].as_str().unwrap_or("").into())).collect(),
                 "web" => p.web = x == true,
                 "nets" => p.nets = x.as_array().into_iter().flatten().map(|n| (n[0].as_str().unwrap_or("").into(), n[1].as_str().unwrap_or("").into())).collect(),
+                "shut" => p.shut = ["lock", "ask"].into_iter().find(|b| x == b).unwrap_or(""),
                 "boot" => p.boot = ["ask", "hand"].into_iter().find(|b| x == b).unwrap_or(""),
                 "vol" => p.vol = (x[0].as_u64().unwrap_or(0) as u8, x[1].as_bool().unwrap_or(false), x[2].as_str().unwrap_or("").into()),
                 "text" => (p.text, p.rest, p.all) = (x.as_str().unwrap_or("").into(), String::new(), false),

@@ -16,7 +16,7 @@ mod web;
 mod wire;
 
 pub use crate::geom::{Cursor, Monitor, News};
-pub use capture::{cursor, cursor_image, Capture};
+pub use capture::{cursor, cursor_image, shut, Capture};
 pub use clip::{read as clip_read, write as clip_write};
 pub use crypt::{lock, meet as p256_meet, pair as p256_pair, unlock};
 pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};

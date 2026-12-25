@@ -28,6 +28,8 @@ pub struct Session {
     held: Mutex<Vec<char>>,
     /// The window of an administrator that this phone tried to use last.
     barred: Mutex<Option<u64>>,
+    /// What it was told last about the lock screen, see `shut`.
+    shut: Mutex<&'static str>,
     pub view: stream::View,
 }
 
@@ -66,6 +68,7 @@ pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok:
     }
     app().event(if ses.road() == Road::Far { "phone-far" } else { "phone-on" }, &[&ses.name()]);
     app().media.hello(&ses);
+    ses.shut();
     // The phone speaks every second. Silence means nothing may stay pressed.
     r.patience(Duration::from_millis(3000))?;
     let mut quiet = 0;
@@ -100,7 +103,7 @@ fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
 
 impl Session {
     pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), view: Default::default() })
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
@@ -288,10 +291,18 @@ impl Session {
     }
     /// Windows quietly drops what is meant for a program that runs as administrator. The phone hears of it, once for every such window.
     fn barred(&self, aim: Aim) {
+        self.shut();
         let id = plat::barred(aim);
         let old = std::mem::replace(&mut *self.barred.get(), id);
         if id.is_some() && id != old {
             self.out.json(&json!({"t": "barred"}));
+        }
+    }
+    /// While the lock screen or the question for an administrator's permission is there, Windows takes nothing from any program. The phone hears of it once.
+    pub fn shut(&self) {
+        let now = plat::shut();
+        if std::mem::replace(&mut *self.shut.get(), now) != now {
+            self.out.json(&json!({"t": "shut", "v": now}));
         }
     }
     fn command(&self, v: &Value) {
