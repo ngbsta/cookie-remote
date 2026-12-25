@@ -185,6 +185,8 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 #typef:focus-within{box-shadow:inset 0 0 0 1.5px var(--press)}
 #typef textarea{line-height:48px;white-space:pre;overflow:hidden;resize:none}#typef :is(input,textarea){position:absolute;left:0;right:146px;top:0;height:48px;padding:0 6px 0 9px;font-size:17px;-webkit-user-select:text;user-select:text;caret-color:var(--milk);min-width:0;width:calc(100% - 146px)}
 #app.corr #tp,#app:not(.corr) #tc{opacity:0;pointer-events:none}
+/* there it is a field for passwords, and shows a dot for every letter that only catches Backspace: all of them on one place, and without a colour */
+html.droid #tp{color:transparent;font-family:monospace;letter-spacing:-1ch}
 #tph{position:absolute;left:13.5px;right:110px;color:var(--far);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tph.has{visibility:hidden}
 #bcorr{position:absolute;right:50px;top:4px;width:52px;height:40px;border-radius:12px;font-weight:650;color:var(--far)}
 #bcorr span{display:grid;place-items:center;height:32px;margin:0 3px;border-radius:10px;border:1.5px dashed var(--line)}
