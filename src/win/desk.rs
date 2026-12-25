@@ -192,6 +192,15 @@ pub fn windows() -> Vec<Window> {
     }
     v
 }
+/// Gives Windows a moment to do something, so that the next list tells what came of it.
+fn soon(done: impl Fn() -> bool) {
+    for _ in 0..20 {
+        if done() {
+            break;
+        }
+        sleep(Duration::from_millis(20));
+    }
+}
 pub fn window(id: u64, what: &str) -> bool {
     let h = HWND(id as usize as *mut _);
     if !listed(h) {
@@ -200,11 +209,19 @@ pub fn window(id: u64, what: &str) -> bool {
     unsafe {
         match what {
             "front" => to_front(h),
-            "min" => ShowWindowAsync(h, SW_MINIMIZE).as_bool() || IsIconic(h).as_bool(),
+            "min" => {
+                let ok = ShowWindowAsync(h, SW_MINIMIZE).as_bool();
+                soon(|| IsIconic(h).as_bool());
+                ok
+            }
             // It is showing a question that has to be answered first.
             "close" if !IsWindowEnabled(h).as_bool() => to_front(h),
             // Like its own X: the program may ask what to do with unsaved work, and may stay.
-            "close" => talk::post(h, WM_SYSCOMMAND, SC_CLOSE as usize, 0),
+            "close" => {
+                let ok = talk::post(h, WM_SYSCOMMAND, SC_CLOSE as usize, 0);
+                soon(|| !ok || !IsWindow(Some(h)).as_bool());
+                ok
+            }
             "move" => other_monitor(h),
             _ => false,
         }

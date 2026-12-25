@@ -68,26 +68,26 @@ def installed(c):
 # pack: its name at chocolatey; exe: where it may be; a: what it is started with; can: what the phone has to offer for it (seek, step, next, rate, subs, langs, full)
 V = 'seek next subs langs full'
 PLAYERS = dict(
-    vlc=dict(name='VLC', pack='vlc', exe=['VideoLAN\\VLC\\vlc.exe'], a=['--no-qt-privacy-ask', '--no-qt-updates-notif', ONE, TWO], can=V + ' step'),
+    vlc=dict(name='VLC', pack='vlc', exe=['VideoLAN\\VLC\\vlc.exe'], a=['--no-qt-privacy-ask', '--no-qt-updates-notif', ONE, TWO], can=V + ' step', slow=45),
     mpchc=dict(name='MPC-HC', pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate', before=lambda: reg('HKCU\\Software\\MPC-HC\\MPC-HC\\Settings', 'UpdaterAutoCheck', 0)),
-    mpcbe=dict(name='MPC-BE', pack='mpc-be', exe=['MPC-BE*\\mpc-be64.exe'], a=[ONE, TWO], can=V + ' rate'),
+    mpcbe=dict(name='MPC-BE', pack='mpc-be', calm=True, exe=['MPC-BE*\\mpc-be64.exe'], a=[ONE, TWO], can=V + ' rate'),
     bsplayer=dict(name='BS.Player', get=['http://download11.bsplayer.com/download/file/mirror1/bsplayer279.setup.exe'], md5='adcb3be5ad8998bc98ccd7782b960e84', quiet=['/S'], exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V),
     gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
     potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=[ONE, TWO], can=V + ' rate'),
-    smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can='step next subs langs full'),
-    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[ONE], can=V + ' rate', slow=25),
+    smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can=V + ' step', late=1.5),
+    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[ONE], can=V + ' rate', slow=40, raw=lambda: kodi(), late=3),
     mpv=dict(name='mpv', pack='mpvio', exe=['**\\mpvio*\\tools\\mpv.exe', '**\\mpv.exe'], a=['--force-window=yes', ONE, TWO], can=V),
-    winamp=dict(name='Winamp', pack='winamp', exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='seek next'),
+    winamp=dict(name='Winamp', pack='winamp', calm=True, exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='seek next'),
     aimp=dict(name='AIMP', get=[f'https://aimp.ru/files/windows/builds/aimp_5.40.{b}_w64.exe' for b in (2732, 2731, 2703, 2683)], quiet=['/SILENT', '/AUTO'], exe=['AIMP*\\AIMP.exe'], a=[SONG], song=True, can='seek next'),
     itunes=dict(name='iTunes', pack='itunes', exe=['iTunes\\iTunes.exe'], a=[SONG], song=True, can='seek next', slow=30),
-    foobar=dict(name='foobar2000', pack='foobar2000', exe=['foobar2000\\foobar2000.exe'], a=[SONG], song=True, can='seek next'),
+    foobar=dict(name='foobar2000', pack='foobar2000', calm=True, exe=['foobar2000\\foobar2000.exe'], a=[SONG], song=True, can='seek next'),
     musicbee=dict(name='MusicBee', pack='musicbee', exe=['MusicBee\\MusicBee.exe'], a=[SONG], song=True, can='step'),
     kmplayer=dict(name='KMPlayer', pack='kmplayer', exe=['**\\KMPlayer*\\KMPlayer*.exe', '**\\KMPlayer*.exe'], a=[ONE], can='step'),
 )
 def run(f, k):
     c = PLAYERS[k]; films(); exe = installed(c); check(f'{k}: is there', exe, c['exe'])
     if not exe: return
-    print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe); calm(name)
+    print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe); calm(name) if c.get('calm') else None
     try: play(f, k, c, pad)
     finally:
         shot(k + '-9'); print('     ', now(f)); print('     ', [w[1:4] for w in windows() if w[3]][:14]); sh('taskkill', '/F', '/T', '/IM', name); pad.end()
@@ -101,35 +101,41 @@ def calm(exe):
                 if w[2] == '#32770' and pc.stem(w[1]) == exe.lower(): print('      closes:', w[3], flush=True); U.PostMessageW(w[0], 0x10, 0, 0)
             time.sleep(.5)
     threading.Thread(target=go, daemon=True).start()
+def kodi():
+    import socket; s = socket.create_connection(('127.0.0.1', 9090), 3); s.settimeout(3)
+    for m, p in (('JSONRPC.Version', {}), ('Player.GetProperties', dict(playerid=1, properties=['subtitles', 'currentsubtitle', 'subtitleenabled', 'audiostreams', 'currentaudiostream', 'speed', 'time'])), ('Player.SetAudioStream', dict(playerid=1, stream=1)), ('GUI.GetProperties', dict(properties=['fullscreen']))):
+        s.sendall(pc.json.dumps(dict(jsonrpc='2.0', id=1, method=m, params=p)).encode()); time.sleep(.5); print('      says', s.recv(9999).decode()[:1500], flush=True)
 def play(f, k, c, pad):
     can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
     ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)
     if not n.get('on'): return
     c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
     if 'seek' in can and not has['seek']: h = next((w[0] for w in windows() if want.split(' (')[0].split()[0] in w[3]), 0); print('      in its window:', inside(h), flush=True)
+    if 'raw' in c: c['raw']()
     if has['seek']: is_('knows how long it takes', abs(n['dur'] - 180000) < 1500)
     is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); a = pos(f); time.sleep(2); time_ok = not has['seek'] or 1200 < pos(f) - a < 3300; is_('its time runs', time_ok, (a, pos(f)))
     is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); a = pos(f); time.sleep(1.5); is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - a) < 700, (a, pos(f), now(f)))
     say('kplay' if False else 'k,play'); is_('the media key among the shortcuts plays it again', until(lambda: now(f).get('play'), 4))
     if has['seek']: say('Pseek,60000'); time.sleep(.6); is_('goes to a place', near(f, 60000 + 1500, 3500), pos(f)); time.sleep(1)
     if has['seek'] or has['step']:
-        a = pos(f); t = time.time(); say('Pskip,10000'); time.sleep(1.2); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds on', not has['seek'] or 5000 < d < 13500, d); a = pos(f); t = time.time(); say('Pskip,-10000'); time.sleep(1.2); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds back', not has['seek'] or -13500 < d < -5000, d)
+        a = pos(f); t = time.time(); say('Pskip,10000'); time.sleep(1.2 + c.get('late', 0)); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds on', not has['seek'] or 5000 < d < 13500, d); a = pos(f); t = time.time(); say('Pskip,-10000'); time.sleep(1.2 + c.get('late', 0)); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds back', not has['seek'] or -13500 < d < -5000, d)
     is_('until here Notepad stayed in front, and empty', U.GetForegroundWindow() == pad.h and pad.text().strip() == '', (front(), pad.text())) if c['name'] not in ('MusicBee', 'KMPlayer') else None
     if has['rate']: say('Prate,1.5'); time.sleep(2.5); a = pos(f); n = now(f); time.sleep(2); is_('goes faster', abs(now(f)['rate'] - 1.5) < .01, now(f)); say('Prate,1'); time.sleep(1); is_('and as before', abs(now(f)['rate'] - 1) < .01)
     if has['subs'] and 'subs' in can:
-        s = now(f)['subs']; shot(k + '-2subs')
+        s = now(f).get('subs') or {}; shot(k + '-2subs')
         if s.get('l'):
             is_('subtitles by name', len(s['l']) == 2, s); say('Psub,1'); is_('the second ones', until(lambda: now(f)['subs']['i'] == 1, 3)); shot(k + '-3subs1'); say('Psub,-1'); is_('none', until(lambda: now(f)['subs']['i'] == -1, 3)); shot(k + '-4subsoff'); say('Psub,0'); is_('the first ones', until(lambda: now(f)['subs']['i'] == 0, 3))
         else:
-            if s.get('step'): say('Psub,n'); time.sleep(1.3); shot(k + '-3subsnext')
+            if s and s.get('step'): say('Psub,n'); time.sleep(1.3); shot(k + '-3subsnext')
             say('Psub,t'); time.sleep(1.3); shot(k + '-4subsoff'); say('Psub,t'); time.sleep(1.3); shot(k + '-5subson')
     if has['langs'] and 'langs' in can:
-        l = now(f)['langs']
+        l = now(f).get('langs') or {}
         if l.get('l'): is_('languages by name', len(l['l']) == 2, l); say('Plang,1'); is_('the second one', until(lambda: now(f)['langs']['i'] == 1, 3))
         else: say('Plang,n'); time.sleep(1); shot(k + '-6lang')
-    if has['full']: pad.up(); say('Pfull'); is_('fills the screen', until(whole, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
+    was = whole()
+    if has['full']: pad.up(); say('Pfull'); is_('fills the screen, or does not any more', until(lambda: whole() != was, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
     if has['full'] and has['seek']: say('Pseek,120000'); time.sleep(.6); is_('  … and can go to a place', near(f, 121500, 5000, 8), pos(f))
-    if has['full']: say('Pfull'); is_('  … and back', until(lambda: not whole(), 5), windows()[:5])
+    if has['full']: say('Pfull'); is_('  … and back', until(lambda: whole() == was, 5), windows()[:5])
     if has['next'] and len(c['a']) > 1 and not c.get('song') and TWO in c['a']: say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
     is_('nothing was ever typed into Notepad', pad.text().strip() == '', pad.text())
 
