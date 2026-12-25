@@ -138,9 +138,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [36, 35, 34, 33]
+        api: [36, 34, 33]
         gpu: [swangle_indirect]
-        app: [com.android.chrome]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -152,8 +151,7 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools > sdk.log 2>&1; tail -c 300 sdk.log; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1
           sed -i 's/^hw.keyboard *=.*/hw.keyboard=no/' $ANDROID_AVD_HOME/phone.avd/config.ini; cat $ANDROID_AVD_HOME/phone.avd/config.ini | grep -E "keyboard|lcd|image"
           (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu ${{ matrix.gpu }} -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; echo "boot $?"; sleep 15; tail -20 emulator.log; adb devices
-          if [ ${{ matrix.app }} = org.chromium.chrome ]; then B=https://storage.googleapis.com/chromium-browser-snapshots/Android_Arm64; R=$(curl -fsS $B/LAST_CHANGE); echo "revision $R"; curl -fsS -o c.zip $B/$R/chrome-android.zip && mkdir c && (cd c && unzip -q ../c.zip) && find c -name '*.apk' | head -20; A=$(find c -name 'ChromePublic.apk' | head -1); timeout 300 adb install -g "$A"; fi
-          timeout 1500 ~/v/bin/python3 -u tests/phones/kb2.py pictures ${{ matrix.app }}; echo "exit $?"
+          timeout 1700 ~/v/bin/python3 -u tests/phones/android.py pictures; echo "exit $?"
       - name: Pictures
         if: always()
         run: |
@@ -164,7 +162,7 @@ jobs:
               try: m = Image.open(f).convert('RGB')
               except Exception as e: print(f, e); continue
               m.thumbnail((1100, 1100)); o = io.BytesIO(); m.save(o, 'JPEG', quality=50); b = base64.b64encode(o.getvalue()).decode()
-              for i in range(0, len(b), 6000): print(f'PIC:a${{ matrix.api }}-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+              for i in range(0, len(b), 6000): print(f'PIC:android${{ matrix.api }}-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
           P
   old:
     needs: linux

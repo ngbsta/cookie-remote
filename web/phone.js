@@ -161,7 +161,7 @@ on.settled = how => {
 };
 function addHint() {
   if (host.home || !host.kind || store.get('add', 0) || !settled) return;
-  setTimeout(() => { if (live && !app.classList.contains('sheet') && !typing()) { store.set('add', 1); addSheet(host.menu); } }, 1600);
+  setTimeout(() => { if (live && !store.get('add', 0) && !app.classList.contains('sheet') && !typing()) { store.set('add', 1); addSheet(host.menu); } }, 1600);
 }
 /* How to get there: `menu` says where the way begins in this browser, see host.js. */
 function addSheet(menu) {
@@ -177,14 +177,14 @@ on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a
 const vv = window.visualViewport;
 function fit() {
   if (!vv) return;
-  const open = vv.height < innerHeight * .8, was = app.classList.contains('kb');
-  app.style.bottom = open ? 'auto' : ''; app.style.height = open ? vv.height + 'px' : ''; app.style.transform = open ? `translateY(${vv.offsetTop}px)` : '';
-  app.classList.toggle('kb', open); app.classList.toggle('slit', open && vv.height < 135 && lying()); app.classList.toggle('low', open && vv.height < 250);
+  const open = vv.height < innerHeight * .8, h = vv.height - (open && host.under()), was = app.classList.contains('kb');
+  app.style.bottom = open ? 'auto' : ''; app.style.height = open ? h + 'px' : ''; app.style.transform = open ? `translateY(${vv.offsetTop}px)` : '';
+  app.classList.toggle('kb', open); app.classList.toggle('slit', open && h < 135 && lying()); app.classList.toggle('low', open && h < 250);
   // Android puts its keyboard away and leaves the caret where it was. The page takes it as the end of typing, as an iPhone does.
   if (was && !open && host.droid) setTimeout(() => { if (typing() && !app.classList.contains('kb')) closeType(); }, 300);
   if (on.fit) on.fit();
 }
-if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); if (host.droid) document.addEventListener('focusin', fit); }      // there it also depends on the field
 addEventListener('resize', () => { reshape(); fitCover(); drawTime(true); few(); if (on.fit) on.fit(); });
 document.addEventListener('touchstart', () => {}, { passive: true });   // without one, iOS shows no pressed buttons
 ['gesturestart', 'dblclick', 'contextmenu'].forEach(n => document.addEventListener(n, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); }));

@@ -77,6 +77,13 @@ def text(): return pc.get()['text']
 def keys():
     """Where the keys of the keyboard on the glass are."""
     return {(d or t).lower(): m for t, d, c, m, b, p in nodes() if 'inputmethod' in p and (d or t)}
+def edge():
+    """Where on the glass the keyboard begins, or the strip the browser lays over it."""
+    m = re.search(r'type=(?:ime|ITYPE_IME)[^\n]*?frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*?visible=true', sh('dumpsys', 'window')); nodes()
+    s = [int(b) for b in re.findall(r'resource-id="[^"]*accessory[^"]*"[^>]*?bounds="\[-?\d+,(\d+)\]', sh('cat', '/sdcard/w.xml'))]; return min([int(m[1]) if m else 9999, *s])
+def above(n):
+    """The page's own keys stand on the keyboard, and nothing covers them."""
+    shot(n); y, e = g.at('#strip', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.under(), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', e - 110 < y < e + 8, [y, e])
 def fits(n):
     """Nothing may stick out, and the picture shows it."""
     shot(n); bad = g.ev("[...document.querySelectorAll('button,h1,p,input')].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.scroll,#sheetb') && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.textContent).join(', ')"); check(f'{n}: nothing sticks out', not bad, bad)
@@ -97,6 +104,7 @@ pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); c
 
 # the real keyboard
 pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and 'a' in k else None)(keys()), 15) or {}; shot('4-keyboard'); check('the keyboard comes up', bool(k), [n for n in nodes() if 'inputmethod' in n[5]][:12]); print('KEYS', sorted(k)[:70], flush=True); print('VIEW', g.ev('JSON.stringify([innerHeight, visualViewport.height, !!document.fullscreenElement])'))
+above('4-keyboard')
 def word(w):
     for c in w: tap(*k[{' ': 'space'}.get(c, c)] if {' ': 'space'}.get(c, c) in k else next(m for n, m in k.items() if n.startswith('space')))
 if k:
@@ -110,6 +118,7 @@ if k:
         pc.set(text=''); g.ev('forget()'); path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 3, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 3) for i in range(4) for j in range(3)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text()))
         if len(text().strip()) >= 3: break
     check('a swiped word arrives', len(text().strip()) >= 3, text()); word('ok'); time.sleep(.5); print('THEN', repr(text())); shot('5-typed')
+    pc.set(text=''); g.ev('forget()'); g.tap('#bcorr'); time.sleep(2); above('5-exact'); l = keys(); [tap(*l[c]) for c in 'teh' if c in l]; check('without corrections the letters stay as they are', until(lambda: text() == 'teh', 8), text()); g.tap('#bcorr'); time.sleep(1.5); g.ev('forget()')
     e = next((m for n, m in k.items() if 'emoji' in n), None)
     if e:
         tap(*e); time.sleep(2); shot('6-emoji'); l = [n for n in nodes() if 'inputmethod' in n[5] and any(ord(c) > 0x1f000 for c in n[0] + n[1])]
@@ -147,4 +156,8 @@ for i in range(3):
     f = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"); print('BACK', i, g.ev("JSON.stringify([!!document.fullscreenElement, $('toast').textContent, JSON.stringify(history.state)])") if 'chrome' in f else f, flush=True)
     if 'chrome' not in f: break
     sh('input', 'keyevent', '4'); time.sleep(2); shot(f'9-back-{i}')
+
+# three buttons at the bottom of the phone instead of a line for gestures
+sh('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.threebutton'); time.sleep(4); sh('am', 'force-stop', 'com.android.chrome'); time.sleep(1); open_url(link()); time.sleep(8); g.attach(); g.on("document.querySelector('#app.on') !== null", 20); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(4); g.ev('closeSheet()'); time.sleep(1)
+print('BUTTONS', g.ev("JSON.stringify([innerHeight, screen.height, !!document.fullscreenElement])")); g.tap('#bkb'); until(lambda: 'q' in keys(), 15); time.sleep(1); above('a-three-buttons')
 pc.stop(); check.end()

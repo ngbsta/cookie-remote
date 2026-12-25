@@ -1,11 +1,14 @@
 /* ---- typing with the phone's own keyboard ----
    What is typed stays in the field, so the keyboard can correct it. After every change the common beginning with the old text is
    kept, the rest is deleted on the PC and typed again: there the caret is always at the end of what was typed here. */
+/* Between an ordinary field and the keyboard Chrome on Android lays a strip of its own for passwords, cards and addresses, and our keys disappear below it. A field that may
+   hold many lines has no such strip, and what "autocomplete" switches off there are the corrections too. So there it is one, and looks as if it had a single line. */
+if (host.droid) { const a = $('tc'), b = document.createElement('textarea'); for (const { name, value } of a.attributes) if (name !== 'type' && name !== 'autocomplete') b.setAttribute(name, value); b.rows = 1; a.replaceWith(b); }
 const fc = $('tc'), fp = $('tp'), hintE = $('tph');
 const ZW = '\u200B'.repeat(8), PAD = ZW + ' ';     // catches Backspace in an empty field; the space makes iOS see a new word
 const cut = window.Intl && Intl.Segmenter ? new Intl.Segmenter() : null;
 const units = s => cut ? Array.from(cut.segment(s), x => x.segment) : Array.from(s);
-const tidy = s => s.replace(/[\u200B\uFFFC]/g, '').replace(/\u00A0/g, ' ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').normalize('NFC');
+const tidy = s => s.replace(/[\u200B\uFFFC]/g, '').replace(/\u00A0|\s*[\r\n]\s*/g, ' ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').normalize('NFC');
 let typed = '', midWord = false, enterT = 0, swap = false;
 
 function setTyped(b) {
@@ -89,7 +92,7 @@ const FAR = { Escape: 'esc', Tab: 'tab', ArrowLeft: 'left', ArrowUp: 'up', Arrow
 const typing = () => document.activeElement === fc || document.activeElement === fp;
 function showCorr() { app.classList.toggle('corr', S.corr); hintE.textContent = t(S.corr ? 'type' : 'typeP'); $('bcorr').setAttribute('aria-pressed', S.corr); }
 /* With corrections off nothing may be suggested either. Android's keyboards only leave a field alone that is made for passwords. */
-if (host.droid) fp.type = 'password';
+if (host.droid) { fp.type = 'password'; fp.autocomplete = 'one-time-code'; }      // and one that nobody wants to remember
 /* The field has to be visible before it gets the focus, or iOS will not offer corrections. */
 function openType() { showCorr(); app.classList.add('typing'); setTyped(''); (S.corr ? fc : fp).focus({ preventScroll: true }); if (on.typed) on.typed(true); }
 function closeType() { if (typing()) document.activeElement.blur(); app.classList.remove('typing'); }
@@ -107,4 +110,4 @@ release($('bkbx'), closeType);
 release($('bclip'), () => { buzz(); clipSheet(); });
 /* It is remembered, and it sits next to the button that closes the keyboard: so it says what it did, and only a real tap counts. */
 release($('bcorr'), () => { S.corr = !S.corr; save(); swap = true; showCorr(); (S.corr ? fc : fp).focus({ preventScroll: true }); swap = false; setTyped(''); toast(t(S.corr ? 'corrOn' : 'corrOff')); }, 14);
-$('typef').addEventListener('touchstart', e => { if (e.target.tagName !== 'INPUT' && !typing()) openType(); }, { passive: true });
+$('typef').addEventListener('touchstart', e => { if (![fc, fp].includes(e.target) && !typing()) openType(); }, { passive: true });
