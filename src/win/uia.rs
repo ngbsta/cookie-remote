@@ -24,6 +24,8 @@ impl Clock {
             unsafe {
                 let _ = u.SetConnectionTimeout(300);
                 let _ = u.SetTransactionTimeout(300);
+                // Or moving the bar of a player would bring its window to the front.
+                let _ = u.SetAutoSetFocus(false);
             }
         }
         Clock { ui: ui.and_then(|u| u.cast().ok()), texts: Vec::new(), bar: None, looked: None }

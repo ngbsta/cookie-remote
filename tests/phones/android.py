@@ -101,6 +101,7 @@ if k:
     d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None)
     if d: tap(*d); tap(*d); time.sleep(.5); print('AFTER DELETE', repr(text())); check('Backspace deletes', len(text()) < len('hello the '), text())
     if d: swipe(*d, *d, ms=5000); check('holding it deletes all', until(lambda: text() == '', 3), text())
+    if d: pc.set(text='abcdef'); g.ev('forget()'); tap(*d); tap(*d); time.sleep(.6); check('Backspace on a text that was there before', text() == 'abcd', text()); word('xy'); time.sleep(.6); check('  … and letters after it', text().lower() == 'abcdxy', text())
     r = [k[c] for c in 'water']
     for _ in range(3):      # an emulator that stands still for a moment makes a long press out of it
         pc.set(text=''); g.ev('forget()'); path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 3, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 3) for i in range(4) for j in range(3)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text()))
