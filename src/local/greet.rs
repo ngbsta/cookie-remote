@@ -132,8 +132,11 @@ fn one(a: &App, v: &Value, nonce: &str, ip: IpAddr, out: &Outbox) -> Answer {
             // A page of an older version that is still open. It sees the new version in the answer and loads itself again.
             Some(key) => Answer::In(Pass { device: String::new(), key: String::new(), secret: key, nonce: nonce.into(), c, new: false }),
         },
-        Some("ticket") => match meet(&text("p")).and_then(|m| Some((m, a.tickets.take(&text("d"), |s| knows(s, nonce, &c, &h))?))) {
-            Some((m, ticket)) => give(&m, &ticket),
+        Some("ticket") => match meet(&text("p")).and_then(|m| Some((m, a.tickets.take(&text("d"), ip, |s| knows(s, nonce, &c, &h))?))) {
+            Some((m, (ticket, again))) => match give(&m, &ticket) {
+                Answer::In(p) => Answer::In(Pass { new: p.new || again, ..p }),
+                other => other,
+            },
             None => Answer::Wrong(None),
         },
         Some("code") if new => match meet(&text("p")).filter(|_| a.try_code(&text("d"))) {

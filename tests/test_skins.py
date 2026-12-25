@@ -237,6 +237,30 @@ def room(pw,c):
             x=see(); p.ev("skinSay('size')"); p.wait(300); d=int((np.abs(x-see()).max(axis=2)>30).sum()); c(f'{n}: and when a cover comes back',d==0,d); p.close()
         gone=set(); p=Phone(pw,s,scale=1); p.g.route('**/theme/*/pics/*',lambda r: (gone.add(r.request.url.split('?')[0]),r.abort()) if r.request.url.split('?')[0] not in gone else r.continue_()); p.on(); s.set(now=FILM); s.wear('oven'); p.ev("go('play')"); p.wait(300); a=p.ev("[...document.querySelectorAll('.ov-door img')].filter(i=>i.complete&&!i.naturalWidth&&i.style.visibility!=='hidden').length"); t=until(lambda:p.ev("[...document.querySelectorAll('.ov-door img')].every(i=>i.complete&&i.naturalWidth&&i.style.visibility==='')"),6); c('a picture that did not come is asked for again, and no broken one is seen',a==0 and t is not None and len(gone)>8,(a,t,len(gone))); p.close()
 
+def grid(pw,c):
+    """Pixel on displays with odd densities, as most Android phones have: every line is as many whole dots thick as the next one, and nothing is blended."""
+    UA='Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
+    WHERE="(()=>{const l=[];for(const e of document.querySelectorAll('#clicks button,#keys .k,#opts .k,#thumb .t,#vol,#chips button,.fav,#sheet .btn')){const r=e.getBoundingClientRect();if(r.width&&r.height&&r.top>0&&r.bottom<=innerHeight+1&&!e.disabled&&(e.id==='seek'||e.contains(document.elementFromPoint(r.left+9,r.top+9))))l.push([e.id||e.textContent||e.className,r.left,r.top,r.right,r.bottom])}return l})()"
+    MARKS="[...document.querySelectorAll('#deck .i')].filter(e=>e.checkVisibility()&&!e.closest(':disabled')&&!e.closest('button,.vol').querySelector('small')).map(e=>{const r=e.getBoundingClientRect();return [e.innerHTML.slice(9,20),r.left,r.top,r.right,r.bottom]}).filter(r=>r[3]>r[1]&&r[1]>0&&r[2]>0)"
+    with Server(2791) as s:
+        s.wear('pixel'); s.set(now=dict(FILM,art=''),vol=[45,False,'TV'])
+        for d,w,h in ((1.5,800,1280),(2.25,480,1067),(2.625,412,915),(2.75,393,873),(2.8125,384,832),(3.5,412,892)):      # emulated ones will not do: there the browser rounds to points
+            b=pw.chromium.launch(args=['--no-proxy-server',f'--force-device-scale-factor={d}',f'--window-size={w},{h}','--hide-scrollbars','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']); g=b.new_context(no_viewport=True,user_agent=UA,locale='en-GB',has_touch=True).new_page(); g.add_init_script("localStorage.add=1"); g.goto(s.base+'/#k='+s.key); g.wait_for_selector('#app.on'); g.wait_for_timeout(900); bad=[]; n=0
+            for v in ("go('pad')","go('play')","go('more')","powerSheet()"):
+                g.evaluate(v); g.wait_for_timeout(700); m=np.asarray(Image.open(io.BytesIO(g.screenshot())).convert('RGB'),int); u=round(g.evaluate("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u'))")*d)
+                def runs(l): i=[0]+[k for k in range(1,len(l)) if (np.abs(l[k]-l[k-1])>3).any()]+[len(l)]; return [y-x for x,y in zip(i,i[1:])][1:-1]      # the first and the last one are cut off
+                for name,x0,y0,x1,y1 in g.evaluate(WHERE):
+                    x0,y0,x1,y1=(round(q*d) for q in (x0,y0,x1,y1)); X=x0+3*u+1; Y=y0+3*u+1; t=4*u
+                    for l in (m[Y,x0-1:x0+t],m[Y,x1-t:x1+1],m[y0-1:y0+t,X],m[y1-t:y1+1,X]): n+=1; r=runs(l); bad+=[(v,name[:12],r)] if any(q%u for q in r) else []
+                for name,x0,y0,x1,y1 in g.evaluate(MARKS) if v!='powerSheet()' else []:
+                    q=m[round(y0*d):round(y1*d),round(x0*d):round(x1*d)]; n+=1
+                    for l in (*q,*q.swapaxes(0,1)):
+                        r=runs(l)
+                        if any(k%u for k in r): bad.append((v,'mark '+name,r)); break
+            g.evaluate("closeSheet();go('play')"); g.wait_for_timeout(500); l=g.evaluate("[...document.querySelectorAll('#px-sky,.px-vol,#pad canvas')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().width).map(e=>{const r=e.getBoundingClientRect();return [e.id||e.className,r.left,r.top,r.width,r.height,e.width,e.height]})"); n+=len(l)
+            for name,x,y,ww,hh,a,e in l: bad+=[(name,x*d,y*d,ww*d/a,hh*d/e)] if abs(ww*d/a-u)>.02 or abs(hh*d/e-u)>.02 or (name=='px-sky' and x+y) else []
+            c(f'{d} dots to a point: {n} edges, all on the grid of {u}',not bad,(len(bad),bad[:8])); b.close()
+
 def folders(pw,c):
     """A theme is a folder and nothing else. Whatever it lacks is taken from the first one. And the list copes with a dozen."""
     web=tempfile.mkdtemp(prefix='cookimote-web-')+'/web'; shutil.copytree(ROOT+'/web',web); T=web+'/themes/'; os.mkdir(T+'mint'); os.mkdir(T+'mint/pics')
@@ -275,6 +299,6 @@ def folders(pw,c):
 if __name__=='__main__':
     c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
     with sync_playwright() as pw:
-        for f in (both_ways,goes_on,remembers,places,alike,turns,dies,code,rests,room,folders):
+        for f in (both_ways,goes_on,remembers,places,alike,turns,dies,code,rests,room,grid,folders):
             if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw,c)
     c.end()

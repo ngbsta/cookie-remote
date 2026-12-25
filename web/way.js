@@ -17,7 +17,7 @@ const way = window.WAY || (() => {
   let keys = [own && { own }, carried && (!own || carried.d !== own.d) && { own: carried }, ticket && { ticket }, old && !old.includes('.') && { old }].filter(Boolean);
   if (old && !store.get('key', '')) store.set('key', old);
   const proof = (key, who, a, b) => hmac(key, who + ':' + a + ':' + b), word = () => hex(crypto.getRandomValues(new Uint8Array(12)));
-  let ws = null, token = '', base = '', tries = 0;
+  let ws = null, turn = 0, token = '', base = '', tries = 0;
 
   /* Where to knock: at the address that worked last, and in between at all the others. Some of those may lead nowhere, a PC with
      a VPN has such, and each one costs seconds. So the good one gets every other turn. */
@@ -38,12 +38,12 @@ const way = window.WAY || (() => {
     // Stays in the address so that "Add to Home Screen" takes it along.
     history.replaceState(history.state, '', '/#k=' + k.d + '.' + k.s);
   }
-  function drop() { const s = ws; ws = null; if (s) { s.onopen = s.onclose = s.onmessage = s.onerror = null; try { s.close(); } catch (e) {} } }
+  function drop() { turn++; const s = ws; ws = null; if (s) { s.onopen = s.onclose = s.onmessage = s.onerror = null; try { s.close(); } catch (e) {} } }
 
   async function open(tell) {
-    drop();
+    drop(); const round = turn;
     // A page from the QR code stands on a plain IP. Better to pair where it will stay: a phone keeps the keys of every address apart.
-    if (keys.length && keys[0].ticket && !host.home && !frag.get('moved')) { const a = await lasting(1200); if (a) { location.replace(a + '/#moved=1&t=' + frag.get('t')); return; } }
+    if (keys.length && keys[0].ticket && !host.home && !frag.get('moved')) { const a = await lasting(1200); if (round !== turn) return; if (a) { location.replace(a + '/#moved=1&t=' + frag.get('t')); return; } }
     const to = at(tries++), s = ws = new WebSocket('ws://' + to + '/ws'), other = keys.filter(k => k.own)[1];
     let nonce = '', c = '', i = 0, key = null, mine = null, half = '', in_ = false;
     s.binaryType = 'arraybuffer';

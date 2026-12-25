@@ -3,7 +3,7 @@
 let U = 2, cv = null, chase = null, pad = null, timer = 0, flat = false, lastP = -1, lastSpin = 0, wasAt = 0, coverOf = '', cover = null, road = 0;
 function size() {
   if (!cv) return;
-  U = unitNow(); page.style.setProperty('--u', U + 'px');
+  U = unitNow(); page.style.setProperty('--u', U + 'px'); page.style.setProperty('--f', letterNow() + 'px');
   const w = innerWidth, h = innerHeight, is = c => app.classList.contains(c), pair = is('pair'), out = !live && (pair || is('off') || is('slow')), pl = shows('play') && !out, idle = pl && !P, top = $(pair || is('typing') ? 'bar' : 'tabs').getBoundingClientRect().bottom;
   chase.w = Math.ceil(w / U); chase.top = Math.floor(top / U); chase.h = Math.ceil(h / U);
   const r = e => e.getBoundingClientRect();
@@ -69,7 +69,7 @@ function on_() {
   const sky = $('sky'); cv = document.createElement('canvas'); cv.id = 'px-sky'; sky.appendChild(cv); chase = new Chase(cv); coverOf = ''; cover = null;
   pad = new Yard($('pad'), () => U, () => chase); size(); film(); vol(); sheet_();
 }
-function off() { $('ttl').classList.remove('px-far'); clearTimeout(timer); timer = 0; if (cv) cv.remove(); cv = chase = null; if (pad) pad.off(); pad = null; vols.splice(0).forEach(c => c.remove()); if (dial) dial.disconnect(); dial = null; const q = document.getElementById('px-ring'); if (q) q.remove(); page.style.removeProperty('--u'); }
+function off() { $('ttl').classList.remove('px-far'); clearTimeout(timer); timer = 0; if (cv) cv.remove(); cv = chase = null; if (pad) pad.off(); pad = null; vols.splice(0).forEach(c => c.remove()); if (dial) dial.disconnect(); dial = null; const q = document.getElementById('px-ring'); if (q) q.remove(); for (const k of ['--u', '--f']) page.style.removeProperty(k); }
 /* ---- the timer: one stone for each minute, every fifth a little larger ---- */
 let dial = null, ring = () => {};
 function sheet_() {

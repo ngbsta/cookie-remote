@@ -129,6 +129,8 @@ struct Ticket {
     secret: String,
     until: Instant,
     shown: Instant,
+    /// Who has come with it, and when.
+    by: Option<(IpAddr, Instant)>,
 }
 #[derive(Default)]
 pub struct Tickets(Mutex<Vec<Ticket>>);
@@ -136,27 +138,32 @@ pub struct Tickets(Mutex<Vec<Ticket>>);
 const TICKET: Duration = Duration::from_secs(600);
 /// A code that has been on the screen for this long is replaced. The old one still works for whoever has just scanned it.
 const FRESH: Duration = Duration::from_secs(180);
+/// The answer may get lost in the air. So for this long the same phone may come with a used one once more.
+const AGAIN: Duration = Duration::from_secs(20);
 
 impl Tickets {
     /// The one to show, as "id.secret".
     pub fn current(&self) -> String {
-        let mut t = self.0.get();
-        let now = Instant::now();
-        t.retain(|t| t.until > now);
-        if t.last().is_none_or(|t| t.shown.elapsed() > FRESH) {
-            t.push(Ticket { id: random_text::<6>(), secret: new_key(), until: now + TICKET, shown: now });
+        if self.stale() {
+            let now = Instant::now();
+            let mut t = self.0.get();
+            t.retain(|t| t.until > now);
+            t.push(Ticket { id: random_text::<6>(), secret: new_key(), until: now + TICKET, shown: now, by: None });
         }
-        t.last().map(|t| format!("{}.{}", t.id, t.secret)).unwrap_or_default()
+        self.0.get().last().map(|t| format!("{}.{}", t.id, t.secret)).unwrap_or_default()
     }
     /// True once the one on the screen has to give way to another.
     pub fn stale(&self) -> bool {
-        self.0.get().last().is_none_or(|t| t.shown.elapsed() > FRESH)
+        self.0.get().last().is_none_or(|t| t.by.is_some() || t.shown.elapsed() > FRESH)
     }
-    /// The secret, if `right` finds that the phone knows it. From then on nobody can use it again.
-    pub fn take(&self, id: &str, right: impl Fn(&str) -> bool) -> Option<String> {
+    /// The secret, if `right` finds that the phone knows it, and whether it has come with it just before. From then on nobody else can use it.
+    pub fn take(&self, id: &str, ip: IpAddr, right: impl Fn(&str) -> bool) -> Option<(String, bool)> {
         let mut t = self.0.get();
-        let i = t.iter().position(|t| t.id == id && t.until > Instant::now() && right(&t.secret))?;
-        Some(t.remove(i).secret)
+        let now = Instant::now();
+        let t = t.iter_mut().find(|t| t.id == id && t.until > now && t.by.is_none_or(|(who, at)| who == ip && at.elapsed() < AGAIN) && right(&t.secret))?;
+        let again = t.by.is_some();
+        t.by.get_or_insert((ip, now));
+        Some((t.secret.clone(), again))
     }
     pub fn clear(&self) {
         self.0.get().clear();
@@ -342,8 +349,13 @@ mod tests {
         let t = Tickets::default();
         let (id, secret) = { let s = t.current(); let (a, b) = s.split_once('.').unwrap(); (a.to_string(), b.to_string()) };
         assert_eq!(t.current(), format!("{id}.{secret}"));
-        assert!(t.take(&id, |_| false).is_none() && t.take("other", |_| true).is_none());
-        assert_eq!(t.take(&id, |s| s == secret), Some(secret));
-        assert!(t.take(&id, |_| true).is_none() && !t.current().starts_with(&id));
+        let (me, other) = ("192.168.0.5".parse().unwrap(), "192.168.0.6".parse().unwrap());
+        assert!(t.take(&id, me, |_| false).is_none() && t.take("other", me, |_| true).is_none());
+        assert_eq!(t.take(&id, me, |s| s == secret), Some((secret.clone(), false)));
+        assert!(t.take(&id, other, |_| true).is_none() && !t.current().starts_with(&id));
+        // The answer did not get through, and the same phone comes once more.
+        assert_eq!(t.take(&id, me, |s| s == secret), Some((secret, true)));
+        t.0.get()[0].by = Some((me, Instant::now().checked_sub(AGAIN).unwrap()));
+        assert!(t.take(&id, me, |_| true).is_none());
     }
 }

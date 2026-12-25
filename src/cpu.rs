@@ -82,15 +82,17 @@ struct Source<'a> {
 
 impl Source<'_> {
     fn split(self, r: Rect, y: &mut [u8], u: &mut [u8], v: &mut [u8]) {
-        #[target_feature(enable = "avx2")]
-        fn wide(s: Source, r: Rect, y: &mut [u8], u: &mut [u8], v: &mut [u8]) {
-            s.rows(r, y, u, v)
+        #[cfg(target_arch = "x86_64")]
+        {
+            #[target_feature(enable = "avx2")]
+            fn wide(s: Source, r: Rect, y: &mut [u8], u: &mut [u8], v: &mut [u8]) {
+                s.rows(r, y, u, v)
+            }
+            if is_x86_feature_detected!("avx2") {
+                return unsafe { wide(self, r, y, u, v) };
+            }
         }
-        if is_x86_feature_detected!("avx2") {
-            unsafe { wide(self, r, y, u, v) }
-        } else {
-            self.rows(r, y, u, v)
-        }
+        self.rows(r, y, u, v)
     }
     /// Written so that the compiler can do many pixels at once. The planes begin at row `r.y`; `r` may reach past the edge, where the last pixel repeats.
     #[inline(always)]

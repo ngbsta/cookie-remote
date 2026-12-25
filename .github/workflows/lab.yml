@@ -60,10 +60,10 @@ jobs:
       - name: Phone
         run: |
           chmod +x exe/cookimote; export COOKIMOTE_EXE=$PWD/exe/cookimote; python3 -m venv ~/v && ~/v/bin/pip -q install playwright pillow
-          sudo chmod 666 /dev/kvm; export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools 2>&1 | tail -2; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1
-          sed -i 's/^hw.keyboard *=.*/hw.keyboard=no/' ~/.android/avd/phone.avd/config.ini ~/.config/.android/avd/phone.avd/config.ini 2>/dev/null || true
-          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15; tail -3 emulator.log
+          set +e; sudo chmod 666 /dev/kvm; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools > sdk.log 2>&1; tail -c 300 sdk.log; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1
+          sed -i 's/^hw.keyboard *=.*/hw.keyboard=no/' $ANDROID_AVD_HOME/phone.avd/config.ini; cat $ANDROID_AVD_HOME/phone.avd/config.ini | grep -E "keyboard|lcd|image"
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; echo "boot $?"; sleep 15; tail -20 emulator.log; adb devices
           timeout 1500 ~/v/bin/python3 -u tests/phones/android.py pictures; echo "exit $?"
       - name: Pictures
         if: always()
@@ -97,7 +97,8 @@ jobs:
         run: |
           chmod +x exe/cookimote; export COOKIMOTE_EXE=$PWD/exe/cookimote; python3 -m venv ~/v && ~/v/bin/pip -q install playwright pillow
           (~/v/bin/python3 -u tests/phones/serve.py 127.0.0.1 $PWD/pictures true > serve.log 2>&1 &); sleep 3; cat serve.log
-          docker run --rm --network host --ipc host -v $PWD:/w -w /w mcr.microsoft.com/playwright/python:${{ matrix.image }} python3 -u tests/phones/old.py ${{ matrix.engine }} ${{ matrix.expect }} pictures; echo "exit $?"
+          if [ "${{ matrix.expect }}" = aged ]; then docker run --rm --network host --ipc host -e DEBIAN_FRONTEND=noninteractive -v $PWD:/w -w /w ubuntu:20.04 bash -c 'apt-get -qq update && apt-get -qq install -y python3-pip > /dev/null && pip3 -q install playwright==1.17.0 && playwright install --with-deps ${{ matrix.engine }} > /dev/null 2>&1; python3 -u tests/phones/old.py ${{ matrix.engine }} aged pictures'; echo "exit $?"
+          else docker run --rm --network host --ipc host -v $PWD:/w -w /w mcr.microsoft.com/playwright/python:${{ matrix.image }} python3 -u tests/phones/old.py ${{ matrix.engine }} ${{ matrix.expect }} pictures; echo "exit $?"; fi
       - name: Pictures
         if: always()
         run: |
