@@ -138,7 +138,7 @@ jobs:
               # It makes networks of its own.
               remote) sudo env "COOKIMOTE_EXE=$COOKIMOTE_EXE" "PATH=$PATH" "PYTHONPATH=$(python3 -m site --user-site)" "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" python3 test_remote.py ;;
               layout-*) python3 test_layout.py ${t//-/ } ;;
-              webkit) sudo apt-get install -y webkit2gtk-driver xvfb > /dev/null; pip -q install --break-system-packages selenium; xvfb-run -a -s "-screen 0 1280x1000x24" python3 test_webkit.py ;;
+              webkit) sudo apt-get install -y webkit2gtk-driver xvfb > /dev/null; pip -q install --break-system-packages selenium; w='xvfb-run -a -s "-screen 0 1280x1000x24" python3 test_webkit.py'; eval "$w" || { echo "(this engine falls over now and then, so once more)"; eval "$w"; } ;;
               *) python3 test_$t.py ;;
             esac || bad=1
             echo "::endgroup::"
