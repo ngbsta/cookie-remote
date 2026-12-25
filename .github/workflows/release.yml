@@ -51,8 +51,14 @@ jobs:
           tests\windows\wizard.ps1 (Resolve-Path out\Cookimote-Setup.exe) '${{ matrix.what }}' "$pwd\pictures"
           exit $LASTEXITCODE
 
+  # A part with a known hole is not published.
+  audit:
+    needs: look
+    if: needs.look.outputs.new == 'yes'
+    uses: ./.github/workflows/audit.yml
+
   publish:
-    needs: [look, build, setup]
+    needs: [look, build, setup, audit]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.look.outputs.version }}

@@ -52,6 +52,7 @@ Name: autostart; Description: {cm:AutoStart}; Flags: unchecked
 [Files]
 Source: cookimote-source.zip; Flags: dontcopy
 Source: small-92.png; Flags: dontcopy
+Source: ..\licences.txt; DestDir: {app}; DestName: Licences.txt; Flags: ignoreversion
 Source: {code:Built}; DestDir: {app}; DestName: Cookimote.exe; Flags: external ignoreversion
 
 [Icons]
@@ -66,7 +67,7 @@ Filename: {app}\Cookimote.exe; Description: {cm:LaunchProgram,Cookimote}; Flags:
 
 [Code]
 const
-  Parts = 54;      // so many lines "Compiling ..." come, the last one shortly before everything is put together
+  Parts = 90;      // so many lines "Compiling ..." come, the last one shortly before everything is put together
 
 type
   TLimits = array[0..27] of Longword;      // JOBOBJECT_EXTENDED_LIMIT_INFORMATION of a 32-bit program, number 4 holds the flags

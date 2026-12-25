@@ -125,7 +125,7 @@ function far() {
 }
 let farAt = 0;
 const showFar = on => { if (on === farOpen) return; farOpen = on; render(); $(on ? 'farx' : 'farb').focus({ preventScroll: true }); };
-$('far').onclick = () => { const on = !st.remote.on; farAt = performance.now(); tell({ t: 'remote', v: on }); if (on) showFar(true); };
+$('far').onclick = () => { const on = !st.remote.on; farAt = performance.now(); tell({ t: 'remote', v: on }); if (!on) return; showFar(true); if (!st.devices.length) tell({ t: 'invite', id: '' }); };      // with nobody on the list yet, a new one is what it is for
 $('farb').onclick = () => showFar(true); $('farx').onclick = () => showFar(false); $('farn').onclick = () => tell({ t: 'invite', id: '' });
 addEventListener('keydown', e => { if (e.key === 'Escape' && farOpen) showFar(false); });
 
