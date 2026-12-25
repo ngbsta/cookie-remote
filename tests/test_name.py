@@ -5,6 +5,8 @@ from common import *
 OLD=re.compile(r'cookie[ _.-]?remote|cookie\.local|COOKIE_',re.I)
 # file: how often, and why it has to stay
 STAYS={
+ 'README.md':(1,'tells those who come from the older version that their phones stay paired'),
+ '.github/release-notes.md':(1,'the same'),
  'src/before.rs':(5,'the one place in the program that knows the old name: the folders to take the settings from, the window and the lock by which older copies are found, cookie.local for the icons on home screens'),
  'src/win/sys.rs':(1,'the firewall rule of the old exe, removed together with making the new one'),
  'setup/setup.iss':(5,'finds, closes and clears away an installation with the old name'),
