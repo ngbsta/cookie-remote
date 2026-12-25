@@ -5,15 +5,9 @@ Two files, take one of them:
 
 Both were made from this source by GitHub, see [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml).
 
-**Coming from Cookie Remote?** That is what Cookimote was called until 2.0. Your phones, settings and favourites come along, and the old icons keep working.
+New in 3.1:
 
-New in 3.0:
+- **Remote access has a new address,** [cookimote.github.io](https://cookimote.github.io), which it shares with no other page. If you gave a phone access in 3.0, the old address takes it along to the new one by itself. If its icon shows an address bar from then on, put the page on the home screen once more.
+- The licence, PolyForm Shield 1.0.0, comes with both files.
 
-- **Remote access.** Reach your PC from mobile data or another Wi-Fi, encrypted from end to end. No server in between can read along. It is off until you switch it on in the window on the PC, and only the devices you choose can use it.
-- **Every phone and tablet.** Tablets show player and touchpad side by side. Android opens without an address bar and knows the Back button.
-- **A list of devices.** Each has a name and a key of its own. Rename it, or take off a single one.
-- **Players.** VLC, PotPlayer, BS.Player, MPC-HC, MPC-BE, GOM Player, SMPlayer, mpv, Kodi and others: name, time, seeking, subtitles, language, full screen. A key goes only to the player that the phone shows.
-- **Clipboard.** Text, links and pictures, both ways, whenever you press the button.
-- **Open windows, the volume of single programs, restart.**
-- The PC asks once in a new network whether you trust it. Keys are locked with Windows' own protection.
-- Language and theme are the same on the PC and on every phone. A log file says why something did not work, and nothing personal gets into it.
+**Coming from Cookie Remote?** That is what Cookimote was called until 2.0. Your phones, settings and favourites come along, and the old icons keep working. What came with 3.0 is on [its own page](https://github.com/ngbsta/cookimote/releases/tag/v3.0.0).
