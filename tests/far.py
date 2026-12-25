@@ -64,8 +64,9 @@ class Net:
     The phone's own line takes `ms` for the way there and back, carries `rate` million bits a second and loses `loss` of a hundred packets."""
     HUB, STUN = '203.0.113.10', ['203.0.113.10:3478', '203.0.113.11:3478']
     def __init__(s, strict=(), v6=False, ms=0, rate=0, loss=0):
-        s.close(); s.v6 = v6; s.slow = (ms, rate, loss); atexit.register(s.close); sh('ip netns add ck-inet && ip netns exec ck-inet ip link set lo up && ip netns exec ck-inet ip link add br0 type bridge && ip netns exec ck-inet ip link set br0 up')
+        s.close(); s.v6 = v6; s.STUN = s.STUN + ['[2001:db8::10]:3478'] * v6; s.slow = (ms, rate, loss); atexit.register(s.close); sh('ip netns add ck-inet && ip netns exec ck-inet ip link set lo up && ip netns exec ck-inet ip link add br0 type bridge && ip netns exec ck-inet ip link set br0 up')
         for a in ('203.0.113.10/24', '203.0.113.11/24', *(('2001:db8::10/64',) if v6 else ())): sh(f'ip netns exec ck-inet ip addr add {a} dev br0 {"nodad" if ":" in a else ""}')
+        if v6: sh('ip netns exec ck-inet sysctl -qw net.ipv6.conf.all.forwarding=1')
         for i, (home, lan, wan) in enumerate((('pc', '192.168.1', '203.0.113.20'), ('phone', '10.0.0', '203.0.113.30'), ('cell', '10.0.1', '203.0.113.40'))): s.home(home, lan, wan, home in strict, i)
         sh('ip link add g1 type veth peer name visit netns ck-r-pc && ip link set g1 netns ck-phone name eth2 && ip netns exec ck-r-pc ip link set visit master lan up && ip netns exec ck-phone ip addr add 192.168.1.20/24 dev eth2')
         s.stuns = [within('ck-inet', lambda a=a: s.stun(a)) for a in s.STUN]
@@ -83,16 +84,17 @@ class Net:
         for f in ('iptables', *(('ip6tables',) if s.v6 else ())): sh(f'ip netns exec {r} {f} -P FORWARD DROP && ip netns exec {r} {f} -A FORWARD -i lan -j ACCEPT && ip netns exec {r} {f} -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT && ip netns exec {r} {f} -A INPUT -i wan -m state --state NEW -j DROP')
         sh(f'ip netns exec {r} sysctl -qw net.ipv4.ip_forward=1 && ip netns exec {r} iptables -t nat -A POSTROUTING -o wan -j MASQUERADE {"--random-fully" if strict else ""}')
         if s.v6 and n != 'cell':
-            p = f'2001:db8:{i + 1}'; sh(f'ip netns exec {r} sysctl -qw net.ipv6.conf.all.forwarding=1 && ip netns exec {r} ip addr add 2001:db8::{i + 2}0/64 dev wan nodad && ip netns exec {r} ip addr add {p}::1/64 dev lan nodad && ip netns exec {who} ip addr add {p}::10/64 dev {dev} nodad && ip netns exec {who} ip route add default via {p}::1 && ip netns exec ck-inet ip route add {p}::/64 via 2001:db8::{i + 2}0')
+            p = f'2001:db8:{i + 1}'; sh(f'ip netns exec {r} sysctl -qw net.ipv6.conf.all.forwarding=1 && ip netns exec {r} ip addr add 2001:db8::{i + 2}0/64 dev wan nodad && ip netns exec {r} ip addr add {p}::1/64 dev lan nodad && ip netns exec {r} ip route add default via 2001:db8::10 && ip netns exec {who} ip addr add {p}::10/64 dev {dev} nodad && ip netns exec {who} ip route add default via {p}::1 && ip netns exec ck-inet ip route add {p}::/64 via 2001:db8::{i + 2}0')
     def stun(s, at):
         import socket, struct
-        ip, port = at.split(':'); u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); u.bind((ip, int(port)))
+        ip, port = at.rsplit(':', 1); six = ip[0] == '['; u = socket.socket(socket.AF_INET6 if six else socket.AF_INET, socket.SOCK_DGRAM); u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); u.bind((ip.strip('[]'), int(port)))
         def go():
             while True:
                 try: b, a = u.recvfrom(2000)
                 except OSError: return
                 if len(b) >= 20 and b[:2] == b'\0\1':
-                    m = 0x2112A442; v = struct.pack('>BBHI', 0, 1, a[1] ^ (m >> 16), struct.unpack('>I', socket.inet_aton(a[0]))[0] ^ m); u.sendto(b'\1\1' + struct.pack('>H', 4 + len(v)) + b[4:20] + struct.pack('>HH', 0x20, len(v)) + v, a)
+                    # Which address one is seen from, mixed with the number that every such answer carries.
+                    raw = socket.inet_pton(socket.AF_INET6 if six else socket.AF_INET, a[0].split('%')[0]); v = struct.pack('>BBH', 0, 1 + six, a[1] ^ 0x2112) + bytes(x ^ y for x, y in zip(raw, b[4:20])); u.sendto(b'\1\1' + struct.pack('>H', 4 + len(v)) + b[4:20] + struct.pack('>HH', 0x20, len(v)) + v, a)
         threading.Thread(target=go, daemon=True).start(); return u
     def go(s, to):
         """The phone changes its network: to "wifi", where it begins, "cell" for mobile data, "home" where the PC is, or "none"."""

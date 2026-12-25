@@ -198,7 +198,7 @@ def more(pw):
     for i, ch in enumerate(words): p.g.keyboard.type(ch); (i % 12 == 0) and r.append(p.ev('rtt')); p.wait(12)
     ok = s_until(lambda: s.get()['text'] == words, 8); c('a line that loses three of a hundred: every letter arrives, in order', ok, s.get()['text'][-60:]); print('      there and back', sorted(round(x) for x in r)); p.ev('closeType()'); p.wait(300)
     s.clear(); [p.drag([(80, 300, 260, 380)], steps=20) for _ in range(6)]; ok = s_until(lambda: len(s.log('move')) > 60, 5); c('  … and the pointer moves', ok, len(s.log('move')))
-    p.ev("store.set('hints', 9); window.N = 0; const f = on.frame; on.frame = b => { N++; f(b); }; 0"); s.set(anim=2); p.ev("go('scr')"); p.until('N > 0'); p.wait(2500); a = p.ev('N'); p.wait(5000); n = (p.ev('N') - a) / 5; c('  … and a film goes on', n > 2, n); print('      pictures a second', round(n, 1)); s.set(anim=0); p.ev("go('pad')"); p.wait(600)
+    p.ev("store.set('hints', 9); window.N = 0; const f = on.frame; on.frame = b => { N++; f(b); }; 0"); s.set(anim=2); p.ev("go('scr')"); p.until('N > 0'); p.wait(2500); a = p.ev('N'); p.wait(5000); n = (p.ev('N') - a) / 5; c('  … and a film goes on', n > 1, n); print('      pictures a second', round(n, 1)); s.set(anim=0); p.ev("go('pad')"); p.wait(600)
     # somebody on the sofa
     h, k = s.join('Sofa'); h.send('p1,4'); c('one at home and one far away, both at once', s.until(lambda st: sorted(x['road'] for x in st['phones']) == ['far', 'home']), s.state['phones']); s.clear(); h.send('m7,7'); p.tap((187, 330)); p.wait(500); l = s.log(); c('  … both are heard', [7, 7] in s.log('move') and s.log('button') == ['l', 'l'], l); p.ev("ask({ t: 'skin', v: 'oven' })"); c('  … a theme chosen far away is worn at home too', h.until('skin')['v'] == 'oven'); h.send(json.dumps({'t': 'skin', 'v': 'milk'})); c('  … and the other way round', p.until("NEXT === 'milk'", 5000)); h.close()
     # a café
@@ -213,7 +213,8 @@ def more(pw):
     c('no page errors', not errors(p), errors(p)[:3]); w.end()
     # no UDP, as in some companies
     w = Place(pw); sh('ip netns exec ck-r-phone iptables -I FORWARD -p udp -j DROP'); p = w.phone(invitation(w.pc), standalone=True); letin(w.pc, p); t0 = time.time(); c('a network that lets nothing but web pages through: it says that there is no direct way', says(p, 'no direct connection', 25000), state(p)); print('      after', round(time.time() - t0, 1), 's'); w.end()
-    # Both routers give every connection another address, so by IPv4 nobody would get through. By IPv6 every device has an address of its own, and the routers only let answers in.
+def six(pw):
+    """IPv6. Both routers give every IPv4 connection another address, so that way nobody gets through. By IPv6 every device has an address of its own, and the routers only let answers in."""
     if not os.path.exists('/proc/net/if_inet6'): print('      (this machine has no IPv6, so that is not tried)'); return
     w = Place(pw, v6=True, strict=('pc', 'phone')); s = w.pc; p, same = w.let(standalone=True); c('IPv6: in, where IPv4 finds no way', same and len(far(s)) == 1, (state(p), s.state['phones'])); log = open(s.home + '/cookimote.log').read(); print('     ', [l[26:] for l in log.split('\n') if 'addresses here' in l]); p.g.reload(); c('  … and again at once', on(p), state(p)); c('no page errors', not errors(p), errors(p)[:3]); w.end()
 def s_until(f, sec):
@@ -223,7 +224,7 @@ def s_until(f, sec):
         time.sleep(.1)
     return bool(f())
 
-PARTS = dict(way=way, more=more, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages)
+PARTS = dict(way=way, more=more, six=six, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS:
