@@ -44,6 +44,7 @@
   }
 
   async function visit(p) {
+    if (p.slot) delete p.carried;      // it is in already: what it took along then has been changed there since
     const why = { away: 'away', used: 'used', refused: 'refused', gone: 'farGone', faroff: 'farOff', net: 'net', hub: 'hub', busy: 'busy', direct: 'direct', lost: 'away' }; let inside = false;
     const way = wayTo(p, {
       keep: () => box.put(p), lose: () => box.drop(p.hub), ask: digits => show(says('askT'), says('askB'), `<b class="n">${digits}</b>`),
