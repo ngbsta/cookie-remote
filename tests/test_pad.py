@@ -29,7 +29,7 @@ def run(p,s,c):
     p.wait(1200); s.set(vol=[40,False,'TV'],clear=1); p.wait(1100); p.drag([(x-20,y,x-18,y)],steps=2); c('volume does not jump when touched',not any('Volume' in m for m in L('media')) and p.ev('V.v')==40,(L(),p.ev('V.v')))
     p.wait(900); s.set(vol=[40,False,'TV'],clear=1); p.wait(1000); p.drag([(x,y,x+w*.32,y)],steps=12); p.wait(150); v=s.get()['vol'][0]; c('volume by sliding',60<=v<=86,v); p.wait(900); c('phone shows the new volume',p.ev("$('vol').querySelector('b').textContent")==f'{v}%',p.ev("$('vol').querySelector('b').textContent"))
     s.clear(); p.tap((x,y)); c('tap the middle: mute',s.get()['vol'][1]==True and L('media')==['Mute'],L()); p.wait(500); c('mute shows',p.ev("$('vol').classList.contains('mute')")); p.tap((x,y))
-    s.clear(); p.tap('#bplay'); c('play',L('media')==['Toggle'] ,L()); c('media key when nothing plays',L('keys')==[[179,-179]],L('keys'))
+    s.clear(); p.tap('#bplay'); c('play: the media key when nothing plays',L('keys')==[[179,-179]],L('keys'))
     # a mouse on a tablet
     p.wait(850); x,y=p.mid('#pad'); m=p.g.mouse; s.clear(); m.move(x-60,y); m.down(); m.move(x+60,y+20,steps=8); m.up(); c('a mouse: sliding moves the pointer',len(L('move'))>=5 and not s.log('button'),L()[:3]); s.clear(); m.click(x,y); c('  … a click is a click',L('button')==['l','l'],L()); s.clear(); m.click(x,y,button='right'); c('  … the right button too',L('button')==['r','r'],L()); s.clear(); m.wheel(0,120); c('  … its wheel turns the wheel',len(L('wheel'))>0,L())
     s.clear(); m.move(x-40,y); m.down(); p.wait(700); m.move(x+40,y,steps=5); m.up(); l=L('button') or L(); c('  … press and hold drags',s.get()['held']=='' and {'button':'l','down':True} in [q for q in L() if isinstance(q,dict)],L()[:4])

@@ -65,21 +65,25 @@ function call(p, keep, on) {
   const put = (id, kind, b) => { const o = new Uint8Array(5 + b.length); new DataView(o.buffer).setUint32(0, id); o[4] = kind; o.set(b, 5); talk.asks.send(o); };
   function answered(b) {
     const id = new DataView(b.buffer).getUint32(0), a = asks.get(id), d = b.subarray(5); if (!a) return;
-    if (b[4] === 3) { a.got = +new TextDecoder().decode(d); if (a.more) a.more(); return; }
+    if (b[4] === 3) { a.got = +new TextDecoder().decode(d); a.pace(); if (a.more) a.more(); return; }
     if (b[4] === 0) a.head = JSON.parse(new TextDecoder().decode(d)); else { a.parts.push(d); a.have += d.length; }
     if (a.head && a.have >= a.head.size) { asks.delete(id); a.over = true; if (a.more) a.more(); const body = letters.join(...a.parts); if (a.head.code === 200) a.ok({ kind: a.head.kind, body }); else { let why = a.head.code; try { why = JSON.parse(new TextDecoder().decode(body)).why || why; } catch (e) {} a.no({ why: a.head.code === 507 ? 'full' : why }); } }
   }
-  /* The answer to a path, as { kind, body }. With `blob` something is handed in: never more than the PC has written down, plus a little. */
+  /* The answer to a path, as { kind, body }. With `blob` something is handed in: never more than the PC has written down, plus as much as the network carries
+     without a queue. For behind such a queue the finger on the touchpad would have to wait as well. */
   function ask(path, blob, how) {
     return new Promise((ok, no) => {
       if (!up || done) return no({ why: 'failed' });
-      const id = ++number, a = { ok, no, parts: [], have: 0, got: 0 }; asks.set(id, a); put(id, 0, letters.raw(JSON.stringify({ p: path, ...(blob && { size: blob.size }) })));
+      const id = ++number, a = { ok, no, parts: [], have: 0, got: 0, room: 1 << 17, marks: [], quick: 1e9, pace() {
+        let ms = 0; while (a.marks.length && a.marks[0][0] <= a.got) ms = performance.now() - a.marks.shift()[1];
+        if (ms) { a.quick = Math.min(a.quick, ms); a.room = ms > a.quick + 60 ? Math.max(48e3, a.room * .85) : Math.min(1 << 20, a.room + 24e3); }
+      } }; asks.set(id, a); put(id, 0, letters.raw(JSON.stringify({ p: path, ...(blob && { size: blob.size }) })));
       if (blob) (async () => {
         for (let at = 0; at < blob.size && !a.over && !done;) {
           const part = new Uint8Array(await blob.slice(at, at + (1 << 18)).arrayBuffer());
           for (let i = 0; i < part.length && !a.over && !done; i += PIECE) {
-            while (!a.over && !done && (at + i - a.got > 1 << 20 || talk.asks.bufferedAmount > 1 << 19)) { if (how) how(a.got / blob.size); await Promise.race([new Promise(r => { a.more = r; }), later(100)]); }
-            if (!a.over && !done) put(id, 1, part.subarray(i, i + PIECE));
+            while (!a.over && !done && (at + i - a.got > a.room || talk.asks.bufferedAmount > 1 << 18)) { if (how) how(a.got / blob.size); await Promise.race([new Promise(r => { a.more = r; }), later(100)]); }
+            if (!a.over && !done) { put(id, 1, part.subarray(i, i + PIECE)); a.marks.push([Math.min(at + i + PIECE, blob.size), performance.now()]); }
           }
           at += part.length;
         }

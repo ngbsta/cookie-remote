@@ -45,6 +45,7 @@ impl Mpc {
     fn meet(&mut self, h: HWND) -> bool {
         let Some(me) = ear().map(|e| e.0 as isize) else { return false };
         if self.met != me || said(h, HELLO).is_none() {
+            forget(h, HELLO);
             let mut b = 2u32.to_le_bytes().to_vec();
             b.extend(wide_bytes("/slave"));
             b.extend(wide_bytes(&me.to_string()));
@@ -95,12 +96,21 @@ fn tracks(s: &str, off: bool) -> Tracks {
 impl Talk for Mpc {
     fn look(&mut self, w: &Win) -> Look {
         let h = w.hwnd();
+        let ask = || hand(h, 0xA000_3002, &wide_bytes(""));
         if !self.meet(h) {
             return Look::Quiet;
         }
         forget(h, PLAYING);
-        if !tell(h, 0xA000_3002, "") {
-            return Look::Quiet;
+        match ask() {
+            None => return Look::Quiet,
+            // It forgets who listens with every film that is opened from outside. Then it does not take the question either.
+            Some(0) => {
+                self.met = 0;
+                if !self.meet(h) || ask().unwrap_or(0) == 0 {
+                    return Look::Quiet;
+                }
+            }
+            Some(_) => {}
         }
         // Silence means that nothing is loaded.
         let Some(on) = said_text(h, PLAYING).map(|t| parts(&t)).filter(|p| p.len() > 4) else { return Look::Nothing };
