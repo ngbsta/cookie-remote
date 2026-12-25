@@ -99,7 +99,8 @@ let beat = 0;
 setInterval(() => {
   const still = now() - beat > 3000; beat = now();
   if (!live || document.hidden) return;
-  if (now() - heard > 5200) { if (still) wake(); else lost(); return; }      // a page that stood still itself could not hear anything
+  // A page that stood still itself could not hear anything. From afar it asks first, as a new connection takes a while there. At home that is quicker than asking.
+  if (now() - heard > 5200) { if (still && !way.home) wake(); else lost(); return; }
   ping();
 }, 1000);
 function wake() {            // back from the lock screen: the old connection may be dead without anyone having noticed
