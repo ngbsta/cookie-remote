@@ -49,7 +49,7 @@ final class Phones: XCTestCase {
         shot("0-quiet"); print("SAFARI", safari.debugDescription)
     }
     /// The question for a name, and the advice to put an icon on the home screen.
-    func done() { for _ in 0..<2 where thing("Done").waitForExistence(timeout: 5) { _ = tap("Done"); rest(1) } }
+    func done() { var still = 0; for _ in 0..<15 where still < 4 { if thing("Done").exists { _ = tap("Done"); still = 0 } else { still += 1 }; rest(1) } }
     /// Moves the page until something can be touched.
     func show(_ label: String) {
         let e = thing(label), a = page.webViews.firstMatch.frame
@@ -133,13 +133,18 @@ final class Phones: XCTestCase {
         let list = safari.otherElements["ActivityListView"].firstMatch, unfold = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'View More'")).firstMatch
         if unfold.exists { unfold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); rest(2.5); shot(tag + "5-unfolded") }
         // The page may say the same words, so what lies on top of it counts.
-        let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")); func item() -> XCUIElement? { let l = (0..<add.count).map { add.element(boundBy: $0) }.filter { [.cell, .button].contains($0.elementType) }; return l.first { $0.isHittable } ?? l.first }
-        for _ in 0..<5 where !(item()?.isHittable ?? false) {
-            if list.exists { list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))) } else { at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.35)) }
-            rest(0.8)
+        func item() -> XCUIElement? { let l = [safari.cells, safari.buttons].map { $0.matching(NSPredicate(format: "label == 'Add to Home Screen'")).firstMatch }.filter { $0.exists }; return l.first { $0.isHittable } ?? l.first }
+        func yes() -> XCUIElement { safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch }
+        for n in 0..<4 where !yes().exists {
+            for _ in 0..<5 where !(item()?.isHittable ?? false) {
+                if list.exists { list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))) } else { at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.35)) }
+                rest(0.8)
+            }
+            // Now and then the first touch goes nowhere.
+            if n % 2 == 0 { item()?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { item()?.tap() }
+            _ = until(5) { yes().exists }; shot(tag + "6-add")
         }
-        item()?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(3.5); shot(tag + "6-add"); let yes = safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch
-        if yes.exists { _ = until(8) { yes.isEnabled }; yes.tap() }; rest(3); return home.icons[name].firstMatch
+        if yes().exists { _ = until(8) { yes().isEnabled }; yes().tap() }; rest(3); return home.icons[name].firstMatch
     }
     func open(_ icon: XCUIElement, _ tag: String) {
         XCUIDevice.shared.press(.home); rest(2); for _ in 0..<5 where !icon.isHittable { home.swipeLeft(); rest(1) }; for _ in 0..<5 where !icon.isHittable { home.swipeRight(); rest(1) }

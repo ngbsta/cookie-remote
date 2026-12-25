@@ -57,6 +57,9 @@ class Page:
         if not p: return False
         s.ws = Ws('127.0.0.1', 9222, path='/devtools/page/' + p['id'], auth=False); s.ws.s.settimeout(40); return True
     def ev(s, js):
+        try: return s.ask(js)
+        except (EOFError, OSError): print('the line to the browser broke', flush=True); s.attach(); return s.ask(js)
+    def ask(s, js):
         s.n += 1; s.ws.send(json.dumps({'id': s.n, 'method': 'Runtime.evaluate', 'params': {'expression': js, 'returnByValue': True, 'awaitPromise': True, 'includeCommandLineAPI': True}}))
         while True:
             j = s.ws.json()

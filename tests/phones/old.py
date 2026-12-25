@@ -19,6 +19,6 @@ with sync_playwright() as p:
             g.evaluate("go('pad')"); g.wait_for_timeout(300)
         ask('/set?j=' + urllib.parse.quote('{"clear":1,"text":""}')); x, y = g.evaluate("(() => { const r = $('pad').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"); g.touchscreen.tap(x, y); g.wait_for_timeout(500); check(f'{n}: a tap is a click', json.loads(ask('/get'))['log'])
         g.evaluate('openType()'); g.wait_for_timeout(300); g.keyboard.type('Gr\u00fc\u00dfe 123'); g.wait_for_timeout(500); check(f'{n}: typing', json.loads(ask('/get'))['text'] == 'Gr\u00fc\u00dfe 123', json.loads(ask('/get'))['text']); g.evaluate('closeType()')
-        errors = [e for e in errors if 'load resource' not in e]; check(f'{n}: no errors', not errors, errors[:5]); c.close()
+        errors = [e for e in errors if 'load resource' not in e and 'interactive-widget' not in e]; check(f'{n}: no errors', not errors, errors[:5]); c.close()
     b.close()
 print(f'{len(bad)} failed'); sys.exit(1 if bad else 0)

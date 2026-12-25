@@ -6,13 +6,6 @@ c=Check(); OLD='abcdefghijkmnpqrstuvwxyz23'
 ARGS=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']
 IPAD="Object.defineProperty(navigator,'platform',{value:'MacIntel'});Object.defineProperty(navigator,'maxTouchPoints',{value:5})"; MAC='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15'
 ANDROID='Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'; ANDTAB=ANDROID.replace('Mobile ','')
-def until(f,sec=3):
-    t=time.time()
-    while time.time()-t<sec:
-        try:
-            if f(): return time.time()-t
-        except Exception: pass
-        time.sleep(.01)
 def page(pw,b,s,url,ua=None,init=None,**k):
     p=Phone(pw,s,browser=b,scale=1,ua=ua,url='about:blank',**k)
     if init: p.c.add_init_script(init)
