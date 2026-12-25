@@ -52,7 +52,7 @@ impl BsPlayer {
         let at = self.low.as_ref()?.0;
         let b = unsafe {
             std::ptr::write_bytes(at, 0, SIZE);
-            let r = hand(h, FILE, &(at as usize as u32).to_le_bytes()); let e = windows::Win32::Foundation::GetLastError(); let _ = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("bs.txt")).map(|mut f| std::io::Write::write_all(&mut f, format!("at {at:?} ear {:?} said {r:?} error {e:?} first {:?} window {:?} title {:?}\n", crate::plat::talk::ear(), std::slice::from_raw_parts(at, 20), h, 0).as_bytes()));
+            hand(h, FILE, &(at as usize as u32).to_le_bytes());
             // It takes its time over this, and may have said that it is done before or after.
             for _ in 0..12 {
                 if at.read_volatile() != 0 {
