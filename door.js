@@ -45,7 +45,8 @@ const later = (ms, v) => new Promise(r => setTimeout(r, ms, v));
    channels stand, text(string), frame(buffer), hint(key) if the browser may be asking something, and over(why, more) exactly once, when it failed or came to its end. */
 function call(p, keep, on) {
   let done = false, up = false, line = null, rtc = null, half = [], long = '', digits = '', limit = 0; const asks = new Map(); let number = 0;
-  const soon = (ms, why) => { clearTimeout(limit); limit = setTimeout(() => over(why), ms); };
+  /* How long something may take. Only the time counts in which the page was awake: a phone that is locked, or lays a menu of its own over the page, lets it stand still. */
+  const soon = (ms, why) => { clearTimeout(limit); const step = () => { if (ms <= 0) return over(why); const d = Math.min(ms, 500); ms -= d; limit = setTimeout(step, d); }; step(); };
   const talk = {}, joining = !p.slot, slot = joining ? p.ticket.slot : p.slot, about = what => ({ info: letters.raw('cookimote remote 1'), aad: letters.raw([what, p.hub, slot].join('\n')) });
   const seal = async (what, o, more) => { const l = await letters.seal(p.me, p.pc, { ...about(what), ...more }, letters.raw(JSON.stringify(o))); return joining ? letters.join(p.me.p, l) : l; };
   const post = l => { if (line && line.readyState === 1) line.send(JSON.stringify({ t: 'letter', m: b64(l) })); };
@@ -58,7 +59,7 @@ function call(p, keep, on) {
   }
   function heard(a) {
     if (a.no) return over(a.no, a.who);
-    if (a.wait) { soon(330000, 'used'); return on.wait(digits); }
+    if (a.wait) { clearTimeout(limit); limit = setTimeout(() => over('used'), 330000); return on.wait(digits); }      // the window on the PC does not wait for a phone that sleeps
     for (const c of a.also || []) rtc.addIceCandidate({ candidate: c, sdpMid: '0', sdpMLineIndex: 0 }).catch(() => {});
     if (!a.sdp) return;
     talk.answer = a; soon(15000, 'direct');
