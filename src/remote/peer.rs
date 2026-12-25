@@ -6,6 +6,7 @@ use crate::app::app;
 use crate::asks::{self, Answer, Ask};
 use crate::link::{In, Msg, Out, Road};
 use crate::local::is_local;
+use crate::log;
 use crate::session::{self, Session};
 use crate::util::{hex, percent_decode, random, Lock};
 use crate::{pages, plat};
@@ -349,6 +350,7 @@ impl Peer {
         self.notes.mine = kinds(answer.lines());
         self.word = answer.lines().find_map(|l| l.strip_prefix("a=ice-ufrag:")).map(|u| format!("{u}:")).unwrap_or_default().into_bytes();
         (self.job.reply)(json!({"sdp": answer, "strict": self.notes.strict}));
+        log::line("remote", &format!("{} wants in: addresses here {}, there {}{}", log::who(&self.job.device), self.notes.mine, self.notes.theirs, if self.notes.strict { ", behind a strict router here" } else { "" }));
         Ok(())
     }
     /// Whether this was the answer to one of our questions about our address.
@@ -371,8 +373,13 @@ impl Peer {
     }
     fn live(&mut self, rx: &mpsc::Receiver<Do>) {
         let t0 = Instant::now();
+        let mut found = false;
         loop {
             let Some(until) = self.settle() else { return };
+            if !found && self.session.is_some() {
+                found = true;
+                log::line("remote", &format!("{}: the two found each other after {} ms", log::who(&self.job.device), t0.elapsed().as_millis()));
+            }
             if self.session.is_none() && t0.elapsed() > PATIENCE {
                 // The phone says why on its screen, this is for the PC.
                 let name = app().device(&self.job.device).map_or(String::new(), |d| d.name);

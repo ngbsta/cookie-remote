@@ -28,7 +28,6 @@ struct Low(*mut u8);
 const SIZE: usize = 4096;
 impl Low {
     fn new() -> Option<Low> {
-        map(); for at in [0x8000_0000usize, 0x9000_0000, 0xC000_0000, 0xF000_0000, 0x1_0000_0000, 0x2_0000_0000] { let p = unsafe { VirtualAlloc(Some(at as *const _), SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) }; note(format!("try {at:x} gives {p:?} {:?}\n", unsafe { windows::Win32::Foundation::GetLastError() })); }
         (1..0x7f).map(|i| i << 24).find_map(|at: usize| {
             let p = unsafe { VirtualAlloc(Some(at as *const _), SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) };
             (!p.is_null()).then_some(Low(p as *mut u8))
@@ -41,8 +40,6 @@ impl Drop for Low {
     }
 }
 
-fn note(t: String) { let _ = std::fs::OpenOptions::new().create(true).append(true).open("C:\\bs.txt").map(|mut f| std::io::Write::write_all(&mut f, t.as_bytes())); }
-fn map() { let mut a = 0usize; for _ in 0..60 { let mut i = MEMORY_BASIC_INFORMATION::default(); if unsafe { VirtualQuery(Some(a as *const _), &mut i, size_of::<MEMORY_BASIC_INFORMATION>()) } == 0 { break; } note(format!("at {a:x} base {:?} size {:x} state {:?} protect {:?} type {:?}\n", i.AllocationBase, i.RegionSize, i.State, i.Protect, i.Type)); a = i.BaseAddress as usize + i.RegionSize; if a > 5 << 32 { break; } } }
 struct BsPlayer {
     low: Option<Low>,
     motion: Motion,

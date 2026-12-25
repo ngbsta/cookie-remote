@@ -5,6 +5,7 @@ use super::Guard;
 use crate::app::{app, App};
 use crate::devices::{knows, Hello, Joined};
 use crate::link::{In, Msg, Out, OLDEST, SPOKEN};
+use crate::log;
 use crate::nets::Verdict;
 use crate::session::{serve, Session};
 use crate::util::{cover, hex, hmac, meet, random};
@@ -25,27 +26,34 @@ struct Pass {
     new: bool,
 }
 
-pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
+pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr, agent: &str) -> io::Result<()> {
     let ours = s.local_addr()?.ip();
     let out = Outbox::start(s.try_clone()?)?;
+    let not = |why: &str| log::line("phone", &format!("{} was not let in: {why}", log::browser(agent)));
     match app().nets.verdict(ours) {
         Verdict::Yes => {}
         Verdict::Ask => {
             app().nets.knock(ours);
+            not("nobody has said yet whether this network can be trusted");
             out.json(&json!({"t": "no", "why": "ask"}));
             out.close();
             return Ok(());
         }
         Verdict::No | Verdict::Later => {
+            not("this network is not trusted");
             out.close();
             return Ok(());
         }
     }
     let mut r = Reader::new(s, out.clone(), rest);
     r.patience(Duration::from_secs(10))?;
-    let Ok(Some(p)) = greet(&mut r, &out, ip) else {
-        out.close();
-        return Ok(());
+    let p = match greet(&mut r, &out, ip) {
+        Ok(Ok(p)) => p,
+        e => {
+            not(e.map_or("it said nothing", |e| e.err().unwrap_or("")));
+            out.close();
+            return Ok(());
+        }
     };
     let a = app();
     let ses = Session::new(out, &p.device, hmac(&p.secret, &format!("http:{}", p.nonce))[..32].to_string(), hmac(&p.secret, &format!("cover:{}", p.nonce)));
@@ -58,43 +66,53 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
     serve(ses, &mut r, last, ok)
 }
 
-fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Option<Pass>> {
+/// Either who it is, or why it does not get in.
+fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Result<Pass, &'static str>> {
     let a = app();
     let g: &Guard = &a.guard;
     if let Some(w) = g.blocked(ip) {
         out.json(&json!({"t": "no", "why": "wait", "s": w.as_secs() + 1}));
-        return Ok(None);
+        return Ok(Err("too many wrong attempts, it has to wait"));
     }
     let nonce = hex(&random::<16>());
     out.json(&json!({"t": "hi", "n": nonce, "v": SPOKEN, "min": OLDEST}));
+    let mut why = "it gave up";
     for _ in 0..6 {
-        let Some(Msg::Text(t)) = r.next()? else { return Ok(None) };
+        let Some(Msg::Text(t)) = r.next()? else { return Ok(Err(why)) };
         let v: Value = serde_json::from_str(&t).unwrap_or_default();
         if let Some(who) = too_old(&v) {
             out.json(&json!({"t": "no", "why": "old", "who": who}));
-            return Ok(None);
+            return Ok(Err(if who == "pc" { "it is newer than this version understands" } else { "its page is too old" }));
         }
         match one(a, &v, &nonce, ip, out) {
             Answer::In(p) => {
                 g.ok(ip);
-                return Ok(Some(p));
+                return Ok(Ok(p));
             }
             // A key that is no longer on the list is no attempt to guess one.
-            Answer::Gone => out.json(&json!({"t": "no", "why": "gone"})),
+            Answer::Gone => {
+                why = "its key is not on the list any more";
+                out.json(&json!({"t": "no", "why": "gone"}));
+            }
             Answer::Wrong(who) => {
                 std::thread::sleep(Duration::from_millis(400));
                 let wait = g.fail(ip);
                 a.event("wrong-key", &[&who.unwrap_or_else(|| ip.to_string())]);
+                why = match v["t"].as_str() {
+                    Some("ticket") => "the QR code was used or too old",
+                    Some("code") => "wrong digits",
+                    _ => "wrong key",
+                };
                 if let Some(w) = wait {
                     out.json(&json!({"t": "no", "why": "wait", "s": w.as_secs()}));
-                    return Ok(None);
+                    return Ok(Err(why));
                 }
                 out.json(&json!({"t": "no", "why": v["t"]}));
             }
-            Answer::Nonsense => return Ok(None),
+            Answer::Nonsense => return Ok(Err("it said something else than expected")),
         }
     }
-    Ok(None)
+    Ok(Err(why))
 }
 
 /// Which of the two has to be updated before they understand each other.

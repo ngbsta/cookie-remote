@@ -2,6 +2,7 @@
 //! elsewhere, plus the one word that this version is no longer safe.
 use super::Tell;
 use crate::app::{app, VERSION};
+use crate::log;
 use crate::plat::{self, Wire};
 use serde_json::{json, Value};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -27,6 +28,9 @@ pub fn run() {
         match round() {
             End::Off => tries = 0,
             End::Lost(stood) => {
+                if stood {
+                    log::line("remote", "the line to the introduction service broke");
+                }
                 tries = if stood { 0 } else { tries + 1 };
                 app().remote.line(false);
                 // 2, 4, 8 … seconds, at most five minutes, and not all PCs of the world at the same moment.
@@ -41,7 +45,13 @@ fn round() -> End {
     let r = &app().remote;
     let Some((places, key, hub)) = r.where_to() else { return End::Off };
     let (tx, rx) = mpsc::channel();
-    let Ok(wire) = Wire::open(&places.signal, &format!("/1/{hub}"), &key, tx.clone()) else { return End::Lost(false) };
+    let wire = match Wire::open(&places.signal, &format!("/1/{hub}"), &key, tx.clone()) {
+        Ok(w) => w,
+        Err(e) => {
+            log::line("remote", &format!("no line to the introduction service: {}", log::harmless(&e.to_string())));
+            return End::Lost(false);
+        }
+    };
     r.connect(Some(tx));
     let hello = || wire.send(&json!({"t": "hello", "ver": VERSION, "slots": app().remote.slots()}).to_string());
     hello();
@@ -73,6 +83,7 @@ fn round() -> End {
                 match text("t") {
                     "hello" => {
                         if !std::mem::replace(&mut stood, true) {
+                            log::line("remote", "the line to the introduction service stands");
                             r.line(true);
                         }
                     }

@@ -75,8 +75,24 @@ impl Nets {
             app().save();
         }
         if new {
+            self.note();
             app().windows_changed();
         }
+    }
+    /// For the log: which kinds of networks there are, and whether phones may come from them.
+    fn note(&self) {
+        let l: Vec<String> = plat::addresses().iter().map(|a| {
+            let o = a.octets();
+            let kind = if a.is_private() || a.is_link_local() { format!("{}.{}.*", o[0], o[1]) } else { "one that is not for homes".into() };
+            let says = match self.verdict(IpAddr::V4(*a)) {
+                Verdict::Yes => "trusted",
+                Verdict::Ask => "not asked about yet",
+                Verdict::No => "not trusted",
+                Verdict::Later => "not known yet",
+            };
+            format!("{kind} {says}")
+        }).collect();
+        crate::log::line("network", &if l.is_empty() { "none".into() } else { l.join(", ") });
     }
     pub fn run(&self) {
         let (mut old, mut at) = (Vec::new(), Instant::now());

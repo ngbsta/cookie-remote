@@ -6,12 +6,12 @@ use crate::link::{self, In, Msg, Out, Road};
 use crate::media::{Cmd, Pick};
 use crate::touch::touch;
 use crate::util::{clip, cover, hex, random, same, Lock};
-use crate::{keys, plat, power, stream};
+use crate::{keys, log, plat, power, stream};
 use serde_json::{json, Value};
 use std::io;
 use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub struct Session {
     pub id: u64,
@@ -28,6 +28,7 @@ pub struct Session {
     held: Mutex<Vec<char>>,
     /// The window of an administrator that this phone tried to use last.
     barred: Mutex<Option<u64>>,
+    since: Instant,
     /// What it was told last about the lock screen, see `shut`.
     shut: Mutex<&'static str>,
     pub view: stream::View,
@@ -46,6 +47,7 @@ impl Drop for Leave {
         s.out.kill();
         app().sessions.get().retain(|x| x.id != s.id);
         app().media.wake();
+        log::line("phone", &format!("{} is gone after {} s, last {} ms there and back", log::who(&s.device), s.since.elapsed().as_secs(), s.ms.load(Ordering::Relaxed)));
         app().event("phone-off", &[&s.name()]);
     }
 }
@@ -66,6 +68,7 @@ pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok:
             app().save();
         }
     }
+    log::line("phone", &format!("{} is in, {}", log::who(&ses.device), ses.road().name()));
     app().event(if ses.road() == Road::Far { "phone-far" } else { "phone-on" }, &[&ses.name()]);
     app().media.hello(&ses);
     ses.shut();
@@ -103,7 +106,7 @@ fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
 
 impl Session {
     pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), shut: Mutex::default(), view: Default::default() })
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
@@ -351,10 +354,20 @@ impl Session {
             }
             "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "k": app().home_key(&self.device)})),
             "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device)})),
+            // What the phone says about itself, and what went wrong on it, also while there was no connection.
+            "agent" => log::line("phone", &format!("{} is {}{}", log::who(&self.device), log::browser(text("v")), if v["home"] == true { ", from its home screen" } else { "" })),
+            "oops" => {
+                for x in v["l"].as_array().into_iter().flatten().take(12) {
+                    log::line("phone", &format!("{}, {} s ago: {}", log::who(&self.device), x[0].as_u64().unwrap_or(0), log::harmless(x[1].as_str().unwrap_or(""))));
+                }
+            }
             "power" => power::ask(text("do"), v["min"].as_u64().unwrap_or(60)),
             "wins" => self.windows(),
             "win" => {
                 let ok = plat::window(v["i"].as_str().and_then(|i| i.parse().ok()).unwrap_or(0), text("do"));
+                if !ok {
+                    log::line("window", &format!("{} did not work: Windows said no, or it is gone", log::one_of(text("do"), &["front", "min", "close", "move"])));
+                }
                 self.out.json(&json!({"t": "win", "ok": ok, "do": text("do")}));
                 self.windows();
             }

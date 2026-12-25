@@ -66,6 +66,14 @@ const host = (() => {
     },
     /* Another network, or the first one after none. */
     moved(f) { addEventListener('online', f); const c = navigator.connection; if (c && c.addEventListener) c.addEventListener('change', f); },
+    /* Faults that nobody caught: what the browser calls them, what it says, and where they were, as line and column with the names on the way there. */
+    faults(f) {
+      const where = e => (String(e && e.stack || '').match(/[^\s@(/]*[@(]?[^\s]*:\d+:\d+/g) || []).slice(0, 4).map(l => (l.match(/^(?:\w+:\/\/)?[^@(:]*/)[0].replace(/^(at|blob|http.*)$/, '') + ' ' + l.match(/\d+:\d+$|\d+:\d+(?=\)?$)/)[0]).trim()).join(' < ');
+      addEventListener('error', e => { if (e.message) f(e.error && e.error.name || 'Error', e.message, where(e.error) || e.lineno + ':' + e.colno); });
+      addEventListener('unhandledrejection', e => { const r = e.reason; if (r instanceof Error) f(r.name, r.message, where(r)); });
+    },
+    /* What this browser is, for the log on the PC. */
+    agent: ua,
     /* Photos or any files, as a list. */
     pick(photo) {
       return new Promise(done => {

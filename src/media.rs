@@ -34,6 +34,26 @@ pub enum Cmd {
     ProgramMute(String),
 }
 
+impl Cmd {
+    /// For the log.
+    fn name(&self) -> &'static str {
+        match self {
+            Cmd::Toggle => "play or pause",
+            Cmd::Next => "next",
+            Cmd::Prev => "previous",
+            Cmd::Seek(_) => "going to a place",
+            Cmd::Skip(_) => "some seconds on or back",
+            Cmd::Shuffle(_) => "shuffle",
+            Cmd::Repeat(_) => "repeat",
+            Cmd::Rate(_) => "speed",
+            Cmd::Subs(_) => "subtitles",
+            Cmd::Lang(_) => "language",
+            Cmd::Full => "full screen",
+            _ => "sound",
+        }
+    }
+}
+
 /// Which subtitles, or which language.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Pick {
@@ -255,7 +275,9 @@ impl Media {
                         match (choice.of(&l), said.as_ref().map(|s| &s.0)) {
                             // What the phone shows is what it speaks to. If that has just closed, its button is not meant for another one.
                             (Some(s), Some(Told::On { id, .. })) if s.id == *id => {
-                                d.act(id, &c);
+                                if !d.act(id, &c) {
+                                    crate::log::line("player", &format!("{}: {} did not work", d.called(id), c.name()));
+                                }
                             }
                             (None, _) => nobody(d, &c),
                             _ => {}

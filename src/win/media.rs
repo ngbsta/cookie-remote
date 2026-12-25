@@ -254,6 +254,10 @@ impl Desk {
         Some(Show { title: title::shown(on_in(&p.win.title)), playing: p.playing, rate: 1.0, can_skip: true, ..Default::default() })
     }
 
+    /// Which player it is, if it is one that everybody knows. For the log.
+    pub fn called(&self, id: &str) -> &'static str {
+        self.open.iter().find(|o| o.id == id).map(|o| o.card).or_else(|| players::by_listed(id)).map_or("a player without a card", |c| c.name)
+    }
     pub fn act(&mut self, id: &str, c: &Cmd) -> bool {
         if let Some(o) = self.open.iter_mut().find(|o| o.id == id) {
             // Every answer it owes us would make the next one wait.

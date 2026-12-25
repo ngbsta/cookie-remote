@@ -8,7 +8,7 @@ const save = () => store.set('s', S);
 onTablet = host.tablet;
 const app = $('app');
 
-let live = false, visits = 0, info = { mons: [], favs: [], addr: [] }, rtt = 0, again = 0, tries = 0, heard = 0, seq = 0, sent = {}, why = '', slow = 0;
+let live = false, visits = 0, info = { mons: [], favs: [], addr: [] }, rtt = 0, again = 0, tries = 0, heard = 0, since = 0, seq = 0, sent = {}, why = '', slow = 0;
 const on = {};               // message type -> handler, filled in by the other files
 const now = () => performance.now();
 function send(m) { if (live) way.send(m); }
@@ -46,6 +46,7 @@ function drop() {            // the connection is dead or about to be: let go of
 }
 function lost() {
   const was = live;
+  if (was) oops.add(`the connection broke after ${Math.round((now() - since) / 1000)} s, ${Math.round(now() - heard)} ms after the last word`);
   drop();
   if (app.classList.contains('pair')) return;
   if (was) { tries = 0; seen(); }
@@ -61,9 +62,10 @@ function connect() {
   drop();
   way.open({
     ready(v, fresh) {
-      info = v; live = true; visits++; heard = now(); tries = 0; rtt = 0; sent = {};
+      info = v; live = true; visits++; heard = since = now(); tries = 0; rtt = 0; sent = {};
       clearTimeout(slow); label($('codee')); state('on'); road(v.road); pause = 0; ping();
       if (on.live) on.live(v);
+      ask({ t: 'agent', v: host.agent, home: host.home }); oops.say();
       if (fresh && on.joined) on.joined(v.me);
     },
     text(m) {
@@ -79,7 +81,7 @@ function connect() {
     hint(k) { if (!live && app.classList.contains('wait')) { if (!app.classList.contains('slow')) state('slow', why); $('lostb').textContent = t(k); } },
     lost,
     refused(w, more) {
-      drop(); clearTimeout(slow);
+      drop(); clearTimeout(slow); oops.add('no way in: ' + w + (typeof more === 'string' ? ', ' + more : ''));
       if (['away', 'net', 'hub', 'busy', 'direct', 'faroff', 'ask'].includes(w)) { state('off', w); if (w === 'ask') again = setTimeout(connect, 2200); else later(); }
       else if (w === 'gone' && !way.home) state('off', 'fargone'); else if (w === 'wait') blocked(more); else if (w === 'fake') state('off', 'fake'); else if (w === 'old') state('off', more === 'pc' ? 'oldPc' : 'oldPhone');
       else if (w === 'code') { state('pair', why); label($('codee'), 'codeNo'); } else state('pair', w);

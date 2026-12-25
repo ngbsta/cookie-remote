@@ -22,7 +22,7 @@ pub use crypt::{lock, meet as p256_meet, pair as p256_pair, unlock};
 pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};
 pub use desk::{barred, window, windows};
 pub use media::Desk;
-pub use sys::{addresses, autostart, boot, card_of, copy, firewall, fix_firewall, free_space, inbox, monitors, networks, open, pc_name, restart, seal, set_autostart, shut_down, sleep, system_lang, unseal};
+pub use sys::{addresses, autostart, boot, card_of, clock, copy, firewall, fix_firewall, free_space, inbox, monitors, networks, open, pc_name, restart, seal, set_autostart, shut_down, sleep, system, system_lang, unseal};
 pub use wire::Wire;
 pub use ui::{language_changed, main, notify, quit, skin_changed, status_changed};
 
@@ -54,6 +54,10 @@ impl Reg {
         let mut n = size_of_val(&b) as u32;
         let r = unsafe { RegGetValueW(self.0, PCWSTR::null(), &HSTRING::from(name), RRF_RT_REG_SZ, None, Some(b.as_mut_ptr() as *mut _), Some(&mut n)) };
         r.is_ok().then(|| String::from_utf16_lossy(&b[..(n as usize / 2).saturating_sub(1)]))
+    }
+    pub fn number(&self, name: &str) -> Option<u32> {
+        let (mut v, mut n) = (0u32, 4u32);
+        unsafe { RegGetValueW(self.0, PCWSTR::null(), &HSTRING::from(name), RRF_RT_REG_DWORD, None, Some(&mut v as *mut _ as *mut _), Some(&mut n)) }.is_ok().then_some(v)
     }
     pub fn bytes(&self, name: &str) -> Option<Vec<u8>> {
         let mut b = [0u8; 64];

@@ -121,6 +121,22 @@ pub fn seal(s: &str) -> String {
 pub fn unseal(s: &str) -> Option<String> {
     String::from_utf8(crate::util::unhex(s.strip_prefix("test:")?)?).ok()
 }
+pub fn system() -> String {
+    "a pretend PC".into()
+}
+/// The time as people read it, for the log. Here it is that of Greenwich.
+pub fn clock() -> String {
+    let ms = crate::util::unix_ms();
+    let (day, s) = ((ms / 86_400_000) as i64, ms / 1000 % 86_400);
+    // Days since 1 March of the year 0, counted in blocks of 400 years.
+    let z = day + 719_468;
+    let e = z.rem_euclid(146_097);
+    let y = (e - e / 1460 + e / 36_524 - e / 146_096) / 365;
+    let d = e - (365 * y + y / 4 - y / 100);
+    let m = (5 * d + 2) / 153;
+    let month = if m < 10 { m + 3 } else { m - 9 };
+    format!("{}-{month:02}-{:02} {:02}:{:02}:{:02}.{:03}", y + z.div_euclid(146_097) * 400 + (month < 3) as i64, d - (153 * m + 2) / 5 + 1, s / 3600, s / 60 % 60, s % 60, ms % 1000)
+}
 pub fn shut() -> &'static str {
     PC.get().shut
 }
@@ -397,6 +413,9 @@ impl Desk {
             can_seek: b("seek"), can_skip: b("skip"), can_next: b("next"), can_prev: b("prev"), can_rate: b("rates"), shuffle: n["mix"].as_bool(), repeat: n["loop"].as_u64().map(|v| v as u8),
             subs: n.get("subs").map_or(Tracks::Switch, tracks), langs: tracks(&n["langs"]), full: n.get("full").is_none_or(|f| f == true), art, hint: if n["hint"] == "kodi" { "kodi" } else { "" },
         })
+    }
+    pub fn called(&self, _: &str) -> &'static str {
+        "a player of the test"
     }
     pub fn act(&mut self, id: &str, c: &Cmd) -> bool {
         let mut p = PC.get();
