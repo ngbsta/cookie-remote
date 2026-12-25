@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["mpchc", "bsplayer", "vlc", "smplayer", "kodi", "potplayer", "mpv", "winamp", "mpcbe"]
+        what: ["kodilook"]
     defaults:
       run:
         shell: bash

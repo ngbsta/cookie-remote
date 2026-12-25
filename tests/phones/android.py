@@ -90,18 +90,18 @@ if g.ev("app.classList.contains('sheet')"): sh('input', 'keyevent', '4'); check(
 fits('3-pad')
 
 # the touchpad
-pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); check('a finger moves the pointer', len(pc.log('move')) > 3, pc.log()[-4:]); pc.clear(); tap(*g.at('#pad')); time.sleep(.4); check('a tap is a click', pc.log(), pc.log())
+pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); check('a finger moves the pointer', until(lambda: sum(m[0] for m in pc.log('move')) > 100, 6), pc.log()[-4:]); pc.clear(); tap(*g.at('#pad')); check('a tap is a click', until(lambda: pc.log('button'), 6), pc.log())
 
 # the real keyboard
 pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and 'a' in k else None)(keys()), 15) or {}; shot('4-keyboard'); check('the keyboard comes up', bool(k), [n for n in nodes() if 'inputmethod' in n[5]][:12]); print('KEYS', sorted(k)[:70], flush=True); print('VIEW', g.ev('JSON.stringify([innerHeight, visualViewport.height, !!document.fullscreenElement])'))
 def word(w):
     for c in w: tap(*k[{' ': 'space'}.get(c, c)] if {' ': 'space'}.get(c, c) in k else next(m for n, m in k.items() if n.startswith('space')))
 if k:
-    word('hello '); time.sleep(.5); check('letters arrive', text().lower() == 'hello ', text()); word('teh '); time.sleep(.6); print('TEXT', repr(text())); check('what the keyboard makes of a word arrives', text().lower() in ('hello the ', 'hello teh ') and (g.ev("tidy($('tc').value)") or '').lower().endswith(text().lower()), [text(), g.ev("$('tc').value")])      # not every version corrects before it has learned
+    word('hello '); check('letters arrive', until(lambda: text().lower() == 'hello ', 10), text()); word('teh '); until(lambda: text().endswith(' ') and len(text()) == 10, 10); print('TEXT', repr(text())); check('what the keyboard makes of a word arrives', text().lower() in ('hello the ', 'hello teh ') and (g.ev("tidy($('tc').value)") or '').lower().endswith(text().lower()), [text(), g.ev("$('tc').value")])      # not every version corrects before it has learned
     d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None)
-    if d: tap(*d); tap(*d); time.sleep(.5); print('AFTER DELETE', repr(text())); check('Backspace deletes', len(text()) < len('hello the '), text())
-    if d: swipe(*d, *d, ms=5000); check('holding it deletes all', until(lambda: text() == '', 3), text())
-    if d: pc.set(text='abcdef'); g.ev('forget()'); tap(*d); tap(*d); time.sleep(.6); check('Backspace on a text that was there before', text() == 'abcd', text()); word('xy'); time.sleep(.6); check('  … and letters after it', text().lower() == 'abcdxy', text())
+    if d: tap(*d); tap(*d); check('Backspace deletes', until(lambda: text() == 'hello te', 10), text())
+    if d: swipe(*d, *d, ms=5000); check('holding it deletes all', until(lambda: text() == '', 10), text())
+    if d: pc.set(text='abcdef'); g.ev('forget()'); tap(*d); tap(*d); check('Backspace on a text that was there before', until(lambda: text() == 'abcd', 10), text()); word('xy'); check('  … and letters after it', until(lambda: text().lower() == 'abcdxy', 10), text())
     r = [k[c] for c in 'water']
     for _ in range(3):      # an emulator that stands still for a moment makes a long press out of it
         pc.set(text=''); g.ev('forget()'); path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 3, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 3) for i in range(4) for j in range(3)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text()))

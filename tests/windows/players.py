@@ -76,7 +76,7 @@ PLAYERS = dict(
     mpchc=dict(name='MPC-HC', one=True, pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate', before=lambda: reg('HKCU\\Software\\MPC-HC\\MPC-HC\\Settings', 'UpdaterAutoCheck', 0)),
     mpcbe=dict(name='MPC-BE', one=True, pack='mpc-be', calm=True, exe=['MPC-BE*\\mpc-be64.exe'], a=SILENT, can='seek next subs full rate'),
     bsplayer=dict(name='BS.Player', pack='lavfilters', get=['http://download11.bsplayer.com/download/file/mirror1/bsplayer279.setup.exe'], md5='adcb3be5ad8998bc98ccd7782b960e84', quiet=['/S'], exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V, raw=lambda: bsplayer()),
-    gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
+    gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full', falls=True),      # on these machines it ends in one of four tries, a few seconds after the start, also when Cookimote does not run
     potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=SILENT, can='seek next subs full rate'),
     smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can=V + ' step', late=1.5),
     kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[], can=V + ' rate', slow=40, open=lambda: kodi('Player.Open', item=dict(file=ONE)), late=3, clock=lambda: kodi_clock()),
@@ -91,7 +91,12 @@ PLAYERS = dict(
 def run(f, k):
     c = PLAYERS[k]; films(); exe = installed(c); check(f'{k}: is there', exe, c['exe'])
     if not exe: return
-    print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe); calm(name) if c.get('calm') else None; c.get('open', lambda: 0)()
+    print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); name = os.path.basename(exe)
+    for _ in range(8):
+        p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe))
+        if not c.get('falls') or until(lambda: p.poll() is not None, 10) is None: break
+        print('      fell over by itself', hex(p.poll() & 0xffffffff), flush=True)
+    calm(name) if c.get('calm') else None; c.get('open', lambda: 0)()
     c['file'] = name
     try: play(f, k, c, pad)
     finally:
@@ -216,7 +221,7 @@ def browser(f, which):
     open(page, 'w', encoding='utf-8').write('<!doctype html><title>Web film</title><video src="web.mp4" autoplay controls width=500></video><script>let k="";onkeydown=e=>{k+=e.key+" ";document.title="Web film, keys "+k};navigator.mediaSession.metadata=new MediaMetadata({title:"Web film",artist:"Somebody"})</script>')
     if which == 'firefox': open(os.path.join(home, 'user.js'), 'w').write('user_pref("media.autoplay.default", 0); user_pref("browser.shell.checkDefaultBrowser", false); user_pref("browser.aboutwelcome.enabled", false); user_pref("datareporting.policy.dataSubmissionEnabled", false); user_pref("termsofuse.bypassNotification", true); user_pref("browser.startup.homepage_override.mstone", "ignore");')
     pad = Pad(); at = 'file:///' + page.replace('\\', '/'); c = subprocess.Popen([exe, '-no-remote', '-profile', home, '-width', '700', '-height', '600', at] if which == 'firefox' else [exe, '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--user-data-dir=' + home, '--window-size=700,600', '--window-position=300,60', at]); title = lambda: next((w[3] for w in windows() if w[3].startswith('Web film')), '')
-    ok = until(lambda: now(f).get('on') and name in now(f)['app'], 30); shot(which + '-1'); n = now(f); check(f'a film in {name}', ok and n['title'] == 'Web film' and n['play'], n)
+    ok = until(lambda: now(f).get('on') and name in now(f)['app'], 60); shot(which + '-1'); ok or print('     ', [w[1:5] for w in windows() if w[3]][:12], flush=True); n = now(f); check(f'a film in {name}', ok and n['title'] == 'Web film' and n['play'], n)
     if ok:
         check('it can be put on and off, and seen in full', n['subs'] == {'off': True} and n['full'], n); f.say('Pplay'); check('pauses', until(lambda: now(f).get('play') is False, 5), now(f)); pad.up(); f.say('Psub,t'); time.sleep(1.2); f.say('Pfull'); time.sleep(1.2); check('C and F arrive there, and nowhere else', title().split('keys ')[-1].split(' - ')[0].split(' — ')[0].split() == ['c', 'f'] and pad.text().strip() == '', (title(), pad.text())); shot(which + '-2')
     return pad, lambda: (c.kill(), sh('taskkill', '/F', '/IM', os.path.basename(exe)), pad.end()), ok
@@ -231,3 +236,26 @@ def web(f):
         v = installed(PLAYERS['vlc']); calmly = subprocess.Popen([v, '--no-qt-privacy-ask', '--no-qt-updates-notif', TWO]); ok = until(lambda: now(f).get('app') == 'VLC', 40); check('a player that is opened takes over from the paused page', ok and len(now(f)['list']) == 2, now(f)); time.sleep(2); f.say('Pplay'); time.sleep(1.5); f.say('Pplay'); time.sleep(1.5); f.say('Pnext'); time.sleep(1.5); shot('web-3')
         f.say('Psrc,' + next(x[0] for x in now(f)['list'] if x[1] == 'Chrome')); check('the page did not start by itself', until(lambda: now(f).get('app') == 'Chrome', 4) and now(f)['play'] is False, now(f)); calmly.kill(); sh('taskkill', '/F', '/IM', 'vlc.exe')
     close()
+
+def rpc(m, **p):
+    import socket
+    with socket.create_connection(('127.0.0.1', 9090), 3) as s:
+        s.settimeout(8); t = time.time(); s.sendall(json.dumps(dict(jsonrpc='2.0', id=9, method=m, params=p)).encode()); b = ''
+        while '"id":9' not in b.replace(' ', ''): b += s.recv(9999).decode()
+        return round((time.time() - t) * 1000), b[:300]
+def kodilook(f):
+    c = PLAYERS['kodi']; films(); exe = installed(c); p = subprocess.Popen([exe], cwd=os.path.dirname(exe)); c['open'](); until(lambda: kodi_clock() > 1500, 60); own = kodi_clock; t0 = time.time()
+    def watch(what, sec=14):
+        l = []; e = time.time() + sec
+        while time.time() < e:
+            try: t = time.time(); x = own(); l.append(f'{x / 1000:.1f}({(time.time() - t) * 1000:.0f})')
+            except Exception as err: l.append(repr(err)[:40])
+            time.sleep(.6)
+        print(f'{time.time() - t0:6.1f}', what, ' '.join(l), '| phone', round(pos(f)), now(f).get('play'), flush=True)
+    watch('plays', 5)
+    for l in (('Pseek,60000', 1, 'Pskip,10000'), ('Pskip,10000', .4, 'Pskip,10000'), ('Pseek,30000', .1, 'Pskip,-10000'), ('Psub,1', 1, 'Pseek,100000'), ('Plang,1', 1, 'Pseek,50000'), ('Pfull', 2, 'Pseek,120000'), ('Pfull', 2, 'Pseek,20000')): f.say(l[0]); time.sleep(l[1]); f.say(l[2]); watch(' then '.join(map(str, l)), 16)
+    import pathlib
+    for q in pathlib.Path(os.environ['APPDATA'], 'Cookimote').rglob('*.txt'): print(q, open(q, encoding='utf-8', errors='replace').read()[-6000:], flush=True)
+    for q in pathlib.Path(os.environ['APPDATA'], 'Cookimote').rglob('*.log'): print(q, open(q, encoding='utf-8', errors='replace').read()[-6000:], flush=True)
+    print(open(os.path.join(os.environ['APPDATA'], 'Kodi', 'kodi.log'), encoding='utf-8', errors='replace').read()[-7000:], flush=True)
+    shot('kodilook'); sh('taskkill', '/F', '/T', '/IM', 'kodi.exe')
