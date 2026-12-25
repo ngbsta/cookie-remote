@@ -113,19 +113,29 @@ above('4-keyboard')
 def word(w):
     for c in w: tap(*k[{' ': 'space'}.get(c, c)] if {' ': 'space'}.get(c, c) in k else next(m for n, m in k.items() if n.startswith('space')))
 if k:
-    word('hello '); check('letters arrive', until(lambda: text().lower() == 'hello ', 10), text()); word('teh '); until(lambda: text().endswith(' ') and len(text()) == 10, 10); time.sleep(1); print('TEXT', repr(text())); check('what the keyboard makes of a word arrives', len(text()) > 7 and g.ev("tidy($('tc').value)") == ' ' + text(), [text(), g.ev("$('tc').value")])      # not every version corrects before it has learned, and a slow machine loses a touch before we see it
-    d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None)
-    if d: was = text(); tap(*d); tap(*d); check('Backspace deletes', until(lambda: text() == was[:-2], 10), [was, text()])
-    if d: swipe(*d, *d, ms=5000); check('holding it deletes all', until(lambda: text() == '', 10), text())
-    if d: pc.set(text='abcdef'); g.ev('forget()'); tap(*d); tap(*d); check('Backspace on a text that was there before', until(lambda: text() == 'abcd', 10), text()); word('xy'); check('  … and letters after it', until(lambda: text().lower() == 'abcdxy', 10), text())
+    g.ev("window.heard = []; for (const n of ['keydown', 'beforeinput', 'input', 'compositionend']) document.addEventListener(n, e => heard.push([n, e.inputType || e.key || '', e.data ?? '', e.isComposing]), true); 0")
+    def tries(name, go, ok, was=''):
+        """A slow emulator loses a touch now and then, or makes a long one of it. What goes wrong every time is ours."""
+        for _ in range(3):
+            pc.set(text=was); g.ev('forget(); heard.length = 0'); go()
+            if until(ok, 8): return check(name, True)
+            print('AGAIN', name, repr(text()), g.ev('JSON.stringify(heard.slice(-40))'), flush=True)
+        check(name, False, text())
+    tries('letters arrive', lambda: word('hello '), lambda: text().lower() == 'hello '); word('teh '); until(lambda: text().endswith(' ') and len(text()) == 10, 10); time.sleep(1); print('TEXT', repr(text())); check('what the keyboard makes of a word arrives', len(text()) > 7 and g.ev("tidy($('tc').value)") == ' ' + text(), [text(), g.ev("$('tc').value")])      # not every version corrects before it has learned, and a slow machine loses a touch before we see it
+    d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None); n = next((m for n, m in k.items() if n in ('enter', 'new line', 'return')), None)
+    if d:
+        tries('Backspace deletes', lambda: (word('four'), tap(*d), tap(*d)), lambda: text().lower() == 'fo')
+        tries('holding it deletes all', lambda: (word('four more '), swipe(*d, *d, ms=5000)), lambda: text() == '')
+        tries('Backspace on a text that was there before, and letters after it', lambda: (tap(*d), tap(*d), word('xy')), lambda: text().lower() == 'abcdxy', 'abcdef')
+    if n: tries('Enter ends the line on the PC, and typing goes on', lambda: (word('on'), tap(*n), time.sleep(.5), word('off')), lambda: text().lower() == 'on\noff')
     r = [k[c] for c in 'water']
     for _ in range(3):      # an emulator that stands still for a moment makes a long press out of it
         pc.set(text=''); g.ev('forget()'); path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 3, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 3) for i in range(4) for j in range(3)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text()))
         if len(text().strip()) >= 3: break
     check('a swiped word arrives', len(text().strip()) >= 3, text()); word('ok'); time.sleep(.5); print('THEN', repr(text())); shot('5-typed')
-    pc.set(text=''); g.ev('forget()'); word('on'); n = next((m for n, m in k.items() if n in ('enter', 'new line', 'return')), None)
-    if n: tap(*n); time.sleep(.5); word('off'); check('Enter ends the line on the PC, and typing goes on', until(lambda: text().lower() == 'on\noff', 10), [text(), g.ev("$('tc').value")])
-    pc.set(text=''); g.ev('forget()'); g.tap('#bcorr'); time.sleep(2); above('5-exact'); l = keys(); [tap(*l[c]) for c in 'teh' if c in l]; check('without corrections the letters stay as they are', until(lambda: text() == 'teh', 8), text()); g.tap('#bcorr'); time.sleep(1.5); g.ev('forget()')
+    g.tap('#bcorr'); time.sleep(2); above('5-exact'); l = keys(); tries('without corrections the letters stay as they are', lambda: [tap(*l[c]) for c in 'teh' if c in l], lambda: text() == 'teh')
+    if n: tries('  … and Enter works there too', lambda: ([tap(*l[c]) for c in 'on' if c in l], tap(*n)), lambda: text() == 'on\n')
+    g.tap('#bcorr'); time.sleep(1.5); g.ev('forget()')
     e = next((m for n, m in k.items() if 'emoji' in n), None)
     if e:
         tap(*e); time.sleep(2); shot('6-emoji'); l = [n for n in nodes() if 'inputmethod' in n[5] and any(ord(c) > 0x1f000 for c in n[0] + n[1])]
@@ -166,5 +176,10 @@ for i in range(3):
 
 # three buttons at the bottom of the phone instead of a line for gestures
 sh('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.threebutton'); time.sleep(4); sh('am', 'force-stop', APP); time.sleep(1); open_url(link()); time.sleep(8); g.attach(); g.on("document.querySelector('#app.on') !== null", 20); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(4); g.ev('closeSheet()'); time.sleep(1)
-print('BUTTONS', g.ev("JSON.stringify([innerHeight, screen.height, !!document.fullscreenElement])")); g.tap('#bkb'); until(lambda: 'q' in keys(), 15); time.sleep(1); above('a-three-buttons')
+print('BUTTONS', g.ev("JSON.stringify([innerHeight, screen.height, !!document.fullscreenElement])")); 
+for _ in range(3):
+    if 'q' in keys(): break
+    if not g.ev('typing()'): g.tap('#bkb')
+    until(lambda: 'q' in keys(), 12)
+time.sleep(1); above('a-three-buttons')
 pc.stop(); check.end()

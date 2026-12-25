@@ -67,12 +67,17 @@ function unfinished(f) {
   return PIECES.test(v.slice(p));
 }
 const isEnter = e => e.key === 'Enter' || e.keyCode === 13;
+/* Chrome on Android does not always press a key at the end of a line: it may also want to put that end into the field, as a letter. */
+function line() { if (enterT) sendEnter(); else if (mods.size) key('enter'); else { send('k,enter'); forget(); } }
 /* Keys that only a real keyboard has, one next to a tablet for example. They are meant for the PC, not for the field here. */
 const FAR = { Escape: 'esc', Tab: 'tab', ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'right', Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdn', Delete: 'del' };
 [fc, fp].forEach(f => {
   f.addEventListener('compositionstart', () => { midWord = true; });
   f.addEventListener('compositionend', () => { midWord = false; changed(f); });
-  f.addEventListener('input', e => { if (e.isComposing) midWord = true; if (!unfinished(f)) changed(f); });
+  f.addEventListener('input', e => {
+    if (e.isComposing) midWord = true;
+    if (host.droid && e.inputType === 'insertLineBreak') { f.value = f.value.replace(/\n/g, ''); midWord = false; changed(f); line(); } else if (!unfinished(f)) changed(f);
+  });
   /* Phones correct the last word when Enter is pressed, but only if the page lets the key through. So Enter waits for that: a
      moment after it came up again, or until the next key. The field itself has only one line, there is nothing to undo in it. */
   f.addEventListener('keydown', e => {
@@ -85,7 +90,7 @@ const FAR = { Escape: 'esc', Tab: 'tab', ArrowLeft: 'left', ArrowUp: 'up', Arrow
     sendEnter(); enterT = setTimeout(sendEnter, 160);
   });
   f.addEventListener('keyup', e => { if (enterT && isEnter(e)) { clearTimeout(enterT); enterT = setTimeout(sendEnter, 40); } });
-  f.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') e.preventDefault(); });
+  f.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') e.preventDefault(); else if (host.droid && e.data === '\n') { e.preventDefault(); line(); } });
   f.addEventListener('focus', () => { midWord = false; setTyped(''); app.classList.add('typing'); });
   f.addEventListener('blur', () => { if (!swap) { app.classList.remove('typing'); if (on.typed) on.typed(false); } });
 });
