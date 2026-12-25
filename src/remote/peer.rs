@@ -514,7 +514,7 @@ impl Peer {
         let (device, slot, road) = (self.job.device.clone(), self.job.slot.clone(), self.road().name());
         let _ = std::thread::Builder::new().name("far".into()).stack_size(512 << 10).spawn(move || {
             let last = || super::may(&device, &slot);
-            let _ = session::serve(ses, &mut Ear { heard, patience: Duration::from_secs(10) }, last, json!({"road": road}));
+            let _ = session::serve(ses, &mut Ear { heard, patience: Duration::from_secs(10) }, last, json!({"road": road, "v": crate::link::SPOKEN, "min": crate::link::OLDEST}));
         });
     }
     /// A request: its number, what this piece of it is, and the piece.
@@ -616,7 +616,7 @@ fn reply(from: &Arc<Session>, path: &str, size: Option<u64>, body: &mut Body) ->
     let query: HashMap<String, String> = query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect();
     if path == "/" {
         // The page itself, for the little one that stands on the internet.
-        let p = pages::phone();
+        let p = pages::phone_alone();
         return Answer { code: 200, kind: "text/html", body: if query.contains_key("plain") { p.html() } else { p.gz.clone() }, keep: asks::Keep::Never };
     }
     asks::answer(Ask { from: Some(from.clone()), post: size.is_some(), size, body, path, query: &query }).unwrap_or_else(|| Answer::no(404, ""))

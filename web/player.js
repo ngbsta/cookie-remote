@@ -164,6 +164,6 @@ function drawOuts() {
 }
 on.outbad = () => { if (now() - outAt < 4000) toast(t('outBad'), true); };
 on.volume = () => { $('outb').innerHTML = icon('out', 19) + `<span>${esc(outName(V.d) || t('outNo'))}</span>`; $('outb').setAttribute('aria-label', t('out')); };
-on.favs = v => { if (v) info.favs = v.l; $('nonef').innerHTML = (info.favs || []).slice(0, 4).map((f, i) => `<button class="btn" data-n="${i}">${esc(f.name)}</button>`).join(''); $$('#nonef .btn').forEach(b => { b.onclick = () => { buzz(); ask({ t: 'open', i: +b.dataset.n }); }; }); if (on.favs2) on.favs2(); };
+on.favs = v => { if (v) info.favs = v.l; $('nonef').innerHTML = (info.favs || []).slice(0, 4).map((f, i) => `<button class="btn" data-n="${i}">${esc(f.name)}</button>`).join(''); $$('#nonef .btn').forEach(b => { b.onclick = () => { buzz(); ask({ t: 'open', i: +b.dataset.n }); }; }); };
 on.opened = v => { toast(t(v.ok ? 'openOk' : 'openNo', v.name || t('theLink')), !v.ok); };
 app.classList.add('idle');

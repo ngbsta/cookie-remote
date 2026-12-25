@@ -404,6 +404,7 @@
     "e:clip-in": "%1 panoya bir şey koydu",
     "e:phone-far": "%1 uzaktan bağlandı",
     "e:far-new": "%1 uzaktan erişim izni aldı",
+    "e:far-icon": "%1 ana ekranındaki simgesiyle de uzaktan erişim izni aldı",
     "e:far-none": "%1 uzaktan denedi, doğrudan bağlantı kurulamadı",
     "e:far-strict": "%1 doğrudan bağlanamadı: buradaki modem her bağlantıya ayrı adres veriyor",
     "e:far-failed": "Uzaktan bağlantı kurulamadı: %1",

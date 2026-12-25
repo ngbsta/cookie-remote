@@ -404,6 +404,7 @@
     "e:clip-in": "%1 puso algo en el portapapeles",
     "e:phone-far": "%1 conectado a distancia",
     "e:far-new": "%1 ya tiene acceso remoto",
+    "e:far-icon": "%1 ya tiene acceso remoto también en su pantalla de inicio",
     "e:far-none": "%1 no encontró un camino directo a distancia",
     "e:far-strict": "%1 no encontró un camino directo: el router de aquí da otra dirección a cada conexión",
     "e:far-failed": "Falló una conexión a distancia: %1",

@@ -6,7 +6,7 @@ from test_layout import SIZES, side
 from PIL import Image
 import numpy as np
 C='/tmp/ck-cover.jpg'; Image.new('RGB',(640,360),'#c8553d').save(C)
-SKINS=('milk','oven','pixel')
+SKINS=THEMES
 ONLY=[a for a in sys.argv[1:] if a in [z[0] for z in SIZES]]      # some phones instead of all
 FILM=dict(src='c',list=[['c','Chrome']],app='Chrome',title='Midnight on the Orient',by='Netflix',album='',play=True,pos=2472000,dur=7421000,rate=1.0,seek=True,next=True,prev=True,rates=True,mix=None,loop=None,art=C)
 SONG=dict(FILM,src='s',list=[['s','Spotify'],['c','Chrome']],app='Spotify',title='Slow Boat to the Harbour (Acoustic, 2024 Mix)',by='Shoreline Cinema',album='Night Train',pos=63000,dur=214000,mix=True,loop=1,rates=False)
@@ -312,7 +312,7 @@ def folders(pw,c):
         for h in (585,460):
             g=window(b,s,h); g.click('#worn'); g.wait_for_timeout(200); r=g.evaluate("(()=>{const l=[...document.querySelectorAll('#skins .look')],b=$('skins'),q=b.getBoundingClientRect();b.scrollTop=9999;const e=l[11].getBoundingClientRect();return [l.length,b.scrollHeight>b.clientHeight,q.top>=0&&q.right<=innerWidth&&e.bottom<=q.bottom&&e.top>=q.top,l.every(x=>x.scrollWidth<=x.clientWidth)]})()"); g.keyboard.press('ArrowUp'); [g.keyboard.press('ArrowDown') for _ in range(12)]; g.keyboard.press('Enter'); t=until(lambda:g.evaluate('SKIN')=='more-7'); c(f'twelve themes in a window {h} high: the list slides, also with the arrow keys',r==[12,True,True,True] and t is not None and g.evaluate("$('skins').hidden&&document.activeElement.id")=='worn',(r,g.evaluate('SKIN'))); s.wear('milk'); g.close()
         b.close()
-    shutil.rmtree(web[:-4],ignore_errors=True); c('and none of these are in what is published',sorted(os.listdir(ROOT+'/web/themes'))==['README.md','milk','oven','pixel'],os.listdir(ROOT+'/web/themes'))
+    shutil.rmtree(web[:-4],ignore_errors=True); c('and none of these are in what is published',sorted(os.listdir(ROOT+'/web/themes'))==sorted(['README.md',*THEMES]),os.listdir(ROOT+'/web/themes'))
 if __name__=='__main__':
     c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
     with sync_playwright() as pw:

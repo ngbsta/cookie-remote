@@ -404,6 +404,7 @@
     "e:clip-in": "Zariadenie %1 vložilo niečo do schránky",
     "e:phone-far": "Pripojené na diaľku: %1",
     "e:far-new": "Vzdialený prístup povolený: %1",
+    "e:far-icon": "Vzdialený prístup povolený aj pre ikonu na ploche: %1",
     "e:far-none": "%1: priame spojenie na diaľku sa nenadviazalo",
     "e:far-strict": "%1: priame spojenie sa nenadviazalo, tunajší router dáva každému spojeniu inú adresu",
     "e:far-failed": "Spojenie na diaľku zlyhalo: %1",

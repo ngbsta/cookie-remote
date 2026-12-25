@@ -65,6 +65,7 @@ fn round() -> End {
         }
         // Another network, or a long sleep: the old line may be dead without a sign.
         if now >= due || plat::addresses() != net {
+            r.idle();
             net = plat::addresses();
             if asked.is_none() {
                 wire.send("ping");

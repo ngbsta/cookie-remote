@@ -404,6 +404,7 @@
     "e:clip-in": "%1 put something on the clipboard",
     "e:phone-far": "%1 connected from afar",
     "e:far-new": "%1 now has remote access",
+    "e:far-icon": "%1 now has remote access on its home screen too",
     "e:far-none": "%1 found no direct way from afar",
     "e:far-strict": "%1 found no direct way: the router here gives every connection another address",
     "e:far-failed": "A connection from afar failed: %1",

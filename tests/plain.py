@@ -80,14 +80,14 @@ def unseal(me, sender, aad, letter): enc = letter[:65]; a, n = cipher(meet(me[0]
 
 class Afar(Phone):
     """`place`: what was kept of an earlier visit (hub, slot, the pair of keys, the PC's key). Otherwise an invitation. `asked` hears the four digits."""
-    def __init__(s, service, address=None, place=None, name='Plain', stun=(), asked=None, v=1, least=1):
+    def __init__(s, service, address=None, place=None, name='Plain', stun=(), asked=None, v=1, least=1, speaks=None):
         super().__init__(); s.asks, s.count, s.half, s.long, s.said, s.now = {}, 0, b'', '', [], 0
         if place: s.place = place; joining = None
         else:
             b = un64(address.split('#')[1].split('=', 1)[1].split('&')[0]); assert b[0] == 1 and len(b) == 82; secret = b[17:49]; joining = mac(secret, b'psk')
             s.place = dict(hub=b64(b[1:17]), slot=b64(mac(secret, b'slot')[:16]), pc=point(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b[49:])), me=pair())
-        s.loop = asyncio.new_event_loop(); threading.Thread(target=s.loop.run_forever, daemon=True).start(); s.info = asyncio.run_coroutine_threadsafe(s.come(service, joining, name, list(stun), asked, v, least), s.loop).result(60); s.beat()
-    async def come(s, service, joining, name, stun, asked, v, least):
+        s.loop = asyncio.new_event_loop(); threading.Thread(target=s.loop.run_forever, daemon=True).start(); s.info = asyncio.run_coroutine_threadsafe(s.come(service, joining, name, list(stun), asked, v, least, speaks), s.loop).result(60); s.beat()
+    async def come(s, service, joining, name, stun, asked, v, least, speaks):
         from aiortc import RTCConfiguration, RTCIceServer, RTCPeerConnection, RTCSessionDescription
         p = s.place; s.rtc = RTCPeerConnection(RTCConfiguration(iceServers=[RTCIceServer(urls='stun:' + x) for x in stun])); ch = {n: s.rtc.createDataChannel(n) for n in ('talk', 'screen', 'asks')}; s.ch = ch; first = s.loop.create_future()
         def talk(m):
@@ -101,7 +101,7 @@ class Afar(Phone):
             s.half += b[1:]
             if b[0]: s.pictures.put(s.half); s.half = b''
         ch['talk'].on('message', talk); ch['screen'].on('message', screen); ch['asks'].on('message', s.answered); ch['talk'].on('close', lambda: setattr(s, 'over', True))
-        await s.rtc.setLocalDescription(await s.rtc.createOffer()); n = p['n'] = max(int(time.time() * 1000), p.get('n', 0) + 1); o = dict(v=v, min=least, n=n, sdp=s.rtc.localDescription.sdp, **(dict(name=name, tablet=False) if joining else {}))
+        await s.rtc.setLocalDescription(await s.rtc.createOffer()); n = p['n'] = max(int(time.time() * 1000), p.get('n', 0) + 1); o = dict(v=v, min=least, n=n, sdp=s.rtc.localDescription.sdp, **(dict(name=name, tablet=False) if joining else {}), **(dict(talk=speaks) if speaks else {}))
         kind = 'join' if joining else 'offer'; aad = lambda what: f"{what}\n{p['hub']}\n{p['slot']}".encode(); l = seal(p['me'], p['pc'], aad(kind), json.dumps(o).encode(), *((joining, b'invitation') if joining else ())); l = p['me'][1] + l if joining else l; s.letter = b64(l); digits = f"{int.from_bytes(hashlib.sha256(l).digest()[:4], 'big') % 10000:04}"
         w = await asyncio.to_thread(lambda: Ws(*service, path=f"/1/{p['hub']}/{p['slot']}", auth=False)); w.s.settimeout(40); w.send(json.dumps({'t': 'letter', 'm': s.letter})); answer = None
         while not answer:

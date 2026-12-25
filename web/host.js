@@ -1,10 +1,6 @@
 /* ---- what only the browser around this page can do ----
-   Keeping things, the tick under the finger, keeping the screen on, choosing files, the home screen. Nothing else in the page asks the
-   browser for any of it, so an app that shows the same page only has to bring its own version of this file. */
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
-};
+   Where it stands, the tick under the finger, keeping the screen on, choosing files, the home screen. Nothing else in the page asks the
+   browser for any of it, so an app that shows the same page only has to bring its own version of this file (and of store.js). */
 const host = (() => {
   const ua = navigator.userAgent, pad = /iPad/.test(ua) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), droid = /Android/.test(ua);
   const other = /CriOS|EdgiOS|FxiOS|OPT\//.test(ua), home = navigator.standalone === true || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches);
@@ -17,6 +13,18 @@ const host = (() => {
   const play = () => film.play().catch(() => {});      // refused without a touch: the next one tries again
   for (const k of ['touchend', 'click']) document.addEventListener(k, () => { if (want && film && film.paused) play(); }, { passive: true });
   return {
+    /* Where this page stands: the address to knock at first, whether the PC there has sent this very page, and what the link carried. An app has the page
+       itself, so `own` is false there, `at` is the PC it was connected to last or the one in the link, and it is never sent anywhere else. */
+    page: {
+      at: location.host, own: true, link: location.hash.slice(1),
+      anew() { location.reload(); },
+      go(to, link) { location.replace(to + '/#' + link); },
+      /* What stays in the address goes along with "Add to Home Screen". */
+      hold(link) { history.replaceState(history.state, '', '/#' + link); },
+    },
+    languages: (navigator.languages || [navigator.language]).map(l => l.slice(0, 2).toLowerCase()),
+    /* Held sideways, with the upper end to the right. */
+    turned: () => window.orientation === -90 || (screen.orientation || {}).angle === 270,
     kind, home, droid, ios: pad || kind === 'iPhone', tablet: pad || (droid && !/Mobile/.test(ua)),
     // Where the way to the home screen begins: Safari's own menu, that of another browser on an iPhone, Samsung's, or the three dots of all others.
     menu: pad || kind === 'iPhone' ? (other ? 'c' : '') : /SamsungBrowser/.test(ua) ? 's' : 'a',

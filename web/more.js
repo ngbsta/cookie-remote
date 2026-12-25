@@ -37,7 +37,8 @@ function bindFavs(b, short) {
   const f = b.querySelector('.fe'); if (f) f.onclick = () => { buzz(); editing = !editing; b.querySelector('.fv').innerHTML = favHtml(); bindFavs(b, short); };
 }
 function drawMore() { const e = $('more'), y = e.scrollTop; e.innerHTML = moreHtml(); bindMore(e); e.scrollTop = y; }
-on.favs2 = () => { const f = $('more').querySelector('.fv'); if (f) { f.innerHTML = favHtml(); bindFavs($('more')); } else drawMore(); };
+const showFavs = () => { const f = $('more').querySelector('.fv'); if (f) { f.innerHTML = favHtml(); bindFavs($('more')); } else drawMore(); };
+after('favs', showFavs);
 on.moreSheet = () => { editing = false; sheet(() => moreHtml(true), b => bindMore(b, true)); };
 on.language = () => { drawMore(); drawPower(); showMode(); };
 
@@ -164,6 +165,6 @@ function powerSheet() {
     });
   });
 }
-const oldInfo = on.info; on.info = v => { if (oldInfo) oldInfo(v); on.power({ p: v.power }); };
+after('info', v => on.power({ p: v.power }));
 on.boot = v => { info.boot = v.v; if (pwOpen()) powerSheet(); };
-const oldBye = on.bye; on.bye = v => { if (v.why === 'failed') toast(t('pwFail'), true); oldBye(v); };
+after('bye', v => { if (v.why === 'failed') toast(t('pwFail'), true); });

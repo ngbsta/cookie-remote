@@ -173,5 +173,5 @@ surface(pad, {
   seen: l => { if (on.fingers) on.fingers(l); }, ring: (c, q) => { if (on.held) on.held(c, q); },
 });
 pad.addEventListener('touchstart', () => pad.classList.add('used'), { passive: true });
-on.gone = () => { stops.forEach(f => f()); stopGlide(); mods.clear(); showMods(); if (on.gone2) on.gone2(); };
+on.gone = () => { stops.forEach(f => f()); stopGlide(); mods.clear(); showMods(); };
 on.away = () => { stops.forEach(f => f()); stopGlide(); };

@@ -32,7 +32,8 @@ function render() {
   const code = q && q.qr || st.qr, key = JSON.stringify(code); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(code); }
   if (q && q.n) { $('dig').textContent = q.n; $('digt').textContent = ''; } else if (st.code) $('dig').textContent = st.code.d.slice(0, 3) + ' ' + st.code.d.slice(3);
   const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, out = st.net === 'no', a = $('alert');
-  a.hidden = !(pow || (!q && (wall || out || (!st.host && !on && st.seq > 0 && performance.now() > 4000))));      // one thing at a time, but what ends the session can always be stopped a.className = pow ? 'calm' : '';
+  a.hidden = !(pow || (!q && (wall || out || (!st.host && !on && st.seq > 0 && performance.now() > 4000))));      // one thing at a time, but what ends the session can always be stopped
+  a.className = pow ? 'calm' : '';
   $('alertb').hidden = !(pow || wall || out); $('alertb').textContent = t(pow ? 'cancel' : wall ? 'fix' : 'netYes');
   $('alertt').textContent = pow ? '' : t(wall ? 'wall' : out ? 'netNo' : 'ip');
   devices(); far();

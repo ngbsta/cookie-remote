@@ -123,7 +123,7 @@ html.oven #type{background:linear-gradient(180deg,#8c8478 0,#efe6d6 14%,#a99b88 
 html.oven #app #strip .k{font-size:12.8px;letter-spacing:-.15px}
 @media (orientation:landscape) and (max-height:339px){#ov-card img{width:calc(29px*var(--w)/var(--h));height:29px;margin:0 auto}html.oven #meta,html.oven #app:not(.art) #meta,html.oven #app.art #meta{padding-bottom:0}html.oven #app #ttl,html.oven #app:not(.art) #ttl{-webkit-line-clamp:2}html.oven #app:not(.art) #ttl.lng{-webkit-line-clamp:4}}
 @media (orientation:landscape) and (max-height:599.98px) and (max-width:640px){html.oven #art,html.oven #app:not(.art) #art{width:116px}#ov-card,#ov-card.slip{padding:8px 7px 0}#ov-card img{display:none}#ov-card span,#ov-card.slip span{font-size:15px}html.oven #app #ttl,html.oven #app:not(.art) #ttl{font-size:13px;line-height:17px;-webkit-line-clamp:4}html.oven #app #ttl.lng{font-size:12px;line-height:15px;-webkit-line-clamp:5}html.oven #app.v-play #deck::before{background:radial-gradient(120% 90% at 50% -8%,#e4d5b4 0,#cfbe99 38%,#ad9c79 72%,#8b7b5d 100%)}}
-@media (orientation:landscape) and (max-height:599.98px){html.oven #app #lost h1{font-size:19px;line-height:26px}html.oven #app:not(.pair) #lost h1{max-width:calc(100% - var(--sl)*2 + 40px)}}      /* not under the notch */
+@media (orientation:landscape) and (max-height:599.98px){html.oven #app #lost h1{font-size:19px;line-height:26px}html.oven #app.afar #stt{font-size:15px}html.oven #app.afar #st{gap:5px}}
 /* the smallest phones */
 @media (max-width:350px){
   html.oven #app :is(#none h1,#lost h1){font-size:18px;line-height:25px}html.oven #app #nonef{gap:8px 5px}html.oven #app #nonef .btn{padding:0 11px;font-size:14px}
@@ -136,9 +136,11 @@ html.oven #app #strip .k{font-size:12.8px;letter-spacing:-.15px}
   html.oven #app:is(.v-pad,.v-play) #mark::before{left:25%}html.oven #app:is(.v-pad,.v-play) #mark::after{left:0;right:0;width:auto;margin:0;height:18px;top:-5px;background:url(pics/jewel.webp) calc(75% + 11px) 0/44px 18px no-repeat,radial-gradient(37px 14px at 25% 50%,#ffab4a66,#ffab4a00),radial-gradient(37px 14px at 75% 50%,#ffab4a66,#ffab4a00)}
 }
 @media (min-width:600px) and (min-height:600px) and (orientation:portrait){html.oven #app:not(.idle) #meta{min-height:104px;padding-right:138px;align-self:end}html.oven #app:not(.art) #art{display:flex}html.oven #app:not(.art) :is(#meta,#seek,#times,#chips){grid-column:2;width:auto;justify-self:auto}html.oven #app.idle #views{--share:47%}html.oven #none{justify-content:flex-end;padding-bottom:18px}}
+/* a phone unfolded to a low square: no slip of paper, and all the room for the words */
+@media (min-width:600px) and (min-height:600px) and (max-height:760px) and (orientation:portrait){html.oven #app #ov-card{display:none!important}html.oven #app:not(.idle) #views{--share:52%}html.oven #app:not(.idle) #meta{min-height:0;padding-right:0}html.oven #app :is(#ttl,#ttl.lng){font-size:20px;line-height:24px;-webkit-line-clamp:2}}
 /* The advice needs all the room there is, so nothing shines through behind it. */
 html.oven #app #lost:has(.tip){background:linear-gradient(#11504b,#0d403d)}html.oven #app #lost:has(.tip) h1{font-size:20px;line-height:26px}
 /* very low, like a phone sideways with the bars of its browser: no room for the slip of paper */
-@media (orientation:landscape) and (max-height:300px){html.oven #app #ov-card{display:none!important}html.oven #app #clicks button{font-size:13px;line-height:15px}html.oven #app #ttl,html.oven #app #ttl.lng,html.oven #app:not(.art) #ttl,html.oven #app:not(.art) #ttl.lng{-webkit-line-clamp:2}}
+@media (orientation:landscape) and (max-height:300px){html.oven #app:not(.pair) #lost h1{font-size:17px;line-height:22px;hyphens:auto;overflow-wrap:anywhere}html.oven #app #ov-card{display:none!important}html.oven #app #clicks button{font-size:13px;line-height:15px}html.oven #app #ttl,html.oven #app #ttl.lng,html.oven #app:not(.art) #ttl,html.oven #app:not(.art) #ttl.lng{-webkit-line-clamp:2}}
 @media (orientation:landscape) and (min-height:300.02px) and (max-height:339px){html.oven #app.art #ttl.lng{-webkit-line-clamp:2}}
 @media (max-width:300px){html.oven #app #sheetb>h2{font-size:20px}html.oven #app #lost h1{hyphens:auto;overflow-wrap:anywhere}}

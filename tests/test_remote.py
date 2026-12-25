@@ -2,7 +2,7 @@
 with nothing in it but the introduction service (Cloudflare's own runtime) and two servers that tell an address. Needs root, for the networks, and MINIFLARE (tests/hub.mjs).
     python3 test_remote.py [part ...]"""
 from far import *
-from common import Check, SAFEL
+from common import THEMES, Check, SAFEL
 from client import Ws
 import hashlib, urllib.request
 c = Check(); GO = "() => !!document.getElementById('app') && document.getElementById('app').classList.contains('on')"
@@ -44,7 +44,11 @@ def way(pw):
     # (The word iPhone is in the first line that any browser says to any server, so only the letters count.)
     c('the service in the middle reads no names, no addresses and no keys', len(low) > 3000 and not any(n in every for n in [*names, b'ice-ufrag', b'candidate:', b'192.168.1.10', b'10.0.0.10']), [n for n in names if n in every])
     p.ev("ask({ t: 'say', s: 'a secret word' })") if p.ev("typeof ask") == 'function' else None; p.wait(300); direct = [x for x in w.net.said if x[0] == 'udp' and 3478 not in (x[1][1], x[2][1])]; c('everything else goes directly, and is sealed', len(direct) > 20 and all(x[3][:1] and (x[3][0] < 4 or 19 < x[3][0] < 64) for x in direct) and not any(b'secret word' in x[3] for x in direct), len(direct)); c('  … between these two and nobody else', {x[1][0] for x in direct} == {'203.0.113.20', '203.0.113.30'}, {x[1][0] for x in direct})
-    n = len(w.net.said); t0 = time.time(); p.g.reload(); ok = on(p); print('      again after', round(time.time() - t0, 2), 's'); c('opened once more it is in at once, without a question', ok and not s.state['remote']['ask'], state(p)); c('  … as the same phone', len(s.state['devices']) == 2, s.state['devices']); c('no page errors', not errors(p), errors(p)[:3])
+    n = len(w.net.said); t0 = time.time(); p.g.reload(); ok = on(p); print('      again after', round(time.time() - t0, 2), 's'); c('opened once more it is in at once, without a question', ok and not s.state['remote']['ask'], state(p)); c('  … as the same phone', len(s.state['devices']) == 2, s.state['devices']); c('no page errors', not errors(p), errors(p)[:3]); p.close()
+    # The page that travels brings the pictures of the theme along: on the internet there is nothing but the little page.
+    for n in THEMES[1:]:
+        s.wear(n); q, _ = w.let(standalone=True); bad = []; q.g.on('response', lambda r: r.status >= 400 and bad.append(r.url)); q.wait(700); q.ev('closeSheet()'); q.ev("go('play')"); q.wait(1200); l = q.ev("[...document.images].filter(i=>i.src).map(i=>[i.src.slice(0,40),i.naturalWidth])"); css = q.ev("[...document.querySelectorAll('*')].flatMap(e=>[null,'::before','::after'].map(p=>getComputedStyle(e,p).backgroundImage)).filter(x=>x.includes('/theme/')).length")
+        c(f'a phone that comes while {n} is worn sees all of it', q.ev('SKIN') == n and all(x[1] for x in l) and not css and not bad, (q.ev('SKIN'), [x for x in l if not x[1]][:4], css, bad[:4])); print('      the page is', round(q.ev("async () => { const db = await new Promise(r => { const q = indexedDB.open('cookimote'); q.onsuccess = () => r(q.result); }); return new Promise(r => { const q = db.transaction('pcs').objectStore('pcs').getAll(); q.onsuccess = () => r(q.result[0].ui.html.length); }); }") / 1e6, 2), 'MB'); q.close()
     w.end()
 
 def everything(pw):

@@ -10,6 +10,7 @@ const app = $('app');
 
 let live = false, visits = 0, info = { mons: [], favs: [], addr: [] }, rtt = 0, again = 0, tries = 0, heard = 0, since = 0, seq = 0, sent = {}, why = '', slow = 0;
 const on = {};               // message type -> handler, filled in by the other files
+const after = (k, f) => { const g = on[k]; on[k] = (...a) => { if (g) g(...a); f(...a); }; };      // one more, after what is there already
 const now = () => performance.now();
 function send(m) { if (live) way.send(m); }
 const ask = o => send(JSON.stringify(o));
