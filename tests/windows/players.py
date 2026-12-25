@@ -102,9 +102,21 @@ def calm(exe):
             time.sleep(.5)
     threading.Thread(target=go, daemon=True).start()
 def kodi():
-    import socket; s = socket.create_connection(('127.0.0.1', 9090), 3); s.settimeout(3)
-    for m, p in (('JSONRPC.Version', {}), ('Player.GetProperties', dict(playerid=1, properties=['subtitles', 'currentsubtitle', 'subtitleenabled', 'audiostreams', 'currentaudiostream', 'speed', 'time', 'live'])), ('Player.SetAudioStream', dict(playerid=1, stream=1)), ('GUI.GetProperties', dict(properties=['fullscreen']))):
-        s.sendall(pc.json.dumps(dict(jsonrpc='2.0', id=1, method=m, params=p)).encode()); time.sleep(.5); print('      says', s.recv(9999).decode()[:1500], flush=True)
+    """What Kodi itself answers, for the notes."""
+    import socket; s = socket.create_connection(('127.0.0.1', 9090), 3); s.settimeout(3); rest = ''
+    def ask(m, **p):
+        nonlocal rest; s.sendall(pc.json.dumps(dict(jsonrpc='2.0', id=7, method=m, params=p)).encode()); end = time.time() + 3
+        while time.time() < end:
+            try: rest += s.recv(9999).decode()
+            except TimeoutError: break
+            while rest:
+                try: v, n = pc.json.JSONDecoder().raw_decode(rest)
+                except ValueError: break
+                rest = rest[n:]
+                if v.get('id') == 7: print('      says', m, p, pc.json.dumps(v.get('result', v.get('error')))[:900], flush=True); return v.get('result')
+    ask('JSONRPC.Version'); i = (ask('Player.GetActivePlayers') or [{}])[0].get('playerid', 1); all = lambda: ask('Player.GetProperties', playerid=i, properties=['subtitles', 'currentsubtitle', 'subtitleenabled', 'audiostreams', 'currentaudiostream', 'speed'])
+    all(); ask('Player.SetAudioStream', playerid=i, stream=1); time.sleep(1); all(); ask('Player.SetAudioStream', playerid=i, stream='next'); ask('Player.SetSubtitle', playerid=i, subtitle='next', enable=True); time.sleep(1); all()
+    for a in ('audionextlanguage', 'nextsubtitle', 'showsubtitles', 'cyclesubtitle'): ask('Input.ExecuteAction', action=a); time.sleep(1); all()
 def play(f, k, c, pad):
     can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
     ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)

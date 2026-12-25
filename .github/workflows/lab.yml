@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["vlc unknown", "web", "bsplayer", "gom", "potplayer", "kodi", "mpcbe"]
+        what: ["kodi"]
     defaults:
       run:
         shell: bash
