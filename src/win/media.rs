@@ -260,8 +260,15 @@ impl Desk {
     }
     pub fn act(&mut self, id: &str, c: &Cmd) -> bool {
         if let Some(o) = self.open.iter_mut().find(|o| o.id == id) {
-            // Every answer it owes us would make the next one wait.
-            return o.quiet.is_none() && o.talk.act(&o.win, c);
+            // One that hangs would make every touch wait. One that was only busy for a moment listens again.
+            if o.quiet.is_some() && unsafe { IsHungAppWindow(o.win.hwnd()) }.as_bool() {
+                return false;
+            }
+            let ok = o.talk.act(&o.win, c);
+            if ok {
+                o.quiet = None;
+            }
+            return ok;
         }
         if let Some(e) = self.entries.iter().find(|e| e.id == id) {
             if self.list.act(e, c) {

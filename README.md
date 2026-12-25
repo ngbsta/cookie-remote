@@ -97,11 +97,12 @@ Good to know:
 
 | | |
 | --- | --- |
-| **Everything:** name, time, seeking, speed, subtitles, language, full screen | PotPlayer, BS.Player, MPC-HC, MPC-BE, SMPlayer, mpv, Kodi |
-| **All but the time:** they tell nobody where they are, so there is no bar | VLC, GOM Player |
+| **Everything:** name, time, seeking, speed, subtitles, language, full screen | MPC-HC, MPC-BE, PotPlayer, mpv, Kodi |
+| **Everything but the speed** | BS.Player, SMPlayer |
+| **No time and no speed:** they tell nobody where they are, so there are steps of ten seconds instead of a bar | VLC, GOM Player (here the language cannot be changed either) |
 | **What the page allows** | Chrome, Edge |
 | **Play, pause, ten seconds back and on, volume** | Any other player Cookimote does not know but Windows' volume mixer does |
-| **Built in, but not tried yet** | Firefox, Spotify, iTunes, Apple Music, AIMP, Winamp, foobar2000, MusicBee, KMPlayer, Plex, Jellyfin, Stremio, Media Player |
+| **Built in, but not or only partly tried** | Firefox, Opera, Brave, Spotify, iTunes, Apple Music, AIMP, Winamp, foobar2000, MusicBee, KMPlayer, Plex, Jellyfin, Stremio, Windows' own Media Player |
 
 A key goes only to the player that the phone shows, never to another program. How to add one is in [docs/players.md](docs/players.md).
 
