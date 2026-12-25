@@ -161,7 +161,7 @@ The first letter says what it is; numbers are written as decimals.
 ### The first message
 
 `{"t":"ok", …}`: `pc` its name, `ver` and `build`, `id` of this run, `addr` its addresses, best first, `mons` its monitors `[{w,h,name,main}]`, `favs`, `lang`, `skin`, `power`, `boot` (after a restart Cookimote
-comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name,far}`, `new` (it was let in just now), `road` (from afar only).
+comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name,far}`, `new` (at home: it was let in just now; from afar the letter said so), `road` (from afar only).
 
 ### Messages from the PC
 
