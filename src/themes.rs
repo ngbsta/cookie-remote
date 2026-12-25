@@ -98,7 +98,7 @@ impl Theme {
         let mut css = self.css(part);
         let mut at = serde_json::Map::new();
         for n in self.pictures() {
-            let a = format!("/theme/{}/pics/{n}?v={}", self.id, crate::app::BUILD);
+            let a = format!("/theme/{}/pics/{n}?v={}", self.id, crate::app::build());
             css = css.replace(&format!("url(pics/{n})"), &format!("url({a})"));
             at.insert(n.into(), a.into());
         }

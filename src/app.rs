@@ -14,7 +14,11 @@ use std::time::Instant;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Two builds of the same version can differ, as those of a pre-release do. A phone that kept its page or a picture of it tells them apart by this.
-pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), "-", env!("BUILD_ID"));
+const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), "-", env!("BUILD_ID"));
+/// Which build this is. A page that belongs to another one fetches itself anew.
+pub fn build() -> String {
+    crate::util::test_switch("COOKIMOTE_BUILD").unwrap_or_else(|| BUILD.into())
+}
 pub const NAME: &str = "Cookimote";
 pub const RELEASES: &str = "https://github.com/ngbsta/cookimote/releases/latest";
 
@@ -228,7 +232,7 @@ impl App {
     }
     pub fn info(&self) -> Value {
         json!({
-            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "build": BUILD, "addr": self.addresses(), "mons": self.monitors(),
+            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "build": build(), "addr": self.addresses(), "mons": self.monitors(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(), "boot": crate::plat::boot(),
             // Empty until somebody chose one. As long as that is so, every device speaks its own.
             "lang": self.cfg.get().lang, "skin": self.skin(),

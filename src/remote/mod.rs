@@ -470,7 +470,14 @@ impl Remote {
         {
             let mut c = app().cfg.get();
             let now = unix_ms();
-            c.remote.moves.retain(|m| m.until > now && m.device != device);
+            c.remote.moves.retain(|m| m.until > now);
+            // An icon may have been made with an earlier one and not been opened yet. So the last few of each phone count.
+            let mut n = c.remote.moves.iter().filter(|m| m.device == device).count();
+            c.remote.moves.retain(|m| {
+                let old = m.device == device && n > 3;
+                n -= old as usize;
+                !old
+            });
             c.remote.moves.push(Move { ticket: Secret::new(hex(&t.0)), device: device.into(), until: now + MOVE });
         }
         app().save();

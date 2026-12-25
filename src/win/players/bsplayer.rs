@@ -30,6 +30,7 @@ impl Low {
     fn new() -> Option<Low> {
         (1..0x7f).map(|i| i << 24).find_map(|at: usize| {
             let p = unsafe { VirtualAlloc(Some(at as *const _), SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) };
+            if at < 5 << 24 || !p.is_null() { note(format!("try {at:x} gives {p:?} error {:?}\n", unsafe { windows::Win32::Foundation::GetLastError() })); }
             (!p.is_null()).then_some(Low(p as *mut u8))
         })
     }
@@ -40,6 +41,7 @@ impl Drop for Low {
     }
 }
 
+fn note(t: String) { let _ = std::fs::OpenOptions::new().create(true).append(true).open("C:\\bs.txt").map(|mut f| std::io::Write::write_all(&mut f, t.as_bytes())); }
 struct BsPlayer {
     low: Option<Low>,
     motion: Motion,
@@ -49,6 +51,7 @@ impl BsPlayer {
         BsPlayer { low: Low::new(), motion: Motion::new() }
     }
     fn file(&self, h: HWND) -> Option<String> {
+        note(format!("file, low {:?}\n", self.low.as_ref().map(|l| l.0)));
         let at = self.low.as_ref()?.0;
         let b = unsafe {
             std::ptr::write_bytes(at, 0, SIZE);
@@ -60,6 +63,7 @@ impl BsPlayer {
                 }
                 std::thread::sleep(Duration::from_millis(25));
             }
+            note(format!("after {:?} first {:?}\n", crate::plat::talk::ear(), std::slice::from_raw_parts(at, 20)));
             std::slice::from_raw_parts(at, SIZE)
         };
         let n = b.iter().position(|c| *c == 0).filter(|n| *n > 0)?;

@@ -101,7 +101,7 @@ function call(p, keep, on) {
 /* The way itself, for the page that comes from the PC. `page(v)` sees to it that the one that belongs to the version on the PC is here, and says whether this one here
    can stay. The first attempt may be made before there is any: `lend` then hands the connection over, with everything that has been said meanwhile. */
 function wayTo(p, { keep, lose, ask: wait, page }) {
-  let link = null, tell = null, spare = false, said = [], hello = null, moved = null; const urls = [];
+  let link = null, tell = null, spare = false, said = [], hello = null, moved = null, shown = null; const urls = [];
   const url = r => { const u = URL.createObjectURL(new Blob([r.body], { type: r.kind })); urls.push(u); if (urls.length > 12) URL.revokeObjectURL(urls.shift()); return u; };
   const start = () => {
     let fresh = false, seen = false;
@@ -145,9 +145,12 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
     /* An iPhone keeps what an icon on the home screen knows apart from Safari. So while the page shows how to make one, the address carries an invitation for
        it, good for one time. Nothing of it stays behind here. */
     async icon(on, kept) {
-      if (!on || !link) { if (location.hash) history.replaceState(history.state, '', location.pathname); return; }
-      const m = await Promise.race([new Promise(r => { moved = r; link.send('{"t":"move"}'); }), later(4000, '')]);
-      if (m) history.replaceState(history.state, '', `${location.pathname}#${m.replace(/^i=/, 'm=')}&s=${encodeURIComponent(JSON.stringify(kept))}`);
+      const mine = shown = on && {}; if (!on) { if (location.hash) history.replaceState(history.state, '', location.pathname); return; }
+      // The connection may break in between. An icon without an invitation would lead nowhere, so it asks until it has one.
+      for (let m = ''; !m && shown === mine;) {
+        m = await Promise.race([new Promise(r => { moved = r; if (link) link.send('{"t":"move"}'); }), later(3000, '')]);
+        if (m && shown === mine) history.replaceState(history.state, '', `${location.pathname}#${m.replace(/^i=/, 'm=')}&s=${encodeURIComponent(JSON.stringify(kept))}`);
+      }
     },
   };
 }
