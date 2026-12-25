@@ -12,7 +12,7 @@ use windows::Win32::Graphics::Imaging::{
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, STREAM_SEEK_SET};
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData};
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
-use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::Win32::UI::Shell::{SHCreateMemStream, HDROP};
 
 const TEXT_W: u32 = 13; // CF_UNICODETEXT
 const BITMAP: u32 = 2;
@@ -94,8 +94,8 @@ pub fn read() -> (Content, bool) {
         Content::Text(String::from_utf16_lossy(&u).replace("\r\n", "\n"))
     } else if let Some(p) = picture(&c) {
         Content::Picture(p)
-    } else if c.has(FILES) {
-        Content::Files
+    } else if let Some(l) = c.has(FILES).then(|| unsafe { GetClipboardData(FILES) }.ok()).flatten() {
+        Content::Files(super::shell::names(HDROP(l.0)))
     } else {
         Content::Nothing
     };
@@ -123,7 +123,7 @@ fn factory() -> windows::core::Result<IWICImagingFactory> {
     }
 }
 
-unsafe fn encode(b: HBITMAP) -> windows::core::Result<Vec<u8>> {
+pub(super) unsafe fn encode(b: HBITMAP) -> windows::core::Result<Vec<u8>> {
     unsafe {
         let f = factory()?;
         let src = f.CreateBitmapFromHBITMAP(b, HPALETTE::default(), WICBitmapIgnoreAlpha)?;

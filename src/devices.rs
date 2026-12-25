@@ -249,6 +249,7 @@ impl App {
             return;
         }
         let old = c.devices.remove(from);
+        crate::send::merge(&old.id, into);
         if let Some(d) = c.devices.iter_mut().find(|d| d.id == into) {
             d.keys.extend(old.keys);
             d.far.extend(old.far);
@@ -273,6 +274,7 @@ impl App {
             self.cut_off(|s| s.device == id || s.device.is_empty());
             d.name
         };
+        crate::send::forget(|d| d == id);
         self.save();
         self.event("gone", &[&name]);
     }
@@ -289,6 +291,7 @@ impl App {
             self.tickets.clear();
             self.cut_off(|_| true);
         }
+        crate::send::forget(|_| true);
         self.save();
         self.event("new-key", &[]);
     }

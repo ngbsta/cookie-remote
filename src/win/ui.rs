@@ -31,6 +31,8 @@ const M_QUIT: u32 = WM_APP + 4;
 const M_STATUS: u32 = WM_APP + 5;
 const M_NOTE: u32 = WM_APP + 6;
 const M_SKIN: u32 = WM_APP + 7;
+const M_ASK: u32 = WM_APP + 8;
+const M_PICK: u32 = WM_APP + 9;
 /// The tray icon chosen with the keyboard.
 const KEY_SELECT: u32 = NIN_SELECT | 1;
 const T_FREE: usize = 1;
@@ -38,6 +40,7 @@ const T_AGAIN: usize = 2;
 const T_TRAY: usize = 3;
 
 static HOST_WND: AtomicIsize = AtomicIsize::new(0);
+static MAIN_WND: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR: AtomicU32 = AtomicU32::new(0);
 static PHONES: Mutex<String> = Mutex::new(String::new());
 /// How often the page in the window had to be started again.
@@ -60,6 +63,9 @@ fn say(k: &str) -> String {
 #[derive(Default)]
 struct Ui {
     win: Option<HWND>,
+    /// It came up by itself, because something has to be answered, and goes away again with the answer.
+    asks: bool,
+    picks: bool,
     web: Web,
     note: String,
 }
@@ -85,6 +91,18 @@ pub fn language_changed() {
 }
 pub fn skin_changed() {
     post(M_SKIN, 0, 0);
+}
+/// Brings the window up because it has a question, or puts it away again if it was only there for that.
+pub fn show_window(asks: bool) {
+    post(M_ASK, asks as usize, 0);
+}
+/// Whether somebody who looks at the PC can see the window.
+pub fn window_seen() -> bool {
+    let h = HWND(MAIN_WND.load(Relaxed) as *mut _);
+    unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() }
+}
+pub fn pick_files() {
+    post(M_PICK, 0, 0);
 }
 pub fn notify(id: &str, args: &[&str]) {
     post(M_NOTE, 0, Box::into_raw(Box::new((id.to_string(), crate::lang::tray(app().lang(), id, args)))) as isize);
@@ -357,6 +375,24 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
                     web.background();
                 }
             }
+            M_ASK => {
+                let seen = window_seen();
+                if w.0 == 1 {
+                    UI.with(|u| u.borrow_mut().asks |= !seen);
+                    super::input::nothing();
+                    show();
+                } else if UI.with(|u| std::mem::take(&mut u.borrow_mut().asks)) {
+                    put_away();
+                }
+            }
+            M_PICK => {
+                if !UI.with(|u| std::mem::replace(&mut u.borrow_mut().picks, true)) {
+                    let owner = UI.with(|u| u.borrow().win).filter(|_| window_seen());
+                    let l = shell::pick(owner);
+                    UI.with(|u| u.borrow_mut().picks = false);
+                    shell::chosen(l.unwrap_or_default());
+                }
+            }
             M_NOTE => {
                 let (id, says) = *Box::from_raw(l.0 as *mut (String, String));
                 UI.with(|u| u.borrow_mut().note = id);
@@ -442,6 +478,7 @@ fn show() {
         let _ = UpdateWindow(h);
         let _ = SetForegroundWindow(h);
         UI.with(|u| u.borrow_mut().win = Some(h));
+        MAIN_WND.store(h.0 as isize, Relaxed);
         TRIES.store(0, Relaxed);
         load(h);
     }
@@ -472,7 +509,19 @@ fn load(h: HWND) {
     UI.with(|u| u.borrow_mut().web = web);
 }
 
+/// Out of sight, but kept for a minute in case it is wanted again. Then its memory goes back to the PC.
+fn put_away() {
+    let (win, web) = UI.with(|u| (u.borrow().win, u.borrow().web.clone()));
+    let Some(h) = win else { return };
+    unsafe {
+        let _ = ShowWindow(h, SW_HIDE);
+        web.visible(false);
+        SetTimer(Some(host()), T_FREE, 60_000, None);
+    }
+}
+
 fn close_window() {
+    MAIN_WND.store(0, Relaxed);
     let (h, web) = UI.with(|u| {
         let mut u = u.borrow_mut();
         (u.win.take(), std::mem::take(&mut u.web))
@@ -515,10 +564,12 @@ unsafe extern "system" fn main_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
                 window_icons(h);
             }
             WM_CLOSE => {
-                let _ = ShowWindow(h, SW_HIDE);
-                web().visible(false);
-                // Kept for a minute in case it is wanted again, then its memory goes back to the PC.
-                SetTimer(Some(host()), T_FREE, 60_000, None);
+                put_away();
+                // A question that is not answered is answered with no.
+                UI.with(|u| u.borrow_mut().asks = false);
+                if !crate::send::question().is_null() {
+                    crate::send::choose(None);
+                }
                 let first = !std::mem::replace(&mut app().cfg.get().tray_note, true);
                 if first {
                     app().save();

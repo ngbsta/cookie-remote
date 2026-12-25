@@ -49,14 +49,18 @@ pub fn aged() -> String {
     Value::from(all).to_string().replace("</", "<\\/")
 }
 
-/// What the tray icon, its menu and the notes say. "%1" and "%2" are filled in.
+/// What the tray icon, its menu and the notes say.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn tray(code: &str, key: &str, args: &[&str]) -> String {
+    say("tray", code, key, args)
+}
+/// One text out of a part of a language. "%1" and "%2" are filled in.
+pub fn say(part: &str, code: &str, key: &str, args: &[&str]) -> String {
     let l = ALL.iter().find(|l| l.0 == code).unwrap_or(&ALL[2]);
     let t = texts(l.0, l.2);
     // In one go, so that a "%2" inside a name stays what it is.
     let mut out = String::new();
-    let mut c = t["tray"][key].as_str().unwrap_or_default().chars().peekable();
+    let mut c = t[part][key].as_str().unwrap_or_default().chars().peekable();
     while let Some(x) = c.next() {
         match c.peek().and_then(|d| d.to_digit(10)).filter(|_| x == '%') {
             Some(n) => {

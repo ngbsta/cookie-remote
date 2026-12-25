@@ -1,21 +1,28 @@
 //! Files on their way from the Explorer to here: the row in its right-click menu, dropped files, the window in which some are chosen.
 //!
+//! Whatever is chosen goes to send.rs, which asks for whom it is.
+//!
 //! The row belongs to this Windows user alone, so nobody has to be an administrator for it. The Explorer does not start this program once for
 //! every file that is selected, but once for all of them, and hands them over like something that is dropped (a "DropTarget"). That short second
 //! copy passes the names on to the one that runs and ends. It does so with a window message, which nobody can send from the network.
 use super::{ui, Reg};
 use crate::app::{app, NAME};
+use crate::util::Lock;
 use std::ffi::OsString;
+use std::fs::File;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
-use std::path::PathBuf;
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows::core::{implement, Interface, Ref, Result, BOOL, GUID, HSTRING};
 use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::DeleteObject;
+use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::Ole::*;
-use windows::Win32::System::Registry::{RegDeleteTreeW, HKEY_CURRENT_USER};
+use windows::Win32::System::Registry::{RegDeleteTreeW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -84,7 +91,8 @@ fn remove() -> bool {
 
 // ---- the short copy ----
 
-static TAKEN: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+/// What the Explorer has handed over, once it has.
+static TAKEN: Mutex<Option<Vec<PathBuf>>> = Mutex::new(None);
 
 #[implement(IClassFactory)]
 struct Door;
@@ -113,13 +121,11 @@ impl IDropTarget_Impl for Hand_Impl {
         Ok(())
     }
     fn Drop(&self, what: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
-        if let Some(d) = what.as_ref() {
-            *TAKEN.lock().unwrap_or_else(|e| e.into_inner()) = files_in(d).unwrap_or_default();
-        }
-        copy_only(effect)?;
-        // The Explorer waits for this call to return, so the names are passed on after it.
-        unsafe { PostQuitMessage(0) };
-        Ok(())
+        *TAKEN.get() = Some(what.as_ref().and_then(|d| files_in(d).ok()).unwrap_or_default());
+        // The Explorer waits for this call to return, so the names are passed on after it. A message to quit would get lost here, among those with which
+        // the two programs speak to each other.
+        unsafe { SetTimer(None, 0, 10, None) };
+        copy_only(effect)
     }
 }
 fn copy_only(effect: *mut DROPEFFECT) -> Result<()> {
@@ -150,6 +156,95 @@ pub fn names(h: HDROP) -> Vec<PathBuf> {
     }
 }
 
+// ---- the other ways to choose files ----
+
+/// Files that were dropped on the window or copied may be shortcuts. What is meant then is the file they lead to.
+fn real(f: PathBuf) -> PathBuf {
+    if !f.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) {
+        return f;
+    }
+    let to = || unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        l.cast::<IPersistFile>()?.Load(&HSTRING::from(f.as_os_str()), STGM_READ)?;
+        let mut b = vec![0u16; 32768];
+        l.GetPath(&mut b, std::ptr::null_mut(), 0)?;
+        let n = b.iter().position(|c| *c == 0).unwrap_or(0);
+        Ok::<PathBuf, windows::core::Error>(PathBuf::from(OsString::from_wide(&b[..n])))
+    };
+    to().ok().filter(|p| p.exists()).unwrap_or(f)
+}
+/// Chosen on this PC, by whichever of the ways. The window must not stand still meanwhile.
+pub fn chosen(files: Vec<PathBuf>) {
+    if !files.is_empty() {
+        let _ = std::thread::Builder::new().name("send".into()).spawn(move || crate::send::these(files.into_iter().map(real).collect()));
+    }
+}
+/// The window of Windows in which files are chosen. It belongs to ours, if that is there.
+pub unsafe fn pick(owner: Option<HWND>) -> Result<Vec<PathBuf>> {
+    unsafe {
+        let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        d.SetOptions(d.GetOptions()? | FOS_ALLOWMULTISELECT | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST)?;
+        d.Show(owner)?;
+        let l = d.GetResults()?;
+        (0..l.GetCount()?)
+            .map(|i| {
+                let p = l.GetItemAt(i)?.GetDisplayName(SIGDN_FILESYSPATH)?;
+                let s = PathBuf::from(OsString::from_wide(p.as_wide()));
+                CoTaskMemFree(Some(p.0 as *const _));
+                Ok(s)
+            })
+            .collect()
+    }
+}
+
+// ---- the files themselves ----
+
+/// Opens a file for reading. As long as it is open nobody can write into it, so what goes out is in one piece. If another program has it open for
+/// writing already that is not possible, and whoever reads has to look himself whether something changes.
+pub fn open_shared(p: &Path) -> std::result::Result<File, &'static str> {
+    let open = |share: FILE_SHARE_MODE| std::fs::OpenOptions::new().read(true).share_mode(share.0).open(p);
+    open(FILE_SHARE_READ | FILE_SHARE_DELETE).or_else(|_| open(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)).map_err(|e| match e.raw_os_error().unwrap_or(0) {
+        5 | 32 | 33 => "locked",
+        // Everything Windows has to say about files in the cloud.
+        358..=404 | 475..=500 => "cloud",
+        _ => "gone",
+    })
+}
+/// Whether only its name is on this PC, as OneDrive does it, and the rest comes when somebody reads it.
+pub fn in_cloud(p: &Path) -> bool {
+    let a = unsafe { GetFileAttributesW(&HSTRING::from(p.as_os_str())) };
+    a != INVALID_FILE_ATTRIBUTES && a & (FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_OFFLINE).0 != 0
+}
+/// Brings it here, by reading it once.
+pub fn fetch(p: &Path) -> bool {
+    open_shared(p).is_ok_and(|mut f| std::io::copy(&mut f, &mut std::io::sink()).is_ok())
+}
+/// The small picture that the Explorer shows for it.
+pub fn thumb(p: &Path) -> Option<(&'static str, Vec<u8>)> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        let f: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(p.as_os_str()), None).ok()?;
+        let b = f.GetImage(SIZE { cx: 160, cy: 160 }, SIIGBF_THUMBNAILONLY).ok()?;
+        let r = super::clip::encode(b).ok();
+        let _ = DeleteObject(b.into());
+        r.map(|p| ("image/png", p))
+    }
+}
+
+// ---- the tip beside the switch ----
+
+/// Where the row is to be found on this Windows: in the menu that comes at once, or in the one for which Shift has to be held.
+pub fn row_tip() -> &'static str {
+    let k = Reg::open(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ);
+    let eleven = k.and_then(|k| k.get("CurrentBuild")).and_then(|b| b.parse::<u32>().ok()).is_some_and(|b| b >= 22000);
+    // Some have brought the menu of Windows 10 back this way.
+    let old = Reg::open(HKEY_CURRENT_USER, "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", KEY_READ).is_some_and(|k| k.get("").is_none_or(|v| v.is_empty()));
+    if eleven && !old { "shift" } else { "plain" }
+}
+
+// ---- what this program is started for besides ----
+
 /// This copy was only started for one of these small things. True if that is so, and then it is done.
 pub fn helper(args: &[String]) -> bool {
     if let Some(a) = args.iter().find(|a| *a == ON || *a == OFF) {
@@ -176,14 +271,13 @@ unsafe fn asked() -> Result<Vec<PathBuf>> {
         // It asks at once. Should it ever not, nothing stays behind.
         let end = SetTimer(None, 0, 30_000, None);
         let mut m = MSG::default();
-        while GetMessageW(&mut m, None, 0, 0).as_bool() && !(m.message == WM_TIMER && m.wParam.0 == end) {
+        while TAKEN.get().is_none() && GetMessageW(&mut m, None, 0, 0).as_bool() && !(m.message == WM_TIMER && m.wParam.0 == end) {
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
         }
         let _ = CoRevokeClassObject(at);
-        CoUninitialize();
     }
-    Ok(std::mem::take(&mut *TAKEN.lock().unwrap_or_else(|e| e.into_inner())))
+    Ok(TAKEN.get().take().unwrap_or_default())
 }
 /// Gives the names to the copy that runs, or starts one, which stays in the background.
 fn pass_on(files: &[PathBuf]) {
@@ -213,6 +307,6 @@ pub unsafe fn received(l: LPARAM) -> LRESULT {
     let text = unsafe { std::slice::from_raw_parts(d.lpData as *const u16, d.cbData as usize / 2) };
     let files: Vec<PathBuf> = text.split(|c| *c == 0).filter(|f| !f.is_empty()).map(|f| PathBuf::from(OsString::from_wide(f))).collect();
     // The other copy waits for the answer.
-    let _ = std::thread::Builder::new().name("send".into()).spawn(move || crate::send::these(files));
+    chosen(files);
     LRESULT(MARK as isize)
 }

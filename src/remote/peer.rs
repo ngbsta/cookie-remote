@@ -474,6 +474,7 @@ impl Peer {
     }
     fn moved(&self) {
         let Some(s) = &self.session else { return };
+        s.set_at(self.from.map(|a| a.ip()));
         let r = self.road();
         if s.set_road(r) {
             s.out.json(&json!({"t": "road", "v": r.name()}));
@@ -510,6 +511,7 @@ impl Peer {
         let (tx, heard) = mpsc::channel();
         let ses = Session::new(self.line.clone(), &self.job.device, hex(&random::<16>()), String::new());
         ses.set_road(self.road());
+        ses.set_at(self.from.map(|a| a.ip()));
         (self.session, self.heard) = (Some(ses.clone()), Some(tx));
         let (device, slot, road) = (self.job.device.clone(), self.job.slot.clone(), self.road().name());
         let _ = std::thread::Builder::new().name("far".into()).stack_size(512 << 10).spawn(move || {

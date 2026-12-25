@@ -130,4 +130,9 @@ async function settle() {
   settled = await way.settle(S);
   if (settled && on.settled) on.settled(settled);
 }
-if (way.carried) try { Object.assign(S, JSON.parse(way.carried)); save(); } catch (e) {}
+/* What a page at another address has sent along counts once. The little page on the internet hands it over anew whenever it is opened, and whatever was changed here in between would be
+   lost with it. A phone that was here before anybody took note of that has it already. */
+if (way.carried) {
+  if (way.carried !== store.get('carried', store.get('s', null) && way.carried)) try { Object.assign(S, JSON.parse(way.carried)); save(); } catch (e) {}
+  store.set('carried', way.carried);
+}
