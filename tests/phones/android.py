@@ -68,7 +68,11 @@ class Page:
     def on(s, js, sec=10): return until(lambda: s.ev(js), sec)
     def origin(s):
         """Where the page begins on the glass, and how many pixels one of its own has."""
-        w = until(lambda: next((n for n in nodes() if n[2] == 'android.webkit.WebView'), None), 10) or s.last; s.last = w; return w[4][0], w[4][1], s.ev('devicePixelRatio')
+        d = s.ev('devicePixelRatio'); w = until(lambda: next((n for n in nodes() if n[2] == 'android.webkit.WebView'), None), 3 if s.last == 0 else 10)
+        if w: s.last = w
+        if s.last: return s.last[4][0], s.last[4][1], d
+        s.last = 0; m = re.search(r'resource-id="[^"]*:id/(?:control_container|toolbar)"[^>]*?bounds="\[-?\d+,-?\d+\]\[\d+,(\d+)\]', sh('cat', '/sdcard/w.xml'))      # newer ones keep the page to themselves as long as nobody reads it out: it begins below the browser's own bar
+        return 0, 0 if s.ev('!!document.fullscreenElement') or not m else int(m[1]), d
     def where(s, sel): return s.ev(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }})()")
     def at(s, sel, fx=.5, fy=.5): x, y, d = s.origin(); r = s.where(sel); return x + (r[0] + r[2] * fx) * d, y + (r[1] + r[3] * fy) * d
     def tap(s, sel): tap(*s.at(sel))
@@ -84,7 +88,7 @@ def edge():
     s = [int(b) for b in re.findall(r'resource-id="[^"]*accessory[^"]*"[^>]*?bounds="\[-?\d+,(\d+)\]', sh('cat', '/sdcard/w.xml'))]; return min([int(m[1]) if m else 9999, *s])
 def above(n):
     """The page's own keys stand on the keyboard, and nothing covers them."""
-    shot(n); y, e = g.at('#type', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.under(), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', e - 12 < y < e + 8, [y, e])
+    shot(n); y, e = g.at('#type', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.free(visualViewport.height), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', e - 12 < y < e + 8, [y, e])
 def fits(n):
     """Nothing may stick out, and the picture shows it."""
     shot(n); bad = g.ev("[...document.querySelectorAll('button,h1,p,input')].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.scroll,#sheetb') && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.textContent).join(', ')"); check(f'{n}: nothing sticks out', not bad, bad)
