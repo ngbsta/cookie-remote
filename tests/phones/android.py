@@ -146,7 +146,6 @@ if k:
     sh('input', 'keyevent', '4'); time.sleep(1); check('Back closes the keyboard, and typing ends with it', not any('inputmethod' in n[5] and n[1].lower() == 'q' for n in nodes()) and g.on("!app.classList.contains('typing')", 3)); print('TYPING', g.ev("app.className")); shot('7-keyboard-gone')
     if g.ev("app.classList.contains('typing')"): g.tap('#bkbx'); time.sleep(.6)
 
-print('EVENTS', g.ev('JSON.stringify(keyed.slice(-60))')); pc.stop(); check.end()
 # the clipboard, on a page the browser does not trust
 WORDS = 'Grüße 🍪 こんにちは\nsecond line'; g.ev("go('more')"); time.sleep(1); g.ev("inView($('more').querySelector('.clipr').parentElement.querySelector('.two.clip'))"); time.sleep(.6); pc.set(clip={'text': WORDS}, clear=1); g.tap('#more [data-clip=out]'); time.sleep(1.2); print('SAYS', g.ev("$('toast').textContent"), g.ev("app.className")); shot('7-clip'); check('one tap and the text of the PC is on the phone', 'Copied' in (g.ev("$('toast').textContent") or ''))
 if g.ev("app.classList.contains('sheet')"): g.ev('closeSheet()'); time.sleep(1)
