@@ -349,7 +349,7 @@ impl Session {
                 }
                 self.out.json(&json!({"t": "fars", "l": app().far_list(&self.device)}));
             }
-            "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "u": app().home_address(&self.device)})),
+            "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "k": app().home_key(&self.device)})),
             "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device)})),
             "power" => power::ask(text("do"), v["min"].as_u64().unwrap_or(60)),
             "wins" => self.windows(),

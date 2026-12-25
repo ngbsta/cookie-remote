@@ -67,7 +67,10 @@ class Phone:
         """Playwright's own waiting needs eval, which the page rightly forbids."""
         e=time.time()+ms/1000
         while time.time()<e:
-            if s.ev(js): return True
+            try:
+                if s.ev(js): return True
+            except Exception as x:
+                if 'context was destroyed' not in str(x): raise      # the page loads anew right now
             s.wait(40)
         raise TimeoutError(js)
     def touch(s,kind,pts): s.cdp.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':p[0],'y':p[1],'id':i if len(p)<3 else p[2]} for i,p in enumerate(pts)]})

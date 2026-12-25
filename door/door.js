@@ -61,7 +61,7 @@
     const plain = () => !p.ui && show(says('wait'), p.name || '');
     const fail = (w, more) => {
       if (w === 'used' || w === 'refused') box.drop(p.hub);
-      const k = why[w] || 'away', home = p.home ? `<a href="${esc(p.home)}">${esc(says('homeGo'))}</a>` : '';
+      const k = why[w] || 'away', home = atHome(p) ? `<a href="${esc(atHome(p))}">${esc(says('homeGo'))}</a>` : '';
       if (w === 'old') show(says('oldT'), says(more === 'pc' ? 'oldPc' : 'oldPhone'), again, false);
       else if (w === 'direct') show(says('directT'), '', `<details open><summary>${esc(says('besideT'))}</summary><p>${esc(says('besideB'))}</p></details><details open><summary>${esc(says('elseT'))}</summary><p>${esc(says('elseB'))}</p></details>` + home + again, false);
       else show(says(k + 'T'), says(k + 'B'), (['net', 'hub', 'busy', 'away'].includes(k) ? home : '') + (['used', 'refused', 'farGone'].includes(k) ? '' : again), false);
@@ -86,7 +86,7 @@
     const old = all.find(p => p.hub === v.hub);
     // An icon keeps its first address for ever. Once it is in, that means nothing any more.
     if (!(old && old.slot && frag.get('m')) && !(old && old.ticket && old.ticket.slot === v.ticket.slot)) {
-      const p = { ...v, me: await letters.pair(), n: 0, says: { name: ios ? (pad ? 'iPad' : 'iPhone') : says(pad ? 'nTablet' : /Android/.test(ua) ? 'nAndroid' : 'nPhone'), tablet: pad }, carried: frag.get('s') || '', ...(old && { home: old.home, ui: old.ui, name: old.name }) };
+      const p = { ...v, me: await letters.pair(), n: 0, says: { name: ios ? (pad ? 'iPad' : 'iPhone') : says(pad ? 'nTablet' : /Android/.test(ua) ? 'nAndroid' : 'nPhone'), tablet: pad }, carried: frag.get('s') || '', ...(old && { home: old.home, addr: old.addr, ui: old.ui, name: old.name }) };
       // A permission that still works is not given up before the new one does.
       if (!(old && old.slot)) await box.put(p); return visit(p);
     }
