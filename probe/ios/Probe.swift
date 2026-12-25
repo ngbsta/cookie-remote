@@ -25,12 +25,12 @@ final class Probe: XCTestCase {
     /// Everything with a word on it that can be pressed.
     func words(_ a: XCUIApplication) -> String { let l = (a.buttons.allElementsBoundByIndex + a.cells.allElementsBoundByIndex + a.alerts.staticTexts.allElementsBoundByIndex + a.sheets.staticTexts.allElementsBoundByIndex).prefix(60).map { $0.label }.filter { !$0.isEmpty }; return l.joined(separator: " | ") }
     func quiet() {
-        safari.launch(); rest(4); for b in ["Continue", "Not Now", "OK", "Close"] where safari.buttons[b].firstMatch.exists { safari.buttons[b].firstMatch.tap(); rest(1) }
+        ask("/open?u=" + enc("http://localhost:2702/nothing")); rest(12); safari.activate(); rest(4); for b in ["Continue", "Not Now", "OK", "Close"] where safari.buttons[b].firstMatch.exists { safari.buttons[b].firstMatch.tap(); rest(1) }
         ask("/open?u=" + enc("http://localhost:2702/nothing")); rest(4); if safari.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'View Bookmarks'")).firstMatch.exists { let x = safari.buttons["Close"].firstMatch; if x.exists { x.tap() } else { at(safari, 0.5, 0.2).tap() }; rest(1) }
     }
     func icon(_ name: String) -> XCUIElement {
         let bar = safari.buttons["More"].firstMatch.exists ? safari.buttons["More"].firstMatch : safari.buttons["MoreMenuButton"].firstMatch
-        if bar.exists { bar.tap(); rest(1.5) }
+        if bar.exists { mid(bar); rest(1.5) }
         let share = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")).firstMatch
         if share.waitForExistence(timeout: 3) { mid(share); rest(5) }
         let list = safari.otherElements["ActivityListView"].firstMatch, unfold = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'View More'")).firstMatch
