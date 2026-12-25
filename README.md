@@ -81,7 +81,7 @@ Closing the window leaves the program running in the tray. To quit, right-click 
 Reach your PC from mobile data or another Wi-Fi. It is off until you switch it on, and only the devices you choose can use it.
 
 1. In the window on the PC switch on **Remote access** and open it.
-2. Press **Give access** next to a phone. If it is connected at that moment, it shows a button that leads on. Otherwise press **New device**, scan the code and compare the four digits.
+2. Press **Give access** next to a phone. If it is connected at that moment, it shows a button that leads on. Otherwise scan the code with it and compare the four digits. For one that is not on the list yet press **New device**.
 3. On the phone, put the page that opens on the home screen. This one icon works everywhere: at home it goes straight to the PC, and not through the internet.
 
 The phone and the PC talk directly to each other, encrypted from end to end. There is no server in between that could read along. Two small free services help them find each other: a page on GitHub, and one on Cloudflare that passes on a few sealed letters. They see internet addresses, but no names, no keys and nothing of what you do. [How it works, and what it protects against](docs/remote.md).

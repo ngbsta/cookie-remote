@@ -1,9 +1,14 @@
-"""A picture of every screen, in both orientations and languages: python3 pictures.py <folder> [tr|en|de…] [upright|sideways|pc] [milk|oven|pixel]"""
+"""A picture of every screen: python3 pictures.py <folder> [tr en de…] [upright sideways states sizes pc] [milk|oven|pixel]
+upright, sideways: a walk through the page on a small iPhone. states: everything it can say or ask besides, one picture each.
+sizes: the four tabs on every phone, tablet, window and unfolded phone. pc: the window on the PC."""
 import sys
 from common import *
 from client import Ws
+from scenes import make
+from test_layout import states, side, SIZES, ANDROID, TABLET, STILL
+from test_window import FAR, FARS
 from PIL import Image, ImageDraw
-C='/tmp/cover.jpg'; Q='/tmp/ck-sq.png'; D='/tmp/desk.bgra'
+C=Q=D=''      # the cover, the square one and the desktop, see scenes.py
 WIDE=dict(width=812,height=375)
 def song(en): 
     N=dict(src='chrome',list=[['chrome','Chrome']],app='Chrome',title='Midnight on the Orient',by='Netflix',album='',play=True,pos=2472000,dur=7421000,rate=1.0,seek=True,next=True,prev=True,rates=True,mix=None,loop=None,art=C)
@@ -31,18 +36,36 @@ def phone(pw,s,out,lang,wide):
     p.touch('touchEnd',[]); shot('screen zoomed',1300); p.ev("unzoom()"); p.ev("openType()"); keyboard(p,kb); shot('typing on screen',500); p.ev("closeType()"); keyboard(p,0); p.ev("ask({t:'view',on:false})"); p.wait(200); p.ev("on.noscreen()"); shot('no screen',300); p.ev("go('pad')")
     s.p.send_signal(19); shot('reconnecting',6900); shot('no connection',9000); p.ev("why='sleep';state('off',why)"); shot('pc asleep',200); p.ev("why='shut';state('off',why)"); shot('pc shut down',200); p.ev("clearTimeout(again);drop();blocked(30)"); shot('too many tries',200); p.ev("clearInterval(bl);why='';state('pair','key')"); shot('key changed',200); s.p.send_signal(18); e=[x for x in p.errors if 'net::' not in x and 'WebSocket' not in x]; print(pre,n[0],'screens',e); p.close()
     p=Phone(pw,s,size=size,safe=dict(top=0,left=50 if wide else 0,bottom=0,right=50 if wide else 0),scale=2,lang=lang,standalone=False).on(); p.ev("settled='ip';addHint()"); shot('add to home screen',2300); p.close()
+def every(pw,s,out,lang):
+    """What the layout test looks at, as pictures."""
+    s.set(vol=[45,False,'Living room TV'],now=None); p=Phone(pw,s,size=MINI,safe=SAFE,scale=2,lang=lang).on(); p.ev(STILL)
+    for i,(name,js,now,ms) in enumerate(states(336)):
+        if now is not None: s.set(now=None if now=='empty' else dict(now,art=C if now['app']=='Chrome' else Q if now['art'] else ''))
+        p.ev(f"void(()=>{{{js}}})()"); p.wait(200+ms); p.shot(f'{out}/{lang}-states-{i:03d} {name.replace(":","")}.png')
+    print(lang,'states',i+1); p.close()
+def sizes(pw,s,out,lang):
+    b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks']); s.set(vol=[45,False,'Living room TV'],now=song(True)[0])
+    for z in SIZES+ANDROID+TABLET:
+        for wide in (False,True):
+            W,H=side(z,wide); p=Phone(pw,s,size=dict(width=W,height=H),safe=dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if wide else dict(top=z[3],left=0,bottom=z[4],right=0),lang=lang,scale=2,browser=b).on(); p.ev("store.set('add',1);store.set('hints',9);0")
+            for v in ('pad','play','more','scr'): p.ev(f"go('{v}')"); p.wait(1100 if v in('play','scr') else 300); p.shot(f"{out}/{lang}-sizes-{z[0]} {'sideways' if wide else 'upright'} {v}.png")
+            p.close()
+    b.close(); print(lang,'sizes',(len(SIZES)+len(ANDROID)+len(TABLET))*8)
 def pc(pw,s,out,lang):
     en=lang=='en'; b=pw.chromium.launch(args=['--no-proxy-server']); g=b.new_page(viewport={'width':720,'height':585},device_scale_factor=2); er=[]; g.on('pageerror',lambda e:er.append(str(e))); n=[0]
     def shot(name,ms=400): g.wait_for_timeout(ms); n[0]+=1; g.screenshot(path=f'{out}/{lang}-pc-{n[0]:02d} {name}.png')
     g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(400); g.click('#lang'); g.click(f'#langs [data-l={lang}]'); shot('first start',700); g.click('#code'); shot('code'); g.click('#code'); s.set(wall='blocked'); shot('firewall',1500); s.set(wall='ok')
-    w=Ws('127.0.0.1',s.port,s.key,name='iPhone'); w.send('p1,4'); g.click('#auto'); shot('connected',1200); g.click('#code'); shot('add a phone',900); g.click('#code'); w.send('{"t":"power","do":"timer","min":60}'); shot('timer',900); w.send('{"t":"power","do":"cancel"}'); w2=Ws('127.0.0.1',s.port,s.key,name='iPad'); w2.send('p1,12'); shot('two phones',1200); w.close(); w2.close(); shot('waiting',1500); g.click('#forget'); shot('are you sure',300); print(lang,'pc',n[0],er); b.close()
+    w=Ws('127.0.0.1',s.port,s.key,name='iPhone'); w.send('p1,4'); g.click('#auto'); shot('connected',1200); g.click('#code'); shot('add a phone',900); g.click('#code'); w.send('{"t":"power","do":"timer","min":60}'); shot('timer',900); w.send('{"t":"power","do":"cancel"}'); w2=Ws('127.0.0.1',s.port,s.key,name='iPad'); w2.send('p1,12'); shot('two phones',1200); g.click('#devb'); shot('devices',500); g.click('.dev:nth-of-type(1) .dr'); shot('rename'); g.keyboard.press('Escape'); g.click('#forget'); shot('are you sure',300); g.keyboard.press('Escape'); w.close(); w2.close(); shot('waiting',1500); g.click('#worn'); shot('themes'); g.keyboard.press('Escape')
+    for name,o,at in FARS: g.evaluate(FAR,[o,at]); shot(name.strip(' …'),500)
+    print(lang,'pc',n[0],er); b.close()
 def sheet(out,pre,cols,w,to):
     fs=sorted(f for f in os.listdir(out) if f.startswith(pre)); ims=[Image.open(os.path.join(out,f)).convert('RGB') for f in fs]; h=ims[0].height*w//ims[0].width; r=-(-len(ims)//cols); o=Image.new('RGB',(cols*(w+14)+14,r*(h+34)+14),'#6d7076'); d=ImageDraw.Draw(o)
     for i,(f,im) in enumerate(zip(fs,ims)): x,y=14+(i%cols)*(w+14),14+(i//cols)*(h+34); o.paste(im.resize((w,h),Image.LANCZOS),(x,y+18)); d.text((x,y+3),f[len(pre):-4],fill='#fff')
     o.save(to); return o.size
 if __name__=='__main__':
-    out=sys.argv[1]; ALL=[f[:-5] for f in os.listdir(os.path.join(ROOT,'web','lang'))]; langs=[a for a in sys.argv[2:] if a in ALL] or ['tr','en']; kinds=[a for a in sys.argv[2:] if a in('upright','sideways','pc')] or ['upright','sideways','pc']; skin=([a for a in sys.argv[2:] if a in('milk','oven','pixel')] or ['milk'])[0]; os.makedirs(out,exist_ok=True); Image.open(C).crop((180,0,540,360)).save(Q)
+    out=sys.argv[1]; ALL=[f[:-5] for f in os.listdir(os.path.join(ROOT,'web','lang'))]; langs=[a for a in sys.argv[2:] if a in ALL] or ['tr','en']; KINDS=dict(upright=lambda *a:phone(*a,False),sideways=lambda *a:phone(*a,True),states=every,sizes=sizes,pc=pc); kinds=[a for a in sys.argv[2:] if a in KINDS] or list(KINDS); skin=([a for a in sys.argv[2:] if a in THEMES] or THEMES)[0]; os.makedirs(out,exist_ok=True)
     with sync_playwright() as pw:
+        b=pw.chromium.launch(args=['--no-proxy-server']); C,Q,D=make(b); b.close()
         for l in langs:
             for k in kinds:
-                with Server(2740,env={'COOKIMOTE_DESK':D} if os.path.exists(D) else {}) as s: s.wear(skin); pc(pw,s,out,l) if k=='pc' else phone(pw,s,out,l,k=='sideways')
+                with Server(2740,env={'COOKIMOTE_DESK':D}) as s: s.wear(skin); KINDS[k](pw,s,out,l)

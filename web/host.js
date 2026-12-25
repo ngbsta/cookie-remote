@@ -95,7 +95,7 @@ const host = (() => {
        Back meant what lies on top. */
     full(close) {
       const d = document.documentElement; if (!droid || home || !d.requestFullscreen) return;
-      let wish = true, was = ''; const size = () => [screen.width, screen.height].sort().join();
+      let wish = true, was = 0; const size = () => Math.min(screen.width, screen.height);      // the longer side is not the same in every browser with and without the bars
       document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); }, () => {}); }, { passive: true });
       document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden && size() === was) wish = close(); });
     },

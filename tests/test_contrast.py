@@ -17,12 +17,14 @@ return out})()"""
 HIDE="(()=>{let e=document.getElementById('nowords');if(!e){e=document.createElement('style');e.id='nowords';e.textContent='*,*::before,*::after{-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}svg text{fill:transparent!important}input::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important}';document.head.appendChild(e)}e.disabled=%s})()"
 def light(c): c=np.asarray(c,float)/255; c=np.where(c<=.03928,c/12.92,((c+.055)/1.055)**2.4); return c@np.array([.2126,.7152,.0722])
 def measure(p,scale):
-    """[(ratio, word)] with the usual background and with the worst tenth of it"""
-    l=p.ev(WORDS); p.ev(HIDE%'false'); im=np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB')); p.ev(HIDE%'true'); r=[]
+    """[(ratio, word)] with the usual background and with the worst tenth of it. What counts is painted where the letters are, not beside them: a note that hangs askew ends inside of its box."""
+    shot=lambda: np.asarray(Image.open(io.BytesIO(p.g.screenshot())).convert('RGB'))
+    l=p.ev(WORDS); seen=shot(); p.ev(HIDE%'false'); im=shot(); p.ev(HIDE%'true'); ink=np.abs(seen.astype(np.int16)-im).sum(2)>48; r=[]
     for x in l:
         if x['off']: continue
-        a,b,c,d=[int(round(v*scale)) for v in x['b']]; q=im[b:d,a:c].reshape(-1,3)
+        a,b,c,d=[int(round(v*scale)) for v in x['b']]; q=im[b:d,a:c].reshape(-1,3); at=ink[b:d,a:c].reshape(-1)
         if not len(q): continue
+        if at.mean()>.02: q=q[at]      # a word nobody can see leaves no letters; then the whole box says so
         def ratio(bg): f=np.array(x['c'])*x['a']+bg*(1-x['a']); A,B=light(f),light(bg); return (max(A,B)+.05)/(min(A,B)+.05)
         L=light(q); o=np.argsort(L); mid=q[o[len(o)//2]]; ends=[q[o[int(len(o)*.08)]],q[o[int(len(o)*.92)]]]
         r.append((ratio(mid),min(ratio(e) for e in ends),x))
