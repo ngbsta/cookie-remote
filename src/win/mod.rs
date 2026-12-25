@@ -1,6 +1,7 @@
 //! Everything that needs Windows.
 mod capture;
 mod clip;
+mod crypt;
 mod desk;
 mod input;
 mod media;
@@ -16,6 +17,7 @@ mod web;
 pub use crate::geom::{Cursor, Monitor, News};
 pub use capture::{cursor, cursor_image, Capture};
 pub use clip::{read as clip_read, write as clip_write};
+pub use crypt::{lock, meet as p256_meet, pair as p256_pair, unlock};
 pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};
 pub use desk::{barred, window, windows};
 pub use media::Desk;

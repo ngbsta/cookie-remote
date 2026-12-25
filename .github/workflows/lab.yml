@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["kodi"]
+        what: ["kodi", "potplayer", "mpcbe", "bsplayer"]
     defaults:
       run:
         shell: bash
@@ -200,16 +200,14 @@ jobs:
     if: contains(github.event.head_commit.message, 'rtc')
     runs-on: windows-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        host: [gnu, msvc]
     defaults:
       run:
-        shell: bash
+        shell: pwsh
         working-directory: rtc
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: rustup toolchain install 1.100.1-x86_64-pc-windows-${{ matrix.host }} --profile minimal > /dev/null 2>&1; rustup default 1.100.1-x86_64-pc-windows-${{ matrix.host }}; rustc -vV
-      - run: cargo fetch 2>&1 | tail -1; if [ "${{ matrix.host }}" = gnu ]; then export PATH=$(echo "$PATH" | tr ':' '\n' | grep -viE "mingw|strawberry|msys|LLVM|cmake" | paste -sd:); (which gcc clang nasm cmake || true) 2>/dev/null; fi; time cargo build --release 2>&1 | grep -vE "Compiling|Downloaded|Downloading"
-      - run: ls -la target/release/rtc.exe; for i in 1 2 3; do timeout 30 ./target/release/rtc.exe; done
+      - run: |
+          rustup toolchain install 1.100.1-x86_64-pc-windows-gnu --profile minimal 2>$null; $bin = Split-Path (rustup which cargo --toolchain 1.100.1-x86_64-pc-windows-gnu)
+          curl.exe -sSL -o w.zip https://github.com/skeeto/w64devkit/releases/download/v1.23.0/w64devkit-1.23.0.zip; Expand-Archive w.zip C:\w; $dev = (Get-ChildItem C:\w -Recurse -Filter gcc.exe | Select-Object -First 1).DirectoryName
+          $env:PATH = "$bin;$dev;$env:SystemRoot\System32;$env:SystemRoot"; rustc -vV; cargo fetch 2>$null
+          $t = Get-Date; cargo build --release 2>&1 | Select-Object -Last 4; "took $([int]((Get-Date) - $t).TotalSeconds) s"; (Get-Item target\release\rtc.exe).Length; 1..3 | % { .\target\release\rtc.exe }

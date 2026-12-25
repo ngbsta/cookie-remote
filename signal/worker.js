@@ -1,0 +1,63 @@
+/* ---- the introduction service ----
+   Brings a phone and a PC together that are not in the same network. It passes on letters that it cannot open and keeps nothing: once the two have
+   found each other they talk directly, and nothing of that goes through here. Whoever takes this over can keep them apart, but not come between
+   them, see docs/remote.md.
+
+   A PC takes a hub by showing the key whose hash is the hub's name. It says which slots it knows, one for each phone and each open invitation. For a slot it did
+   not name the answer is the same as for a PC that is switched off, so nobody can find out from here whether there is one. */
+import { DurableObject } from 'cloudflare:workers';
+
+const LONGEST = 16000, LETTERS = 12, PHONES = 24, SLOTS = 200, ID = /^[\w-]{22}$/;
+const say = o => JSON.stringify(o), older = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return !(x[i] > y[i]); return false; };
+async function nameOf(key) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))); return btoa(String.fromCharCode(...h)).replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22); }
+/* Says one thing and hangs up. A browser cannot see the status of a connection that was refused, only that there was none. */
+function only(o) { const [mine, theirs] = Object.values(new WebSocketPair()); theirs.accept(); theirs.send(say(o)); theirs.close(1000); return new Response(null, { status: 101, webSocket: mine }); }
+
+export default {
+  async fetch(q, env) {
+    const [, v, hub, slot, more] = new URL(q.url).pathname.split('/');
+    if (q.headers.get('Upgrade') !== 'websocket') return new Response('Cookimote\n', { status: v ? 404 : 200 });
+    if (v !== '1' || !ID.test(hub) || more !== undefined || (slot !== undefined && !ID.test(slot))) return new Response(null, { status: 404 });
+    // No other page may send its visitors here.
+    const from = q.headers.get('Origin'); if (from && !env.DOORS.split(' ').includes(from)) return new Response(null, { status: 403 });
+    // One home, not one device: a provider hands out whole ranges of the long addresses.
+    const ip = (q.headers.get('CF-Connecting-IP') || '').split(':'), who = ip.length > 1 ? ip.slice(0, 4).join(':') : ip[0];
+    if (!(await env.CALLS.limit({ key: who })).success) return slot ? only({ t: 'busy' }) : new Response(null, { status: 429 });
+    return env.HUBS.get(env.HUBS.idFromName(hub)).fetch(q);
+  },
+};
+
+/* One for each PC. It sleeps while nobody writes, so what it has to know hangs on the connections themselves. */
+export class Hub extends DurableObject {
+  open(tag) { return this.ctx.getWebSockets(tag).filter(s => s.readyState === 1); }
+  async fetch(q) {
+    const [, , hub, slot] = new URL(q.url).pathname.split('/'), [mine, theirs] = Object.values(new WebSocketPair());
+    if (!slot) {
+      if (await nameOf(q.headers.get('X-Cookimote-Key') || '') !== hub) return new Response(null, { status: 404 });
+      for (const s of this.open('pc')) s.close(4001, 'replaced');
+      this.ctx.acceptWebSocket(theirs, ['pc']); theirs.serializeAttachment({ slots: [] });
+    } else {
+      const [pc] = this.open('pc'), all = this.open('phone'); if (!pc || !pc.deserializeAttachment().slots.includes(slot)) return only({ t: 'away' });
+      if (all.length >= PHONES) all[0].close(4002, 'too many');
+      const n = crypto.randomUUID(); this.ctx.acceptWebSocket(theirs, ['phone', n]); theirs.serializeAttachment({ n, slot, left: LETTERS });
+    }
+    return new Response(null, { status: 101, webSocket: mine });
+  }
+  webSocketMessage(s, m) {
+    let v; try { v = JSON.parse(m); } catch (e) {}
+    if (typeof m !== 'string' || m.length > LONGEST || !v) return s.close(1008, 'nonsense');
+    const me = s.deserializeAttachment();
+    if (me.slots) {
+      if (v.t === 'hello') {
+        // The one thing that can be done to a PC from here: telling it that its version is no longer safe. It switches remote access off then.
+        if (typeof v.ver !== 'string' || older(v.ver, this.env.OLDEST_SAFE)) { s.send(say({ t: 'unsafe' })); return s.close(1000); }
+        s.serializeAttachment({ slots: (Array.isArray(v.slots) ? v.slots : []).filter(x => ID.test(x)).slice(0, SLOTS) }); s.send(say({ t: 'hello' }));
+      } else if (typeof v.to === 'string') for (const p of this.open(v.to)) if (v.t === 'letter') p.send(say({ t: 'letter', m: String(v.m) })); else if (v.t === 'bye') p.close(1000);
+    } else if (v.t === 'letter') {
+      if (--me.left < 0) return s.close(1008, 'too many');
+      s.serializeAttachment(me); const [pc] = this.open('pc');
+      if (pc) pc.send(say({ t: 'letter', from: me.n, slot: me.slot, m: String(v.m) })); else { s.send(say({ t: 'away' })); s.close(1000); }
+    }
+  }
+  webSocketClose(s, code) { try { s.close(code === 1005 || code === 1006 ? 1000 : code); } catch (e) {} }
+}
