@@ -201,7 +201,7 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
                 }
                 write!(s, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n", ws::accept_key(q.h("sec-websocket-key")))?;
                 s.set_write_timeout(None)?;
-                return if q.path == "/ws" { greet::run(s, buf, ip) } else { pcui::run(s, buf) };
+                return if q.path == "/ws" { greet::run(s, buf, ip, q.h("user-agent")) } else { pcui::run(s, buf) };
             }
             ("POST", _) => return take(s, buf, &q),
             ("GET", _) => route(&mut s, &q)?,

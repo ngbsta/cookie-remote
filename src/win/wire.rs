@@ -57,6 +57,12 @@ impl Wire {
             let head: Vec<u16> = format!("X-Cookimote-Key: {key}\r\n").encode_utf16().collect();
             yes(WinHttpSendRequest(request.0, Some(&head), None, 0, 0, 0))?;
             yes(WinHttpReceiveResponse(request.0, std::ptr::null_mut()))?;
+            // Anything but "switching protocols" is a refusal, and its number says which: too many calls, used up for today.
+            let (mut status, mut n) = (0u32, 4u32);
+            let _ = WinHttpQueryHeaders(request.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, PCWSTR::null(), Some(&mut status as *mut _ as *mut _), &mut n, std::ptr::null_mut());
+            if status != 101 {
+                return Err(io::Error::other(format!("it answers with {status}")));
+            }
             let socket = WinHttpWebSocketCompleteUpgrade(request.0, None);
             if socket.is_null() {
                 return Err(io::Error::last_os_error());

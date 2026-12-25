@@ -117,7 +117,9 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
       text(m) {
         if (!seen) {
           const v = JSON.parse(m); if (v.t !== 'ok') { if (v.t === 'no') { if (v.why === 'gone') lose(); end(v.why); } return; }
-          seen = true; p.name = v.pc; p.used = Date.now(); p.addr = v.addr; keep(); if (!p.home) mine.send('{"t":"home"}');
+          seen = true; p.name = v.pc; p.used = Date.now(); p.addr = v.addr;
+          // What went wrong before there was a page that could say it.
+          if (p.trouble) mine.send(JSON.stringify({ t: 'oops', l: p.trouble.map(([at, why]) => [Math.round((Date.now() - at) / 1000), 'the first page: ' + why]) })); delete p.trouble; keep(); if (!p.home) mine.send('{"t":"home"}');
           page(v, path => mine.ask(path).then(r => r.body)).then(stays => { if (!stays || link !== mine) return; hello = { v, fresh }; if (tell) { const l = said; said = []; tell.ready(v, fresh); for (const x of l) if (tell) tell.text(x); else said.push(x); } }, () => end('away')); return;
         }
         if (m[0] === '{') { const v = JSON.parse(m); if (v.t === 'home') { p.home = v.k; keep(); return; } if (v.t === 'move') { if (moved) moved(v.i); return; } if (v.t === 'no' && v.why === 'gone') lose(); }

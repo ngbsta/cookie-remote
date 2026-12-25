@@ -12,6 +12,7 @@ mod stun;
 use crate::app::{app, App, VERSION};
 use crate::devices::{Device, Secret};
 use crate::link::Out;
+use crate::log;
 use crate::plat;
 use crate::util::{base64url, clip, hex, random, unbase64url, unhex, unix_ms, Lock};
 use hpke::{Pair, Public};
@@ -293,6 +294,7 @@ impl Remote {
             }
         } else if let Some(key) = gone.and_then(|g| public(&g.key)) {
             if let Some(v) = place.read("offer", &me, &key, None, &letter) {
+                log::line("remote", "a phone came whose permission was taken away");
                 self.say(&caller(key, &v), json!({"no": "gone"}));
             }
         } else {
@@ -320,6 +322,7 @@ impl Remote {
     fn offer(&self, who: Caller, slot: &str, device: &str, v: &Value, also: Value) {
         let (spoken, min) = (v["v"].as_u64().unwrap_or(0), v["min"].as_u64().unwrap_or(0));
         if spoken < post::OLDEST || min > post::SPOKEN {
+            log::line("remote", if spoken < post::OLDEST { "a phone whose page is too old" } else { "a phone that is newer than this version understands" });
             return self.say(&who, json!({"no": "old", "who": if spoken < post::OLDEST { "phone" } else { "pc" }}));
         }
         {
@@ -389,6 +392,7 @@ impl Remote {
         // Somebody else was faster, or it is too old. The same phone may come again: its page was loaded anew, or our answer got lost.
         if i.asked.as_ref().map_or(i.until < unix_ms(), |a| a.who.key != who.key) {
             drop(s);
+            log::line("remote", "a phone came with an invitation that was used or too old");
             return self.say(&who, json!({"no": "used"}));
         }
         let let_in = i.sure || i.asked.as_ref().is_some_and(|a| a.let_in);
@@ -412,6 +416,7 @@ impl Remote {
                 let who = a.who.clone();
                 s.invites.clear();
                 drop(s);
+                log::line("remote", "somebody at the PC did not let a phone in");
                 self.say(&who, json!({"no": "refused"}));
                 return self.slots_changed();
             }

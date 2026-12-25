@@ -426,6 +426,7 @@
     "open": "Abrir Cookimote",
     "copy": "Copiar el enlace para el teléfono",
     "keep-on": "Cancelar el apagado",
+    "log": "Abrir el registro",
     "quit": "Salir",
     "tray": "Cookimote sigue funcionando aquí. Para cerrarlo, haz clic derecho y elige Salir.",
     "file": "De %2: %1",

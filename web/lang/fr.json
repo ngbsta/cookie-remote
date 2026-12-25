@@ -426,6 +426,7 @@
     "open": "Ouvrir Cookimote",
     "copy": "Copier le lien pour le téléphone",
     "keep-on": "Annuler l'extinction",
+    "log": "Ouvrir le journal",
     "quit": "Quitter",
     "tray": "Cookimote continue de tourner ici. Pour le fermer, faites un clic droit et choisissez Quitter.",
     "file": "De %2 : %1",

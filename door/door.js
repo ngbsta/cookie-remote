@@ -60,7 +60,7 @@
     const go = () => { inside = true; enter(p.ui.html, way); };
     const plain = () => !p.ui && show(says('wait'), p.name || '');
     const fail = (w, more) => {
-      if (w === 'used' || w === 'refused') box.drop(p.hub);
+      if (w === 'used' || w === 'refused') box.drop(p.hub); else { p.trouble = [...(p.trouble || []).slice(-5), [Date.now(), w]]; box.put(p); }
       const k = why[w] || 'away', home = atHome(p) ? `<a href="${esc(atHome(p))}">${esc(says('homeGo'))}</a>` : '';
       if (w === 'old') show(says('oldT'), says(more === 'pc' ? 'oldPc' : 'oldPhone'), again, false);
       else if (w === 'direct') show(says('directT'), '', `<details open><summary>${esc(says('besideT'))}</summary><p>${esc(says('besideB'))}</p></details><details open><summary>${esc(says('elseT'))}</summary><p>${esc(says('elseB'))}</p></details>` + home + again, false);

@@ -8,7 +8,7 @@ use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use windows::core::{Interface, BOOL, GUID, HSTRING, PWSTR};
+use windows::core::{Interface, BOOL, GUID, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Devices::Display::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
@@ -21,8 +21,11 @@ use windows::Win32::Security::Cryptography::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Com::*;
+use windows::Win32::System::Diagnostics::Debug::{SetUnhandledExceptionFilter, EXCEPTION_POINTERS};
+use windows::Win32::System::LibraryLoader::*;
 use windows::Win32::System::Ole::IEnumVARIANT;
 use windows::Win32::System::Power::SetSuspendState;
+use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, KEY_READ};
 use windows::Win32::System::Shutdown::*;
 use windows::Win32::System::SystemInformation::*;
 use windows::Win32::System::Threading::*;
@@ -42,6 +45,48 @@ pub fn pc_name() -> String {
         unsafe { GetComputerNameExW(ComputerNamePhysicalDnsHostname, Some(PWSTR(b.as_mut_ptr())), &mut n) }.map(|_| String::from_utf16_lossy(&b[..n as usize])).unwrap_or_default()
     })
     .clone()
+}
+
+/// Which Windows this is: "Windows 11 24H2, build 26100.2605".
+pub fn system() -> String {
+    let k = super::Reg::open(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", KEY_READ);
+    let text = |n: &str| k.as_ref().and_then(|k| k.get(n)).unwrap_or_default();
+    let build = text("CurrentBuild");
+    // It still calls itself 10 there.
+    let name = text("ProductName");
+    let name = if build.parse::<u32>().unwrap_or(0) >= 22000 { name.replace("Windows 10", "Windows 11") } else { name };
+    format!("{name} {}, build {build}.{}", text("DisplayVersion"), k.and_then(|k| k.number("UBR")).unwrap_or(0))
+}
+/// The time as people read it, for the log.
+pub fn clock() -> String {
+    let t = unsafe { GetLocalTime() };
+    format!("{}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds)
+}
+/// Shows a file in its folder.
+pub fn show_file(f: &Path) {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        ShellExecuteW(None, windows::core::w!("open"), windows::core::w!("explorer.exe"), &HSTRING::from(format!("/select,\"{}\"", f.display())), None, SW_SHOWNORMAL);
+    }
+}
+/// If the program itself breaks and not only one of its threads, the log says where.
+pub fn on_crash() {
+    unsafe extern "system" fn last(e: *const EXCEPTION_POINTERS) -> i32 {
+        unsafe {
+            if let Some(r) = e.as_ref().and_then(|e| e.ExceptionRecord.as_ref()) {
+                let mut m = HMODULE::default();
+                let _ = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, PCWSTR(r.ExceptionAddress as *const u16), &mut m);
+                let mut b = [0u16; 300];
+                let n = GetModuleFileNameW(Some(m), &mut b) as usize;
+                let name = String::from_utf16_lossy(&b[..n]);
+                crate::log::crash(&format!("{:#x} in {} at {:#x}", r.ExceptionCode.0, name.rsplit('\\').next().unwrap_or(""), (r.ExceptionAddress as usize).wrapping_sub(m.0 as usize)));
+            }
+        }
+        0
+    }
+    unsafe {
+        SetUnhandledExceptionFilter(Some(last));
+    }
 }
 
 // ---- monitors ----

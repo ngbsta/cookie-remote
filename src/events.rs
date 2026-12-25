@@ -13,6 +13,7 @@ pub struct Events {
 
 impl Events {
     pub fn add(&self, id: &str, args: &[&str]) {
+        crate::log::event(id, args);
         let mut l = self.list.get();
         // A phone that drops and returns every few seconds should not push everything else out.
         if let Some(b) = l.1.back_mut() {

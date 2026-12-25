@@ -426,6 +426,7 @@
     "open": "Open Cookimote",
     "copy": "Copy the phone link",
     "keep-on": "Cancel the shutdown",
+    "log": "Show the log file",
     "quit": "Quit",
     "tray": "Cookimote keeps running here. To close it, right-click and choose Quit.",
     "file": "From %2: %1",
