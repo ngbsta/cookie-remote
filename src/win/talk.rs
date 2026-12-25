@@ -43,6 +43,7 @@ pub fn wide_bytes(s: &str) -> Vec<u8> {
 type Said = HashMap<(isize, usize), Vec<u8>>;
 static SAID: Mutex<Option<Said>> = Mutex::new(None);
 static EAR: Mutex<Option<isize>> = Mutex::new(None);
+const ENOUGH: u32 = WM_APP + 1;
 
 unsafe extern "system" fn hear(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
@@ -56,10 +57,12 @@ unsafe extern "system" fn hear(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 }
                 LRESULT(1)
             }
-            WM_CLOSE => {
+            ENOUGH => {
                 let _ = DestroyWindow(h);
                 LRESULT(0)
             }
+            // Somebody closes all windows of the app. This one goes when nobody needs it.
+            WM_CLOSE => LRESULT(0),
             WM_DESTROY => {
                 PostQuitMessage(0);
                 LRESULT(0)
@@ -69,7 +72,7 @@ unsafe extern "system" fn hear(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     }
 }
 
-/// The window that answers come to. It is there from the first question on.
+/// The window that answers come to. It is there from the first question on. An ordinary one that is never shown: BS.Player does not answer to one that is for messages only.
 pub fn ear() -> Option<HWND> {
     let mut e = EAR.get();
     if e.is_none() {
@@ -79,7 +82,7 @@ pub fn ear() -> Option<HWND> {
             let me = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).unwrap_or_default();
             let c = WNDCLASSW { lpfnWndProc: Some(hear), hInstance: me, lpszClassName: w!("CookimoteEar"), ..Default::default() };
             RegisterClassW(&c);
-            let h = CreateWindowExW(WINDOW_EX_STYLE(0), w!("CookimoteEar"), w!(""), WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, Some(me), None).unwrap_or_default();
+            let h = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("CookimoteEar"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, Some(me), None).unwrap_or_default();
             let _ = tx.send(h.0 as isize);
             let mut m = MSG::default();
             while !h.is_invalid() && GetMessageW(&mut m, None, 0, 0).0 > 0 {
@@ -93,7 +96,7 @@ pub fn ear() -> Option<HWND> {
 /// No phone is there any more, so nobody has to listen.
 pub fn deaf() {
     if let Some(h) = EAR.get().take() {
-        post(HWND(h as *mut _), WM_CLOSE, 0, 0);
+        post(HWND(h as *mut _), ENOUGH, 0, 0);
     }
     *SAID.get() = None;
 }

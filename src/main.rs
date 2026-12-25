@@ -2,6 +2,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+mod asks;
 mod before;
 mod clip;
 mod config;
@@ -16,6 +17,7 @@ mod lang;
 mod link;
 mod local;
 mod media;
+mod nets;
 mod pages;
 mod pcui;
 mod power;
@@ -44,6 +46,8 @@ pub fn start(dir: std::path::PathBuf, old: Option<std::path::PathBuf>) -> std::i
     let ports = local::listen()?;
     util::forever("media", 512, || app::app().media.run())?;
     util::forever("power", 256, || app::app().power.run())?;
+    util::forever("nets", 256, || app::app().nets.run())?;
+    remote::start()?;
     if util::test_switch("COOKIMOTE_MDNS").as_deref() != Some("0") {
         util::forever("name", 256, local::mdns::run)?;
     }

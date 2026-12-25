@@ -16,6 +16,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Two builds of the same version can differ, as those of a pre-release do. A phone that kept its page or a picture of it tells them apart by this.
 pub const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), "-", env!("BUILD_ID"));
 pub const NAME: &str = "Cookimote";
+pub const RELEASES: &str = "https://github.com/ngbsta/cookimote/releases/latest";
 
 pub struct App {
     pub dir: PathBuf,
@@ -35,6 +36,8 @@ pub struct App {
     pub tickets: Tickets,
     pub power: crate::power::Power,
     pub media: crate::media::Media,
+    pub remote: crate::remote::Remote,
+    pub nets: crate::nets::Nets,
     next_id: AtomicU64,
     /// Where an older version kept its settings.
     old: Option<PathBuf>,
@@ -85,6 +88,8 @@ pub fn init(dir: PathBuf, old: Option<PathBuf>) -> &'static App {
         tickets: Tickets::default(),
         power: Default::default(),
         media: Default::default(),
+        remote: Default::default(),
+        nets: Default::default(),
         next_id: AtomicU64::new(1),
     };
     let _ = APP.set(a);
@@ -165,7 +170,7 @@ impl App {
         if let (Some(i), Value::Object(ok)) = (i.as_object_mut(), ok) {
             i.extend(ok);
         }
-        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name})).into();
+        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name, "far": !d.far.is_empty()})).into();
         s.out.json(&i);
         true
     }

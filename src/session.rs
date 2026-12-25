@@ -2,14 +2,14 @@
 use crate::app::app;
 use crate::config::{clean_favs, Fav};
 use crate::geom::Aim;
-use crate::link::{self, In, Msg, Out};
+use crate::link::{self, In, Msg, Out, Road};
 use crate::media::{Cmd, Pick};
 use crate::touch::touch;
-use crate::util::{clip, same, Lock};
+use crate::util::{clip, cover, hex, random, same, Lock};
 use crate::{keys, plat, power, stream};
 use serde_json::{json, Value};
 use std::io;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,11 +20,16 @@ pub struct Session {
     pub device: String,
     /// Lets this phone fetch covers and send files over plain HTTP requests. Dies with the connection.
     pub token: String,
+    /// Known to both ends and never sent: covers what nobody else on the network may read. Empty where everything is encrypted anyway.
+    cover: String,
+    road: AtomicU8,
     pub ms: AtomicU32,
     pub mon: AtomicUsize,
     held: Mutex<Vec<char>>,
     /// The window of an administrator that this phone tried to use last.
     barred: Mutex<Option<u64>>,
+    /// What it was told last about the lock screen, see `shut`.
+    shut: Mutex<&'static str>,
     pub view: stream::View,
 }
 
@@ -61,8 +66,9 @@ pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok:
             app().save();
         }
     }
-    app().event("phone-on", &[&ses.name()]);
+    app().event(if ses.road() == Road::Far { "phone-far" } else { "phone-on" }, &[&ses.name()]);
     app().media.hello(&ses);
+    ses.shut();
     // The phone speaks every second. Silence means nothing may stay pressed.
     r.patience(Duration::from_millis(3000))?;
     let mut quiet = 0;
@@ -96,12 +102,25 @@ fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
 }
 
 impl Session {
-    pub fn new(out: Arc<dyn Out>, device: &str, token: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), view: Default::default() })
+    pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
         app().device(&self.device).map_or_else(|| "Phone".into(), |d| d.name)
+    }
+    pub fn road(&self) -> Road {
+        [Road::Home, Road::Near, Road::Far][self.road.load(Ordering::Relaxed) as usize]
+    }
+    /// True if that is something new.
+    pub fn set_road(&self, r: Road) -> bool {
+        self.road.swap(r as u8, Ordering::Relaxed) != r as u8
+    }
+    /// Hands this phone an invitation to remote access: "https://…#i=" and what only it may read.
+    pub fn invite(&self, address: &str) {
+        let Some((page, text)) = address.split_once("#i=") else { return };
+        let n = hex(&random::<12>());
+        self.out.json(&json!({"t": "invite", "u": page, "n": n, "i": cover(text.as_bytes(), &self.cover, &format!("invite:{n}"))}));
     }
     /// Number of the monitor this phone looks at and points on: the one it chose, or the main one if that is gone.
     pub fn screen(&self) -> usize {
@@ -272,10 +291,18 @@ impl Session {
     }
     /// Windows quietly drops what is meant for a program that runs as administrator. The phone hears of it, once for every such window.
     fn barred(&self, aim: Aim) {
+        self.shut();
         let id = plat::barred(aim);
         let old = std::mem::replace(&mut *self.barred.get(), id);
         if id.is_some() && id != old {
             self.out.json(&json!({"t": "barred"}));
+        }
+    }
+    /// While the lock screen or the question for an administrator's permission is there, Windows takes nothing from any program. The phone hears of it once.
+    pub fn shut(&self) {
+        let now = plat::shut();
+        if std::mem::replace(&mut *self.shut.get(), now) != now {
+            self.out.json(&json!({"t": "shut", "v": now}));
         }
     }
     fn command(&self, v: &Value) {
@@ -313,6 +340,17 @@ impl Session {
                 app().event(if ok { "link" } else { "open-failed" }, &[clip(u.split('/').nth(2).unwrap_or(u), 60), &self.name()]);
                 self.out.json(&json!({"t": "opened", "ok": ok, "name": ""}));
             }
+            // What a phone with remote access can do about the others that have it: one of them may be lost or stolen.
+            "fars" | "fargone" | "faroff" if app().device(&self.device).is_some_and(|d| !d.far.is_empty()) => {
+                match text("t") {
+                    "fargone" => app().forget(text("id")),
+                    "faroff" => return app().remote.switch_off(&self.name()),
+                    _ => {}
+                }
+                self.out.json(&json!({"t": "fars", "l": app().far_list(&self.device)}));
+            }
+            "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "u": app().home_address(&self.device)})),
+            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device)})),
             "power" => power::ask(text("do"), v["min"].as_u64().unwrap_or(60)),
             "wins" => self.windows(),
             "win" => {

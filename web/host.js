@@ -64,6 +64,8 @@ const host = (() => {
         document.removeEventListener('copy', set, true); e.remove(); if (was && was !== document.body) was.focus({ preventScroll: true }); return ok;
       },
     },
+    /* Another network, or the first one after none. */
+    moved(f) { addEventListener('online', f); const c = navigator.connection; if (c && c.addEventListener) c.addEventListener('change', f); },
     /* Photos or any files, as a list. */
     pick(photo) {
       return new Promise(done => {

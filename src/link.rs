@@ -8,6 +8,19 @@ use std::time::Duration;
 pub const SPOKEN: u64 = 3;
 pub const OLDEST: u64 = 2;
 
+/// Which way a phone came: over the home network by itself, or through the page on the internet, and then from home or from elsewhere.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Road {
+    Home,
+    Near,
+    Far,
+}
+impl Road {
+    pub fn name(self) -> &'static str {
+        ["home", "near", "far"][self as usize]
+    }
+}
+
 pub enum Msg {
     Text(String),
     Binary(#[allow(dead_code)] Vec<u8>),

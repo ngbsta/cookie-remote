@@ -3,12 +3,14 @@ mod greet;
 pub mod mdns;
 pub mod ws;
 use crate::app::{app, NAME};
+use crate::asks::{self, Answer, Ask, Keep};
+use crate::nets::Verdict;
 use crate::util::{percent_decode, same, Lock};
-use crate::{clip, files, pages, pcui, session};
+use crate::{pages, pcui, session};
 use serde_json::json;
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
-use std::net::{IpAddr, Ipv4Addr, TcpListener, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -115,7 +117,7 @@ fn refuse_https() {
     if let Ok(l) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 443)) {
         let _ = std::thread::Builder::new().name("no-https".into()).stack_size(64 << 10).spawn(move || for s in l.incoming() {
             match s {
-                Ok(s) => drop(s.shutdown(std::net::Shutdown::Both)),
+                Ok(s) => drop(s.shutdown(Shutdown::Both)),
                 Err(_) => std::thread::sleep(Duration::from_millis(50)),
             }
         });
@@ -147,6 +149,9 @@ fn accept(l: &TcpListener) {
         match l.accept() {
             Ok((s, a)) => {
                 let Some(seat) = Seat::take(a.ip()) else { continue };
+                if s.local_addr().is_ok_and(|l| app().nets.verdict(l.ip()) == Verdict::No) {
+                    continue;
+                }
                 let _ = std::thread::Builder::new().name("client".into()).stack_size(512 << 10).spawn(move || {
                     let _seat = seat;
                     let _ = serve(s, a.ip());
@@ -198,8 +203,7 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
                 s.set_write_timeout(None)?;
                 return if q.path == "/ws" { greet::run(s, buf, ip) } else { pcui::run(s, buf) };
             }
-            ("POST", "/up") => return files::receive(s, buf, &q),
-            ("POST", "/clip") => return clip::receive(s, buf, &q),
+            ("POST", _) => return take(s, buf, &q),
             ("GET", _) => route(&mut s, &q)?,
             ("HEAD", _) => {
                 let mut v = Vec::new();
@@ -214,6 +218,44 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
             return Ok(());
         }
     }
+}
+
+/// What follows the head of a request, as far as it belongs to it.
+struct Body {
+    first: Vec<u8>,
+    s: TcpStream,
+    left: u64,
+}
+impl Read for Body {
+    fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+        let most = (b.len() as u64).min(self.left) as usize;
+        let n = if self.first.is_empty() { self.s.read(&mut b[..most])? } else {
+            let n = most.min(self.first.len());
+            b[..n].copy_from_slice(&self.first[..n]);
+            self.first.drain(..n);
+            n
+        };
+        self.left -= n as u64;
+        Ok(n)
+    }
+}
+
+/// Something a phone hands in.
+fn take(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> {
+    s.set_read_timeout(Some(Duration::from_secs(30)))?;
+    let size = q.h("content-length").parse::<u64>().ok();
+    let mut body = Body { first, s: s.try_clone()?, left: size.unwrap_or(0) };
+    let a = asks::answer(Ask { from: session::by_token(q.q("s")), post: true, size, body: &mut body, path: &q.path, query: &q.query }).unwrap_or_else(|| Answer::no(404, ""));
+    reply(&mut s, a.code, a.kind, &a.body, "", true)?;
+    if body.left > 0 {
+        // It was not wanted, but the phone may still be sending it, and closing the connection right away would take the answer along: so the
+        // rest is let in and thrown away, for a while.
+        s.shutdown(Shutdown::Write)?;
+        s.set_read_timeout(Some(Duration::from_secs(3)))?;
+        let (t0, mut b) = (Instant::now(), vec![0u8; 64 << 10]);
+        while t0.elapsed() < Duration::from_secs(60) && s.read(&mut b)? > 0 {}
+    }
+    Ok(())
 }
 
 fn parse(b: &[u8], ip: IpAddr) -> Option<Request> {
@@ -277,7 +319,7 @@ fn page(s: &mut impl Write, q: &Request, p: &pages::Page) -> io::Result<()> {
     } else if q.h("accept-encoding").contains("gzip") {
         reply(s, 200, HTML, &p.gz, &format!("{head}Content-Encoding: gzip\r\n"), false)
     } else {
-        reply(s, 200, HTML, &miniz_oxide::inflate::decompress_to_vec(&p.gz[10..p.gz.len() - 8]).unwrap_or_default(), &head, false)
+        reply(s, 200, HTML, &p.html(), &head, false)
     }
 }
 
@@ -291,25 +333,22 @@ fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
         "/favicon.ico" | "/icon-48.png" => reply(s, 200, "image/png", pages::ICON_48, DAY, false),
         "/icon-512.png" => reply(s, 200, "image/png", pages::TILE_512, DAY, false),
         p if p.starts_with("/apple-touch-icon") => reply(s, 200, "image/png", pages::TILE_180, DAY, false),
-        p if p.starts_with("/theme/") => match pages::theme(&p[7..]) {
-            // The address has the build in it, so whatever is kept under it stays right.
-            Some((kind, b)) => reply(s, 200, kind, &b, "Cache-Control: max-age=31536000, immutable\r\n", false),
-            None => reply(s, 404, "text/plain", b"", "", false),
-        },
-        "/art" if session::by_token(q.q("s")).is_some() => match app().media.art(q.q("v")) {
-            Some(a) => reply(s, 200, a.0, &a.1, "Cache-Control: max-age=600\r\n", false),
-            None => reply(s, 404, "text/plain", b"", "", false),
-        },
-        "/clip" => match session::by_token(q.q("s")) {
-            Some(to) => reply(s, 200, "application/octet-stream", &clip::answer(&to, q.q("sure") == "1"), "Cache-Control: no-store\r\n", false),
-            None => reply(s, 403, "text/plain", b"", "", false),
-        },
         #[cfg(not(windows))]
         p if p.starts_with("/test/") => {
             let r = crate::plat::test(p, q);
             reply(s, 200, "application/json", r.as_bytes(), "", false)
         }
-        _ => reply(s, 404, "text/plain", b"", "", false),
+        p => match asks::answer(Ask { from: session::by_token(q.q("s")), post: false, size: None, body: &mut io::empty(), path: p, query: &q.query }) {
+            Some(a) => {
+                let keep = match a.keep {
+                    Keep::Never => "no-store",
+                    Keep::Minutes => "max-age=600",
+                    Keep::Forever => "max-age=31536000, immutable",
+                };
+                reply(s, a.code, a.kind, &a.body, &format!("Cache-Control: {keep}\r\n"), false)
+            }
+            None => reply(s, 404, "text/plain", b"", "", false),
+        },
     }
 }
 

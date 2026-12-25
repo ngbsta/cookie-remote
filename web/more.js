@@ -76,6 +76,8 @@ function drawWins() {
 }
 on.win = v => { if (!v.ok) toast(t(v.do === 'front' ? 'winNoFront' : 'winNo'), true); };
 /* A window of an administrator: Windows drops whatever the phone sends there. */
+/* The lock screen and the question for an administrator's permission belong to Windows alone. */
+on.shut = v => { if (v.v) toast(t(v.v === 'lock' ? 'lockT' : 'uacT') + '. ' + t(v.v === 'lock' ? 'lockB' : 'uacB'), true, 9000); };
 on.barred = () => toast(t('barred'), true, 9000, [t('winOther'), askWins]);
 
 /* ---- photos and files, one after the other ---- */
@@ -148,7 +150,7 @@ function ring(e, set) {
 }
 function powerSheet() {
   const hold = () => `<small>${esc(t('hold'))}</small>`;
-  sheet(() => `<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(when('at', new Date(Date.now() + wLeft())))}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : ''}
+  sheet(() => `<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${info.road === 'far' ? `<p class="note">${esc(t('pwFar'))}</p>` : ''}${W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(when('at', new Date(Date.now() + wLeft())))}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : ''}
     <div class="eats"><button class="eat" data-do="sleep">${cookie('ch0', 54)}<span><b>${esc(t('sleep'))}</b>${hold()}</span></button><button class="eat" data-do="off">${cookie('ch0', 54)}<span><b>${esc(t('shut'))}</b>${hold()}</span></button>
     <button class="eat" data-do="restart">${cookie('ch0', 54)}<span><b>${esc(t('again'))}</b>${info.boot ? `<small>${esc(t(info.boot === 'hand' ? 'bootHand' : 'bootAsk'))}</small>` : hold()}</span></button>
     <div class="timer"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwend"></b>${hold()}</span></button><div class="dial"><button class="btn" id="pwless">−${esc(t('hours', 1))}</button><div id="pwring" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${DAY}" data-a="pick"><svg viewBox="-88 -88 176 176"><circle class="way" r="74"/>${[...Array(12)].map((_, i) => `<circle class="dot" r="1.7" cy="-74" transform="rotate(${i * 30})"/>`).join('')}<circle class="arc" r="74" transform="rotate(-90)"/></svg>${cookie('ckb', 34)}<span id="pwdur"></span></div><button class="btn" id="pwplus">+${esc(t('hours', 1))}</button></div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {

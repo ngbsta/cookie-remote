@@ -2,11 +2,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { hub } from './hub.mjs';
 let bad = 0; const check = (what, ok, more) => { if (!ok) bad++; console.log(ok ? 'ok   ' : 'FAIL ', what, ok || more === undefined ? '' : JSON.stringify(more)); };
-const DOOR = 'https://door.test', PORT = 8793, id = () => randomBytes(17).toString('base64url').slice(0, 22), nameOf = k => createHash('sha256').update(k).digest('base64url').slice(0, 22), sleep = ms => new Promise(r => setTimeout(r, ms));
+const DOOR = 'https://door.test', PORT = 8793, id = () => randomBytes(16).toString('base64url'), nameOf = k => createHash('sha256').update(k).digest().subarray(0, 16).toString('base64url'), sleep = ms => new Promise(r => setTimeout(r, ms));
 /* A connection that remembers what it heard. */
 function call(path, headers = {}, port = PORT) {
   const s = new WebSocket(`ws://127.0.0.1:${port}/${path}`, { headers }), me = { s, heard: [], shut: null, open: false, say: o => s.send(typeof o === 'string' ? o : JSON.stringify(o)) };
-  s.onopen = () => { me.open = true; }; s.onmessage = e => me.heard.push(JSON.parse(e.data)); s.onclose = e => { me.shut = e.code; }; s.onerror = () => {}; return me;
+  s.onopen = () => { me.open = true; }; s.onmessage = e => e.data === 'pong' ? me.pong = true : me.heard.push(JSON.parse(e.data)); s.onclose = e => { me.shut = e.code; }; s.onerror = () => {}; return me;
 }
 const until = async (f, ms = 2500) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(10)) if (f()) return true; return f(); };
 const phone = (h, slot, port, from = DOOR) => call(`1/${h}/${slot}`, { Origin: from, 'CF-Connecting-IP': '203.0.113.7' }, port), ends = (c, t) => until(() => c.shut !== null && c.heard.length === 1 && c.heard[0].t === t);
@@ -14,7 +14,7 @@ async function pc(key, slots, ver = '3.0.0', port = PORT) { const c = call('1/' 
 
 const m = await hub(PORT, DOOR), key = id() + id(), h = nameOf(key), [a, b] = [id(), id()];
 const one = await pc(key, [a, b]); check('a PC takes its hub', one.heard[0]?.t === 'hello', one);
-const thief = call('1/' + h, { 'X-Cookimote-Key': id() }), bare = call('1/' + h); await until(() => thief.shut !== null && bare.shut !== null); check('nobody else can, with another key or none', !thief.open && !bare.open && one.shut === null, [thief, bare]);
+one.say('ping'); check('and hears that somebody is there', await until(() => one.pong)); const thief = call('1/' + h, { 'X-Cookimote-Key': id() }), bare = call('1/' + h); await until(() => thief.shut !== null && bare.shut !== null); check('nobody else can, with another key or none', !thief.open && !bare.open && one.shut === null, [thief, bare]);
 const p = phone(h, a); await until(() => p.open); p.say({ t: 'letter', m: 'sealed' }); await until(() => one.heard.length > 1); const l = one.heard[1]; check('a letter arrives, with the slot it came through', l?.m === 'sealed' && l.slot === a, l);
 one.say({ t: 'letter', to: l.from, m: 'answer' }); await until(() => p.heard.length); check('and so does the answer', p.heard[0]?.m === 'answer', p.heard);
 const q = phone(h, b); await until(() => q.open); q.say({ t: 'letter', m: 'other' }); await until(() => one.heard.length > 2); one.say({ t: 'letter', to: one.heard[2].from, m: 'for the other' }); await until(() => q.heard.length); check('to the one it is for', q.heard[0].m === 'for the other' && p.heard.length === 1, [p.heard, q.heard]);

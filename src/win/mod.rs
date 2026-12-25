@@ -13,15 +13,17 @@ mod talk;
 mod ui;
 mod uia;
 mod web;
+mod wire;
 
 pub use crate::geom::{Cursor, Monitor, News};
-pub use capture::{cursor, cursor_image, Capture};
+pub use capture::{cursor, cursor_image, shut, Capture};
 pub use clip::{read as clip_read, write as clip_write};
 pub use crypt::{lock, meet as p256_meet, pair as p256_pair, unlock};
 pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};
 pub use desk::{barred, window, windows};
 pub use media::Desk;
-pub use sys::{addresses, autostart, boot, card_of, copy, firewall, fix_firewall, free_space, inbox, monitors, open, pc_name, restart, seal, set_autostart, shut_down, sleep, system_lang, unseal};
+pub use sys::{addresses, autostart, boot, card_of, copy, firewall, fix_firewall, free_space, inbox, monitors, networks, open, pc_name, restart, seal, set_autostart, shut_down, sleep, system_lang, unseal};
+pub use wire::Wire;
 pub use ui::{language_changed, main, notify, quit, skin_changed, status_changed};
 
 use windows::core::{HSTRING, PCWSTR};

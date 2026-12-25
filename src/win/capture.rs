@@ -15,12 +15,28 @@ use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::RemoteDesktop::*;
 use windows::Win32::System::StationsAndDesktops::{CloseDesktop, OpenInputDesktop, DESKTOP_CONTROL_FLAGS, DESKTOP_READOBJECTS};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Windows shows its lock screen and its permission prompts on a desktop of their own that no program may look at.
 fn shut_out() -> bool {
     unsafe { OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_READOBJECTS).map(|d| CloseDesktop(d)).is_err() }
+}
+/// Which of the two it is: "lock", "ask", or nothing at all.
+pub fn shut() -> &'static str {
+    if !shut_out() {
+        return "";
+    }
+    let mut p = windows::core::PWSTR::null();
+    let mut n = 0;
+    let locked = unsafe {
+        let ok = WTSQuerySessionInformationW(None, WTS_CURRENT_SESSION, WTSSessionInfoEx, &mut p, &mut n).is_ok();
+        let i = (p.0 as *const WTSINFOEXW).as_ref().filter(|i| ok && i.Level == 1).map(|i| i.Data.WTSInfoExLevel1.SessionFlags);
+        WTSFreeMemory(p.0 as *mut _);
+        i == Some(WTS_SESSIONSTATE_LOCK as i32)
+    };
+    if locked { "lock" } else { "ask" }
 }
 
 /// One pass writes a single-channel picture: brightness on top, the two colour planes below it.

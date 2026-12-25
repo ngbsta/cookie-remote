@@ -1,0 +1,124 @@
+"""Remote access in the tests: the introduction service in Cloudflare's own runtime, the little page on a server of its own, and a PC that knows both.
+Everything runs on this machine. `Net` puts the parts into networks of their own, each behind a router that translates addresses as those at home do."""
+import atexit, functools, http.server, json, os, subprocess, sys, tempfile, threading, time
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, os.path.join(ROOT, 'door'))
+from build import build
+from common import Server, Phone, sync_playwright, MINI, SAFE
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(s, *a): pass
+    def end_headers(s): s.send_header('Cache-Control', 'no-cache'); super().end_headers()
+class Hub:
+    """The introduction service. `calls`: how many one home may make in a minute."""
+    def __init__(s, port=8787, door='http://localhost:8090', safe='3.0.0', calls=100000, pre=()):
+        s.port = port; s.args = [*pre, 'node', os.path.join(HERE, 'hub.mjs'), str(port), door, safe, str(calls)]; s.p = None; s.start(); atexit.register(s.stop)
+    def start(s):
+        s.p = subprocess.Popen(s.args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True); l = s.p.stdout.readline(); assert l.strip() == 'ready', l + s.p.stdout.read(2000)
+    def stop(s):
+        if s.p:
+            try: os.killpg(s.p.pid, 9)
+            except ProcessLookupError: pass
+            s.p.wait(); s.p = None
+class Door:
+    """The little page, as it would stand on the internet."""
+    def __init__(s, port=8090, signal='ws://127.0.0.1:8787', stun=(), moved=''):
+        s.dir = tempfile.mkdtemp(prefix='cookimote-door-'); s.port = port; build(s.dir, signal, list(stun), moved); s.srv = http.server.ThreadingHTTPServer(('0.0.0.0', port), functools.partial(Quiet, directory=s.dir)); s.srv.daemon_threads = True
+        threading.Thread(target=s.srv.serve_forever, daemon=True).start(); s.url = f'http://localhost:{port}/'
+    def stop(s): s.srv.shutdown(); s.srv.server_close()
+def pc(port=2760, door='http://localhost:8090/', signal='127.0.0.1:8787', stun=(), on=True, env=None, **k):
+    """A PC with remote access switched on."""
+    s = Server(port, env={'COOKIMOTE_PLACES': json.dumps(dict(door=door, signal=signal, stun=list(stun))), **(env or {})}, **k)
+    if on: s.win.send('{"t":"remote","v":true}'); assert s.until(lambda st: st['remote']['up'], 8), s.state.get('remote')
+    return s
+def invitation(s, id=''):
+    """What stands in the QR code that the window shows for a phone."""
+    s.win.send(json.dumps({'t': 'invite', 'id': id})); assert s.until(lambda st: st['remote']['invite']), s.state.get('remote'); return s.get('/test/invite')['u']
+class Far(Phone):
+    """A phone that opens the little page. It keeps what it knows for as long as its browser context lives."""
+    def __init__(s, pw, srv, url, **k):
+        k.setdefault('standalone', False); super().__init__(pw, srv, url=url, **k)
+    def text(s): return s.ev("() => document.body.innerText")
+    def shows(s, t, ms=12000): s.g.wait_for_function('t => document.body && document.body.innerText.includes(t)', arg=t, timeout=ms) if False else s.until(f'() => !!document.body && document.body.innerText.includes({json.dumps(t)})', ms)
+
+# ---- networks of their own ----
+CLONE_NEWNET = 0x40000000
+def sh(c, ok=False):
+    r = subprocess.run(c, shell=True, capture_output=True, text=True)
+    if r.returncode and not ok: raise RuntimeError(c + '\n' + r.stderr)
+    return r.stdout
+def within(ns, f):
+    """Runs f inside a network. Whatever sockets it opens stay there."""
+    out = {}
+    def go():
+        fd = os.open(f'/var/run/netns/{ns}', os.O_RDONLY)
+        try: os.setns(fd, CLONE_NEWNET); out['r'] = f()
+        except BaseException as e: out['e'] = e
+        finally: os.close(fd)
+    t = threading.Thread(target=go); t.start(); t.join()
+    if 'e' in out: raise out['e']
+    return out['r']
+class Net:
+    """The internet, and two homes: "pc" with the PC in it and "phone" with the phone, each behind a router of its own. A router lets answers in and nothing else, as those at
+    home do. `strict` names those that give every partner another address, as many mobile networks do. A second way out for the phone ("cell") waits until it is needed."""
+    HUB, STUN = '203.0.113.10', ['203.0.113.10:3478', '203.0.113.11:3478']
+    def __init__(s, strict=(), v6=False, ms=0, rate=''):
+        s.close(); s.v6 = v6; atexit.register(s.close); sh('ip netns add ck-inet && ip netns exec ck-inet ip link set lo up && ip netns exec ck-inet ip link add br0 type bridge && ip netns exec ck-inet ip link set br0 up')
+        for a in ('203.0.113.10/24', '203.0.113.11/24', *(('2001:db8::10/64',) if v6 else ())): sh(f'ip netns exec ck-inet ip addr add {a} dev br0 {"nodad" if ":" in a else ""}')
+        for i, (home, lan, wan) in enumerate((('pc', '192.168.1', '203.0.113.20'), ('phone', '10.0.0', '203.0.113.30'), ('cell', '10.0.1', '203.0.113.40'))): s.home(home, lan, wan, home in strict, i)
+        if ms or rate: sh(f'ip netns exec ck-r-phone tc qdisc add dev lan root netem {f"delay {ms / 2}ms" if ms else ""} {f"rate {rate}" if rate else ""} limit 2000'); sh(f'ip netns exec ck-r-phone tc qdisc add dev wan root netem {f"delay {ms / 2}ms" if ms else ""} {f"rate {rate}" if rate else ""} limit 2000')
+        s.stuns = [within('ck-inet', lambda a=a: s.stun(a)) for a in s.STUN]
+    def home(s, n, lan, wan, strict, i):
+        r = 'ck-r-' + n; who = 'ck-' + ('phone' if n == 'cell' else n); dev = 'eth' + str(1 if n == 'cell' else 0)
+        if n != 'cell': sh(f'ip netns add {who} && ip netns exec {who} ip link set lo up')
+        sh(f'ip netns add {r} && ip netns exec {r} ip link set lo up && ip link add w{i} type veth peer name wan netns {r} && ip link set w{i} netns ck-inet && ip netns exec ck-inet ip link set w{i} master br0 up && ip netns exec {r} ip addr add {wan}/24 dev wan && ip netns exec {r} ip link set wan up')
+        sh(f'ip link add l{i} type veth peer name lan netns {r} && ip link set l{i} netns {who} name {dev} && ip netns exec {r} ip addr add {lan}.1/24 dev lan && ip netns exec {r} ip link set lan up && ip netns exec {who} ip addr add {lan}.10/24 dev {dev}')
+        if n != 'cell': sh(f'ip netns exec {who} ip link set {dev} up && ip netns exec {who} ip route add default via {lan}.1')
+        for f in ('iptables', *(('ip6tables',) if s.v6 else ())): sh(f'ip netns exec {r} {f} -P FORWARD DROP && ip netns exec {r} {f} -A FORWARD -i lan -j ACCEPT && ip netns exec {r} {f} -A FORWARD -m state --state ESTABLISHED,RELATED -j ACCEPT && ip netns exec {r} {f} -A INPUT -i wan -m state --state NEW -j DROP')
+        sh(f'ip netns exec {r} sysctl -qw net.ipv4.ip_forward=1 && ip netns exec {r} iptables -t nat -A POSTROUTING -o wan -j MASQUERADE {"--random-fully" if strict else ""}')
+        if s.v6 and n != 'cell':
+            p = f'2001:db8:{i + 1}'; sh(f'ip netns exec {r} sysctl -qw net.ipv6.conf.all.forwarding=1 && ip netns exec {r} ip addr add 2001:db8::{i + 2}0/64 dev wan nodad && ip netns exec {r} ip addr add {p}::1/64 dev lan nodad && ip netns exec {who} ip addr add {p}::10/64 dev {dev} nodad && ip netns exec {who} ip route add default via {p}::1 && ip netns exec ck-inet ip route add {p}::/64 via 2001:db8::{i + 2}0')
+    def stun(s, at):
+        import socket, struct
+        ip, port = at.split(':'); u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); u.bind((ip, int(port)))
+        def go():
+            while True:
+                try: b, a = u.recvfrom(2000)
+                except OSError: return
+                if len(b) >= 20 and b[:2] == b'\0\1':
+                    m = 0x2112A442; v = struct.pack('>BBHI', 0, 1, a[1] ^ (m >> 16), struct.unpack('>I', socket.inet_aton(a[0]))[0] ^ m); u.sendto(b'\1\1' + struct.pack('>H', 4 + len(v)) + b[4:20] + struct.pack('>HH', 0x20, len(v)) + v, a)
+        threading.Thread(target=go, daemon=True).start(); return u
+    def roam(s):
+        """The phone leaves its Wi-Fi and goes on with mobile data."""
+        sh('ip netns exec ck-phone ip link set eth0 down && ip netns exec ck-phone ip link set eth1 up && ip netns exec ck-phone ip route add default via 10.0.1.1')
+    def close(s):
+        for n in ('ck-inet', 'ck-pc', 'ck-phone', 'ck-r-pc', 'ck-r-phone', 'ck-r-cell'): sh(f'ip netns pids {n} 2>/dev/null | xargs -r kill -9; ip netns del {n}', ok=True)
+    # what stands in it
+    def hub(s, **k): return Hub(8787, pre=('ip', 'netns', 'exec', 'ck-inet'), **k)
+    def door(s, **k):
+        d = Door.__new__(Door); within('ck-phone', lambda: d.__init__(8090, 'ws://203.0.113.10:8787', s.STUN, **k)); return d
+    def pc(s, port=2770, **k):
+        """Its web server only answers this machine itself. So a pipe leads into its network."""
+        import common
+        real, common.EXE = common.EXE, os.path.join(tempfile.mkdtemp(), 'cookimote'); open(common.EXE, 'w').write(f'#!/bin/sh\nexec ip netns exec ck-pc {real} "$@"\n'); os.chmod(common.EXE, 0o755); pipe(port, 'ck-pc')
+        try: return pc(port, signal='203.0.113.10:8787', stun=s.STUN, env={'COOKIMOTE_IP': '192.168.1.10', **k.pop('env', {})}, **k)
+        finally: common.EXE = real
+    def browser(s, pw, kind='chromium'):
+        t = getattr(pw, kind); w = os.path.join(tempfile.mkdtemp(), 'browser'); open(w, 'w').write(f'#!/bin/sh\nexec ip netns exec ck-phone "{t.executable_path}" "$@"\n'); os.chmod(w, 0o755)
+        return t.launch(executable_path=w, args=['--no-proxy-server'] if kind == 'chromium' else [])
+def pipe(port, ns):
+    import socket
+    l = socket.socket(); l.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); l.bind(('127.0.0.1', port)); l.listen(50)
+    def pump(a, b):
+        try:
+            while (d := a.recv(65536)): b.sendall(d)
+        except OSError: pass
+        for x in (a, b):
+            try: x.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+    def go():
+        while True:
+            a, _ = l.accept()
+            try: b = within(ns, lambda: socket.create_connection(('127.0.0.1', port), 5))
+            except OSError: a.close(); continue
+            for x, y in ((a, b), (b, a)): threading.Thread(target=pump, args=(x, y), daemon=True).start()
+    threading.Thread(target=go, daemon=True).start()

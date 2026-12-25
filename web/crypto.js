@@ -53,6 +53,8 @@ const x25519 = (() => {
     return Uint8Array.from({ length: 32 }, () => { const o = Number(r & 255n); r >>= 8n; return o; });
   };
 })();
+/* Takes off the cover that the PC has put on something: 32 bytes at a time, and "once" never comes a second time. */
+const unmask = (hidden, secret, once) => { const m = []; return String.fromCharCode(...unhex(hidden).map((b, i) => { const n = i >> 5; if (!m[n]) m[n] = unhex(hmac(secret, n ? once + ':' + n : once)); return b ^ m[n][i & 31]; })); };
 /* A key of its own that the PC has sent, covered with the secret both ends have made: "mix" ties it to something only this phone knows. */
-const uncover = (hidden, mine, half, theirs, mix) => { const x = hex(x25519(mine, unhex(theirs))), m = unhex(hmac(mix ? hmac(mix, x) : x, half + ':' + theirs)); return String.fromCharCode(...unhex(hidden).map((b, i) => b ^ m[i])); };
+const uncover = (hidden, mine, half, theirs, mix) => { const x = hex(x25519(mine, unhex(theirs))); return unmask(hidden, mix ? hmac(mix, x) : x, half + ':' + theirs); };
 const halfOf = secret => hex(x25519(secret, [9, ...Array(31).fill(0)]));

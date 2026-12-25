@@ -5,6 +5,7 @@ use super::Guard;
 use crate::app::{app, App};
 use crate::devices::{knows, Hello, Joined};
 use crate::link::{In, Msg, Out, OLDEST, SPOKEN};
+use crate::nets::Verdict;
 use crate::session::{serve, Session};
 use crate::util::{cover, hex, hmac, meet, random};
 use serde_json::{json, Value};
@@ -25,7 +26,21 @@ struct Pass {
 }
 
 pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
+    let ours = s.local_addr()?.ip();
     let out = Outbox::start(s.try_clone()?)?;
+    match app().nets.verdict(ours) {
+        Verdict::Yes => {}
+        Verdict::Ask => {
+            app().nets.knock(ours);
+            out.json(&json!({"t": "no", "why": "ask"}));
+            out.close();
+            return Ok(());
+        }
+        Verdict::No | Verdict::Later => {
+            out.close();
+            return Ok(());
+        }
+    }
     let mut r = Reader::new(s, out.clone(), rest);
     r.patience(Duration::from_secs(10))?;
     let Ok(Some(p)) = greet(&mut r, &out, ip) else {
@@ -33,7 +48,7 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr) -> io::Result<()> {
         return Ok(());
     };
     let a = app();
-    let ses = Session::new(out, &p.device, hmac(&p.secret, &format!("http:{}", p.nonce))[..32].to_string());
+    let ses = Session::new(out, &p.device, hmac(&p.secret, &format!("http:{}", p.nonce))[..32].to_string(), hmac(&p.secret, &format!("cover:{}", p.nonce)));
     if !p.device.is_empty() {
         a.seen(&p.device, &p.key, Some(ip));
     }
@@ -106,7 +121,7 @@ fn one(a: &App, v: &Value, nonce: &str, ip: IpAddr, out: &Outbox) -> Answer {
         let j: Joined = a.join(&hello());
         let (mine, secret) = theirs;
         let secret = if mix.is_empty() { secret.clone() } else { hmac(mix, secret) };
-        out.json(&json!({"t": "yours", "d": j.key, "p": mine, "k": cover(&j.secret, &secret, &format!("{}:{mine}", text("p")))}));
+        out.json(&json!({"t": "yours", "d": j.key, "p": mine, "k": cover(j.secret.as_bytes(), &secret, &format!("{}:{mine}", text("p")))}));
         a.windows_changed();
         Answer::In(Pass { device: j.device, key: j.key, secret: j.secret, nonce: nonce.into(), c: c.clone(), new: j.new })
     };
