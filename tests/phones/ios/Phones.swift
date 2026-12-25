@@ -91,7 +91,11 @@ final class Phones: XCTestCase {
         let words = "Grüße 🍪 こんにちは\nsecond line"; _ = tap("Shortcuts"); rest(1); show("To the PC"); clear()
         ask("/set?j=" + enc("{\"clip\":{\"text\":\"Grüße 🍪 こんにちは\\nsecond line\"}}")); check("the button for it", tap(pad ? "To this tablet" : "To this phone")); rest(1.5); shot("b-clip")
         // The answer may take longer than the finger. Then there is a button.
-        if until(6, { self.thing("From the PC").exists }) { rest(0.6); _ = tap("Copy"); rest(1.5) }; print("CLIP", ask("/clip")); ask("/set?j=" + enc("{\"clip\":{\"text\":\"something else\"}}"))
+        if until(6, { self.thing("From the PC").exists }) {
+            // The shortcuts behind the sheet have a "Copy" of their own.
+            rest(0.6); let l = page.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")), top = thing("From the PC").frame.maxY, low = page.webViews.firstMatch.frame.maxY
+            (0..<l.count).map { l.element(boundBy: $0) }.first { $0.frame.midY > top && $0.frame.midY < low && $0.frame.width > 150 }?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(1.5); check("the sheet is gone after a tap on Copy", !thing("From the PC").exists)
+        }; print("CLIP", ask("/clip")); ask("/set?j=" + enc("{\"clip\":{\"text\":\"something else\"}}"))
         // What is on the phone's clipboard now goes back to the PC, by the other button.
         check("the other button", tap("To the PC")); rest(1.5); shot("c-paste"); let box = thing("Press and hold here, then tap Paste"); check("the box waits for it", box.exists)
         if box.exists { box.press(forDuration: 1.2); rest(1); shot("d-menu"); for q in [page.menuItems["Paste"], page.buttons["Paste"], page.collectionViews.buttons["Paste"]] where q.firstMatch.exists { q.firstMatch.tap(); break } }
