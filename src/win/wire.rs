@@ -63,13 +63,13 @@ impl Wire {
             if status != 101 {
                 return Err(io::Error::other(format!("it answers with {status}")));
             }
+            // Whoever listens waits for as long as it takes, and the line takes this over from the request it comes from. One that died is found out by asking, see remote/hub.rs.
+            yes(WinHttpSetOption(Some(request.0), WINHTTP_OPTION_RECEIVE_TIMEOUT, Some(&0u32.to_le_bytes())))?;
             let socket = WinHttpWebSocketCompleteUpgrade(request.0, None);
             if socket.is_null() {
                 return Err(io::Error::last_os_error());
             }
             let line = Line { socket: AtomicPtr::new(socket), _connect: connect, _session: session };
-            // Whoever listens waits for as long as it takes. A line that died is found out by asking, see remote/hub.rs.
-            yes(WinHttpSetOption(Some(socket), WINHTTP_OPTION_RECEIVE_TIMEOUT, Some(&0u32.to_le_bytes())))?;
             Arc::new(line)
         };
         let me = line.clone();

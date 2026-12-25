@@ -46,8 +46,7 @@ function drop() {            // the connection is dead or about to be: let go of
 }
 function lost() {
   const was = live;
-  if (was) oops.add(`the connection broke after ${Math.round((now() - since) / 1000)} s, ${Math.round(now() - heard)} ms after the last word`);
-  drop();
+  drop(); if (was) oops.add(`the connection broke after ${Math.round((now() - since) / 1000)} s, ${Math.round(now() - heard)} ms after the last word`);
   if (app.classList.contains('pair')) return;
   if (was) { tries = 0; seen(); }
   tries++;

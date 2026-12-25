@@ -128,6 +128,14 @@ pub fn harmless(s: &str) -> String {
     crate::util::clip(&words.collect::<Vec<_>>().join(" "), 220).to_string()
 }
 
+/// An error of the system. Windows has no words for some, but every one has a number.
+pub fn fault(e: &std::io::Error) -> String {
+    match e.raw_os_error() {
+        Some(n) if e.to_string().contains("FormatMessage") => format!("Windows error {}", if n as u32 >> 16 == 0x8007 { n & 0xffff } else { n }),
+        _ => harmless(&e.to_string()),
+    }
+}
+
 /// What a browser says about itself, in short: "iPhone, iOS 26.1, Safari 26.1".
 pub fn browser(ua: &str) -> String {
     let after = |k: &str| ua.split_once(k).map(|x| x.1.split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '_')).next().unwrap_or("").replace('_', ".")).filter(|v| !v.is_empty());
