@@ -179,7 +179,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [36, 34, 33]
+        # The emulator's own Chrome is a good deal older than what phones have by now. Brave is built on the same engine and can be had for this kind of machine.
+        include:
+          - { api: 36, app: com.brave.browser }
+          - { api: 35, app: com.brave.browser }
+          - { api: 36, app: com.android.chrome }
+          - { api: 34, app: com.android.chrome }
+          - { api: 33, app: com.android.chrome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -188,10 +194,15 @@ jobs:
           chmod +x exe/cookimote; export COOKIMOTE_EXE=$PWD/exe/cookimote; pip -q install --break-system-packages playwright pillow
           sudo chmod 666 /dev/kvm; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools > /dev/null; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1; sed -i 's/^hw.keyboard *=.*/hw.keyboard=no/' $ANDROID_AVD_HOME/phone.avd/config.ini
-          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swangle_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15; timeout 1500 python3 -u tests/phones/android.py pictures
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swangle_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15
+          if [ ${{ matrix.app }} = com.brave.browser ]; then
+            curl -fsSL -o app.apk https://github.com/brave/brave-browser/releases/download/v1.101.68/BraveMonox64.apk
+            echo 'ec376578de4af94e9339bd557d91d3e766a6437d8000a1f16308448e695051ce  app.apk' | sha256sum -c; timeout 300 adb install -g app.apk
+          fi
+          BROWSER=${{ matrix.app }} timeout 1700 python3 -u tests/phones/android.py pictures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: "pictures-android-${{ matrix.api }}", path: pictures, retention-days: 3 }
+        with: { name: "pictures-android-${{ matrix.api }}-${{ matrix.app }}", path: pictures, retention-days: 3 }
 
   # The oldest browsers that work, and older ones, which have to say so.
   old:

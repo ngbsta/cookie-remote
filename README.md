@@ -37,7 +37,7 @@ There is no app to install on the phone, everything runs in the browser. It spea
 | --- | --- | --- |
 | PC | Windows 11 | Windows Server 2025, which has the same inside as Windows 11 |
 | iPhone, iPad | iOS and iPadOS 15.4, in Safari | Apple's simulator, with the real Safari |
-| Android phones and tablets | Chrome 108, Samsung Internet 21 | Google's emulator (Android 13, 14 and 16), with the real Chrome. Samsung Internet not at all |
+| Android phones and tablets | Chrome 108, Samsung Internet 21 | Google's emulator (Android 13 to 16), with the Chrome that comes with it and with a newer engine. Samsung Internet not at all |
 
 Version 3 has not been on many real devices yet, so please [tell me](https://github.com/ngbsta/cookimote/issues/new/choose) how it goes on yours. A browser that is too old says so. All sizes from a small phone to a 13-inch tablet, upright and
 sideways, folded and unfolded, are checked by tests.

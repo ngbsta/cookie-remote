@@ -10,9 +10,12 @@ const cut = window.Intl && Intl.Segmenter ? new Intl.Segmenter() : null;
 const units = s => cut ? Array.from(cut.segment(s), x => x.segment) : Array.from(s);
 const tidy = s => s.replace(/[\u200B\uFFFC]/g, '').replace(/\u00A0|\s*[\r\n]\s*/g, ' ').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').normalize('NFC');
 let typed = '', midWord = false, enterT = 0, swap = false;
+/* Before 124 Chrome on Android does not tell the keyboard when the page lets go of a word in the middle, after a click for example. The keyboard goes on with all of it: `held` is that word. */
+const deaf = host.droid && host.chrome < 124;
+let word = '', held = '';
 
 function setTyped(b) {
-  typed = b;
+  typed = b; if (deaf && midWord && !b) held = word;
   const f = S.corr ? fc : fp, end = () => { try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} };
   if (f.value !== PAD + b) {
     f.value = PAD + b; end();
@@ -29,7 +32,7 @@ on.moved = () => { sendEnter(); forget(); };
 const BYNAME = { '+': 'plus', '-': 'minus', ' ': 'space' };
 function changed(f) {
   if (!live) { forget(); return; }                  // never reached the PC, so there is nothing to correct there
-  const v = f.value, old = typed;
+  const v = f.value; let old = typed;
   let gone = 0, body;
   if (v.startsWith(PAD)) body = tidy(v.slice(PAD.length));
   else if (old) body = tidy(v).replace(/^ /, '');   // everything was selected and replaced
@@ -40,6 +43,7 @@ function changed(f) {
     const own = v.endsWith(' ') && f.selectionStart === v.length - 1;
     gone = Math.min(8, ZW.length - p + !own); body = tidy(own ? v.slice(p, -1) : v.slice(p));
   }
+  if (held && body) { if (!old && (body.startsWith(held) || held.startsWith(body))) typed = old = held; held = ''; }
   const a = units(old), b = units(body);
   let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
   const back = gone || a.length - p, add = b.slice(p).join('');
@@ -75,7 +79,7 @@ const FAR = { Escape: 'esc', Tab: 'tab', ArrowLeft: 'left', ArrowUp: 'up', Arrow
   f.addEventListener('compositionstart', () => { midWord = true; });
   f.addEventListener('compositionend', () => { midWord = false; changed(f); });
   f.addEventListener('input', e => {
-    if (e.isComposing) midWord = true;
+    if (e.isComposing) { midWord = true; word = e.data || ''; }
     // The end of a line, and nothing that came in together with it
     const v = f.value, body = host.droid && /^[^\n]*\n$/.test(v) && tidy(v.slice(PAD.length, -1));
     if (body !== false && (body === typed || !body.startsWith(typed))) { f.value = v.slice(0, -1); midWord = false; changed(f); line(); } else if (!unfinished(f)) changed(f);
@@ -93,7 +97,7 @@ const FAR = { Escape: 'esc', Tab: 'tab', ArrowLeft: 'left', ArrowUp: 'up', Arrow
   });
   f.addEventListener('keyup', e => { if (enterT && isEnter(e)) { clearTimeout(enterT); enterT = setTimeout(sendEnter, 40); } });
   f.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') e.preventDefault(); else if (host.droid && e.data === '\n') { e.preventDefault(); line(); } });
-  f.addEventListener('focus', () => { midWord = false; setTyped(''); app.classList.add('typing'); });
+  f.addEventListener('focus', () => { midWord = false; held = ''; setTyped(''); app.classList.add('typing'); });
   f.addEventListener('blur', () => { if (!swap) { app.classList.remove('typing'); if (on.typed) on.typed(false); } });
 });
 const typing = () => document.activeElement === fc || document.activeElement === fp;
