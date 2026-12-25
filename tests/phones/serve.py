@@ -13,6 +13,10 @@ class Pc(Server):
         super().__init__(port, live=False, env=env); s.win.send('{"t":"remote","v":true}') if env else None
         s.set(anim=1, now={'src': 'YouTube', 'app': 'chrome', 'title': 'Aurora over the fjord', 'by': 'Slow Nature', 'play': True, 'dur': 5400000, 'pos': 754000}, vol=[40, False, 'Speakers'])
     def ticket(s): return f"http://{s.address}:{s.port}/#t=" + s.link().split('#t=')[1]
+# Pages that do what the little page does when the one from the PC takes its place.
+def dark(n, more=''): return f'<!doctype html><html><head><title>{n}</title><meta name="viewport" content="width=device-width"><meta name="apple-mobile-web-app-capable" content="yes"></head><body style="background:#0b1230;color:#fff"><h1>{n}</h1>{more}</body></html>'
+NEW = json.dumps(dark('NAME', '<p>the new one</p>')); ODD = dict(plain=dark('Plain'), written=dark('Written', "<script>setTimeout(() => { document.open(); document.write(%s); document.close(); }, 2500)</script>" % NEW.replace('NAME', 'Written').replace('</', '<\\/')), early=dark('Early', "<script>document.open(); document.write(%s); document.close()</script>" % NEW.replace('NAME', 'Early').replace('</', '<\\/')),
+    swapped=dark('Swapped', "<script>const d = new DOMParser().parseFromString(%s, 'text/html'); document.head.replaceChildren(...d.head.childNodes); document.body.replaceWith(d.body)</script>" % NEW.replace('NAME', 'Swapped').replace('</', '<\\/')))
 if __name__ == '__main__':
     address, pictures, tool, phone = (sys.argv + ['true', ''])[1:5]; sim = lambda *a, **k: subprocess.run([*tool.split(), a[0], phone, *a[1:]], capture_output=True, **k); os.makedirs(pictures, exist_ok=True); pc = Pc(address); bad = []
     class Ask(http.server.BaseHTTPRequestHandler):
@@ -25,6 +29,8 @@ if __name__ == '__main__':
             elif u.path == '/set': s.say(pc.set(**json.loads(q['j'])))
             elif u.path == '/state': s.say(pc.state)
             elif u.path == '/blank': s.send_response(200); s.send_header('Content-Type', 'text/html'); s.end_headers(); s.wfile.write(b'<title>Blank</title><p>Nothing here')
+            elif u.path == '/icons': s.say('yes' if os.environ.get('ICONS') else '')
+            elif u.path[1:] in ODD: b = ODD[u.path[1:]].encode(); s.send_response(200); s.send_header('Content-Type', 'text/html'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
             elif u.path == '/invite': pc.win.send('{"t":"invite","id":""}'); s.say(pc.get('/test/invite')['u'] if (pc.state.get('remote') or {}).get('on') and pc.until(lambda x: x['remote']['invite'], 8) else '')
             elif u.path == '/allow': pc.win.send('{"t":"allow","v":true}'); s.say('')
             elif u.path == '/open': r = sim('openurl', q['u']); s.say((r.stdout + r.stderr).decode())

@@ -113,11 +113,11 @@ jobs:
           python3 -m venv ~/v && ~/v/bin/pip -q install playwright; brew install -q xcodegen 2>&1 | tail -1; (cd signal && npm ci --no-fund 2>&1 | tail -3)
       - name: Phone
         run: |
-          export MINIFLARE=$PWD/signal COOKIMOTE_EXE=$PWD/target/release/cookimote IP=$(ipconfig getifaddr en0); echo "address $IP"
+          export ICONS=1 MINIFLARE=$PWD/signal COOKIMOTE_EXE=$PWD/target/release/cookimote IP=$(ipconfig getifaddr en0); echo "address $IP"
           R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | tail -1); D=$(xcrun simctl create Phone com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }} $R); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
           xcrun simctl spawn $D defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           xcrun simctl spawn $D defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true; defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          (~/v/bin/python3 -u tests/phones/serve.py $IP $PWD/pictures "xcrun simctl" $D > serve.log 2>&1 &) ; sleep 12; cat serve.log; curl -s "http://127.0.0.1:2701/link"; echo
+          (~/v/bin/python3 -u tests/phones/serve.py $IP $PWD/pictures "xcrun simctl" $D > serve.log 2>&1 &) ; for i in $(seq 60); do curl -s http://127.0.0.1:2701/blank > /dev/null && break; sleep 2; done; cat serve.log; curl -s "http://127.0.0.1:2701/link"; echo
           cd tests/phones/ios && xcodegen -q; set -o pipefail; xcodebuild test -project Phones.xcodeproj -scheme Phones -destination "id=$D" -derivedDataPath /tmp/dd > /tmp/xcode.log 2>&1 || echo "xcodebuild $?"
           grep -E 'error|Failing|ICON|SHARE|ADD|TEXT|OPENED|label:' /tmp/xcode.log | tail -1400 | cut -c1-260 || true; tail -30 /tmp/xcode.log | cut -c1-500
           cd ../../..; cat serve.log
