@@ -10,7 +10,7 @@ with sync_playwright() as p:
         c = b.new_context(viewport=dict(width=w, height=h), device_scale_factor=2, has_touch=True, is_mobile=True, user_agent=UA, locale='en-GB'); g = c.new_page(); errors = []; g.on('pageerror', lambda e: errors.append(str(e))); g.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
         g.goto(ask('/link')); g.wait_for_timeout(2500); g.screenshot(path=f'{out}/{engine}-{expect}-{n}.png')
         if expect == 'aged': check(f'{n}: says that the browser is too old', g.evaluate("!!document.getElementById('aged') && document.getElementById('aged').textContent.length > 30"), g.evaluate('document.body.innerText.slice(0, 200)')); continue
-        check(f'{n}: connected', g.evaluate("document.getElementById('app').classList.contains('on')"), errors); g.evaluate('closeSheet()'); g.wait_for_timeout(500); g.evaluate('closeSheet()'); g.wait_for_timeout(500)
+        g.evaluate("store.set('add', 1)"); check(f'{n}: connected', g.evaluate("document.getElementById('app').classList.contains('on')"), errors); g.evaluate('closeSheet()'); g.wait_for_timeout(500); g.evaluate('closeSheet()'); g.wait_for_timeout(500)
         for s in ('milk', 'oven', 'pixel'):
             g.evaluate("s => { ask({ t: 'skin', v: s }); dress(s); }", s); g.wait_for_timeout(1800)
             for v in ('pad', 'play', 'more', 'scr'):

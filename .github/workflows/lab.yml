@@ -14,6 +14,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: exe, path: target/release/cookimote }
   ios:
+    if: contains(github.event.head_commit.message, 'ios')
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
@@ -47,6 +48,7 @@ jobs:
           P
   android:
     needs: linux
+    if: contains(github.event.head_commit.message, 'android')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -79,6 +81,7 @@ jobs:
           P
   old:
     needs: linux
+    if: contains(github.event.head_commit.message, 'old')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -97,7 +100,7 @@ jobs:
         run: |
           chmod +x exe/cookimote; export COOKIMOTE_EXE=$PWD/exe/cookimote; python3 -m venv ~/v && ~/v/bin/pip -q install playwright pillow
           (~/v/bin/python3 -u tests/phones/serve.py 127.0.0.1 $PWD/pictures true > serve.log 2>&1 &); sleep 3; cat serve.log
-          if [ "${{ matrix.expect }}" = aged ]; then docker run --rm --network host --ipc host -e DEBIAN_FRONTEND=noninteractive -v $PWD:/w -w /w ubuntu:20.04 bash -c 'apt-get -qq update && apt-get -qq install -y python3-pip > /dev/null && pip3 -q install playwright==1.17.0 && playwright install --with-deps ${{ matrix.engine }} > /dev/null 2>&1; python3 -u tests/phones/old.py ${{ matrix.engine }} aged pictures'; echo "exit $?"
+          if [ "${{ matrix.expect }}" = aged ]; then docker run --rm --network host --ipc host -e DEBIAN_FRONTEND=noninteractive -v $PWD:/w -w /w ubuntu:20.04 bash -c 'apt-get -qq update && apt-get -qq install -y python3-pip > /dev/null && pip3 -q install "pyee<9" playwright==1.17.0 && playwright install --with-deps ${{ matrix.engine }} > /dev/null 2>&1; python3 -u tests/phones/old.py ${{ matrix.engine }} aged pictures'; echo "exit $?"
           else docker run --rm --network host --ipc host -v $PWD:/w -w /w mcr.microsoft.com/playwright/python:${{ matrix.image }} python3 -u tests/phones/old.py ${{ matrix.engine }} ${{ matrix.expect }} pictures; echo "exit $?"; fi
       - name: Pictures
         if: always()

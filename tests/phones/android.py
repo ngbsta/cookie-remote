@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from serve import Pc
 from client import Ws
 from common import Check
-OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); check = Check()
+OLD = '--old' in sys.argv; OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); check = Check()
 def adb(*a, raw=False, t=60):
     r = subprocess.run(['adb', *a], capture_output=True, timeout=t); return r.stdout if raw else (r.stdout + r.stderr).decode(errors='replace').strip()
 sh = lambda *a, **k: adb('shell', *a, **k)
@@ -20,7 +20,8 @@ def until(f, s=10):
         time.sleep(.25)
 def nodes():
     """Everything on the glass, the keyboard too: (text, name, class, middle, edges)."""
-    sh('uiautomator', 'dump', '--windows', '/sdcard/w.xml'); x = sh('cat', '/sdcard/w.xml'); o = []
+    said = sh('uiautomator', 'dump', *([] if OLD else ['--windows']), '/sdcard/w.xml'); x = sh('cat', '/sdcard/w.xml'); o = []
+    if '<node' not in x: print('dump:', said[:300], x[:200], flush=True)
     for m in re.finditer(r'<node [^>]*>', x):
         g = dict(re.findall(r'([\w-]+)="([^"]*)"', m[0])); b = list(map(int, re.findall(r'-?\d+', g.get('bounds', '')))) or [0] * 4
         o.append((g.get('text', ''), g.get('content-desc', ''), g.get('class', ''), ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2), b, g.get('package', '')))
@@ -77,8 +78,8 @@ def fits(n):
 print(sh('getprop', 'ro.build.version.release'), sh('dumpsys package com.android.chrome | grep versionName'), sh('dumpsys package com.google.android.inputmethod.latin | grep versionName'), sh('settings', 'get', 'secure', 'default_input_method'), flush=True)
 sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=*' > /data/local/tmp/chrome-command-line"); sh('am', 'set-debug-app', '--persistent', 'com.android.chrome'); sh('settings', 'put', 'global', 'development_settings_enabled', '1')
 for a in ('window_animation_scale', 'transition_animation_scale'): sh('settings', 'put', 'global', a, '0')
-sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
-print(open_url(link()), flush=True); time.sleep(8); shot('0-first'); press('Use without an account', 'Accept & continue', 'No thanks', 'Got it', wait=4)
+sh('pm', 'grant', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS'); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
+print(open_url(link()), flush=True); time.sleep(8); shot('0-first'); press('Use without an account', 'Accept & continue', 'No thanks', 'Got it', wait=5)
 check('the page opens', g.attach()); check('connects', g.on("document.querySelector('#app.on') !== null", 15)); print(g.ev("JSON.stringify([innerWidth, innerHeight, devicePixelRatio, screen.width, screen.height, navigator.userAgent, isSecureContext, host.menu, host.kind, host.droid, 'vibrate' in navigator, typeof navigator.wakeLock])"), flush=True)
 time.sleep(1.5); shot('1-name'); check('asked for a name, with one that fits', 'Android' in (g.ev("($('f1') || {}).value") or ''), g.ev("($('f1') || {}).value"))
 g.tap('#ok'); time.sleep(1.5); shot('2-hint'); check('the first touch gave the page the whole screen', g.ev('!!document.fullscreenElement')); print('INSETS', g.ev("JSON.stringify([innerWidth, innerHeight, getComputedStyle(document.documentElement).getPropertyValue('--st'), getComputedStyle(document.documentElement).getPropertyValue('--sb'), history.length, JSON.stringify(history.state)])"))

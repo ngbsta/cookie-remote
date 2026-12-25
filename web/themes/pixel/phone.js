@@ -50,10 +50,10 @@ function step() {
   }
   wasAt = t; chase.playing = !!P && P.play && !idle || false;
   if (calmly()) { chase.spin = 0; chase.tick = 8; if (chase.done) chase.done = 2; }      // a picture that shows where the film is, and otherwise stands still
-  chase.draw(); if (!calmly()) chase.next(); again2();
+  if (!less || !strain.under) strain.timed(() => chase.draw()); if (!calmly()) chase.next(); again2();
 }
 const seen = () => cv && !document.hidden && S.view !== 'scr';
-const again2 = () => { clearTimeout(timer); if (!seen()) return; if (calmly()) { timer = setTimeout(step, scrub !== null ? 83 : 1000); return; } timer = setTimeout(step, shows('play') ? 83 : 170); };
+const again2 = () => { clearTimeout(timer); if (!seen()) return; if (calmly()) { timer = setTimeout(step, scrub !== null ? 83 : 1000); return; } timer = setTimeout(step, (shows('play') ? 83 : 170) * (less ? 2 : 1)); };
 const wake2 = () => { clearTimeout(timer); timer = 0; if (seen()) step(); };
 /* ---- volume ---- */
 const vols = [];

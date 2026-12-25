@@ -41,6 +41,7 @@ def run(p,s,c):
     fresh(); typ('ab'); ev(ENTER,None); p.tap((187,300)); p.wait(250); l=[list(x)[0] for x in s.log() if isinstance(x,dict) and ('button' in x or x.get('keys')==[13,-13])]; c('Enter goes before a click',pc()=='ab\n' and l==['keys','button','button'],(repr(pc()),l))
     # a real keyboard, with everything the browser does on its own
     fresh(); p.g.keyboard.type('real keys'); p.g.keyboard.press('Enter'); p.g.keyboard.type('x'); p.wait(250); c('real key presses: one Enter, nothing extra',pc()=='real keys\nx',repr(pc()))
+    fresh('abc'); p.g.keyboard.type('de'); s.clear(); [p.g.keyboard.press(k) for k in ('ArrowLeft','Shift+ArrowLeft','Tab','Escape','Control+Home','Delete')]; p.wait(150); l=s.log('keys'); c('arrows, Tab and Esc of a real keyboard go to the PC',l==[[37,-37],[16,37,-37,-16],[9,-9],[27,-27],[17,36,-36,-17],[46,-46]] and ev("document.activeElement.id")=='tc',l); p.g.keyboard.type('f'); p.wait(150); c('  … and what is typed next deletes nothing',pc()=='abcdef',pc())
     fresh(); typ('ab'); ev(ENTER,None); ev(ENTER,None); c('double Enter',pc()=='ab\n\n',repr(pc()))
     # anything that can move the caret on the PC ends the tracking
     fresh(); typ('stay'); p.wait(60); s.clear(); p.tap((187,300)); c('keyboard stays after a click',act()=='tc',act()); c('click resets the tracking',val()==9,val()); c('click was sent',s.log('button')==['l','l'],s.log())
