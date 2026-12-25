@@ -91,7 +91,7 @@ def edge():
     s = re.findall(r'resource-id="([^"]*accessory[^"]*)"[^>]*?bounds="\[-?\d+,(\d+)\]', sh('cat', '/sdcard/w.xml')); print('STRIP', s, flush=True); return min([int(m[1]) if m else 9999, *(int(t) + round(8 * g.ev('devicePixelRatio')) for _, t in s)])      # it begins with its shadow
 def above(n):
     """The page's own keys stand on the keyboard, and nothing covers them."""
-    shot(n); y, e = g.at('#type', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.free(visualViewport.height), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', e - 12 < y < e + 8, [y, e])
+    shot(n); y, e = g.at('#type', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.free(visualViewport.height), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', (0 if g.ev('host.chrome') < 113 and not g.ev('S.corr') else e - 12) < y < e + 8, [y, e])      # Chrome 109 takes the keyboard off twice for a password, and hears a finger only above that: there it stands higher
 def fits(n):
     """Nothing may stick out, and the picture shows it."""
     shot(n); bad = g.ev("[...document.querySelectorAll('button,h1,p,input')].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.scroll,#sheetb') && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.textContent).join(', ')"); check(f'{n}: nothing sticks out', not bad, bad)
@@ -136,12 +136,9 @@ if k:
         pc.set(text=''); g.ev('forget()'); path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 3, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 3) for i in range(4) for j in range(3)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text()))
         if len(text().strip()) >= 3: break
     check('a swiped word arrives', len(text().strip()) >= 3, text()); word('ok'); time.sleep(.5); print('THEN', repr(text())); shot('5-typed')
-    g.ev("window.tr=[];window.tn=(n)=>tr.push([Math.round(performance.now()),n,innerHeight,Math.round(visualViewport.height),(document.activeElement||{}).id||'-',app.className.replace(/v-pad|on |touch|idle/g,'').trim(),host.free(visualViewport.height)]);visualViewport.addEventListener('resize',()=>tn('vv'));addEventListener('resize',()=>tn('win'));for(const n of ['focusin','focusout','fullscreenchange','touchstart','keydown','popstate'])document.addEventListener(n,e=>tn(n+(e.key||'')+(e.target&&e.target.id?':'+e.target.id:'')),true);addEventListener('popstate',()=>tn('pop'));0")
-    def step(n): g.ev(f"tn('=== {n}')"); print('STEP', n, g.ev("JSON.stringify([innerHeight, visualViewport.height, document.activeElement.id, app.className])"), flush=True)
     g.tap('#bcorr'); time.sleep(2); above('5-exact'); l = keys(); tries('without corrections the letters stay as they are', lambda: [tap(*l[c]) for c in 'teh' if c in l], lambda: text() == 'teh')
-    step('letters typed')
     if n: tries('  … and Enter works there too', lambda: ([tap(*l[c]) for c in 'on' if c in l], tap(*n)), lambda: text() == 'on\n')
-    step('before Aa again'); shot('5-a'); g.tap('#bcorr'); time.sleep(1.5); step('after Aa again'); shot('5-b'); g.ev('forget()')
+    g.tap('#bcorr'); time.sleep(1.5); g.ev('forget()')
     e = next((m for n, m in k.items() if 'emoji' in n), None)
     if e:
         tap(*e); time.sleep(2); shot('6-emoji'); l = [n for n in nodes() if 'inputmethod' in n[5] and any(ord(c) > 0x1f000 for c in n[0] + n[1])]
@@ -149,7 +146,6 @@ if k:
     sh('input', 'keyevent', '4'); time.sleep(1); check('Back closes the keyboard, and typing ends with it', not any('inputmethod' in n[5] and n[1].lower() == 'q' for n in nodes()) and g.on("!app.classList.contains('typing')", 3)); print('TYPING', g.ev("app.className")); shot('7-keyboard-gone')
     if g.ev("app.classList.contains('typing')"): g.tap('#bkbx'); time.sleep(.6)
 
-print('TRACE', g.ev('JSON.stringify(tr)')); pc.stop(); check.end()
 # the clipboard, on a page the browser does not trust
 WORDS = 'Grüße 🍪 こんにちは\nsecond line'; g.ev("go('more')"); time.sleep(1); g.ev("inView($('more').querySelector('.clipr').parentElement.querySelector('.two.clip'))"); time.sleep(.6); pc.set(clip={'text': WORDS}, clear=1); g.tap('#more [data-clip=out]'); time.sleep(1.2); print('SAYS', g.ev("$('toast').textContent"), g.ev("app.className")); shot('7-clip'); check('one tap and the text of the PC is on the phone', 'Copied' in (g.ev("$('toast').textContent") or ''))
 if g.ev("app.classList.contains('sheet')"): g.ev('closeSheet()'); time.sleep(1)
