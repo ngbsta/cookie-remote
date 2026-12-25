@@ -1,6 +1,8 @@
 //! A pretend PC for the tests on Linux: records everything the phone does and lets a test choose what is "playing".
 mod crypt;
+mod wire;
 pub use crypt::{lock, meet as p256_meet, pair as p256_pair, unlock};
+pub use wire::Wire;
 
 use crate::app::app;
 use crate::clip::Content;

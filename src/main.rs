@@ -45,6 +45,7 @@ pub fn start(dir: std::path::PathBuf, old: Option<std::path::PathBuf>) -> std::i
     let ports = local::listen()?;
     util::forever("media", 512, || app::app().media.run())?;
     util::forever("power", 256, || app::app().power.run())?;
+    remote::start()?;
     if util::test_switch("COOKIMOTE_MDNS").as_deref() != Some("0") {
         util::forever("name", 256, local::mdns::run)?;
     }

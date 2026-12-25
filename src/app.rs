@@ -35,6 +35,7 @@ pub struct App {
     pub tickets: Tickets,
     pub power: crate::power::Power,
     pub media: crate::media::Media,
+    pub remote: crate::remote::Remote,
     next_id: AtomicU64,
     /// Where an older version kept its settings.
     old: Option<PathBuf>,
@@ -85,6 +86,7 @@ pub fn init(dir: PathBuf, old: Option<PathBuf>) -> &'static App {
         tickets: Tickets::default(),
         power: Default::default(),
         media: Default::default(),
+        remote: Default::default(),
         next_id: AtomicU64::new(1),
     };
     let _ = APP.set(a);

@@ -20,7 +20,7 @@ pub fn link() -> String {
     format!("{base}/#t={}", a.tickets.current())
 }
 
-fn qr(text: &str) -> Value {
+pub fn qr(text: &str) -> Value {
     match qrcodegen::QrCode::encode_text(text, qrcodegen::QrCodeEcc::Quartile) {
         Ok(q) => {
             let n = q.size();
@@ -37,9 +37,9 @@ pub fn state() -> Value {
     let code = a.code.get().as_ref().filter(|c| c.until > Instant::now() && c.tries > 0).map(|c| json!({"d": c.digits, "left": c.until.duration_since(Instant::now()).as_secs()}));
     json!({
         "t": "state", "lang": a.lang(), "skin": a.skin(), "ver": VERSION, "seq": seq, "log": log,
-        "phones": a.phones().iter().map(|s| json!({"id": s.device, "name": s.name(), "ms": s.ms.load(Ordering::Relaxed), "live": s.view.live()})).collect::<Vec<_>>(), "devices": a.device_list(), "late": a.late_ones(),
+        "phones": a.phones().iter().map(|s| json!({"id": s.device, "name": s.name(), "road": s.road().name(), "ms": s.ms.load(Ordering::Relaxed), "live": s.view.live()})).collect::<Vec<_>>(), "devices": a.device_list(), "late": a.late_ones(),
         "paired": a.cfg.get().paired, "host": *a.host.get(), "ports": *a.ports.get(), "addr": a.addresses(), "qr": qr(&l), "code": code, "power": a.power.json(),
-        "auto": plat::autostart(), "wall": plat::firewall(),
+        "auto": plat::autostart(), "wall": plat::firewall(), "remote": a.remote.state(),
     })
 }
 
@@ -92,6 +92,11 @@ fn command(v: &Value, out: &Outbox) {
         "code" => {
             a.new_code();
         }
+        "remote" => return a.remote.switch(v["v"] == true),
+        "invite" => return a.remote.invite(v["id"].as_str().unwrap_or_default()),
+        "uninvite" => return a.remote.uninvite(),
+        "allow" => return a.remote.allow(v["v"] == true),
+        "unfar" => return a.remote.take_back(v["id"].as_str().unwrap_or_default()),
         "forget" => a.forget_all(),
         "remove" => return a.forget(v["id"].as_str().unwrap_or_default()),
         "rename" => return a.rename(v["id"].as_str().unwrap_or_default(), v["v"].as_str().unwrap_or_default()),

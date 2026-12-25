@@ -9,7 +9,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 const LONGEST = 16000, LETTERS = 12, PHONES = 24, SLOTS = 200, ID = /^[\w-]{22}$/;
 const say = o => JSON.stringify(o), older = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return !(x[i] > y[i]); return false; };
-async function nameOf(key) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))); return btoa(String.fromCharCode(...h)).replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22); }
+async function nameOf(key) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))); return btoa(String.fromCharCode(...h.slice(0, 16))).replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22); }
 /* Says one thing and hangs up. A browser cannot see the status of a connection that was refused, only that there was none. */
 function only(o) { const [mine, theirs] = Object.values(new WebSocketPair()); theirs.accept(); theirs.send(say(o)); theirs.close(1000); return new Response(null, { status: 101, webSocket: mine }); }
 
@@ -29,6 +29,8 @@ export default {
 
 /* One for each PC. It sleeps while nobody writes, so what it has to know hangs on the connections themselves. */
 export class Hub extends DurableObject {
+  // Asked by a PC now and then whether anybody is still there. Answered without waking anything.
+  constructor(ctx, env) { super(ctx, env); ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); }
   open(tag) { return this.ctx.getWebSockets(tag).filter(s => s.readyState === 1); }
   async fetch(q) {
     const [, , hub, slot] = new URL(q.url).pathname.split('/'), [mine, theirs] = Object.values(new WebSocketPair());

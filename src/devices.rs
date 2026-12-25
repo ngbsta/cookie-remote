@@ -1,6 +1,7 @@
 //! Who is paired: every phone and tablet with a name and keys of its own, and how a new one joins.
 use crate::app::App;
 use crate::plat;
+use crate::remote::Far;
 use crate::util::{clip, hmac, new_key, random_text, same, unix_ms, Lock};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{json, Value};
@@ -67,6 +68,8 @@ pub struct Device {
     pub keys: Vec<Key>,
     pub made: u64,
     pub seen: u64,
+    /// Its permission for remote access, one for each place that has it. Empty: it has none.
+    pub far: Vec<Far>,
     /// Where it was last, to know it again: network card and address together. Behind some repeaters several phones share a card.
     pub mac: String,
     pub ip: String,
@@ -188,6 +191,13 @@ impl App {
         self.save();
         j
     }
+    /// A phone that comes from afar first, and is not on the list yet.
+    pub fn add(&self, name: &str, tablet: bool) -> String {
+        let mut c = self.cfg.get();
+        let (id, name) = (random_text::<8>(), free_name(&c.devices, name, ""));
+        c.devices.push(Device { id: id.clone(), name, tablet, made: unix_ms(), seen: unix_ms(), ..Default::default() });
+        id
+    }
     /// A phone was there just now, with this key.
     pub fn seen(&self, device: &str, key: &str, ip: Option<IpAddr>) {
         let mac = ip.and_then(plat::card_of);
@@ -227,6 +237,7 @@ impl App {
         let old = c.devices.remove(from);
         if let Some(d) = c.devices.iter_mut().find(|d| d.id == into) {
             d.keys.extend(old.keys);
+            d.far.extend(old.far);
             d.keys.sort_by_key(|k| std::cmp::Reverse(k.used));
             d.keys.truncate(MAX_KEYS);
             d.made = d.made.min(old.made);
@@ -242,6 +253,7 @@ impl App {
             let mut c = self.cfg.get();
             let Some(i) = c.devices.iter().position(|d| d.id == id) else { return };
             let d = c.devices.remove(i);
+            c.remote.bury(&d.far);
             c.shared = None;
             drop(c);
             self.cut_off(|s| s.device == id || s.device.is_empty());
@@ -255,7 +267,8 @@ impl App {
         {
             let _turn = self.turn();
             let mut c = self.cfg.get();
-            c.devices.clear();
+            let far: Vec<Far> = c.devices.drain(..).flat_map(|d| d.far).collect();
+            c.remote.bury(&far);
             c.shared = None;
             drop(c);
             *self.code.get() = None;
@@ -276,7 +289,7 @@ impl App {
         let here = self.phones();
         let mut l: Vec<(bool, Device)> = self.cfg.get().devices.iter().map(|d| (here.iter().any(|s| s.device == d.id), d.clone())).collect();
         l.sort_by_key(|(on, d)| (!on, std::cmp::Reverse(d.seen)));
-        l.iter().map(|(on, d)| json!({"id": d.id, "name": d.name, "tablet": d.tablet, "on": on, "seen": d.seen})).collect()
+        l.iter().map(|(on, d)| json!({"id": d.id, "name": d.name, "tablet": d.tablet, "on": on, "seen": d.seen, "far": !d.far.is_empty()})).collect()
     }
     /// Whether phones of an older version may still be on their way, which would have to pair again.
     pub fn late_ones(&self) -> bool {
@@ -295,7 +308,7 @@ pub fn repaired(l: Vec<Device>) -> Vec<Device> {
     for d in &mut l {
         d.keys.retain(|k| k.key.get().len() >= 20);
     }
-    l.retain(|d| !d.keys.is_empty() && !d.id.is_empty() && !d.name.is_empty());
+    l.retain(|d| !(d.keys.is_empty() && d.far.is_empty()) && !d.id.is_empty() && !d.name.is_empty());
     l
 }
 
