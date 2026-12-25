@@ -1,8 +1,9 @@
 //! One connected phone: its messages become input on the PC, whatever way they came.
 use crate::app::app;
 use crate::config::{clean_favs, Fav};
+use crate::geom::Aim;
 use crate::link::{self, In, Msg, Out};
-use crate::media::Cmd;
+use crate::media::{Cmd, Pick};
 use crate::touch::touch;
 use crate::util::{clip, same, Lock};
 use crate::{keys, plat, power, stream};
@@ -22,6 +23,8 @@ pub struct Session {
     pub ms: AtomicU32,
     pub mon: AtomicUsize,
     held: Mutex<Vec<char>>,
+    /// The window of an administrator that this phone tried to use last.
+    barred: Mutex<Option<u64>>,
     pub view: stream::View,
 }
 
@@ -94,7 +97,7 @@ fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
 
 impl Session {
     pub fn new(out: Arc<dyn Out>, device: &str, token: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), view: Default::default() })
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
@@ -152,12 +155,14 @@ impl Session {
                     self.button(b, false);
                     plat::button(b, true);
                     plat::button(b, false);
+                    self.barred(Aim::Pointer);
                 }
             }
             'b' => {
                 let mut c = a.chars();
                 if let (Some(b), Some(d)) = (c.next().filter(|b| "lrm".contains(*b)), c.next()) {
                     self.button(b, d == '1');
+                    self.barred(Aim::Pointer);
                 }
             }
             'T' => {
@@ -173,13 +178,27 @@ impl Session {
                     })
                     .collect();
                 touch().apply(self.id, &ev);
-            }
-            'k' => {
-                if let Some((m, k)) = a.split_once(',') {
-                    plat::keys(&keys::tap(m, k));
+                if let Some(e) = ev.iter().find(|e| e.0 == 'd') {
+                    self.barred(Aim::At(e.2, e.3));
                 }
             }
-            't' => plat::text(a),
+            'k' => {
+                // The media keys go to the player the phone shows, not to the one Windows would choose.
+                match a.split_once(',') {
+                    Some(("", "play")) => app().media.send(Cmd::Toggle),
+                    Some(("", "next")) => app().media.send(Cmd::Next),
+                    Some(("", "prev")) => app().media.send(Cmd::Prev),
+                    Some((m, k)) => {
+                        plat::keys(&keys::tap(m, k));
+                        self.barred(Aim::Keys);
+                    }
+                    None => {}
+                }
+            }
+            't' => {
+                plat::text(a);
+                self.barred(Aim::Keys);
+            }
             'r' => {
                 // An address bar may have completed what was typed; one more character makes it drop its suggestion first.
                 if let Some((n, s)) = a.split_once(',') {
@@ -189,6 +208,7 @@ impl Session {
                         plat::keys(&[(8, true), (8, false)].repeat(n + 1));
                     }
                     plat::text(s);
+                    self.barred(Aim::Keys);
                 }
             }
             'p' => {
@@ -221,6 +241,18 @@ impl Session {
                     "mix" => Cmd::Shuffle(x == "1"),
                     "loop" => Cmd::Repeat(n.clamp(0.0, 2.0) as u8),
                     "rate" => Cmd::Rate(n.clamp(0.25, 4.0)),
+                    "full" => Cmd::Full,
+                    "sub" | "lang" => match Pick::read(x) {
+                        Some(p) if c == "sub" => Cmd::Subs(p),
+                        Some(p) => Cmd::Lang(p),
+                        None => return,
+                    },
+                    // The volume of one program: how loud, and which.
+                    "app" => match x.split_once(',') {
+                        Some(("m", id)) => Cmd::ProgramMute(id.into()),
+                        Some((v, id)) => Cmd::Program(id.into(), v.parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0).clamp(0.0, 100.0) as u8),
+                        None => return,
+                    },
                     _ => return,
                 });
             }
@@ -230,6 +262,20 @@ impl Session {
                 }
             }
             _ => {}
+        }
+    }
+    /// The open windows, the one in front first.
+    fn windows(&self) {
+        // The numbers Windows gives them are larger than what JavaScript can count.
+        let l: Vec<Value> = plat::windows().into_iter().map(|w| json!({"i": w.id.to_string(), "app": w.app, "title": w.title, "min": w.small, "admin": w.admin, "front": w.front})).collect();
+        self.out.json(&json!({"t": "wins", "l": l}));
+    }
+    /// Windows quietly drops what is meant for a program that runs as administrator. The phone hears of it, once for every such window.
+    fn barred(&self, aim: Aim) {
+        let id = plat::barred(aim);
+        let old = std::mem::replace(&mut *self.barred.get(), id);
+        if id.is_some() && id != old {
+            self.out.json(&json!({"t": "barred"}));
         }
     }
     fn command(&self, v: &Value) {
@@ -268,6 +314,12 @@ impl Session {
                 self.out.json(&json!({"t": "opened", "ok": ok, "name": ""}));
             }
             "power" => power::ask(text("do"), v["min"].as_u64().unwrap_or(60)),
+            "wins" => self.windows(),
+            "win" => {
+                let ok = plat::window(v["i"].as_str().and_then(|i| i.parse().ok()).unwrap_or(0), text("do"));
+                self.out.json(&json!({"t": "win", "ok": ok, "do": text("do")}));
+                self.windows();
+            }
             _ => {}
         }
     }

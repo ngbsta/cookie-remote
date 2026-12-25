@@ -22,7 +22,7 @@ function state(s, reason) {
   $('ms').textContent = '';
   if (on.state) queueMicrotask(on.state);
   if (s === 'on' || s === 'wait') return;
-  const said = { sleep: ['sleepT', 'sleepB'], shut: ['shutT', 'shutB'], key: ['keyT', 'keyB'], gone: ['goneT', 'keyB'], ticket: ['ticketT', 'ticketB'], fake: ['fakeT', 'fakeB'], blocked: ['waitT', ''], oldPc: ['oldT', 'oldPc'], oldPhone: ['oldT', 'oldPhone'] };
+  const said = { sleep: ['sleepT', 'sleepB'], shut: ['shutT', 'shutB'], again: ['againT', 'againB'], key: ['keyT', 'keyB'], gone: ['goneT', 'keyB'], ticket: ['ticketT', 'ticketB'], fake: ['fakeT', 'fakeB'], blocked: ['waitT', ''], oldPc: ['oldT', 'oldPc'], oldPhone: ['oldT', 'oldPhone'] };
   const [a, b] = s === 'slow' ? ['wait', ''] : said[why] || (s === 'pair' ? ['pairT', 'pairB'] : ['offT', 'offB']);
   $('lostc').innerHTML = cookie(s === 'slow' || s === 'pair' ? 'ckl' : 'ckx', 132); $('lostt').textContent = t(a); $('lostb').textContent = b && t(b);
   $('codef').hidden = s !== 'pair' || why === 'blocked';
@@ -37,7 +37,7 @@ function lost() {
   if (app.classList.contains('pair')) return;
   if (was) { tries = 0; seen(); }
   tries++;
-  if (tries > 2 || why === 'sleep' || why === 'shut') state('off', why);
+  if (tries > 2 || why === 'sleep' || why === 'shut' || why === 'again') state('off', why);
   clearTimeout(again);
   again = setTimeout(connect, document.hidden ? 4000 : [80, 400, 900, 1600][tries - 1] || 2200);
 }
@@ -89,7 +89,7 @@ function wake() {            // back from the lock screen: the old connection ma
 document.addEventListener('visibilitychange', wake); addEventListener('pageshow', e => { if (e.persisted) wake(); }); addEventListener('online', wake); addEventListener('pagehide', () => { if (on.away) on.away(); });
 on.no = v => { drop(); state('pair', v.why === 'gone' ? 'gone' : 'key'); };
 let byeT = 0;
-on.bye = v => { clearTimeout(byeT); if (v.why === 'failed') { why = ''; return; } why = v.why === 'sleep' ? 'sleep' : 'shut'; byeT = setTimeout(() => { if (live) lost(); }, 1500); };
+on.bye = v => { clearTimeout(byeT); if (v.why === 'failed') { why = ''; return; } why = { sleep: 'sleep', restart: 'again' }[v.why] || 'shut'; byeT = setTimeout(() => { if (live) lost(); }, 1500); };
 
 /* ---- pairing with the six digits ---- */
 $('code').addEventListener('input', e => {

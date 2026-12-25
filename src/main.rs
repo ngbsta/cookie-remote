@@ -23,6 +23,7 @@ mod session;
 mod stream;
 mod themes;
 mod tiles;
+mod title;
 mod touch;
 mod util;
 

@@ -72,17 +72,21 @@ $('veil').addEventListener('click', closeSheet);
   g.addEventListener('touchend', up); g.addEventListener('touchcancel', up);
 })();
 let toastT = 0;
-function toast(m, bad) { const e = $('toast'); e.textContent = m; e.className = bad ? 'on bad' : 'on'; clearTimeout(toastT); toastT = setTimeout(() => { e.className = bad ? 'bad' : ''; }, bad ? 3600 : 2200); }
+/* `go` is a way out of it: what its button says, and what that does. */
+function toast(m, bad, ms = bad ? 3600 : 2200, go) {
+  const e = $('toast'), c = bad ? 'bad' : ''; e.textContent = m; e.className = (go ? 'on go ' : 'on ') + c; clearTimeout(toastT); toastT = setTimeout(() => { e.className = c; }, ms);
+  if (go) { const b = document.createElement('button'); b.textContent = go[0]; b.onclick = () => { buzz(); e.className = c; go[1](); }; e.append(b); }
+}
 
 /* ---- settings ---- */
-function slider(e, get, set) {
+function slider(e, get, set, done = save) {
   let id = null;
   const at = x => { const r = e.getBoundingClientRect(), p = clamp((x - r.left - 15) / (r.width - 30), 0, 1); set(p); e.style.setProperty('--p', get()); };
   e.innerHTML = '<i></i>' + cookie('ckb', 30); e.style.setProperty('--p', get());
   e.addEventListener('touchstart', v => { v.preventDefault(); id = v.changedTouches[0].identifier; at(v.changedTouches[0].clientX); }, { passive: false });
   e.addEventListener('touchmove', v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) at(c.clientX); }, { passive: false });
-  e.addEventListener('touchend', () => { save(); buzz(); });
-  e.addEventListener('mousedown', v => { at(v.clientX); const m = w => at(w.clientX), u = () => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); save(); }; addEventListener('mousemove', m); addEventListener('mouseup', u); });
+  for (const k of ['touchend', 'touchcancel']) e.addEventListener(k, () => { done(); buzz(); });
+  e.addEventListener('mousedown', v => { at(v.clientX); const m = w => at(w.clientX), u = () => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); done(); }; addEventListener('mousemove', m); addEventListener('mouseup', u); });
 }
 const rowSw = (k, w, small) => `<div class="row"><span>${esc(t(w))}${small ? `<small>${esc(t(small))}</small>` : ''}</span><button class="sw${S[k] ? ' on' : ''}" role="switch" aria-checked="${!!S[k]}" data-s="${k}" data-a="${w}"></button></div>`;
 const rowSeg = (k, w, list, now = S[k]) => `<div class="row"><span>${esc(t(w))}</span><div class="seg" data-g="${k}">${list.map(([v, n]) => `<button data-n="${v}"${String(now) === String(v) ? ' class="on"' : ''}>${esc(n)}</button>`).join('')}</div></div>`;
