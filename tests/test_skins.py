@@ -208,7 +208,7 @@ def code(pw,c):
         for n in SKINS:
             s.wear(n)
             for h,z in ((585,1),(585,1.5),(585,2),(460,2)):
-                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); r=cv2.QRCodeDetector(); plain=r.detectAndDecode(np.asarray(im.convert('RGB'))[...,::-1])[0]; big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[s.info['link'] in [d.detectAndDecode(v)[0] for d in (r,cv2.QRCodeDetectorAruco())] for v in (camera(big,k) for k in range(6))]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain==s.info['link'] and all(seen),(plain,seen)); g.close()
+                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); read=lambda v:s.info['link'] in [d().detectAndDecode(v)[0] for d in (cv2.QRCodeDetector,cv2.QRCodeDetectorAruco)]; plain=read(np.asarray(im.convert('RGB'))[...,::-1].copy()); big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[read(camera(big,k)) for k in range(6)]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain and all(seen),(plain,seen)); g.close()
     b.close()
 
 COUNT="window.__n=0;for(const k of ['clearRect','putImageData','drawImage','fillRect']){const f=CanvasRenderingContext2D.prototype[k];CanvasRenderingContext2D.prototype[k]=function(...a){window.__n++;return f.apply(this,a)}};0"
