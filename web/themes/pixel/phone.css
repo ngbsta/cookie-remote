@@ -100,3 +100,4 @@ html.pixel #type{background:linear-gradient(#0f0822 0 0) 0 0/100% var(--u) no-re
 /* The advice needs the room of the sky, so the town steps back behind it. */
 html.pixel #app #lost:has(.tip){background:#150c2ef0}html.pixel #road svg{width:15px;height:15px}
 @media (max-width:260px){html.pixel #app #tabs button{font:400 var(--f1)/20px "Jersey 10",system-ui,sans-serif;letter-spacing:-.6px}}
+@media (orientation:landscape) and (max-height:599.98px){html.pixel #app:not(.pair) #lost h1{max-width:calc(100% - var(--sl)*2 + 40px)}}      /* not under the notch */

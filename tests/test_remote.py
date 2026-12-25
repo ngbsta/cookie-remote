@@ -213,6 +213,9 @@ def more(pw):
     c('no page errors', not errors(p), errors(p)[:3]); w.end()
     # no UDP, as in some companies
     w = Place(pw); sh('ip netns exec ck-r-phone iptables -I FORWARD -p udp -j DROP'); p = w.phone(invitation(w.pc), standalone=True); letin(w.pc, p); t0 = time.time(); c('a network that lets nothing but web pages through: it says that there is no direct way', says(p, 'no direct connection', 25000), state(p)); print('      after', round(time.time() - t0, 1), 's'); w.end()
+    # Both routers give every connection another address, so by IPv4 nobody would get through. By IPv6 every device has an address of its own, and the routers only let answers in.
+    if not os.path.exists('/proc/net/if_inet6'): print('      (this machine has no IPv6, so that is not tried)'); return
+    w = Place(pw, v6=True, strict=('pc', 'phone')); s = w.pc; p, same = w.let(standalone=True); c('IPv6: in, where IPv4 finds no way', same and len(far(s)) == 1, (state(p), s.state['phones'])); log = open(s.home + '/cookimote.log').read(); print('     ', [l[26:] for l in log.split('\n') if 'addresses here' in l]); p.g.reload(); c('  … and again at once', on(p), state(p)); c('no page errors', not errors(p), errors(p)[:3]); w.end()
 def s_until(f, sec):
     e = time.time() + sec
     while time.time() < e:
