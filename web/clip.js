@@ -25,13 +25,13 @@ function bindBox(b) {
 function inView(e) {
   const m = e.closest('.scroll,#sheetb'); if (!m) return;
   const r = e.getBoundingClientRect(), q = m.getBoundingClientRect(), low = Math.min(q.bottom, $('deck').contains(document.elementFromPoint(r.left + r.width / 2, q.bottom - 9)) ? $('deck').getBoundingClientRect().top : 9999) - 26;
-  if (r.top < q.top) m.scrollTop += r.top - q.top - 12; else if (r.bottom > low) m.scrollTop += r.bottom - low;
+  if (r.top < q.top) m.scrollTop += r.top - q.top - 12; else if (r.bottom > low) m.scrollTop += Math.min(r.bottom - low, Math.max(0, r.top - q.top - 12));
 }
 /* Without https no page may look into the phone's clipboard. It only gets what is pasted into it: so the box becomes the place for that, for pictures too,
    and what comes in goes on to the PC at once. */
 function pasteHere(b) {
   const n = b.querySelector('.words'), d = document.createElement('div'); let over = false;
-  const end = v => { if (over) return; over = true; const typed = d.innerText.trim(); d.blur(); d.remove(); if (v) toPc(b, v); else if (typed) { n.value = typed; n.oninput(); } };
+  const seen = () => requestAnimationFrame(() => inView(d)), end = v => { if (over) return; over = true; visualViewport.removeEventListener('resize', seen); const typed = d.innerText.trim(); d.blur(); d.remove(); if (v) toPc(b, v); else if (typed) { n.value = typed; n.oninput(); } };
   d.className = 'drop'; d.contentEditable = 'true'; d.spellcheck = false; d.setAttribute('role', 'textbox'); d.setAttribute('aria-label', d.dataset.say = t('clipHere'));
   d.addEventListener('paste', e => {
     e.preventDefault(); const c = e.clipboardData, s = c.getData('text/plain') || c.getData('text/uri-list'), f = [...c.files].find(x => x.type.startsWith('image/'));
@@ -40,7 +40,8 @@ function pasteHere(b) {
   d.addEventListener('input', e => { if ((e.data || '').length > 1 && d.innerText.trim().length > 1) end({ text: d.innerText.trim() }); });      // Android's keyboards have a clipboard of their own and type what is chosen there, all at once
   d.addEventListener('blur', () => setTimeout(end, 250));
   b.querySelector('.note2').append(d); d.focus({ preventScroll: true });
-  inView(d); setTimeout(() => inView(d), 600);      // the keyboard comes up in the meantime
+  // The keyboard comes up in a moment, sooner or later, and leaves little room. The box has to be in it.
+  seen(); visualViewport.addEventListener('resize', seen); setTimeout(seen, 600);
 }
 const TEXT = 1, PICTURE = 20, big = (size, most) => size > most * 1048576 && { why: 'big', size };      // in MB, as in clip.rs
 const tooBig = size => toast(t('clipBig', dec1(size / 1048576) + ' MB'), true);
