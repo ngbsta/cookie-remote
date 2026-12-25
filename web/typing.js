@@ -10,8 +10,12 @@ let typed = '', midWord = false, enterT = 0, swap = false;
 
 function setTyped(b) {
   typed = b;
-  const f = S.corr ? fc : fp;
-  if (f.value !== PAD + b) { f.value = PAD + b; try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} }
+  const f = S.corr ? fc : fp, end = () => { try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} };
+  if (f.value !== PAD + b) {
+    f.value = PAD + b; end();
+    // Chrome on Android goes on with its own idea of the caret when this returns: one place too far left after a Backspace.
+    if (host.droid) setTimeout(() => { if (typed === b && document.activeElement === f) end(); });
+  }
   hintE.classList.toggle('has', !!b);
 }
 const forget = () => { if (typed || (S.corr ? fc : fp).value !== PAD) setTyped(''); };
@@ -27,7 +31,12 @@ function changed(f) {
   if (v.startsWith(PAD)) body = tidy(v.slice(PAD.length));
   else if (old) body = tidy(v).replace(/^ /, '');   // everything was selected and replaced
   else if (v === ZW + '. ') body = ' ';             // the double-space full stop, tricked by our own space
-  else { let p = 0; while (p < PAD.length && v[p] === PAD[p]) p++; gone = Math.min(8, PAD.length - p); body = tidy(v.slice(p)); }
+  else {
+    // Something of the padding is gone, and each of its letters stands for one on the PC. Its space may still be there, behind the caret and whatever came in before it.
+    let p = 0; while (p < ZW.length && v[p] === ZW[p]) p++;
+    const own = v.endsWith(' ') && f.selectionStart === v.length - 1;
+    gone = Math.min(8, ZW.length - p + !own); body = tidy(own ? v.slice(p, -1) : v.slice(p));
+  }
   const a = units(old), b = units(body);
   let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
   const back = gone || a.length - p, add = b.slice(p).join('');

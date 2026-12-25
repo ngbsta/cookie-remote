@@ -26,6 +26,10 @@ def run(p,s,c):
     fresh('abc'); ed(1,'. '); c('". " from the padding counts as a space',pc()=='abc ',pc())
     fresh('abcdef'); ed(1,'','deleteContentBackward'); ed(1,'','deleteContentBackward'); c('backspace in an empty field',pc()=='abcd',pc())
     fresh('ab'); typ('xy'); [ed(1) for _ in range(3)]; c('deleting past what was typed',pc()=='a',pc())
+    # Chrome on Android: after a Backspace in the empty field the caret stands in front of the space of the padding
+    left="([del,ins])=>{const e=document.activeElement,n=e.value.length-1;e.setSelectionRange(n,n);e.setRangeText(ins,n-del,n,'end');e.dispatchEvent(new InputEvent('input',{inputType:del?'deleteContentBackward':'insertText',data:ins,bubbles:true}))}"
+    fresh('abcdef'); ed(1,'','deleteContentBackward'); s.clear(); ev(left,[1,'']); c('Backspace with the caret one place too far left',pc()=='abcd' and not s.log('text'),(pc(),s.log())); ev(left,[1,'']); ev(left,[1,'']); c('  … held down',pc()=='ab',pc())
+    fresh('abc'); ed(1,'','deleteContentBackward'); ev(left,[0,'x']); c('  … and a letter',pc()=='abx',pc())
     fresh('fixed '); typ('goodbye'); ev("()=>{const e=document.activeElement;e.value='';e.dispatchEvent(new InputEvent('input'))}"); c('select all and delete',pc()=='fixed ',pc())
     fresh(); typ('howdy '); ed(0,'👍'); ed(2,'👍🏽'); ed(0,'👨‍👩‍👧'); c('emoji',pc()=='howdy 👍🏽👨‍👩‍👧',pc())
     ed(8,''); c('deleting emoji',pc()=='howdy 👍🏽',pc())
