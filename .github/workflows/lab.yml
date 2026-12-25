@@ -1,0 +1,110 @@
+name: Lab
+on:
+  push:
+    branches: [lab-hello]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get install -y nasm > /dev/null; rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1; cargo build --release --locked; ldd target/release/cookimote
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: exe, path: target/release/cookimote }
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ["iPhone-13-mini", "iPad-Pro-11-inch-M4-8GB"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1; cargo build --release --locked 2>&1 | tail -20
+          python3 -m venv ~/v && ~/v/bin/pip -q install playwright; brew install -q xcodegen 2>&1 | tail -1
+      - name: Phone
+        run: |
+          export COOKIMOTE_EXE=$PWD/target/release/cookimote IP=$(ipconfig getifaddr en0); echo "address $IP"
+          R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | tail -1); D=$(xcrun simctl create Phone com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }} $R); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
+          xcrun simctl spawn $D defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+          xcrun simctl spawn $D defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true; defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          (~/v/bin/python3 -u tests/phones/serve.py $IP $PWD/pictures xcrun simctl openurl $D > serve.log 2>&1 &) ; sleep 4; cat serve.log; curl -s "http://127.0.0.1:2701/link"; echo
+          cd tests/phones/ios && xcodegen -q; set -o pipefail; xcodebuild test -project Phones.xcodeproj -scheme Phones -destination "id=$D" -derivedDataPath /tmp/dd > /tmp/xcode.log 2>&1; echo "xcodebuild $?"
+          grep -vE '^\s*$|^/|CompileSwift|SwiftCompile|builtin|cd /|export|write-file|Copy|Ld |CodeSign|ProcessInfo|mkdir|Touch|note:' /tmp/xcode.log | tail -${{ '400' }} | cut -c1-900
+          cd ../../..; cat serve.log
+      - name: Pictures
+        if: always()
+        run: |
+          cd pictures && for f in *.png; do sips -Z 1300 -s format jpeg -s formatOptions 50 $f --out ${f%.png}.jpg > /dev/null; done; python3 - <<'P'
+          import base64, glob
+          for f in sorted(glob.glob('*.jpg')):
+              b = base64.b64encode(open(f, 'rb').read()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:${{ matrix.device }}-{f}:{i // 6000}:{b[i:i + 6000]}')
+          P
+  android:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36, 33]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: exe, path: exe }
+      - name: Phone
+        run: |
+          chmod +x exe/cookimote; export COOKIMOTE_EXE=$PWD/exe/cookimote; python3 -m venv ~/v && ~/v/bin/pip -q install playwright pillow
+          sudo chmod 666 /dev/kvm; export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools 2>&1 | tail -2; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1
+          sed -i 's/^hw.keyboard *=.*/hw.keyboard=no/' ~/.android/avd/phone.avd/config.ini ~/.config/.android/avd/phone.avd/config.ini 2>/dev/null || true
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15; tail -3 emulator.log
+          timeout 1500 ~/v/bin/python3 -u tests/phones/android.py pictures; echo "exit $?"
+      - name: Pictures
+        if: always()
+        run: |
+          cd pictures && ~/v/bin/python3 - <<'P'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('*.png')):
+              try: m = Image.open(f).convert('RGB')
+              except Exception as e: print(f, e); continue
+              m.thumbnail((1100, 1100)); o = io.BytesIO(); m.save(o, 'JPEG', quality=50); b = base64.b64encode(o.getvalue()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:android${{ matrix.api }}-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+          P
+  old:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "v1.24.0-focal", engine: webkit, expect: works }
+          - { image: "v1.28.0-focal", engine: chromium, expect: works }
+          - { image: "v1.17.0-focal", engine: webkit, expect: aged }
+          - { image: "v1.17.0-focal", engine: chromium, expect: aged }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: exe, path: exe }
+      - name: Browser
+        run: |
+          chmod +x exe/cookimote; export COOKIMOTE_EXE=$PWD/exe/cookimote; python3 -m venv ~/v && ~/v/bin/pip -q install playwright pillow
+          (~/v/bin/python3 -u tests/phones/serve.py 127.0.0.1 $PWD/pictures true > serve.log 2>&1 &); sleep 3; cat serve.log
+          docker run --rm --network host --ipc host -v $PWD:/w -w /w mcr.microsoft.com/playwright/python:${{ matrix.image }} python3 -u tests/phones/old.py ${{ matrix.engine }} ${{ matrix.expect }} pictures; echo "exit $?"
+      - name: Pictures
+        if: always()
+        run: |
+          sudo chown -R $USER pictures; cd pictures && ~/v/bin/python3 - <<'P'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('*.png')):
+              m = Image.open(f).convert('RGB'); m.thumbnail((900, 900)); o = io.BytesIO(); m.save(o, 'JPEG', quality=50); b = base64.b64encode(o.getvalue()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:old-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+          P

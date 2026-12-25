@@ -1,0 +1,129 @@
+"""A finger on an emulated Android device: Chrome, Google's own keyboard, turning, unfolding, the Back button and the home screen.
+android.py PICTURES; the emulator runs already and adb reaches it."""
+import json, os, re, subprocess, sys, time, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from serve import Pc
+from client import Ws
+from common import Check
+OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); check = Check()
+def adb(*a, raw=False, t=60):
+    r = subprocess.run(['adb', *a], capture_output=True, timeout=t); return r.stdout if raw else (r.stdout + r.stderr).decode(errors='replace').strip()
+sh = lambda *a, **k: adb('shell', *a, **k)
+def shot(n): open(f'{OUT}/{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p', raw=True))
+def until(f, s=10):
+    e = time.time() + s
+    while time.time() < e:
+        try:
+            r = f()
+            if r: return r
+        except Exception: pass
+        time.sleep(.25)
+def nodes():
+    """Everything on the glass, the keyboard too: (text, name, class, middle, edges)."""
+    sh('uiautomator', 'dump', '--windows', '/sdcard/w.xml'); x = sh('cat', '/sdcard/w.xml'); o = []
+    for m in re.finditer(r'<node [^>]*>', x):
+        g = dict(re.findall(r'([\w-]+)="([^"]*)"', m[0])); b = list(map(int, re.findall(r'-?\d+', g.get('bounds', '')))) or [0] * 4
+        o.append((g.get('text', ''), g.get('content-desc', ''), g.get('class', ''), ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2), b, g.get('package', '')))
+    return o
+def press(*names, wait=8, among=None):
+    """Presses the first thing that carries one of these names."""
+    def f():
+        l = among() if among else nodes()
+        for n in names:
+            for t, d, c, m, b, p in l:
+                if n.lower() in (t.lower(), d.lower()) and b[2] > b[0]: return m
+    m = until(f, wait)
+    if m: tap(*m)
+    return bool(m)
+def tap(x, y): sh('input', 'tap', str(round(x)), str(round(y))); time.sleep(.35)
+def swipe(*p, ms=300): sh('input', 'swipe', *[str(round(v)) for v in p], str(ms)); time.sleep(.3)
+def path(points, ms=14):
+    """One finger along many points, without lifting."""
+    c = [f'input motionevent DOWN {round(points[0][0])} {round(points[0][1])}'] + [f'input motionevent MOVE {round(x)} {round(y)}' for x, y in points[1:]] + [f'input motionevent UP {round(points[-1][0])} {round(points[-1][1])}']
+    sh(' && '.join(c)); time.sleep(.5)
+class Page:
+    """The page's own view of things, over Chrome's debugging port."""
+    def __init__(s): s.ws = None; s.n = 0
+    def attach(s):
+        adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote')
+        def f():
+            for p in json.loads(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=4).read()):
+                if p.get('type') == 'page' and '10.0.2.2' in p.get('url', ''): return p
+        p = until(f, 20)
+        if not p: return False
+        s.ws = Ws('127.0.0.1', 9222, path='/devtools/page/' + p['id'], auth=False); return True
+    def ev(s, js):
+        s.n += 1; s.ws.send(json.dumps({'id': s.n, 'method': 'Runtime.evaluate', 'params': {'expression': js, 'returnByValue': True, 'awaitPromise': True, 'includeCommandLineAPI': True}}))
+        while True:
+            j = s.ws.json()
+            if j.get('id') == s.n: return j.get('result', {}).get('result', {}).get('value', j.get('result', {}).get('exceptionDetails'))
+    def on(s, js, sec=10): return until(lambda: s.ev(js), sec)
+    def origin(s):
+        """Where the page begins on the glass, and how many pixels one of its own has."""
+        w = until(lambda: next((n for n in nodes() if n[2] == 'android.webkit.WebView'), None), 10); return w[4][0], w[4][1], s.ev('devicePixelRatio')
+    def where(s, sel): return s.ev(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }})()")
+    def at(s, sel, fx=.5, fy=.5): x, y, d = s.origin(); r = s.where(sel); return x + (r[0] + r[2] * fx) * d, y + (r[1] + r[3] * fy) * d
+    def tap(s, sel): tap(*s.at(sel))
+pc = Pc('10.0.2.2'); g = Page(); link = lambda: pc.ticket()
+def open_url(u): return sh(f"am start -a android.intent.action.VIEW -d '{u}' com.android.chrome")
+def text(): return pc.get()['text']
+def keys():
+    """Where the keys of the keyboard on the glass are."""
+    return {(d or t).lower(): m for t, d, c, m, b, p in nodes() if 'inputmethod' in p and (d or t)}
+def fits(n):
+    """Nothing may stick out, and the picture shows it."""
+    shot(n); bad = g.ev("[...document.querySelectorAll('button,h1,p,input')].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.scroll,#sheetb') && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.textContent).join(', ')"); check(f'{n}: nothing sticks out', not bad, bad)
+
+print(sh('getprop', 'ro.build.version.release'), sh('dumpsys package com.android.chrome | grep versionName'), sh('dumpsys package com.google.android.inputmethod.latin | grep versionName'), sh('settings', 'get', 'secure', 'default_input_method'), flush=True)
+sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=*' > /data/local/tmp/chrome-command-line"); sh('am', 'set-debug-app', '--persistent', 'com.android.chrome'); sh('settings', 'put', 'global', 'development_settings_enabled', '1')
+for a in ('window_animation_scale', 'transition_animation_scale'): sh('settings', 'put', 'global', a, '0')
+sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
+print(open_url(link()), flush=True); time.sleep(8); shot('0-first'); press('Use without an account', 'Accept & continue', 'No thanks', 'Got it', wait=4)
+check('the page opens', g.attach()); check('connects', g.on("document.querySelector('#app.on') !== null", 15)); print(g.ev("JSON.stringify([innerWidth, innerHeight, devicePixelRatio, screen.width, screen.height, navigator.userAgent, isSecureContext, host.menu, host.kind, host.droid, 'vibrate' in navigator, typeof navigator.wakeLock])"), flush=True)
+time.sleep(1.5); shot('1-name'); check('asked for a name, with one that fits', 'Android' in (g.ev("($('f1') || {}).value") or ''), g.ev("($('f1') || {}).value"))
+g.tap('#ok'); time.sleep(1.5); shot('2-hint'); check('the first touch gave the page the whole screen', g.ev('!!document.fullscreenElement')); print('INSETS', g.ev("JSON.stringify([innerWidth, innerHeight, getComputedStyle(document.documentElement).getPropertyValue('--st'), getComputedStyle(document.documentElement).getPropertyValue('--sb'), history.length, JSON.stringify(history.state)])"))
+if g.ev("app.classList.contains('sheet')"): sh('input', 'keyevent', '4'); time.sleep(.8); check('Back closes the sheet', not g.ev("app.classList.contains('sheet')"))
+fits('3-pad')
+
+# the touchpad
+pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); check('a finger moves the pointer', len(pc.log('move')) > 3, pc.log()[-4:]); pc.clear(); tap(*g.at('#pad')); time.sleep(.4); check('a tap is a click', pc.log(), pc.log())
+
+# the real keyboard
+pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and 'a' in k else None)(keys()), 15) or {}; shot('4-keyboard'); check('the keyboard comes up', bool(k), [n for n in nodes() if 'inputmethod' in n[5]][:12]); print('KEYS', sorted(k)[:70], flush=True); print('VIEW', g.ev('JSON.stringify([innerHeight, visualViewport.height, !!document.fullscreenElement])'))
+def word(w):
+    for c in w: tap(*k[{' ': 'space'}.get(c, c)] if {' ': 'space'}.get(c, c) in k else next(m for n, m in k.items() if n.startswith('space')))
+if k:
+    word('hello '); time.sleep(.5); check('letters arrive', text().lower() == 'hello ', text()); word('teh '); time.sleep(.6); print('TEXT', repr(text())); check('a correction arrives', text().lower() == 'hello the ', text())
+    d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None)
+    if d: tap(*d); tap(*d); time.sleep(.5); print('AFTER DELETE', repr(text())); check('Backspace deletes', len(text()) < len('hello the '), text())
+    if d: swipe(*d, *d, ms=2500); time.sleep(.6); check('holding it deletes all', text() == '', text())
+    pc.set(text=''); g.ev('forget()'); r = [k[c] for c in 'water']; path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 6, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 6) for i in range(4) for j in range(6)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text())); check('a swiped word arrives', len(text().strip()) >= 3, text()); word('ok'); time.sleep(.5); print('THEN', repr(text())); shot('5-typed')
+    e = next((m for n, m in k.items() if 'emoji' in n), None)
+    if e:
+        tap(*e); time.sleep(2); shot('6-emoji'); l = [n for n in nodes() if 'inputmethod' in n[5] and any(ord(c) > 0x1f000 for c in n[0] + n[1])]
+        if l: pc.set(text=''); g.ev('forget()'); tap(*l[0][3]); time.sleep(.6); check('an emoji arrives', any(ord(c) > 0x2000 for c in text()), repr(text()) + str(l[0][:2]))
+    sh('input', 'keyevent', '4'); time.sleep(1); check('Back closes the keyboard', not any('inputmethod' in n[5] and n[1].lower() == 'q' for n in nodes())); print('TYPING', g.ev("app.className")); shot('7-keyboard-gone')
+    if g.ev("app.classList.contains('typing')"): g.tap('#bkbx'); time.sleep(.6)
+
+# the other views, upright and sideways, and the connection stays the same through all of it
+visits = g.ev('typeof visits === "number" ? visits : -1')
+def turn(r): sh('settings', 'put', 'system', 'user_rotation', str(r)); time.sleep(2.2)
+def views(n):
+    for v in ('pad', 'play', 'more', 'scr'):
+        g.ev(f"go('{v}')"); time.sleep(1.6 if v != 'scr' else 3); fits(f'{n}-{v}')
+        if v == 'scr': check(f'{n}: a picture of the screen comes', g.on("document.querySelector('#plane canvas, #plane img') !== null", 6), g.ev("$('smsgt').textContent")); g.ev("go('pad')"); time.sleep(.5)
+views('phone'); turn(1); views('phone-sideways'); turn(0)
+for n, w, h, d in [('fold-closed', 904, 2316, 420), ('fold-open', 1812, 2176, 420), ('tablet', 1600, 2560, 320), ('small', 720, 1280, 320), ('qhd', 1440, 3120, 560)]:
+    sh('wm', 'size', f'{w}x{h}'); sh('wm', 'density', str(d)); time.sleep(4)
+    if not until(lambda: g.ev('1') == 1, 5): g.attach()
+    print(n, g.ev('JSON.stringify([innerWidth, innerHeight, devicePixelRatio, app.className])'), flush=True); views(n)
+    if n in ('fold-open', 'tablet'): turn(1); views(n + '-sideways'); turn(0)
+sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(4); check('the connection was never lost', g.ev('typeof visits === "number" ? visits : -1') == visits, [visits, g.ev('visits')])
+
+# Back leaves only when it is pressed twice
+g.ev("go('pad')"); tap(*g.at('#pad')); time.sleep(.5); g.ev("settings()"); time.sleep(.8); sh('input', 'keyevent', '4'); time.sleep(.8); check('Back closes the settings', not g.ev("app.classList.contains('sheet')")); print('FULL', g.ev('!!document.fullscreenElement')); shot('8-after-back')
+for i in range(3):
+    f = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"); print('BACK', i, g.ev("JSON.stringify([!!document.fullscreenElement, $('toast').textContent, JSON.stringify(history.state)])") if 'chrome' in f else f, flush=True)
+    if 'chrome' not in f: break
+    sh('input', 'keyevent', '4'); time.sleep(1); shot(f'9-back-{i}')
+pc.stop(); check.end()
