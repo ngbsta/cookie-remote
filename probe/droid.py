@@ -56,13 +56,14 @@ def way(name, label, pause=5):
 print(sh('getprop', 'ro.build.version.release'), sh(f'dumpsys package {APP} | grep versionName'), flush=True)
 sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=*' > /data/local/tmp/chrome-command-line"); sh('am', 'set-debug-app', '--persistent', APP); sh('settings', 'put', 'global', 'development_settings_enabled', '1'); sh('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS')
 print('opened', go('http://10.0.2.2:2702/app?n=Home', '10.0.2.2')); shot('0'); print(words())
-for l in ('GP', 'GZ', 'NN', 'T3'): way('home', l, 8 if l == 'T3' else 5)
-adb('reverse', 'tcp:2702', 'tcp:2702'); print('opened', go('http://localhost:2702/app?n=Safe', 'localhost'))
-for l in ('CZ', 'AZ', 'EL', 'K3'): print('again', go('http://localhost:2702/app?n=Safe', 'localhost')); way('safe', l, 8 if l == 'K3' else 5)
-print('again', go('http://localhost:2702/app?n=Safe', 'localhost')); hit('EL'); time.sleep(3)
-if attach('/land/') and hit('GETIT'): time.sleep(5); shot('safe-landing'); print('landing', words())
-print('https', go('https://example.com/', 'example.com')); print(ev("""(() => { document.body.innerHTML = '<h1>Safe</h1>' + [['HS', 'http://10.0.2.2:2702/get/pack.zip', ''], ['HN', 'http://10.0.2.2:2702/get/pack.zip', '_blank'], ['HL', 'http://10.0.2.2:2702/land/pack.zip', '_blank']].map(([n, u, t]) => `<p><a href="${u}" target="${t}" style="font-size:30px">${n}</a></p>`).join(''); return isSecureContext; })()"""))
-page = ws
-for l in ('HS', 'HN', 'HL'): ws = page; way('https', l)
-if attach('/land/') and hit('GETIT'): time.sleep(1.5); shot('https-landing-1'); print('landing', words()); time.sleep(4); shot('https-landing-2'); print('landing', words())
-print(files())
+for l in ('BL', 'K3'): way('home', l, 8 if l == 'K3' else 5)
+# How much a page can hold: fetched in pieces of 1 MB, each one turned into a Blob, then handed over as one file.
+def mem(): t = sh(f'dumpsys meminfo {APP}', t=90); m = re.search(r'TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)', t); a = sh("dumpsys meminfo | grep -iE 'chrome|brave' | head -12"); return (int(m[1] or m[2]) // 1024 if m else '?', re.sub(r'\s+', ' ', a)[:500], sh('cat /proc/meminfo | grep MemAvailable'), sh('df -h /data | tail -1'))
+print('memory', mem())
+for n in (300, 700, 1200, 2000):
+    go('http://10.0.2.2:2702/app?n=Home', '10.0.2.2'); t = time.time(); a = files()
+    print(n, 'MB held:', ev(f"(async () => {{ window.parts = []; try {{ for (let i = 0; i < {n}; i++) {{ const a = await (await fetch('/zero?n=1048576&i=' + i)).arrayBuffer(); parts.push(new Blob([a])); }} window.whole = new File(parts, 'big{n}.bin', {{ type: 'application/octet-stream' }}); parts = null; return whole.size; }} catch (e) {{ return String(e); }} }})()"), f'{time.time() - t:.0f} s', mem(), flush=True)
+    t = time.time(); print('  read back at its end:', ev("(async () => { try { return new Uint8Array(await whole.slice(-4).arrayBuffer()).join(); } catch (e) { return String(e); } })()"), 'put:', ev("(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(whole); a.download = whole.name; document.body.append(a); a.click(); return true; })()"))
+    e = time.time() + 120
+    while time.time() < e and not re.search(rf'\s{n * 1048576}\s.*big{n}\.bin\s*$', files(), re.M): time.sleep(2)
+    print('  there after', f'{time.time() - t:.0f} s', [l for l in files().splitlines() if l not in a], words()[:300], mem(), flush=True); shot(f'big-{n}'); sh('rm -f /sdcard/Download/big*')

@@ -43,6 +43,7 @@ class S(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
         u = urllib.parse.urlsplit(s.path); q = dict(urllib.parse.parse_qsl(u.query)); p = urllib.parse.unquote(u.path)
         if p == '/log': note(q['x']); return s.out(b'')
+        if p == '/zero': return s.out(int(q.get('i', 0)).to_bytes(4, 'big') * (int(q['n']) // 4), 'application/octet-stream')
         if p == '/logs': b = '\n'.join(LOG); return s.out(b.encode(), 'text/plain')
         if p == '/app':
             host = s.headers['Host']; name = host.split(':')[0]; others = json.loads(os.environ['HOSTS']); other = next(o for o in others if o != name) + ':2702'
