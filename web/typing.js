@@ -55,6 +55,8 @@ function unfinished(f) {
   return PIECES.test(v.slice(p));
 }
 const isEnter = e => e.key === 'Enter' || e.keyCode === 13;
+/* Keys that only a real keyboard has, one next to a tablet for example. They are meant for the PC, not for the field here. */
+const FAR = { Escape: 'esc', Tab: 'tab', ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'right', Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdn', Delete: 'del' };
 [fc, fp].forEach(f => {
   f.addEventListener('compositionstart', () => { midWord = true; });
   f.addEventListener('compositionend', () => { midWord = false; changed(f); });
@@ -62,7 +64,10 @@ const isEnter = e => e.key === 'Enter' || e.keyCode === 13;
   /* Phones correct the last word when Enter is pressed, but only if the page lets the key through. So Enter waits for that: a
      moment after it came up again, or until the next key. The field itself has only one line, there is nothing to undo in it. */
   f.addEventListener('keydown', e => {
-    if (!isEnter(e)) { sendEnter(); return; }
+    if (!isEnter(e)) {
+      sendEnter(); if (!FAR[e.key] || midWord || e.isComposing) return;
+      e.preventDefault(); act('k' + [...new Set([...takeMods(), ...(e.ctrlKey ? 'c' : ''), ...(e.altKey ? 'a' : ''), ...(e.shiftKey ? 's' : '')])].join('') + ',' + FAR[e.key]); return;
+    }
     if (midWord || e.isComposing) return;
     if (mods.size) { e.preventDefault(); key('enter'); return; }
     sendEnter(); enterT = setTimeout(sendEnter, 160);

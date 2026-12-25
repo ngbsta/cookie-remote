@@ -86,7 +86,7 @@ function wake() {            // back from the lock screen: the old connection ma
   const h = heard; ping();
   setTimeout(() => { if (live && heard === h) lost(); }, 1300);
 }
-document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('online', wake); addEventListener('pagehide', () => { if (on.away) on.away(); });
+document.addEventListener('visibilitychange', wake); addEventListener('pageshow', e => { if (e.persisted) wake(); }); addEventListener('online', wake); addEventListener('pagehide', () => { if (on.away) on.away(); });
 on.no = v => { drop(); state('pair', v.why === 'gone' ? 'gone' : 'key'); };
 let byeT = 0;
 on.bye = v => { clearTimeout(byeT); if (v.why === 'failed') { why = ''; return; } why = v.why === 'sleep' ? 'sleep' : 'shut'; byeT = setTimeout(() => { if (live) lost(); }, 1500); };

@@ -2,9 +2,36 @@
 const after = (k, f) => { const g = on[k]; on[k] = (...a) => { if (g) g(...a); f(...a); }; };      // comes after what is already there
 /* where the film is, 0 to 1. The finger on the bar counts more than the film itself. */
 const filmAt = () => !P || !P.dur ? 0 : clamp((scrub === null ? playPos() : scrub) / P.dur, 0, 1);
-const calmly = () => calm.matches;
+/* A device that is too weak for the scene gets less of it: the touchpad comes first. Watched are how long a drawing takes, how late the moves of a
+   finger get here, and on Android how many pictures the browser manages while nothing happens (an iPhone that saves power makes fewer on purpose).
+   less: 0 all of it, 1 half as often and not under a finger, 2 it stands still, as with "Reduce Motion". */
+let less = 0;
+const calmly = () => calm.matches || less > 1;
+const strain = (() => {
+  const me = { cost: 0, drawings: 0, late: 0, moves: 0, under: false };
+  function lessen() { if (less > 1) return; less++; me.cost = me.drawings = me.late = me.moves = 0; page.classList.add('less'); page.classList.toggle('least', less > 1); skinSay('size'); }
+  me.timed = (draw, ...a) => { const t = now(); draw(...a); me.cost += (now() - t - me.cost) * .08; if ((me.drawings = me.cost > 11 ? me.drawings + 1 : 0) > 40) lessen(); };      // over and over: a hiccup does not count
+  document.addEventListener('touchmove', e => { me.late += (clamp(now() - e.timeStamp, 0, 250) - me.late) * .05; if ((me.moves = me.late > 45 ? me.moves + 1 : 0) > 120) lessen(); }, { passive: true, capture: true });
+  for (const k of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(k, e => { me.under = e.touches.length > 0; }, { passive: true, capture: true });
+  function paces() {
+    let last = 0, n = 0, long = 0;
+    const f = t => { if (document.hidden || me.under || S.view === 'scr') return; if (last && t - last > 34) long++; last = t; if (++n < 50) requestAnimationFrame(f); else if (long > 20) { lessen(); setTimeout(paces, 2500); } };
+    if (less < 2) requestAnimationFrame(f);
+  }
+  if (host.droid) setTimeout(paces, 4000);
+  return me;
+})();
 /* draws with the next picture of the page, or after a while when nothing is in a hurry */
-const pulse = draw => { let a = 0, b = 0; const me = { now() { if (a) return; clearTimeout(b); b = 0; a = requestAnimationFrame(n => { a = 0; draw(n); }); }, later(ms) { if (!a && !b) b = setTimeout(() => { b = 0; me.now(); }, ms); }, stop() { cancelAnimationFrame(a); clearTimeout(b); a = b = 0; }, rests: () => !a }; return me; };
+const pulse = draw => {
+  let a = 0, b = 0, at = 0;
+  const go = () => { a = requestAnimationFrame(n => { a = 0; at = n; strain.timed(draw, n); }); };
+  const me = {
+    now() { if (a) return; clearTimeout(b); b = 0; const wait = less ? at + 60 - now() : 0; if (wait > 0) a = -1, b = setTimeout(go, wait); else go(); },
+    later(ms) { if (!a && !b) b = setTimeout(() => { b = 0; me.now(); }, less ? ms * 2 : ms); },
+    stop() { if (a > 0) cancelAnimationFrame(a); clearTimeout(b); a = b = 0; }, rests: () => !a,
+  };
+  return me;
+};
 /* Every key stays where it is in Milk. Nearly all do by themselves. Where the words above them are longer or shorter in other letters, the page
    is laid out in Milk for a moment that is never painted, and the difference is taken back. */
 const milkSays = f => { const was = page.classList.contains('still'); page.classList.add('still'); page.classList.remove(SKIN); const v = f(); page.classList.add(SKIN); void page.offsetWidth; page.classList.toggle('still', was); return v; };

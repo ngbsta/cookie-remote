@@ -1,0 +1,9 @@
+# The Xcode project is made of this by XcodeGen, so that no generated file has to be kept.
+name: Phones
+options: { bundleIdPrefix: test.cookimote, deploymentTarget: { iOS: "17.0" }, createIntermediateGroups: true }
+settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO, SWIFT_VERSION: "5.0", TARGETED_DEVICE_FAMILY: "1,2" }
+targets:
+  Host: { type: application, platform: iOS, sources: [Host.swift] }
+  Phones: { type: bundle.ui-testing, platform: iOS, sources: [Phones.swift], dependencies: [{ target: Host }], settings: { TEST_TARGET_NAME: Host } }
+schemes:
+  Phones: { build: { targets: { Host: all, Phones: all } }, test: { targets: [Phones] } }

@@ -1,6 +1,9 @@
 /* ---- the drawings that take the place of the page's own icons and cookies: same names, made of pixels ---- */
 /* one pixel of the drawings, on this display: two points, on the smallest phones one and a half, brought to whole dots */
-const unitNow = () => { const d = devicePixelRatio || 1; return Math.max(1, Math.round((Math.min(innerWidth, innerHeight) < 330 ? 1.5 : 2) * d) / d); };
+const dots = v => { const d = devicePixelRatio || 1; return Math.max(1, Math.round(v * d) / d); };
+const unitNow = () => dots(Math.min(innerWidth, innerHeight) < 330 ? 1.5 : 2);
+/* The letters are drawn on a grid that is twice as fine. Where a display has no whole dots for it they get a little larger or smaller */
+const letterNow = () => { const d = devicePixelRatio || 1, n = Math.max(1, Math.round(d)) / d; return n > .85 && n < 1.21 ? n * 2 : dots(2); };
 let marksHtml = '';
 const PLAIN = PXH.map(h => h.slice(0, 7));
 /* pictures for the style sheet, in plain light */

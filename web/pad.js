@@ -149,8 +149,18 @@ function surface(el, h) {
     if (m.mode === 'held') { h.tap(2, m.at, true); return; }
     if (!m.mode && quick && (m.n === 1 ? m.way <= SLOP * 1.5 : m.two && m.two.way < 18)) { buzz(); h.tap(m.n, m.at); }
   }
-  el.addEventListener('touchstart', start, { passive: false }); el.addEventListener('touchmove', move, { passive: false });
+  let touched = -999;
+  el.addEventListener('touchstart', e => { touched = now(); start(e); }, { passive: false }); el.addEventListener('touchmove', move, { passive: false });
   el.addEventListener('touchend', e => end(e, false), { passive: false }); el.addEventListener('touchcancel', e => end(e, true), { passive: false });
+  /* A mouse or a trackpad on the tablet is one finger, its right button is a tap with two, its wheel is two that slide. */
+  const mouse = () => { box = el.getBoundingClientRect(); return now() - touched > 800; }, one = (v, gone) => { const c = { identifier: 'mouse', clientX: v.clientX, clientY: v.clientY }; return { preventDefault() {}, targetTouches: gone ? [] : [c], changedTouches: [c] }; };
+  el.addEventListener('mousedown', v => {
+    if (!mouse() || v.button) return;
+    v.preventDefault(); start(one(v)); const m = v => move(one(v)), u = v => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); end(one(v, true), false); };
+    addEventListener('mousemove', m); addEventListener('mouseup', u);
+  });
+  el.addEventListener('contextmenu', v => { v.preventDefault(); if (mouse()) h.tap(2, at(v)); });
+  el.addEventListener('wheel', v => { v.preventDefault(); if (mouse()) h.scroll(-v.deltaX, -v.deltaY, at(v)); }, { passive: false });
   stops.push(() => end(null, true));
 }
 

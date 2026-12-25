@@ -16,7 +16,7 @@ Nothing is released before all of that: release.yml only looks at main and v*. A
 - A: the settings are copied, not moved. The old folder stays untouched, so an older version finds its phones again. The new folder counts as complete only once it has a key or devices in it; a file with nothing but the setup's language does not.
 - A: old settings that are there but cannot be read (locked) are not replaced by empty ones. Nothing is written until they can be read.
 - A: the new program has a second hidden window with the old class name. Older copies and their setup ask that one to leave, so two never run together, whichever is started last.
-- A: cookie.local is found and claimed by the same rules as before (cookie2.local if another PC at home has it), next to cookimote.local.
+- A: the old .local address is found and claimed by the same rules as before (with a 2 behind it if another PC at home has it), next to cookimote.local.
 - A: setup installs next to the old folder (...\Programs\Cookimote), keeps the AppId, and clears the old exe, shortcuts, start entry and uninstaller only after everything went well. A folder chosen by hand stays.
 - A: the firewall state "closed" is new: no rule at all for this exe, which keeps phones out just as well. The window offers the fix after a few seconds.
 - Themes: a page comes with the theme that is worn and knows only name, colour and small picture of the others. They are fetched when somebody opens the list or the PC changes, so a theme that is not worn costs nothing.
