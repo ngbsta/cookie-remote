@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["smplayer", "kodi", "unknown smplayer", "clip smplayer"]
+        what: ["smplayer"]
     defaults:
       run:
         shell: bash

@@ -130,7 +130,14 @@ def kodi_clock():
         while '"id":8' not in b.replace(' ', ''): b += s.recv(9999).decode()
         t = json.loads(re.search(r'"time":\s*(\{[^}]*\})', b)[1]); return ((t['hours'] * 60 + t['minutes']) * 60 + t['seconds']) * 1000 + t['milliseconds']
 def play(f, k, c, pad):
-    can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
+    can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'
+    def say(m):
+        f.say(m); t = time.time(); seen = None
+        while time.time() - t < 1:
+            w = front(); w = w and w[2:4]
+            if w != seen: print('        ', m, round((time.time() - t) * 1000), 'ms: in front', w, flush=True); seen = w
+            time.sleep(.02)
+    is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
     ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)
     if not n.get('on'): return
     c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
