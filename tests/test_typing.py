@@ -119,7 +119,14 @@ def gboard(p,s,c):
     full=lambda v: ev("(v)=>{Object.defineProperty(document,'fullscreenElement',{get:()=>v?document.body:null,configurable:true})}",v); H=ev('innerHeight'); page=lambda n: ev("(n)=>{Object.defineProperty(window,'innerHeight',{get:()=>n,configurable:true,set(){}})}",n); free=lambda: ev("600-host.free(600)")
     full(False); ev("(n)=>{Object.defineProperty(screen,'height',{get:()=>n,configurable:true});dispatchEvent(new Event('resize'))}",H+98); p.wait(600); out=free(); full(True); page(H+98); many=free(); p.tap('#bcorr'); p.wait(60); one=free(); page(H+49); short=free(); page(H+1); both=free(); page(500); all_=ev('host.free(600)'); page(H); p.tap('#bcorr'); p.wait(60); full(False); c('  … the whole screen: what else covers the page',(out,many,one,short,both,all_)==(0,49,97,48,0,500),(out,many,one,short,both,all_))
     p.tap('#bcorr'); p.wait(60); s.set(text='',clear=1); [commit(x) for x in 'S3cret']; c('  … without corrections, in a field that keyboards leave alone',pc()=='S3cret' and ev("document.activeElement.type")=='password' and n()==PADDED,(pc(),ev("document.activeElement.type"),n())); p.tap('#bcorr'); c('no page errors on Android',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e and 'Ignored attempt' not in e],p.errors)
+def elder(p,s,c):
+    """Before 124 the keyboard on Android goes on with a word that the page has let go of."""
+    ev=p.ev; put=lambda t: p.cdp.send('Input.imeSetComposition',{'text':t,'selectionStart':len(t),'selectionEnd':len(t)}); pc=lambda: (p.wait(120),s.get()['text'])[1]
+    def left(w,t):
+        ev("closeType()"); p.wait(40); ev("openType()"); p.wait(40); s.set(text='',bar=[],clear=1); [put(w[:i+1]) for i in range(len(w))]; until(lambda: s.get()['text']==w); p.tap((187,300)); p.wait(400); s.set(text=t,clear=1)
+    left('xy','ab'); put('xyo'); put('xyon'); p.cdp.send('Input.insertText',{'text':'xyon '}); c('an older Chrome on Android: a click in the middle of a word, and only what comes after it is typed there',pc()=='abon ',repr(pc()))
+    left('xy','ab'); put('x'); c('  … Backspace too deletes one letter there',pc()=='a',repr(pc())); left('xy','ab'); put('o'); put('ok'); c('  … a new word is a new word',pc()=='abok',repr(pc()))
 if __name__=='__main__':
     c=Check()
-    with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL,standalone=False).on(); p.ev("store.set('add',1);closeSheet()"); gboard(p,s,c); p.close()
+    with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL,standalone=False).on(); p.ev("store.set('add',1);closeSheet()"); gboard(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL.replace('143','113'),standalone=False).on(); p.ev("store.set('add',1);closeSheet()"); elder(p,s,c); p.close()
     c.end()

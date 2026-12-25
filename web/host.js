@@ -3,6 +3,7 @@
    browser for any of it, so an app that shows the same page only has to bring its own version of this file (and of store.js). */
 const host = (() => {
   const ua = navigator.userAgent, pad = /iPad/.test(ua) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), droid = /Android/.test(ua);
+  const chrome = +(/Chrome\/(\d+)/.exec(ua) || [])[1] || 0;
   const other = /CriOS|EdgiOS|FxiOS|OPT\//.test(ua), home = navigator.standalone === true || ['standalone', 'fullscreen'].some(m => matchMedia(`(display-mode: ${m})`).matches);
   // Browsers tell neither the name of a phone nor the model of an iPhone. An Android tablet leaves out the word "Mobile".
   const kind = pad ? 'iPad' : /iPhone|iPod/.test(ua) ? 'iPhone' : droid ? 'Android' : '';
@@ -31,7 +32,7 @@ const host = (() => {
     languages: (navigator.languages || [navigator.language]).map(l => l.slice(0, 2).toLowerCase()),
     /* Held sideways, with the upper end to the right. */
     turned: () => window.orientation === -90 || (screen.orientation || {}).angle === 270,
-    kind, home, droid, ios: pad || kind === 'iPhone', tablet: pad || (droid && !/Mobile/.test(ua)),
+    kind, home, droid, chrome, ios: pad || kind === 'iPhone', tablet: pad || (droid && !/Mobile/.test(ua)),
     // Where the way to the home screen begins: Safari's own menu, that of another browser on an iPhone, Samsung's, or the three dots of all others.
     menu: pad || kind === 'iPhone' ? (other ? 'c' : '') : /SamsungBrowser/.test(ua) ? 's' : 'a',
     /* A tick under the finger. Android has a call for it, iOS 18 and later gives one when a hidden switch flips. */
@@ -110,7 +111,7 @@ const host = (() => {
        over the keyboard for every field with a single line. At times it makes the page itself shorter by one of them, or by the whole keyboard, and then that part is accounted for.
        Measured on Android 13 to 16, with gestures and with three buttons, with the engines of Chrome 109 to 159. */
     free(h) {
-      const v = +(/Chrome\/(\d+)/.exec(ua) || [])[1], w = wide(), short = Math.max(0, glass[+!w] - innerHeight); if (!droid || !document.fullscreenElement) return h;      // the screen's own height follows the page's in older versions
+      const v = chrome, w = wide(), short = Math.max(0, glass[+!w] - innerHeight); if (!droid || !document.fullscreenElement) return h;      // the screen's own height follows the page's in older versions
       if (short > 150) return innerHeight;
       if (!(v > 119)) return h;
       const notch = Math.max(24, px('paddingTop'), px('paddingLeft'), px('paddingRight')), bar = w => kept[w] && Math.min(56, Math.max(kept[w][1], kept[w][0] - (w ? 24 : notch))), other = bar(!w) ?? 24, a = document.activeElement;
