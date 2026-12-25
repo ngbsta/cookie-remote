@@ -1,19 +1,19 @@
-//! VLC 3: takes the messages of media keys, and its own keys when they are left at its window. It tells nobody how far it is,
-//! so that is read from the times it shows, and the bar beside them is moved.
+//! VLC 3: takes the messages of media keys, and its own keys when they are left at its window. How far it is it tells nobody,
+//! and it cannot be read from its window either, so the phone shows no time for it.
 use super::*;
 use crate::media::{Pick, Tracks};
+use crate::plat::uia::{middle, wheel};
+use crate::plat::{desk, input, talk};
 use crate::title;
-use crate::plat::uia::{middle, wheel, Clock};
-use crate::plat::{input, talk};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub static CARDS: &[Card] = &[Card { name: "VLC", exes: &["vlc"], meet: Some(|| Box::new(Vlc { clock: Clock::new(), motion: Motion::new(), last: (0, 0) })), window: |w| main_window(w) && w.class.contains("QWindow"), ..CARD }];
+pub static CARDS: &[Card] = &[Card { name: "VLC", exes: &["vlc"], meet: Some(|| Box::new(Vlc { name: String::new(), on: true })), window: |w| main_window(w) && w.class.contains("QWindow"), by_ear: true, ..CARD }];
 
 struct Vlc {
-    clock: Clock,
-    motion: Motion,
-    last: (i64, i64),
+    /// The title of its window. A film that has just been opened plays.
+    name: String,
+    on: bool,
 }
 
 /// What the media keys of a keyboard say.
@@ -25,71 +25,46 @@ const TOGGLE: isize = 14;
 fn leave(h: HWND, key: char) -> bool {
     talk::post(h, WM_KEYDOWN, key.to_ascii_uppercase() as usize, 1) && talk::post(h, WM_KEYUP, key.to_ascii_uppercase() as usize, 0xC000_0001u32 as i32 as isize)
 }
-
-impl Vlc {
-    fn command(&self, h: HWND, what: isize) -> bool {
-        talk::ask(h, WM_APPCOMMAND, h.0 as usize, what << 16).is_some()
-    }
-    /// Ten seconds: a notch of the sideways wheel over the picture.
-    fn step(&self, h: HWND, on: bool) -> bool {
-        let (x, y) = middle(h);
-        wheel(h, WM_MOUSEHWHEEL, if on { 1 } else { -1 }, x, y)
-    }
+fn command(h: HWND, what: isize) -> bool {
+    talk::ask(h, WM_APPCOMMAND, h.0 as usize, what << 16).is_some()
 }
 
 impl Talk for Vlc {
     fn look(&mut self, w: &Win) -> Look {
-        // Without a file only its name stands there.
+        // Without a film only its own name stands there.
         let name = before_name(&w.title);
         if name == w.title {
             return Look::Nothing;
         }
-        let t = self.clock.read(w.hwnd());
-        if let Some((pos, dur)) = t {
-            self.motion.plays(pos, 1000);
-            self.last = (pos, dur);
+        if self.name != w.title {
+            (self.name, self.on) = (w.title.clone(), true);
         }
-        let (pos, dur) = t.unwrap_or((0, 0));
         Look::On(Show {
-            title: title::shown(name), playing: self.motion.on(), pos, dur, rate: 1.0, can_seek: dur > 0, can_skip: true, can_next: true, can_prev: true,
-            subs: Tracks::Step { off: true }, langs: Tracks::Step { off: false }, full: true, ..Default::default()
+            title: title::shown(name), playing: self.on, rate: 1.0, can_skip: true, can_next: true, can_prev: true, subs: Tracks::Step { off: true }, langs: Tracks::Step { off: false }, full: true, ..Default::default()
         })
     }
     fn act(&mut self, w: &Win, c: &Cmd) -> bool {
         let h = w.hwnd();
         match c {
             Cmd::Toggle => {
-                let on = !self.motion.on();
-                self.motion.told(on);
-                self.command(h, TOGGLE)
+                self.on = !self.on;
+                command(h, TOGGLE)
             }
-            Cmd::Next => self.command(h, NEXT),
-            Cmd::Prev => self.command(h, PREV),
-            Cmd::Skip(d) => self.step(h, *d > 0),
-            Cmd::Seek(to) => self.clock.seek(h, *to, self.last.1, 10_000) || self.leap(h, *to),
+            Cmd::Next => command(h, NEXT),
+            Cmd::Prev => command(h, PREV),
+            Cmd::Skip(d) => {
+                // Ten seconds are a notch of the sideways wheel over the picture.
+                let (x, y) = middle(h);
+                wheel(h, WM_MOUSEHWHEEL, if *d > 0 { 1 } else { -1 }, x, y)
+            }
             Cmd::Subs(Pick::Next) => leave(h, 'v'),
-            Cmd::Subs(_) => crate::plat::desk::keys_for(h, || input::keys(&crate::keys::tap("s", "v"))),
+            Cmd::Subs(_) => desk::keys_for(h, || input::keys(&crate::keys::tap("s", "v"))),
             Cmd::Lang(_) => leave(h, 'b'),
             Cmd::Full => leave(h, 'f'),
             _ => false,
         }
     }
-}
-impl Vlc {
-    /// In full screen there is no bar. Its own keys go there in jumps of five minutes, one minute, ten and three seconds.
-    fn leap(&self, h: HWND, to: i64) -> bool {
-        let Some((pos, _)) = self.clock_now() else { return false };
-        let (mut left, on) = ((to - pos).abs() / 1000, to > pos);
-        let mut keys = Vec::new();
-        for (s, m) in [(300, "ca"), (60, "c"), (10, "a"), (3, "s")] {
-            // The last kind may go a little too far rather than not far enough.
-            let n = if s == 3 { (left + 1) / s } else { left / s };
-            (0..n).for_each(|_| keys.extend(crate::keys::tap(m, if on { "right" } else { "left" })));
-            left -= n * s;
-        }
-        crate::plat::desk::keys_for(h, || input::keys(&keys))
-    }
-    fn clock_now(&self) -> Option<(i64, i64)> {
-        Some(self.last).filter(|l| l.1 > 0)
+    fn heard(&mut self, on: bool) {
+        self.on = on;
     }
 }

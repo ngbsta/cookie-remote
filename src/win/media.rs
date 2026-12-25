@@ -192,7 +192,11 @@ impl Desk {
         }
     }
     fn ask(&mut self) {
+        let voices = if self.open.iter().any(|o| o.card.by_ear) { self.sound.voices() } else { Vec::new() };
         for o in &mut self.open {
+            if o.card.by_ear && voices.iter().any(|v| v.pid == o.win.pid) {
+                o.talk.heard(voices.iter().any(|v| v.pid == o.win.pid && v.on));
+            }
             if o.quiet.is_some_and(|t| t.elapsed() < Duration::from_secs(3)) {
                 continue;
             }

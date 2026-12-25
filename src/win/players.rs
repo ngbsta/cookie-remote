@@ -40,6 +40,8 @@ pub struct Card {
     pub window: fn(&Win) -> bool,
     /// For what Windows' list cannot do.
     pub keys: Keys,
+    /// It does not say whether it plays, so the mixer is asked.
+    pub by_ear: bool,
     /// Programs that it starts to do the work. They are not players of their own while it is open.
     pub inside: &'static [&'static str],
     /// Its titles are names of files.
@@ -47,7 +49,7 @@ pub struct Card {
     pub browser: bool,
 }
 /// Everything a card does not say.
-pub const CARD: Card = Card { name: "", exes: &[], listed: &[], meet: None, window: main_window, keys: NO_KEYS, inside: &[], films: false, browser: false };
+pub const CARD: Card = Card { name: "", exes: &[], listed: &[], meet: None, window: main_window, keys: NO_KEYS, by_ear: false, inside: &[], films: false, browser: false };
 
 pub fn main_window(w: &Win) -> bool {
     w.seen && !w.title.is_empty()
@@ -67,6 +69,8 @@ pub trait Talk {
     fn look(&mut self, w: &Win) -> Look;
     /// Does it. False if it cannot or did not answer.
     fn act(&mut self, w: &Win, c: &Cmd) -> bool;
+    /// For one that does not say whether it plays: whether Windows' mixer has it making a sound.
+    fn heard(&mut self, _on: bool) {}
 }
 
 /// Whether it plays, for players that only say how far they are.

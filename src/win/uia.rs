@@ -69,12 +69,7 @@ impl Clock {
         let wide = |e: &IUIAutomationElement| unsafe { e.CurrentBoundingRectangle() }.map(|r| r.right - r.left).unwrap_or(0);
         self.bar = look(UIA_SliderControlTypeId).unwrap_or_default().into_iter().max_by_key(wide).filter(|e| wide(e) > 100);
     }
-    /// Where the bar is right now. None if it cannot be seen, as in full screen.
-    fn bar(&self) -> Option<RECT> {
-        let b = self.bar.as_ref()?;
-        unsafe { b.CurrentBoundingRectangle().ok().filter(|r| r.right - r.left > 100 && !b.CurrentIsOffscreen().is_ok_and(|o| o.as_bool())) }
-    }
-    /// Puts the bar at a place, given as 0 to 1. Some players follow it at once.
+    /// Puts the bar at a place, given as 0 to 1. Players that listen to it follow at once.
     pub fn put(&self, to: f64) -> bool {
         let set = || unsafe {
             let p: IUIAutomationRangeValuePattern = self.bar.as_ref()?.GetCurrentPatternAs(UIA_RangeValuePatternId).ok()?;
@@ -82,12 +77,6 @@ impl Clock {
             p.SetValue(a + (b - a) * to.clamp(0.0, 1.0)).ok()
         };
         set().is_some()
-    }
-    /// Others only follow the mouse: so it is put close by, and one notch of the wheel does the last step.
-    pub fn seek(&mut self, h: HWND, to: i64, dur: i64, notch: i64) -> bool {
-        let Some(r) = self.bar().filter(|_| dur > notch * 2) else { return false };
-        let up = to >= notch;
-        self.put((if up { to - notch } else { to + notch }) as f64 / dur as f64) && wheel(h, WM_MOUSEWHEEL, if up { 1 } else { -1 }, (r.left + r.right) / 2, (r.top + r.bottom) / 2)
     }
 }
 

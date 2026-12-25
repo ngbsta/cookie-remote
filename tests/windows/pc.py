@@ -56,7 +56,7 @@ def clip(f):
 
 ALL = dict(clip=clip)
 if __name__ == '__main__':
-    sys.modules['pc'] = sys.modules['__main__']; import players; ALL.update(desk=players.desk, **{n: (lambda f, n=n: players.run(f, n)) for n in players.PLAYERS})
+    sys.modules['pc'] = sys.modules['__main__']; import players; ALL.update(desk=players.desk, unknown=players.unknown, web=players.web, **{n: (lambda f, n=n: players.run(f, n)) for n in players.PLAYERS})
     p, f = start()
     try:
         for n, part in ALL.items():
