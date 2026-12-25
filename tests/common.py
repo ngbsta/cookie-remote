@@ -17,7 +17,7 @@ def until(f,sec=3):
         time.sleep(.02)
 class Server:
     def __init__(s,port=2700,live=True,env=None,home=None):
-        s.port=port; s.home=home or tempfile.mkdtemp(prefix='cookimote-t-'); e={**os.environ,'COOKIMOTE_HOME':s.home,'COOKIMOTE_PORTS':str(port),'COOKIMOTE_MDNS':'0',**(env or {})}
+        s.port=port; s.home=home or tempfile.mkdtemp(prefix='cookimote-t-'); e={**os.environ,'COOKIMOTE_HOME':s.home,'COOKIMOTE_PORTS':str(port),'COOKIMOTE_MDNS':'0','COOKIMOTE_PLACES':'{"door":"","signal":"","stun":[]}',**(env or {})}
         if live: e['COOKIMOTE_WEB']=os.path.join(ROOT,'web')
         s.p=subprocess.Popen([EXE],env=e,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL); s.info=json.loads(s.p.stdout.readline()); s.key=s.info['key']; s.base=f'http://127.0.0.1:{port}'
         # The window on the PC is always open during tests: half of the program only runs then.

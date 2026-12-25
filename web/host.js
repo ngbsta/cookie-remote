@@ -27,7 +27,9 @@ const host = (() => {
       anew() { location.reload(); },
       go(to, link) { location.replace(to + '/#' + link); },
       /* What stays in the address goes along with "Add to Home Screen". */
-      hold(link) { history.replaceState(history.state, '', '/#' + link); },
+      hold(link) { history.replaceState(history.state, '', location.pathname + '#' + link); },
+      /* To the page that works everywhere, if this phone can reach it at all right now. */
+      leave: to => fetch(to.split('#')[0], { mode: 'no-cors' }).then(() => location.replace(to)),
     },
     languages: (navigator.languages || [navigator.language]).map(l => l.slice(0, 2).toLowerCase()),
     /* Held sideways, with the upper end to the right. */

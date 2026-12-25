@@ -95,10 +95,10 @@ function bindRows(b) {
 function settings() {
   sheet(() => `<h2>${esc(t('settings'))}</h2>${rowTo('lang', 'tongue', LANGS[LANG].name)}${rowTo('skin', 'worn', themeName(NEXT))}` + (on.extraRows ? on.extraRows() : '') +
     `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div><div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>` +
-    rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') + (info.me ? rowTo('nameL', 'called', info.me.name) : '') + (info.me && info.me.far ? rowTo('farL', 'fars', t(info.road === 'far' ? 'roadFar' : 'on')) : '') +
+    rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') + (info.me ? rowTo('nameL', 'called', info.me.name) + rowTo('devL', 'devs', '') : '') + (iconRow() ? rowTo('addT', 'addicon', '') : '') +
     `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(whereText())}</p>`,
   b => {
-    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); }; $('worn').onclick = () => { buzz(); looks(); }; if ($('called')) $('called').onclick = () => { buzz(); nameSheet(); }; if ($('fars')) $('fars').onclick = () => { buzz(); ask({ t: 'fars' }); };
+    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); }; $('worn').onclick = () => { buzz(); looks(); }; if ($('called')) $('called').onclick = () => { buzz(); nameSheet(); }; if ($('devs')) $('devs').onclick = () => { buzz(); ask({ t: 'devs' }); }; if ($('addicon')) $('addicon').onclick = () => { buzz(); iconSheet(); };
     slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
     slider($('s2'), () => (S.scroll - 1) / 9, p => { S.scroll = Math.round((1 + p * 9) * 2) / 2; });
   });
@@ -111,7 +111,8 @@ function nameSheet(first) {
   }, first && addHint);
 }
 let wished = '';
-on.joined = me => { if (me) nameSheet(true); };
+/* The icon comes first: whoever leaves for the home screen right away has all that is needed. */
+on.joined = me => { if (!me) return; if (!way.home && !host.home && host.kind && !store.get('add', 0)) { store.set('add', 1); addSheet(host.menu, () => nameSheet(true)); } else nameSheet(true); };
 on.me = v => {
   info.me = { ...info.me, name: v.name }; if ($('called')) $('called').firstChild.textContent = v.name;
   if (wished && wished !== v.name) toast(t('nameDup', v.name)); wished = '';
@@ -120,20 +121,27 @@ $('bpw').addEventListener('click', () => { buzz(); powerSheet(); }); $('pwc').ad
 $('bset').addEventListener('click', () => { buzz(); settings(); });
 $('st').addEventListener('click', settings);
 
-/* ---- remote access, for phones that have it: who else does, and taking it away when one of them is gone ---- */
+/* ---- the paired devices, also from here: one of them may be lost ---- */
 after('no', closeSheet);      // nothing may lie on top of what is said then
-on.fars = v => {
-  const twice = (e, go) => { let k = 0; const was = e.textContent; e.onclick = () => { buzz(); if (e.classList.contains('sure')) return go(); e.classList.add('sure'); e.textContent = t('farSure'); clearTimeout(k); k = setTimeout(() => { e.classList.remove('sure'); e.textContent = was; }, 3500); }; };
-  sheet(() => `<h2>${esc(t('farL'))}</h2><p>${esc(t('farsB'))}</p><div class="fars">${v.l.map((d, i) => `<div class="win"><span class="fd">${icon(d.tablet ? 'tablet' : 'phone', 22)}</span><span><b>${esc(d.name)}</b><small>${esc(d.me ? t('farMe') : d.on ? t('on') : when('at', new Date(d.seen)))}</small></span><button class="btn" data-n="${i}">${esc(t('farRm'))}</button></div>`).join('')}</div>
-    <button class="btn wide" id="farx">${esc(t('farEnd'))}</button><p class="foot">${esc(t('farEndB'))}</p>`, b => {
-    $$('[data-n]', b).forEach(e => twice(e, () => ask({ t: 'fargone', id: v.l[e.dataset.n].id }))); twice($('farx'), () => ask({ t: 'faroff' }));
+on.devs = v => {
+  const twice = (e, go) => { let k = 0; const was = e.textContent; e.onclick = () => { buzz(); if (e.classList.contains('sure')) return go(); e.classList.add('sure'); e.textContent = t('devSure'); clearTimeout(k); k = setTimeout(() => { e.classList.remove('sure'); e.textContent = was; }, 3500); }; };
+  sheet(() => `<h2>${esc(t('devL'))}</h2><p>${esc(t('devB'))}</p><div class="fars">${v.l.map((d, i) => `<div class="win"><span class="fd">${icon(d.tablet ? 'tablet' : 'phone', 22)}</span><span><b>${esc(d.name)}</b><small>${esc(d.id === v.me ? t('devMe') : d.on ? t('on') : when('at', new Date(d.seen)))}</small></span><button class="btn" data-n="${i}">${esc(t('devRm'))}</button></div>`).join('')}</div>`, b => {
+    $$('[data-n]', b).forEach(e => twice(e, () => ask({ t: 'remove', id: v.l[e.dataset.n].id })));
   });
 };
-/* The PC has given this phone the permission. The page on the internet takes over what is set here, speed and all. */
+
+/* ---- from the address at home to the page that works everywhere ----
+   A page in a browser goes there by itself, once and without a word, and takes along what is set here. An icon made from the address at home cannot go anywhere: it says so where one asks
+   for a new one. */
+let going = '';
+on.wide = v => { info.wide = v.v; if (v.v && info.me && !host.home && way.wider && !store.get('moved', 0) && !going) { going = 'go'; ask({ t: 'wider' }); } };
 on.invite = v => {
-  if (!way.wider) return;
-  sheet(() => `<h2>${esc(t('inviteT'))}</h2><p>${esc(t('inviteB'))}</p>${host.home && host.ios ? `<p class="note calm">${esc(t('inviteS'))}</p>` : ''}<a class="btn main wide" id="ok" href="${esc(way.wider(v, S))}">${esc(t('inviteGo'))}</a>`, () => {});
+  const how = going; going = ''; if (!way.wider || !how) return;
+  const to = way.wider(v, { ...S, add: store.get('add', 0) });
+  if (how === 'go') { if (typing() || app.classList.contains('sheet')) return; host.page.leave(to).then(() => store.set('moved', 1)).catch(() => {}); return; }
+  sheet(() => `<h2>${esc(t('inviteT'))}</h2><p>${esc(t('inviteB'))}</p>${host.ios ? `<p class="note calm">${esc(t('inviteS'))}</p>` : ''}<a class="btn main wide" id="ok" href="${esc(to)}">${esc(t('inviteGo'))}</a>`, () => {});
 };
+if (S.add !== undefined) { if (S.add) store.set('add', S.add); delete S.add; save(); }
 
 /* ---- language: like the theme there is one for everybody, chosen here, on another phone or in the window, and the PC keeps it. Until
    somebody chooses, every device speaks its own ---- */
@@ -164,13 +172,22 @@ function addHint() {
   setTimeout(() => { if (live && !store.get('add', 0) && !app.classList.contains('sheet') && !typing()) { store.set('add', 1); addSheet(host.menu); } }, 1600);
 }
 /* How to get there: `menu` says where the way begins in this browser, see host.js. */
-function addSheet(menu) {
+function addSheet(menu, then) {
   const [mark, first, second] = { '': ['share', 'add1', 'add2'], c: ['share', 'add1_c', 'add2'], a: ['dots', 'add1_a', 'add2_a'], s: ['lines', 'add1_a', 'add2_s'] }[menu];
-  sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="${mark} 24"></span>${esc(t(first))}</li><li><span data-i="addbox 24"></span>${esc(t(second))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; if (way.icon && host.ios) way.icon(true, S); }, () => { if (way.icon) way.icon(false); });
+  sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="${mark} 24"></span>${esc(t(first))}</li><li><span data-i="addbox 24"></span>${esc(t(second))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`,
+    () => { $('ok').onclick = closeSheet; if (way.icon && host.ios) way.icon(true, S); }, () => { if (way.icon && host.ios) { way.icon(false); quiet(); } if (then) then(); });
 }
+/* Whether there is an icon to be made from here, and how: with the instructions, or, from an icon that only works at home, by the page that works everywhere. */
+const iconRow = () => host.kind && (!host.home || (way.home && host.ios && info.wide));
+function iconSheet() { if (!host.home) return addSheet(host.menu); going = 'icon'; ask({ t: 'wider' }); }
+/* An iPhone keeps what an icon knows apart from Safari, and all it takes along is the address. So the address always carries an invitation for one, also when nobody has asked for the
+   instructions. That one is worth less, see docs/remote.md: a link that gets into other hands must not be enough. */
+function quiet() { if (!way.home && !host.home && host.ios && live) ask({ t: 'icon' }); }
+on.icon = v => { if (v.i && !(app.classList.contains('sheet') && $('sheetb').querySelector('.steps'))) host.page.hold(v.i.replace(/^i=/, 'm=') + '&s=' + encodeURIComponent(JSON.stringify(S))); };
+on.iconed = quiet;
 on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
   if (S.lang) { if (!v.lang) ask({ t: 'lang', v: v.lang = S.lang }); delete S.lang; save(); }      // until 3.0 every phone had a language of its own. It counts if nobody has chosen one on the PC
-  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); };
+  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); on.wide({ v: v.wide }); quiet(); };
 
 /* ---- the keyboard covers part of the page: fit into what is left ----
    The page itself stays as tall as it was: the line about the viewport in its head asks for that, as some browsers would make it lower instead. */

@@ -333,6 +333,7 @@ impl Remote {
         }
         if changed {
             app().windows_changed();
+            app().phones_json(&json!({"t": "wide", "v": up}));
         }
     }
     fn tell(&self, t: Tell) {
@@ -489,6 +490,9 @@ impl Remote {
     pub fn stale(&self) -> Option<bool> {
         let (s, now) = (self.s.get(), unix_ms());
         s.up.then(|| !s.invites.iter().any(|i| i.kind == Kind::Window && i.asked.is_none() && i.made + FRESH > now))
+    }
+    pub fn up(&self) -> bool {
+        self.s.get().up && self.is_on()
     }
     /// Whether a line is still being looked for that was there a moment ago, or never yet: no reason to show another code.
     pub fn soon(&self) -> bool {

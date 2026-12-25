@@ -23,6 +23,9 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const again = `<button id="a">${esc(says('retry'))}</button>`;
 
+  /* An icon on an iPhone that has no way to a PC, or none any more: it cannot get one by itself. So it says how to make one that has. */
+  const icon = navigator.standalone === true, steps = () => show(says('iconT'), '', `<ol>${[1, 2, 3, 4].map(n => `<li>${esc(says('icon' + n))}</li>`).join('')}</ol>`, false);
+
   /* The invitation from a QR code, a link or an icon: version, hub, secret, and the PC's public key in its short form. */
   async function read(text) {
     let b; try { b = unb64(text); } catch (e) { return null; }
@@ -63,10 +66,11 @@
     const plain = () => !p.ui && show(says('wait'), p.name || '');
     const fail = (w, more) => {
       if (w === 'used' || w === 'refused') box.drop(p.hub); else { p.trouble = [...(p.trouble || []).slice(-5), [Date.now(), w]]; box.put(p); }
+      if (icon && (w === 'used' || w === 'gone')) return steps();
       const k = why[w] || 'away', home = atHome(p) ? `<a href="${esc(atHome(p))}">${esc(says('homeGo'))}</a>` : '';
       if (w === 'old') show(says('oldT'), says(more === 'pc' ? 'oldPc' : 'oldPhone'), again, false);
       else if (w === 'direct') show(says('directT'), '', `<details open><summary>${esc(says('besideT'))}</summary><p>${esc(says('besideB'))}</p></details><details open><summary>${esc(says('elseT'))}</summary><p>${esc(says('elseB'))}</p></details>` + home + again, false);
-      else show(says(k + 'T'), says(k + 'B'), (['net', 'hub', 'busy', 'away'].includes(k) ? home : '') + (['used', 'refused', 'farGone'].includes(k) ? '' : again), false);
+      else show(says(k + 'T'), says(k + 'B'), (['net', 'hub', 'busy', 'away', 'farOff'].includes(k) ? home : '') + (['used', 'refused', 'farGone'].includes(k) ? '' : again), false);
       if ($('a')) $('a').onclick = () => { plain(); first(); };
     };
     const first = () => way.open({ ready() { if (MOVED) return away(way); way.lend(); go(); }, text() {}, frame() {}, hint: k => { if (!p.ui) $('b').textContent = says(k); }, lost: () => fail('away'), refused: fail });
@@ -96,6 +100,7 @@
     }
     if (old) return visit(old);
   }
+  if (!all.length && icon) return steps();
   if (!all.length) return show(says('emptyT'), says('emptyB'), '', false);
   if (all.length === 1) return visit(all[0]);
   show(says('whichT'), '', all.sort((a, b) => (b.used || 0) - (a.used || 0)).map((p, i) => `<button data-i="${i}">${esc(p.name || 'PC')}</button>`).join(''));

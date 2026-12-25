@@ -29,13 +29,18 @@ class Door:
         threading.Thread(target=s.srv.serve_forever, daemon=True).start(); s.url = f'http://localhost:{port}/'
     def stop(s): s.srv.shutdown(); s.srv.server_close()
 def pc(port=2760, door='http://localhost:8090/', signal='127.0.0.1:8787', stun=(), on=True, env=None, **k):
-    """A PC with remote access switched on."""
+    """A PC that knows where the page and the service are."""
     s = Server(port, env={'COOKIMOTE_PLACES': json.dumps(dict(door=door, signal=signal, stun=list(stun))), **(env or {})}, **k)
-    if on: s.win.send('{"t":"remote","v":true}'); assert s.until(lambda st: st['remote']['up'], 8), s.state.get('remote')
+    if on: assert s.until(lambda st: st['remote']['up'], 8), s.state.get('remote')
     return s
-def invitation(s, id=''):
-    """What stands in the QR code that the window shows for a phone."""
-    s.win.send(json.dumps({'t': 'invite', 'id': id})); assert s.until(lambda st: st['remote']['invite']), s.state.get('remote'); time.sleep(.3); return s.get('/test/invite')['u']      # the service has to hear of it too; nobody scans a code sooner
+def invitation(s):
+    """What stands in the QR code of the window, a new one for every phone."""
+    end = time.time() + 8
+    while time.time() < end:
+        u = s.get('/test/code')['u']
+        if '#i=' in u: time.sleep(.3); return u      # the service has to hear of it too; nobody scans a code sooner
+        time.sleep(.1)
+    raise AssertionError(u)
 class Far(Phone):
     """A phone that opens the little page. It keeps what it knows for as long as its browser context lives."""
     def __init__(s, pw, srv, url, **k):
@@ -146,8 +151,10 @@ class Net:
         """Its web server only answers this machine itself. So a pipe leads into its network."""
         import common
         real, common.EXE = common.EXE, os.path.join(tempfile.mkdtemp(), 'cookimote'); open(common.EXE, 'w').write(f'#!/bin/sh\nexec ip netns exec ck-pc {real} "$@"\n'); os.chmod(common.EXE, 0o755); pipe(port, 'ck-pc')
-        try: return pc(port, signal='203.0.113.10:8787', stun=s.STUN, env={'COOKIMOTE_IP': '192.168.1.10', **k.pop('env', {})}, **k)
+        try: r = pc(port, signal='203.0.113.10:8787', stun=s.STUN, env={'COOKIMOTE_IP': '192.168.1.10', **k.pop('env', {})}, **k)
         finally: common.EXE = real
+        # Its own network is trusted, as it is after the first start, and everything in it but the router has another card.
+        r.set(nets=[['192.168.1.10', 'aabbccddee01']], card='aabbccddee99'); return r
     def browser(s, pw, kind='chromium'):
         t = getattr(pw, kind); w = os.path.join(tempfile.mkdtemp(), 'browser'); open(w, 'w').write(f'#!/bin/sh\nexec ip netns exec ck-phone "{t.executable_path}" "$@"\n'); os.chmod(w, 0o755)
         return t.launch(executable_path=w, args=['--no-proxy-server'] if kind == 'chromium' else [])

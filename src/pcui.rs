@@ -86,7 +86,7 @@ fn command(v: &Value, out: &Outbox) {
         "ms" => {
             out.json(&json!({"t": "ms", "l": a.phones().iter().map(|s| s.ms.load(Ordering::Relaxed)).collect::<Vec<_>>()}));
             // The QR code on the screen has had its time.
-            if !a.remote.stale().unwrap_or_else(|| a.tickets.stale()) {
+            if v["soon"] != true && !a.remote.stale().unwrap_or_else(|| a.tickets.stale()) {
                 return;
             }
         }
