@@ -294,7 +294,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 /* ---- a tablet, an unfolded phone, a large window: the player and the touchpad at once, and all their keys in one place that never changes ----
    Upright the player lies above the touchpad, sideways beside it. The first two tabs are one page here, so both are lit. */
 @media (min-width:600px) and (min-height:600px){
-  #app{--pad:max(16px,var(--sl));--r2:24px}
+  #app{--r2:24px}
   #bar{height:52px;padding:0 calc(8px + var(--sr)) 0 calc(16px + var(--sl))}
   #tabs{width:min(600px,100%);justify-self:center;height:46px}
   #app:is(.v-pad,.v-play) #tabs button:is([data-v=pad],[data-v=play]){color:var(--milk);font-weight:650}#app:is(.v-pad,.v-play) #mark{--i:0!important;width:calc((100% - 12px)/2)}#app:is(.v-pad,.v-play) #mark::before{width:50%;left:25%;margin:0}

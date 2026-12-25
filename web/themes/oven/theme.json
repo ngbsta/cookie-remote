@@ -3,5 +3,9 @@
   "place": 2,
   "bar": "#1f6d66",
   "letters": {"Corben": "corben.woff2", "Jost": "jost.woff2", "Caveat": "caveat.woff2"},
+  "words": {
+    "baked": {"cs": "upečeno na %1", "de": "%1 gebacken", "en": "%1 baked", "es": "%1 horneado", "fr": "cuit à %1", "pl": "upieczone w %1", "sk": "upečené na %1", "tr": "%1 pişti"},
+    "bakedAll": {"cs": "Hotovo!", "de": "Fertig!", "en": "Ready!", "es": "¡Listo!", "fr": "C’est prêt !", "pl": "Gotowe!", "sk": "Hotovo!", "tr": "Hazır!"}
+  },
   "frame": ["#1f6d66", "#2f8178", "#f8ebcd"]
 }

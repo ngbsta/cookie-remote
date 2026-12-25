@@ -24,7 +24,7 @@ pub use desk::{barred, window, windows};
 pub use media::Desk;
 pub use sys::{addresses, autostart, boot, card_of, clock, copy, firewall, fix_firewall, free_space, inbox, monitors, networks, open, pc_name, restart, seal, set_autostart, shut_down, sleep, system, system_lang, unseal};
 pub use wire::Wire;
-pub use ui::{language_changed, main, notify, quit, skin_changed, status_changed};
+pub use ui::{language_changed, main, notify, skin_changed, status_changed};
 
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::System::Registry::*;

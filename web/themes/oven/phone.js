@@ -44,7 +44,7 @@ function tick() {
   const p = P.dur ? filmAt() : .62, left = P.dur ? (1 - p) * P.dur : 1e9; ended = !!P.dur && (p > .9995 || left < 400);
   const at = p * 100; let i = 0; while (i < STAGES.length - 1 && at >= (STAGES[i] + STAGES[i + 1]) / 2) i++;
   trays.forEach((t, k) => { t.style.opacity = k <= i ? 1 : 0; }); done.style.opacity = ended ? 1 : 0;
-  door.querySelector('.ov-steam').style.opacity = p < .3 ? 0 : clamp((p - .3) * 2, 0, 1); card.lastChild.textContent = !P.dur ? '' : ended ? t('bakedAll') : t('baked', pct(Math.floor(p * 100))); card.style.display = !P.dur && !covOf ? 'none' : '';
+  door.querySelector('.ov-steam').style.opacity = p < .3 ? 0 : clamp((p - .3) * 2, 0, 1); card.lastChild.textContent = !P.dur ? '' : ended ? say('bakedAll') : say('baked', pct(Math.floor(p * 100))); card.style.display = !P.dur && !covOf ? 'none' : '';
 }
 const vol = () => { if (fire) fire.set(V.v === null || !live ? 0 : V.v / 100, V.m); };      // without the PC there is no gas
 /* the kitchen timer gets the face of one: sixty strokes and the numbers in fives */

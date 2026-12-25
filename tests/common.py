@@ -15,10 +15,12 @@ class Server:
         # The window on the PC is always open during tests: half of the program only runs then.
         from client import Ws
         import threading
-        s.win=Ws('127.0.0.1',port,path='/pcws?t='+s.info['pc'],auth=False); s.win.s.settimeout(None); s.state={}
+        s.win=Ws('127.0.0.1',port,path='/pcws?t='+s.info['pc'],auth=False); s.win.s.settimeout(None); s.state={}; s.last={}      # what it shows, and the last message of any kind
         def drain():
             try:
-                while True: v=s.win.json(); s.state=v if v.get('t')=='state' else s.state
+                while True:
+                    s.last=s.win.json()
+                    if s.last.get('t')=='state': s.state=s.last
             except Exception: pass
         threading.Thread(target=drain,daemon=True).start()
         if os.environ.get('COOKIMOTE_SKIN'): s.wear(os.environ['COOKIMOTE_SKIN'])      # the same test in another theme

@@ -191,9 +191,6 @@ pub fn clip_write(what: &Content) -> bool {
     p.note(json!("clip"));
     true
 }
-pub fn quit() {
-    PC.get().note(json!("quit"));
-}
 pub fn notify(id: &str, args: &[&str]) {
     let says = crate::lang::tray(app().lang(), id, args);
     PC.get().note(json!({"notify": id, "says": says}));

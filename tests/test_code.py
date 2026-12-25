@@ -11,6 +11,11 @@ def main():
     # Lines are long here and often end in a remark. A statement that slips behind one is lost without a sign.
     lost=[f'{f}:{n}: {m[1].strip()[-70:]}' for f in files('.js','.mjs','.rs','.html') for n,l in enumerate(read(f).split('\n'),1) if (m:=re.search(r'(?<![:"\'\w/\\])//(?![/!])(.*(?:;|\)\s*\}|\w+\.\w+ (?:=|\+=|-=) .*))\s*$',l))]; c('no statement has slipped into a remark',not lost,lost)
     way=read('web/way.js'); head=way[:way.index('*/')]; js={f:bare(read(f)) for f in files('.js') if f.startswith('web/')}; screens={f:s for f,s in js.items() if f not in('web/way.js','web/pc.js')}
+    # All files of the page share one scope. A function that is there twice would quietly take the place of the first.
+    page=re.findall(r'web!\("([\w-]+\.js)"\)',read('src/pages.rs').split('fn phone_in')[1].split('\n}')[0]); names={}
+    for f in page:
+        for n in re.findall(r'(?m)^(?:async )?(?:function\*?|const|let) (\w+)',read('web/'+f)): names.setdefault(n,[]).append(f)
+    c('no name is used twice on the page',len(names)>150 and not (l:={n:f for n,f in names.items() if len(f)>1}),l)
     # what a way to the PC has to offer
     listed={x for l in re.findall(r'(?m)^   (?:  |Only at home:\s+|Only from afar: |\s{16})([a-z]\S.*?)(?:  .*)?$',head) for x in re.findall(r'(?:^|, )([a-z]+)(?=\(|$)',re.sub(r'\([^)]*\)','()',l))}; used={x for s in screens.values() for x in re.findall(r'\bway\.([a-z]+)\b',s)}; c('everything the page wants from a way stands on its list',used and used<=listed,used-listed); c('  … and nothing else does',listed<=used,listed-used)
     tell={x for x in re.findall(r'\btell\.([a-z]+)\(',bare(way))}|{'hint'}; link=js['web/link.js']; got=link[link.index('way.open({'):]; c('  … the same for what a way tells',all(re.search(rf'(?m)^    {t}(\(|,|:)',got) and f'tell.{t}(' in head for t in tell),tell)

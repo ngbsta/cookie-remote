@@ -4,7 +4,8 @@ What a phone and the PC say to each other. `tests/test_protocol.py` is a client 
 working, this page is wrong.
 
 Everything here is version **3**. Both ends say which version they speak (`v`) and the oldest one they still understand (`min`). If that does not fit,
-the PC answers `{"t":"no","why":"old","who":"phone"}` or `"pc"`: that one has to be updated.
+the PC answers `{"t":"no","why":"old","who":"phone"}` or `"pc"`: that one has to be updated. (The sealed letters that begin a connection [from afar](#letters) have a version
+of their own, which is 1.)
 
 - [Ways to the PC](#ways-to-the-pc)
 - [At home: pairing and greeting](#at-home-pairing-and-greeting)
@@ -27,6 +28,10 @@ JSON messages are objects whose `t` says what they are. Unknown messages and unk
 
 Once a phone is in, both ways carry the same messages, and the PC treats them in the same code.
 
+Who may knock: a web page says where it comes from (`Origin`), and at home only pages that a PC on this network has sent are heard, in the conversation as well as in requests. The
+introduction service asks the same of the little page. A client that is no web page sends no `Origin` and is let in. An app whose screens run in a web view gets an origin of its own that has
+to be added in both places (`origin_ok` in `src/local/mod.rs`, `DOORS` in `signal/wrangler.toml`); `null` is never one, because any page can call itself that.
+
 ## At home: pairing and greeting
 
 The PC listens on port 80 and on the first free one from 2665 on. It answers private addresses only. Three kinds of links lead to it:
@@ -36,7 +41,7 @@ The PC listens on port 80 and on the first free one from 2665 on. It answers pri
 - `http://ADDRESS/`: no key. The six digits from the window let it in.
 
 `GET /id` gives `{"app":"Cookimote","id":RUN,"names":["http://cookimote.local", …]}`. A phone that came to a plain IP address looks there for a lasting name
-and checks that `id` is the same under it.
+and checks that `id` is the same under it. A page that stays open while its address stops working goes on under another one of `addr`; the answers to its requests allow that.
 
 ### Greeting
 
@@ -74,7 +79,7 @@ screen) has a P-256 pair of its own and a **slot**: 16 random bytes, base64url.
 What stands after `#i=` in the QR code: base64url of `1 | hub (16 bytes) | secret (32) | public key of the PC (33, compressed)`. It works once and for five minutes.
 From the secret follow the slot, HMAC-SHA256(secret, "slot")[:16], and the key that proves the invitation, `psk` = HMAC-SHA256(secret, "psk").
 
-After `#m=` stands the same for another place on the same phone (its home screen, or a new address of the page). It works once and for seven days, and nobody is asked again.
+After `#m=` stands the same for another place on the same phone (its home screen, or a new address of the page). It works once and for a day. Nobody is asked again, but the window on the PC tells that it was used.
 
 ### Letters
 
@@ -82,7 +87,7 @@ Letters go through the introduction service, a WebSocket at `wss://SERVICE/1/HUB
 
 | | |
 | --- | --- |
-| PC says | `{"t":"hello","ver":VERSION,"slots":[…]}`, `{"t":"letter","to":N,"m":LETTER}`, `{"t":"bye","to":N}`, `ping` |
+| PC says | `{"t":"hello","ver":VERSION,"slots":[…]}`, `{"t":"letter","to":N,"m":LETTER}`, `ping` |
 | PC hears | `{"t":"hello"}`, `{"t":"unsafe"}`, `{"t":"letter","from":N,"slot":SLOT,"m":LETTER}`, `pong` |
 | Phone says | `{"t":"letter","m":LETTER}` |
 | Phone hears | `{"t":"letter","m":LETTER}`, `{"t":"away"}`, `{"t":"busy"}` |
@@ -94,20 +99,20 @@ A letter is sealed with HPKE (RFC 9180: DHKEM(P-256, HKDF-SHA256), HKDF-SHA256, 
 
 | Kind | From | Text |
 | --- | --- | --- |
-| `offer` | phone | `{"v":1,"min":1,"n":N,"sdp":…}` |
+| `offer` | phone | `{"v":1,"min":1,"n":N,"sdp":…}`. Who has screens of his own, and not the page from the PC, adds `"talk":{"v":3,"min":3}`: the versions of the conversation. |
 | `join` | phone with an invitation | the same and `"name":…,"tablet":…`. Mode *AuthPSK* with `psk` and `psk_id` = `invitation`; the phone's public key (65 bytes) stands in front of the letter. |
 | `more` | phone | `{"n":N,"also":["candidate:…"]}`: addresses that were found later. For a `join`, the public key stands in front here too. |
 | `answer N` | PC | one of the answers below; `N` is the number of the letter it answers |
 
 `n` has to be larger than in any letter before (milliseconds since 1970 do). A letter with an old number, or one that does not open, is not answered at all.
 
-Answers: `{"sdp":…,"strict":BOOL}`, with `"slot":…,"new":BOOL` if the phone has just been let in; `{"also":[…]}`; `{"wait":true}` while somebody at the PC is asked, who has to see the same
+Answers: `{"sdp":…}`, with `"slot":…,"new":BOOL` if the phone has just been let in; `{"also":[…]}`; `{"wait":true}` while somebody at the PC is asked, who has to see the same
 four digits (the first four bytes of SHA-256(letter) as a number, big end first, modulo 10000); `{"no":"used"|"refused"|"gone"}`; `{"no":"old","who":"phone"|"pc"}`.
 
 ### Connection
 
 An ordinary WebRTC connection without sound or picture. The phone offers it with three data channels, in order and complete: `talk`, `screen`, `asks`. Nothing is sent before all
-three are open. Then the PC sends the first message (below, without `h`, with `"road":"near"|"far"`).
+three are open. Then the PC sends the first message (below, without `h`, with `"road":"near"|"far"`, and with `v` and `min` as in the greeting at home).
 
 - `talk`: a message longer than 16000 bytes comes in parts. Every part but the last begins with U+0001, the last one with U+0002.
 - `screen`: a picture comes in pieces of up to 16000 bytes. The first byte is 1 in the last piece and 0 before.
@@ -115,7 +120,7 @@ three are open. Then the PC sends the first message (below, without `h`, with `"
 
 ## The conversation
 
-The phone speaks at least once a second (`p`). After three seconds of silence the PC lets go of every key and button, after ten more the connection ends.
+The phone speaks at least once a second (`p`). After three seconds of silence the PC lets go of every key and button, after 24 the connection ends.
 
 ### Short messages from the phone
 
@@ -129,7 +134,7 @@ The first letter says what it is; numbers are written as decimals.
 | `cB` | click; B is `l`, `r` or `m` |
 | `bB1`, `bB0` | press and let go of a button |
 | `TKs,x,y;…` | touch: K is `d` (down), `m` (moves), `u` (up), `c` (does not count); s counts the fingers, x and y are 0…1 |
-| `kMODS,KEY` | a key, with any of `c` `a` `s` `w` held (Ctrl, Alt, Shift, Win): `kcs,esc`, `k,enter`. `play`, `next`, `prev` go to the player on the phone's screen. |
+| `kMODS,KEY` | a key, with any of `c` `a` `s` `w` held (Ctrl, Alt, Shift, Win): `kcs,esc`, `k,enter`. Keys: `a`…`z`, `0`…`9`, `f1`…`f12`, `esc` `tab` `enter` `back` `del` `space` `ins` `left` `up` `right` `down` `home` `end` `pgup` `pgdn` `prtsc` `menu` `win` `ctrl` `alt` `shift` `plus` `minus` `mute` `voldn` `volup`; `play`, `next` and `prev` go to the player on the phone's screen. |
 | `tTEXT` | type this |
 | `rN,TEXT` | take back N letters, then type this |
 | `pN,MS` | is anybody there? The PC sends the same back at once. MS is how long that took last. |
@@ -172,14 +177,14 @@ comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `
 | `{"t":"now","on":true, …}` | what is playing: `src`, `app`, `title`, `by`, `album`, `play`, `pos` and `dur` in ms, `rate`; what it can do: `seek`, `skip`, `next`, `prev`, `rates`, `full`; `mix`, `loop` (null if not); `subs` and `langs` (null, `{"off"}`, `{"step","off"}` or `{"l":[names],"i":N,"off"}`); `art` the path of a picture or `""`; `hint`; `list` of all players `[[id,app,title]…]` |
 | `{"t":"now","on":false,"web":BOOL}` | nothing; `web`: a browser is in front, and the keys of video sites go there |
 | `{"t":"vol","v":N,"m":BOOL,"d":DEVICE}` | volume; `v` null if there is no output |
-| `{"t":"outs","l":[…],"cur":ID,"apps":[…]}`, `{"t":"outbad"}` | outputs and programs with sound; a change did not work |
+| `{"t":"outs","l":[[id,name]…],"cur":ID,"apps":[[id,name,volume 0…100,sound off]…]}`, `{"t":"outbad"}` | outputs and programs with sound; a change did not work |
 | `{"t":"wins","l":[{"i","app","title","min","admin","front"}…]}`, `{"t":"win","ok","do"}` | the open windows, the one in front first; whether the last command worked |
 | `{"t":"power","p":{"do","timer","left"}\|null}` | what is about to happen, in how many ms |
 | `{"t":"opened","ok","name"}` | whether a favourite or an address was opened |
 | `{"t":"barred"}` | a window of an administrator is in front, and Windows drops what the phone sends there |
 | `{"t":"shut","v":"lock"\|"ask"\|""}` | the lock screen or the question for an administrator's permission is there: nothing gets past it from a phone |
 | `{"t":"noscreen"}` | the screen cannot be captured right now |
-| `{"t":"mons"}`, `{"t":"favs"}`, `{"t":"lang"}`, `{"t":"skin"}`, `{"t":"me"}`, `{"t":"boot"}` | one part of the first message has changed |
+| `{"t":"mons","l":…}`, `{"t":"favs","l":…}`, `{"t":"lang","v":…}`, `{"t":"skin","v":…}`, `{"t":"boot","v":…}`, `{"t":"me","name":…}` | one part of the first message has changed |
 | `{"t":"road","v":"near"\|"far"}` | the phone came home, or left |
 | `{"t":"invite","u":PAGE,"n":N,"i":COVERED}` | only at home: remote access for this phone. The address is `PAGE + "#i=" + text`, with `text` = `i` xor `hmac(cover, "invite:"+n)` in blocks of 32 bytes; from the second block on the text is `"invite:"+n+":"+block`. |
 | `{"t":"fars","l":[{"id","name","tablet","me","on","seen"}…]}`, `{"t":"home","k":KEY}`, `{"t":"move","i":TEXT}` | the answers to the messages of the same name |
@@ -207,12 +212,13 @@ knows how much the way can carry. What stands still is sent once more in fine qu
 | --- | --- |
 | `POST /up?n=NAME` | a file; answered by `{"name":NAME IT GOT}`. 507: the disk is full. 411: it did not say how large it is. |
 | `GET /clip` | the clipboard of the PC. The first byte says what follows: `t` text (UTF-8), `i` a PNG picture, `n` nothing, `f` files, `b` it is too large (more than 1 MB of text or 20 MB of picture; its size follows as text), `s` it is marked as a secret: `GET /clip?sure=1` gives it all the same |
-| `POST /clip?k=t` or `k=i` | puts text or a PNG picture there; with `&paste=1` it is pasted at once |
+| `POST /clip?k=t` or `k=i` | puts text or a PNG picture there |
 | `GET /art?v=PATH` | the picture that `now.art` names |
 | `GET /theme/…` | files of the themes |
 | `GET /` | the page itself. From afar it is packed with gzip, or with `?plain=1` as it is. |
 
-At home these are HTTP requests to the same address, with the token of the connection as `s=TOKEN` in the query. Whoever has none gets 403.
+At home these are HTTP requests to the same address, with the token of the connection as `s=TOKEN` in the query. Without it there are only the page and the files of the themes; the
+clipboard and files answer 403, and there is no picture (404).
 
 From afar they go through the channel `asks`. Each message is `number (4 bytes) | kind (1 byte) | data`; the phone counts the number up.
 

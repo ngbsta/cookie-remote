@@ -18,7 +18,6 @@ one.say('ping'); check('and hears that somebody is there', await until(() => one
 const p = phone(h, a); await until(() => p.open); p.say({ t: 'letter', m: 'sealed' }); await until(() => one.heard.length > 1); const l = one.heard[1]; check('a letter arrives, with the slot it came through', l?.m === 'sealed' && l.slot === a, l);
 one.say({ t: 'letter', to: l.from, m: 'answer' }); await until(() => p.heard.length); check('and so does the answer', p.heard[0]?.m === 'answer', p.heard);
 const q = phone(h, b); await until(() => q.open); q.say({ t: 'letter', m: 'other' }); await until(() => one.heard.length > 2); one.say({ t: 'letter', to: one.heard[2].from, m: 'for the other' }); await until(() => q.heard.length); check('to the one it is for', q.heard[0].m === 'for the other' && p.heard.length === 1, [p.heard, q.heard]);
-one.say({ t: 'bye', to: l.from }); check('the PC can hang up on one', await until(() => p.shut !== null) && q.shut === null, p.shut);
 const said = one.heard.length, away = nameOf('nobody'), strange = phone(h, id()), nobody = phone(away, id());
 check('a slot the PC does not know gets the same answer as a PC that is away', await ends(strange, 'away') && await ends(nobody, 'away') && JSON.stringify(strange.heard) === JSON.stringify(nobody.heard) && strange.shut === nobody.shut, [strange, nobody]);
 check('and the PC hears nothing of it', one.heard.length === said, one.heard.slice(said));

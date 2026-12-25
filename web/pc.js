@@ -3,7 +3,6 @@ const who = n => n === 'Phone' ? t('phone') : n;      // a phone that did not sa
 const pc = $('pc');
 let st = null, ws = null, showQr = false, codeOn = false, asked = 0, at = 0, had = 0;
 const tell = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
-const span = ms => ms >= 90000 ? duration(Math.round(ms / 60000)) : t('secs', Math.max(0, Math.ceil(ms / 1000)));
 
 function qr(q) {
   if (!q) return '';

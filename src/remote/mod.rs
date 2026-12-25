@@ -11,7 +11,7 @@ mod stun;
 
 use crate::app::{app, App, VERSION};
 use crate::devices::{Device, Secret};
-use crate::link::{self, too_old, Out};
+use crate::link::{self, too_old, Out, Road};
 use crate::log;
 use crate::plat;
 use crate::util::{base64url, clip, hex, random, unbase64url, unhex, unix_ms, Lock};
@@ -531,10 +531,7 @@ impl Remote {
     }
     /// Everybody who came this way has to go, and nobody new gets in.
     fn cut(&self) {
-        for s in app().phones().iter().filter(|s| s.road() != crate::link::Road::Home) {
-            s.out.json(&json!({"t": "no", "why": "faroff"}));
-            s.out.close();
-        }
+        app().phones().iter().filter(|s| s.road() != Road::Home).for_each(|s| s.dismiss("faroff"));
         let mut s = self.s.get();
         s.invites.clear();
         s.up = false;
@@ -571,10 +568,7 @@ impl Remote {
             c.remote.moves.retain(|m| m.device != device);
         }
         app().save();
-        for s in app().phones().iter().filter(|s| s.device == device && s.road() != crate::link::Road::Home) {
-            s.out.json(&json!({"t": "no", "why": "gone"}));
-            s.out.close();
-        }
+        app().phones().iter().filter(|s| s.device == device && s.road() != Road::Home).for_each(|s| s.dismiss("gone"));
         self.slots_changed();
     }
 

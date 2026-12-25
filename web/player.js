@@ -18,10 +18,11 @@ on.now = v => {
   $('pl').classList.toggle('live', !P.dur); $('pl').classList.toggle('fixed', !P.seek); $('pl').classList.toggle('run', P.play);
   $('bprev').disabled = !P.prev; $('bnext').disabled = !P.next;
   $('bmix').hidden = P.mix === null; $('bmix').classList.toggle('on', !!P.mix); $('bmix').setAttribute('aria-pressed', !!P.mix);
-  $('bloop').hidden = P.loop === null; $('bloop').classList.toggle('on', P.loop > 0); $('bloop').innerHTML = icon(P.loop === 1 ? 'repeat1' : 'repeat', 20);
+  $('bloop').hidden = P.loop === null; showLoop();
   $('brate').hidden = !P.rates; showRate(); few();
   cover(P.art); drawTime(true); trackSheet(true); tip(P.hint);
 };
+function showLoop() { $('bloop').classList.toggle('on', P.loop > 0); $('bloop').innerHTML = icon(P.loop === 1 ? 'repeat1' : 'repeat', 20); }
 /* One switch in a player can make more possible than it does by itself. That is worth saying, but only once. */
 function tip(k) { if (!k || store.get('tip-' + k, false)) return; store.set('tip-' + k, true); toast(t('tip_' + k), false, 9000); }
 function showRate() { $('brate').innerHTML = `<span>${esc(t('rate'))}</span>${dec(P.rate)}×`; $('brate').classList.toggle('on', P.rate !== 1); }
@@ -69,18 +70,13 @@ setInterval(() => { if (P && P.play && shows('play') && !document.hidden && scru
 
 function seekTo(ms) { if (!P) return; ms = clamp(Math.round(ms), 0, P.dur); P.pos = ms; pAt = now(); act('Pseek,' + ms); drawTime(true); }
 (() => {
-  const e = $('seek'); let id = null, x0 = 0, y0 = 0;
-  const begin = (x, y) => { const r = e.getBoundingClientRect(); x0 = x; y0 = y; scrub = clamp((x - r.left) / r.width, 0, 1) * P.dur; e.classList.add('on'); buzz(); drawTime(); };
+  const e = $('seek'); let x0 = 0, y0 = 0;
+  const begin = ({ clientX: x, clientY: y }) => { if (!P || !P.seek) return false; const r = e.getBoundingClientRect(); x0 = x; y0 = y; scrub = clamp((x - r.left) / r.width, 0, 1) * P.dur; e.classList.add('on'); buzz(); drawTime(); };
   // Sliding the finger away from the bar makes it finer, like in Apple's own player: two hours do not fit in 300 pixels.
-  const move = (x, y) => { const d = Math.abs(y - y0), k = d > 140 ? .1 : d > 80 ? .25 : d > 40 ? .5 : 1; scrub = clamp(scrub + (x - x0) / e.clientWidth * k * P.dur, 0, P.dur); x0 = x; drawTime(); };
-  const done = ok => { const p = scrub; id = null; scrub = null; e.classList.remove('on'); if (ok && P) seekTo(p); else drawTime(true); };
-  e.addEventListener('touchstart', v => { v.preventDefault(); if (id !== null || !P || !P.seek) return; const c = v.changedTouches[0]; id = c.identifier; begin(c.clientX, c.clientY); }, { passive: false });
-  e.addEventListener('touchmove', v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id && P) move(c.clientX, c.clientY); }, { passive: false });
-  e.addEventListener('touchend', v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) done(true); }, { passive: false });
-  e.addEventListener('touchcancel', () => { if (id !== null) done(false); });
-  e.addEventListener('mousedown', v => { if (!P || !P.seek) return; begin(v.clientX, v.clientY); const m = w => move(w.clientX, y0), u = () => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); done(true); }; addEventListener('mousemove', m); addEventListener('mouseup', u); });
+  const move = ({ clientX: x, clientY: y }) => { if (!P) return; const d = Math.abs(y - y0), k = d > 140 ? .1 : d > 80 ? .25 : d > 40 ? .5 : 1; scrub = clamp(scrub + (x - x0) / e.clientWidth * k * P.dur, 0, P.dur); x0 = x; drawTime(); };
+  const done = ok => { const p = scrub; scrub = null; e.classList.remove('on'); if (ok && P) seekTo(p); else drawTime(true); };
+  slide(e, begin, move, done);
   e.addEventListener('keydown', v => { const d = { ArrowLeft: -10000, ArrowRight: 10000 }[v.key]; if (d && P) { v.preventDefault(); skip(d); } });
-  stops.push(() => { if (id !== null) done(false); });
 })();
 /* Some players are more exact when they take such a step by themselves. */
 function skip(d) {
@@ -91,7 +87,7 @@ function skip(d) {
 press($('bprev'), () => { buzz(); act('Pprev'); }); press($('bnext'), () => { buzz(); act('Pnext'); });
 repeat($('bb10'), () => skip(-10000), 260); repeat($('bf10'), () => skip(10000), 260);
 press($('bmix'), () => { buzz(); if (!P) return; P.mix = !P.mix; $('bmix').classList.toggle('on', P.mix); act('Pmix,' + (P.mix ? 1 : 0)); });
-press($('bloop'), () => { buzz(); if (!P) return; P.loop = { 0: 2, 2: 1, 1: 0 }[P.loop]; $('bloop').classList.toggle('on', P.loop > 0); $('bloop').innerHTML = icon(P.loop === 1 ? 'repeat1' : 'repeat', 20); act('Ploop,' + P.loop); });
+press($('bloop'), () => { buzz(); if (!P) return; P.loop = { 0: 2, 2: 1, 1: 0 }[P.loop]; showLoop(); act('Ploop,' + P.loop); });
 press($('brate'), () => { buzz(); if (!P) return; const r = [1, 1.25, 1.5, 1.75, 2, .5, .75], n = r[(r.indexOf(P.rate) + 1) % r.length]; P.pos = playPos(); pAt = now(); P.rate = n; showRate(); act('Prate,' + n); });
 on.toggled = () => { if (!P) return; P.pos = playPos(); pAt = now(); P.play = !P.play; $('bplay').innerHTML = icon(P.play ? 'pause' : 'play', 32); $('pl').classList.toggle('run', P.play); drawTime(true); };
 $('tleft').addEventListener('click', () => { showTotal = !showTotal; store.set('total', showTotal); drawTime(); });

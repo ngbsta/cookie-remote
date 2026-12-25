@@ -8,7 +8,7 @@ use crate::link::{In, Msg, Out, Road};
 use crate::local::is_local;
 use crate::log;
 use crate::session::{self, Session};
-use crate::util::{hex, percent_decode, random, Lock};
+use crate::util::{hex, pairs, random, Lock};
 use crate::{pages, plat};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -349,7 +349,7 @@ impl Peer {
         let answer = self.rtc.sdp_api().accept_offer(offer).map_err(|e| format!("answer: {e}"))?.to_sdp_string();
         self.notes.mine = kinds(answer.lines());
         self.word = answer.lines().find_map(|l| l.strip_prefix("a=ice-ufrag:")).map(|u| format!("{u}:")).unwrap_or_default().into_bytes();
-        (self.job.reply)(json!({"sdp": answer, "strict": self.notes.strict}));
+        (self.job.reply)(json!({"sdp": answer}));
         log::line("remote", &format!("{} wants in: addresses here {}, there {}{}", log::who(&self.job.device), self.notes.mine, self.notes.theirs, if self.notes.strict { ", behind a strict router here" } else { "" }));
         Ok(())
     }
@@ -613,7 +613,7 @@ fn kinds<'a>(l: impl Iterator<Item = &'a str>) -> String {
 
 fn reply(from: &Arc<Session>, path: &str, size: Option<u64>, body: &mut Body) -> Answer {
     let (path, query) = path.split_once('?').unwrap_or((path, ""));
-    let query: HashMap<String, String> = query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect();
+    let query = pairs(query);
     if path == "/" {
         // The page itself, for the little one that stands on the internet.
         let p = pages::phone_alone();

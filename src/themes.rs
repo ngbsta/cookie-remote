@@ -85,10 +85,11 @@ impl Theme {
         });
         letters.collect::<String>() + &self.text(part, ".css")
     }
-    /// A theme's code has a scope of its own, so its names cannot get in the way of the page's. `picture("x")` is the address of pics/x.webp.
+    /// A theme's code has a scope of its own, so its names cannot get in the way of the page's. `picture("x")` is the address of pics/x.webp, `say("x")`
+    /// one of its own words in the language of the page.
     fn js(&self, part: &str) -> String {
         let js = self.text(part, ".js");
-        if js.is_empty() { js } else { format!("SKINS[{}] = (picture => {{\n{js}\n}})(n => PICTURES[{0}][n + '.webp']);\n", json!(self.id)) }
+        if js.is_empty() { js } else { format!("SKINS[{}] = ((picture, say) => {{\n{js}\n}})(n => PICTURES[{0}][n + '.webp'], sayer({}));\n", json!(self.id), self.about["words"]) }
     }
     fn pictures(&self) -> Vec<&str> {
         self.files.iter().filter_map(|f| f.0.strip_prefix("pics/")).collect()
@@ -134,6 +135,7 @@ mod tests {
         for t in &l {
             assert!(t.about["name"]["en"].is_string() && known(&t.id) && t.picture("").is_none() && t.picture("../theme.json").is_none(), "{}", t.id);
             assert!(t.pictures().iter().all(|n| t.picture(n).is_some()), "{}", t.id);
+            assert!(t.about["words"].as_object().into_iter().flatten().all(|w| w.1["en"].is_string()), "{}: a word without English", t.id);
             for part in ["phone", "window"] {
                 let (css, js) = t.inside(part, false);
                 assert!(!css.contains("url(pics/"), "{}: a picture that is not there", t.id);

@@ -5,7 +5,7 @@ pub mod ws;
 use crate::app::{app, NAME};
 use crate::asks::{self, Answer, Ask, Keep};
 use crate::nets::Verdict;
-use crate::util::{percent_decode, same, Lock};
+use crate::util::{pairs, same, Lock};
 use crate::{pages, pcui, session};
 use serde_json::json;
 use std::collections::HashMap;
@@ -279,7 +279,7 @@ fn parse(b: &[u8], ip: IpAddr) -> Option<Request> {
     Some(Request {
         method,
         path: path.to_string(),
-        query: query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect(),
+        query: pairs(query),
         head: l.filter_map(|h| h.split_once(':')).map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())).collect(),
         ip,
     })

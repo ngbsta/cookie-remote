@@ -176,7 +176,7 @@ $('vp').addEventListener('touchend', () => { lastMove = false; }, { passive: tru
   const say = (k, v) => k + v.slot + ',' + five(v.n[0]) + ',' + five(v.n[1]);
   const put = l => { if (l.length) act('T' + l.join(';')); };
   const drop = k => { const l = []; f.forEach(v => l.push(say(k, v))); f.clear(); put(l); };
-  const two = tt => { const a = at(tt[0]), b = at(tt[1]); return { c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+  const two = tt => between(at(tt[0]), at(tt[1]));
   e.addEventListener('touchstart', v => {
     v.preventDefault(); box = e.getBoundingClientRect(); touched = now();
     const tt = v.targetTouches;
