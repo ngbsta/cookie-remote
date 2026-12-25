@@ -80,11 +80,16 @@ pub fn parts(s: &str) -> Vec<String> {
     }
     v
 }
-/// "English|Deutsch|1": the names, and which one is in use.
+/// "S: English [eng]|S: Deutsch [deu]|S: No subtitles|1": the names, and which one is in use.
 fn tracks(s: &str, off: bool) -> Tracks {
     let mut p = parts(s);
-    let at = p.pop().and_then(|n| n.trim().parse::<i64>().ok()).unwrap_or(-1);
-    if p.is_empty() || (!off && p.len() < 2) { Tracks::None } else { Tracks::List { names: p, at: usize::try_from(at).ok(), off } }
+    let at = p.pop().and_then(|n| n.trim().parse::<usize>().ok());
+    // The part that opens the file adds one more to its own: none at all. That is always the last, so the numbers stay right without it.
+    if off && p.last().is_some_and(|n| n.ends_with("No subtitles")) {
+        p.pop();
+    }
+    let names: Vec<String> = p.iter().map(|n| n.strip_prefix("S: ").or(n.strip_prefix("A: ")).unwrap_or(n).into()).collect();
+    if names.is_empty() || (!off && names.len() < 2) { Tracks::None } else { Tracks::List { at: at.filter(|i| *i < names.len()), names, off } }
 }
 
 impl Talk for Mpc {
@@ -143,5 +148,19 @@ impl Talk for Mpc {
             Cmd::Full => press(h, FULL),
             _ => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lists() {
+        assert_eq!(parts("a\\|b|c||7"), ["a|b", "c", "", "7"]);
+        let l = |t: Tracks| match t { Tracks::List { names, at, off } => (names.join(","), at, off), _ => Default::default() };
+        assert_eq!(l(tracks("S: English [eng]|S: Turkish [tur]|S: No subtitles|1", true)), ("English [eng],Turkish [tur]".into(), Some(1), true));
+        assert_eq!(l(tracks("S: English|S: No subtitles|1", true)), ("English".into(), None, true));
+        assert_eq!(l(tracks("English|-1", true)), ("English".into(), None, true));
+        assert_eq!((tracks("-1", true), tracks("A: only one|0", false)), (Tracks::None, Tracks::None));
     }
 }
