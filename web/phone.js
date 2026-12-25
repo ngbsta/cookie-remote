@@ -74,7 +74,7 @@ $('veil').addEventListener('click', closeSheet);
 let toastT = 0;
 /* `go` is a way out of it: what its button says, and what that does. */
 function toast(m, bad, ms = bad ? 3600 : 2200, go) {
-  const e = $('toast'), c = bad ? 'bad' : ''; e.textContent = m; e.className = (go ? 'on go ' : 'on ') + c; clearTimeout(toastT); toastT = setTimeout(() => { e.className = c; }, ms);
+  const e = $('toast'), c = bad ? ' bad' : ''; e.textContent = m; e.className = (go ? 'on go' : 'on') + c; clearTimeout(toastT); toastT = setTimeout(() => { e.className = c; }, ms);
   if (go) { const b = document.createElement('button'); b.textContent = go[0]; b.onclick = () => { buzz(); e.className = c; go[1](); }; e.append(b); }
 }
 

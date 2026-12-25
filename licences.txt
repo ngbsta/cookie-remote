@@ -1,6 +1,6 @@
 Cookimote is made with the work of others. These are their licences.
 
-Libraries: adler2 2.0.1, arrayvec 0.7.9, base64ct 1.8.3, bytes 1.12.2, cc 1.15.0, cfg-if 1.0.5, chacha20 0.10.2, combine 4.6.10, cpufeatures 0.2.17, cpufeatures 0.3.2, crc 3.4.0, crc-catalog 2.5.0, curve25519-dalek 4.1.3, curve25519-dalek-derive 0.1.1, deranged 0.5.9, dimpl 0.9.0, dunce 1.0.5, fastrand 2.5.0, find-msvc-tools 0.1.18, getrandom 0.3.4, getrandom 0.4.4, hmac-sha256 1.1.17, is 0.12.1, itoa 1.0.19, libc 0.2.192, log 0.4.35, memchr 2.8.4, miniz_oxide 0.8.9, mozjpeg-sys 2.2.3, nasm-rs 0.3.2, nom 8.0.0, num-conv 0.2.2, once_cell 1.21.4, pin-project-lite 0.2.19, powerfmt 0.2.1, ppv-lite86 0.2.21, proc-macro2 1.0.107, qrcodegen 1.8.0, quote 1.0.47, rand 0.10.5, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.10.1, rand_core 0.6.4, rand_core 0.9.5, rustc-hash 2.1.5, rustc_version 0.4.1, sctp-proto 0.10.9, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, sha1_smol 1.0.1, shlex 2.0.1, slab 0.4.12, socket2 0.6.7, str0m 0.26.0, str0m-proto 0.8.0, str0m-wincrypto 0.9.0, subtle 2.6.1, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, time 0.3.55, time-core 0.1.9, tracing 0.1.45, tracing-attributes 0.1.32, tracing-core 0.1.37, unicode-ident 1.0.27, webview2-com 0.39.1, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, windows 0.62.2, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.61.2, windows-threading 0.2.1, x25519-dalek 2.0.1, zerocopy 0.8.66, zmij 1.0.23
+Libraries: adler2 2.0.1, arrayvec 0.7.9, base64ct 1.8.3, bytes 1.12.2, cc 1.15.0, cfg-if 1.0.5, chacha20 0.10.2, combine 4.6.10, cpufeatures 0.3.2, crc 3.4.0, crc-catalog 2.5.0, curve25519-dalek 5.1.0, curve25519-dalek-derive 0.1.1, deranged 0.5.9, dimpl 0.9.0, dunce 1.0.5, fastrand 2.5.0, find-msvc-tools 0.1.18, getrandom 0.3.4, getrandom 0.4.4, hmac-sha256 1.1.17, is 0.12.1, itoa 1.0.19, libc 0.2.192, log 0.4.35, memchr 2.8.4, miniz_oxide 0.8.9, mozjpeg-sys 2.2.3, nasm-rs 0.3.2, nom 8.0.0, num-conv 0.2.2, once_cell 1.21.4, pin-project-lite 0.2.19, powerfmt 0.2.1, ppv-lite86 0.2.21, proc-macro2 1.0.107, qrcodegen 1.8.0, quote 1.0.47, rand 0.10.5, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.10.1, rand_core 0.9.5, rustc-hash 2.1.5, rustc_version 0.4.1, sctp-proto 0.10.9, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, sha1_smol 1.0.1, shlex 2.0.1, slab 0.4.12, socket2 0.6.7, str0m 0.26.0, str0m-proto 0.8.0, str0m-wincrypto 0.9.0, subtle 2.6.1, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, time 0.3.55, time-core 0.1.9, tracing 0.1.45, tracing-attributes 0.1.32, tracing-core 0.1.37, unicode-ident 1.0.27, webview2-com 0.39.1, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, windows 0.62.2, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.61.2, windows-threading 0.2.1, x25519-dalek 3.0.0, zerocopy 0.8.66, zmij 1.0.23
 Typefaces: Gabarito, Jersey 10, 15 and 20, Caveat, Corben, Jost
 
 ====================================================================================================
@@ -209,36 +209,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ====================================================================================================
-cpufeatures 0.2.17  (MIT OR Apache-2.0)
-====================================================================================================
-
-Copyright (c) 2020-2025 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-====================================================================================================
 cpufeatures 0.3.2  (MIT OR Apache-2.0)
 ====================================================================================================
 
@@ -314,11 +284,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OU
 THE SOFTWARE.
 
 ====================================================================================================
-curve25519-dalek 4.1.3  (BSD-3-Clause)
+curve25519-dalek 5.1.0  (BSD-3-Clause)
 ====================================================================================================
 
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -342,42 +313,6 @@ PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
 HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
 SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
 TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
-PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
-LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
-NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
-
-========================================================================
-
-Portions of curve25519-dalek were originally derived from Adam Langley's
-Go ed25519 implementation, found at <https://github.com/agl/ed25519/>,
-under the following licence:
-
-========================================================================
-
-Copyright (c) 2012 The Go Authors. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
- * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
- * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
- * Neither the name of Google Inc. nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
-IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
-TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
-OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
 PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
@@ -962,7 +897,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OU
 THE SOFTWARE.
 
 ====================================================================================================
-rand 0.10.5, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.6.4, rand_core 0.9.5  (MIT OR Apache-2.0)
+rand 0.10.5, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.9.5  (MIT OR Apache-2.0)
 ====================================================================================================
 
 Copyright 2018 Developers of the Rand project
@@ -1587,7 +1522,7 @@ MIT License
  SOFTWARE
 
 ====================================================================================================
-x25519-dalek 2.0.1  (BSD-3-Clause)
+x25519-dalek 3.0.0  (BSD-3-Clause)
 ====================================================================================================
 
 Copyright (c) 2017-2021 isis agora lovecruft. All rights reserved.
