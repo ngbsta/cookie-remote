@@ -69,8 +69,8 @@ html.oven body #app :is(.cut button,.fav):active{background:linear-gradient(180d
 html.oven body #app .fav.add{background:#08211f59;color:var(--moon);box-shadow:inset 0 2px 6px #0000008c,0 1px 0 #ffffff21}
 html.oven .fav .i{filter:drop-shadow(0 1px 1px #00000080)}
 /* what is written into or chosen from is pressed into the enamel */
-html.oven :is(.fld input,.note2,#typef,#code,.seg,#pwc){background:#08211f;box-shadow:inset 0 2px 6px #000000b3,0 1px 0 #ffffff21}
-html.oven :is(.fld input:focus,.note2:focus-within,#typef:focus-within,#code:focus){box-shadow:inset 0 2px 6px #000000b3,0 0 0 1.5px #e8b264}
+html.oven :is(.fld input,.note2,#typef,#code,.seg,#pwc,textarea.got){background:#08211f;box-shadow:inset 0 2px 6px #000000b3,0 1px 0 #ffffff21}
+html.oven .drop{background:#0d3533;box-shadow:inset 0 0 0 2px #e8b264}html.oven :is(.fld input:focus,.note2:focus-within,#typef:focus-within,#code:focus){box-shadow:inset 0 2px 6px #000000b3,0 0 0 1.5px #e8b264}
 html.oven #code{border-radius:14px;color:#ffb052;text-shadow:0 0 10px #ff7a1e80}html.oven #code::placeholder{color:#6f8f86}
 html.oven .seg button.on{background:linear-gradient(#e6d7b1,#bda77c);box-shadow:inset 0 1px 0 #fff8e499,0 1px 3px #000000a6;color:var(--ink)}html.oven .seg button{color:#c4dcd2}
 html.oven #app.corr #bcorr span{background:linear-gradient(#e6d7b1,#bda77c);border-color:#0000;box-shadow:inset 0 1px 0 #fff8e499,0 1px 3px #000000a6}html.oven #bcorr span{border-color:#4f8a80}

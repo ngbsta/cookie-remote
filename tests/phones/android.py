@@ -83,8 +83,8 @@ sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh
 print(open_url(link()), flush=True); time.sleep(8); shot('0-first'); press('Use without an account', 'Accept & continue', 'No thanks', 'Got it', wait=5)
 check('the page opens', g.attach()); check('connects', g.on("document.querySelector('#app.on') !== null", 15)); print(g.ev("JSON.stringify([innerWidth, innerHeight, devicePixelRatio, screen.width, screen.height, navigator.userAgent, isSecureContext, host.menu, host.kind, host.droid, 'vibrate' in navigator, typeof navigator.wakeLock])"), flush=True)
 time.sleep(1.5); shot('1-name'); check('asked for a name, with one that fits', 'Android' in (g.ev("($('f1') || {}).value") or ''), g.ev("($('f1') || {}).value"))
-g.tap('#ok'); time.sleep(1.5); shot('2-hint'); check('the first touch gave the page the whole screen', g.ev('!!document.fullscreenElement')); print('INSETS', g.ev("JSON.stringify([innerWidth, innerHeight, getComputedStyle(document.documentElement).getPropertyValue('--st'), getComputedStyle(document.documentElement).getPropertyValue('--sb'), history.length, JSON.stringify(history.state)])"))
-if g.ev("app.classList.contains('sheet')"): sh('input', 'keyevent', '4'); time.sleep(.8); check('Back closes the sheet', not g.ev("app.classList.contains('sheet')"))
+g.tap('#ok'); g.on('!!document.fullscreenElement && innerHeight <= screen.height', 12); time.sleep(3); shot('2-hint'); check('it is as large as the glass, not larger', g.ev('innerHeight <= screen.height'), g.ev('[innerHeight, screen.height]')); check('the first touch gave the page the whole screen', g.ev('!!document.fullscreenElement')); print('INSETS', g.ev("JSON.stringify([innerWidth, innerHeight, getComputedStyle(document.documentElement).getPropertyValue('--st'), getComputedStyle(document.documentElement).getPropertyValue('--sb'), history.length, JSON.stringify(history.state)])"))
+if g.ev("app.classList.contains('sheet')"): sh('input', 'keyevent', '4'); check('Back closes the sheet', g.on("!app.classList.contains('sheet')", 6)); time.sleep(1.5); tap(*g.at('#pad')); time.sleep(3)
 fits('3-pad')
 
 # the touchpad
@@ -107,6 +107,11 @@ if k:
     sh('input', 'keyevent', '4'); time.sleep(1); check('Back closes the keyboard, and typing ends with it', not any('inputmethod' in n[5] and n[1].lower() == 'q' for n in nodes()) and g.on("!app.classList.contains('typing')", 3)); print('TYPING', g.ev("app.className")); shot('7-keyboard-gone')
     if g.ev("app.classList.contains('typing')"): g.tap('#bkbx'); time.sleep(.6)
 
+# the clipboard, on a page the browser does not trust
+WORDS = 'Grüße 🍪 こんにちは\nsecond line'; g.ev("go('more')"); time.sleep(1); g.ev("inView($('more').querySelector('.clipr').parentElement.querySelector('.two.clip'))"); time.sleep(.6); pc.set(clip={'text': WORDS}, clear=1); g.tap('#more [data-clip=out]'); time.sleep(1.2); print('SAYS', g.ev("$('toast').textContent"), g.ev("app.className")); shot('7-clip'); check('one tap and the text of the PC is on the phone', 'Copied' in (g.ev("$('toast').textContent") or ''))
+if g.ev("app.classList.contains('sheet')"): g.ev('closeSheet()'); time.sleep(1)
+pc.set(clip=None); g.tap('#more [data-clip=in]'); time.sleep(1.5); check('the box waits for it', g.ev("document.activeElement.className") == 'drop', g.ev("document.activeElement.className")); shot('7-paste'); sh('input', 'keyevent', '279'); time.sleep(1.5); check('pasted there it is on the PC, as it was', pc.get()['clip'] == ['text', WORDS], pc.get()['clip']); shot('7-pasted'); g.ev("document.activeElement.blur(); go('pad')"); time.sleep(1.5)
+
 # the other views, upright and sideways, and the connection stays the same through all of it
 visits = g.ev('typeof visits === "number" ? visits : -1')
 def turn(r): sh('settings', 'put', 'system', 'user_rotation', str(r)); time.sleep(2.2)
@@ -127,9 +132,9 @@ sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(5); g.attach
 sh('settings', 'put', 'system', 'font_scale', '1.5'); time.sleep(3); g.attach(); g.on("document.querySelector('#app.on') !== null", 15); print('LARGE', g.ev("JSON.stringify([innerWidth, devicePixelRatio, getComputedStyle(document.querySelector('#keys .k')).fontSize])")); views('large-letters'); sh('settings', 'put', 'system', 'font_scale', '1.0'); time.sleep(3); g.attach()
 
 # Back leaves only when it is pressed twice
-g.ev("go('pad')"); tap(*g.at('#pad')); time.sleep(.5); g.ev("settings()"); time.sleep(.8); sh('input', 'keyevent', '4'); time.sleep(.8); check('Back closes the settings', not g.ev("app.classList.contains('sheet')")); print('FULL', g.ev('!!document.fullscreenElement')); shot('8-after-back')
+g.ev("go('pad')"); tap(*g.at('#pad')); time.sleep(.5); g.ev("settings()"); time.sleep(.8); time.sleep(2); sh('input', 'keyevent', '4'); check('Back closes the settings', g.on("!app.classList.contains('sheet')", 6)); time.sleep(2); print('FULL', g.ev('!!document.fullscreenElement')); shot('8-after-back')
 for i in range(3):
     f = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"); print('BACK', i, g.ev("JSON.stringify([!!document.fullscreenElement, $('toast').textContent, JSON.stringify(history.state)])") if 'chrome' in f else f, flush=True)
     if 'chrome' not in f: break
-    sh('input', 'keyevent', '4'); time.sleep(1); shot(f'9-back-{i}')
+    sh('input', 'keyevent', '4'); time.sleep(2); shot(f'9-back-{i}')
 pc.stop(); check.end()
