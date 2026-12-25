@@ -85,7 +85,7 @@ def keys():
 def edge():
     """Where on the glass the keyboard begins, or the strip the browser lays over it."""
     m = re.search(r'type=(?:ime|ITYPE_IME)[^\n]*?frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*?visible=true', sh('dumpsys', 'window')); nodes()
-    s = [int(b) for b in re.findall(r'resource-id="[^"]*accessory[^"]*"[^>]*?bounds="\[-?\d+,(\d+)\]', sh('cat', '/sdcard/w.xml'))]; return min([int(m[1]) if m else 9999, *s])
+    s = re.findall(r'resource-id="([^"]*accessory[^"]*)"[^>]*?bounds="\[-?\d+,(\d+)\]', sh('cat', '/sdcard/w.xml')); print('STRIP', s, flush=True); return min([int(m[1]) if m else 9999, *(int(t) + round(8 * g.ev('devicePixelRatio')) for _, t in s)])      # it begins with its shadow
 def above(n):
     """The page's own keys stand on the keyboard, and nothing covers them."""
     shot(n); y, e = g.at('#type', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.free(visualViewport.height), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', e - 12 < y < e + 8, [y, e])
