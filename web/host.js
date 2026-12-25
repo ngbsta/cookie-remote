@@ -9,6 +9,12 @@ const host = (() => {
   // The version in the name of the browser no longer changes, so iOS 26 is known by something only it can do.
   document.documentElement.classList.toggle('home', home); document.documentElement.classList.toggle('i26', CSS.supports('-webkit-touch-callout', 'none') && CSS.supports('anchor-name', '--a'));
   document.documentElement.classList.toggle('droid', droid);
+  /* Android: something invisible that knows how high the page could be without the browser's own bars, and where the notch is. As long as the page has not the whole screen,
+     what is missing to the height of the glass is what the phone keeps for itself, at the top and at the bottom. It is noted for both ways a phone can be held. */
+  const probe = document.createElement('i'), kept = {}, px = k => parseFloat(getComputedStyle(probe)[k]) || 0, wide = () => innerWidth > innerHeight;
+  const note = () => { if (!document.fullscreenElement && px('height')) kept[wide()] = [screen.height - px('height'), px('marginBottom')]; };
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);margin-bottom:env(safe-area-max-inset-bottom,0px)';
+  if (droid) { document.body.append(probe); note(); addEventListener('resize', note); }
   let film = null, want = false, lock = null;
   const play = () => film.play().catch(() => {});      // refused without a touch: the next one tries again
   for (const k of ['touchend', 'click']) document.addEventListener(k, () => { if (want && film && film.paused) play(); }, { passive: true });
@@ -98,6 +104,15 @@ const host = (() => {
       let wish = true, was = 0; const size = () => Math.min(screen.width, screen.height);      // the longer side is not the same in every browser with and without the bars
       document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); }, () => {}); }, { passive: true });
       document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden && size() === was) wish = close(); });
+    },
+    /* How much more a keyboard covers than Chrome on Android says while the page has the whole screen. It takes the phone's own bar at the bottom off the height of the keyboard,
+       although the page reaches below that bar, and it forgets the strip for passwords and cards that it lays over the keyboard for every field with a single line. */
+    under() {
+      if (!droid || !document.fullscreenElement || !((/Chrome\/(\d+)/.exec(ua) || [])[1] > 119)) return 0;
+      const notch = Math.max(24, px('paddingTop'), px('paddingLeft'), px('paddingRight')), bar = w => kept[w] && Math.min(56, Math.max(kept[w][1], kept[w][0] - (w ? 24 : notch))), w = wide(), other = bar(!w) ?? 24, a = document.activeElement;
+      // Not seen this way round yet: when a phone is turned its three buttons go to the side, and only the line for the gestures stays at the bottom.
+      const turned = Math.min(screen.width, screen.height) > 599 ? other : w ? other > 36 ? 0 : other : other < 12 ? 48 : other;
+      return Math.ceil(bar(w) ?? turned) + 1 + (a && a.tagName === 'INPUT' ? 48 : 0);
     },
     /* The Back button of Android. close() closes what lies on top and says whether there was anything; if not, warn() is called and the next press
        leaves. The entry in the history that catches the press is made with a touch: Chrome passes over one that nobody asked for. */

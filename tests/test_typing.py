@@ -112,6 +112,10 @@ def gboard(p,s,c):
     fresh(); [put(x) for x in ('ㅎ','하','한')]; commit('한'); [put(x) for x in ('ㄱ','그','글')]; commit('글'); c('  … Korean',pc()=='한글',pc())
     fresh(); [put('hel'[:i]) for i in (1,2,3)]; clicks=lambda:[k for k in s.log() if isinstance(k,dict) and 'button' in k]; until(lambda:s.get()['text']=='hel'); p.tap((187,300)); until(lambda:len(clicks())==2); put('x'); commit('x '); until(lambda:s.get()['text']=='helx '); c('  … a click in the middle of a word: the rest goes where the click was',pc()=='helx ' and len(clicks())==2,(pc(),clicks()))
     fresh(); word('see',''); p.g.keyboard.press('Enter'); p.wait(260); word('you'); c('  … Enter',pc()=='see\nyou ',repr(pc()))
+    fresh(); commit('one\ntwo '); c('  … several lines at once stay one',pc()=='one two ',repr(pc())); c('  … a field without a strip of the browser over it',ev("$('tc').tagName+$('tc').autocomplete")=='TEXTAREA',ev("$('tc').tagName+$('tc').autocomplete"))
+    # What Chrome 124 and later leave out in full screen, as measured on Android 15 and 16: the phone's own bar, 48 high with three buttons, and the strip over fields of a single line
+    full=lambda v: ev("(v)=>{Object.defineProperty(document,'fullscreenElement',{get:()=>v?document.body:null,configurable:true})}",v)
+    full(False); ev("Object.defineProperty(screen,'height',{get:()=>innerHeight+98,configurable:true});dispatchEvent(new Event('resize'))"); full(True); many=ev("host.under()"); p.tap('#bcorr'); p.wait(60); one=ev("host.under()"); p.tap('#bcorr'); p.wait(60); full(False); c('  … the whole screen: what else covers the page',(many,one,ev("host.under()"))==(49,97,0),(many,one,ev("host.under()")))
     p.tap('#bcorr'); p.wait(60); s.set(text='',clear=1); [commit(x) for x in 'S3cret']; c('  … without corrections, in a field that keyboards leave alone',pc()=='S3cret' and ev("document.activeElement.type")=='password' and n()==PADDED,(pc(),ev("document.activeElement.type"),n())); p.tap('#bcorr'); c('no page errors on Android',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e and 'Ignored attempt' not in e],p.errors)
 if __name__=='__main__':
     c=Check()

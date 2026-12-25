@@ -81,7 +81,10 @@ function connect() {
     hint(k) { if (!live && app.classList.contains('wait')) { if (!app.classList.contains('slow')) state('slow', why); $('lostb').textContent = t(k); } },
     lost,
     refused(w, more) {
-      drop(); clearTimeout(slow); oops.add('no way in: ' + w + (typeof more === 'string' ? ', ' + more : ''));
+      drop(); oops.add('no way in: ' + w + (typeof more === 'string' ? ', ' + more : ''));
+      // On a phone that has just come back, or changed its network, the first call may well come to nothing. If the second one does too there is something to say.
+      if ((w === 'net' || w === 'hub') && !pause && app.classList.contains('wait')) return later();
+      clearTimeout(slow);
       if (['away', 'net', 'hub', 'busy', 'direct', 'faroff', 'ask'].includes(w)) { state('off', w); if (w === 'ask') again = setTimeout(connect, 2200); else later(); }
       else if (w === 'gone' && !way.home) state('off', 'fargone'); else if (w === 'wait') blocked(more); else if (w === 'fake') state('off', 'fake'); else if (w === 'old') state('off', more === 'pc' ? 'oldPc' : 'oldPhone');
       else if (w === 'code') { state('pair', why); label($('codee'), 'codeNo'); } else state('pair', w);
@@ -92,15 +95,17 @@ let bl = 0, free = 0;
 function blocked(s) { clearInterval(bl); state('off', 'blocked'); free = Date.now() + s * 1000; showBlocked(); bl = setInterval(showBlocked, 1000); }
 function showBlocked() { const l = Math.ceil((free - Date.now()) / 1000); if (l <= 0) { clearInterval(bl); why = ''; tries = 0; connect(); } else $('lostb').textContent = t('waitB', l); }
 function ping() { if (!live) return; seq++; sent[seq] = now(); send('p' + seq + ',' + Math.round(rtt)); }
+let beat = 0;
 setInterval(() => {
+  const still = now() - beat > 3000; beat = now();
   if (!live || document.hidden) return;
-  if (now() - heard > 5200) { lost(); return; }
+  if (now() - heard > 5200) { if (still) wake(); else lost(); return; }      // a page that stood still itself could not hear anything
   ping();
 }, 1000);
 function wake() {            // back from the lock screen: the old connection may be dead without anyone having noticed
   if (document.hidden) { if (on.away) on.away(); return; }
   if (!way.paired() || app.classList.contains('pair')) return;
-  if (!live) { if (why === 'fargone') return; tries = pause = 0; connect(); return; }
+  if (!live) { if (why === 'fargone') return; tries = pause = 0; if (!way.home) seen(); connect(); return; }
   const h = heard; ping();
   setTimeout(() => { if (live && heard === h) lost(); }, 1300);
 }

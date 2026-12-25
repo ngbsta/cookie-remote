@@ -188,7 +188,7 @@ jobs:
           chmod +x exe/cookimote; export COOKIMOTE_EXE=$PWD/exe/cookimote; pip -q install --break-system-packages playwright pillow
           sudo chmod 666 /dev/kvm; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH; I="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --licenses > /dev/null 2>&1 || true; sdkmanager "$I" emulator platform-tools > /dev/null; echo no | avdmanager create avd -n phone -k "$I" -d pixel_6 --force | tail -1; sed -i 's/^hw.keyboard *=.*/hw.keyboard=no/' $ANDROID_AVD_HOME/phone.avd/config.ini
-          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15; timeout 1500 python3 -u tests/phones/android.py pictures
+          (emulator -avd phone -no-window -no-audio -no-boot-anim -gpu swangle_indirect -memory 4096 -cores 4 -no-snapshot > emulator.log 2>&1 &); timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 15; timeout 1500 python3 -u tests/phones/android.py pictures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "pictures-android-${{ matrix.api }}", path: pictures, retention-days: 3 }

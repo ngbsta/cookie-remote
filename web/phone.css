@@ -145,7 +145,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 #lost{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 30px 26px;overflow-y:auto}
 #app.off #lost,#app.pair #lost,#app.slow #lost{display:flex}
 /* what does not fit can be scrolled to, from its beginning */
-#app.off #lost{justify-content:flex-start}#app.off #lost::before,#app.off #lost::after{content:"";margin:auto}#lost:has(.tip) h1{text-wrap:balance}@media (max-width:599.98px){#lost:has(.tip) #lostc{display:none}}
+#app.off #lost{justify-content:flex-start}#app.off #lost::before,#app.off #lost::after{content:"";margin:auto}#lost:has(.tip) h1{text-wrap:balance}@media (max-width:599.98px),(max-height:599.98px){#lost:has(.tip) #lostc{display:none}}
 #lostc{margin-bottom:18px}#app.slow #lostc .ck{animation:roll 1.5s linear infinite}
 #lost h1{font-size:23px;line-height:1.2}#lost p,#none p,#smsg p,#shint span{text-wrap:balance}#lost p{color:var(--moon);margin-top:8px;max-width:310px}
 #codef{margin-top:20px;display:grid;justify-items:center}#codef[hidden]{display:none}
@@ -183,7 +183,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 #app.typing:not(.v-scr) #deck,#app.typing:not(.v-scr) #tabs{display:none}
 #typef{position:relative;height:48px;display:flex;align-items:center;background:var(--key);border-radius:16px;box-shadow:inset 0 0 0 1.5px var(--line)}
 #typef:focus-within{box-shadow:inset 0 0 0 1.5px var(--press)}
-#typef input{position:absolute;left:0;right:146px;top:0;height:48px;padding:0 6px 0 9px;font-size:17px;-webkit-user-select:text;user-select:text;caret-color:var(--milk);min-width:0;width:calc(100% - 146px)}
+#typef textarea{line-height:48px;white-space:pre;overflow:hidden;resize:none}#typef :is(input,textarea){position:absolute;left:0;right:146px;top:0;height:48px;padding:0 6px 0 9px;font-size:17px;-webkit-user-select:text;user-select:text;caret-color:var(--milk);min-width:0;width:calc(100% - 146px)}
 #app.corr #tp,#app:not(.corr) #tc{opacity:0;pointer-events:none}
 #tph{position:absolute;left:13.5px;right:110px;color:var(--far);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tph.has{visibility:hidden}
 #bcorr{position:absolute;right:50px;top:4px;width:52px;height:40px;border-radius:12px;font-weight:650;color:var(--far)}
@@ -275,11 +275,12 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 /* very low: a small phone sideways, with the bars of its browser around the page */
 @media (orientation:landscape) and (max-height:599.98px){#app.afar #st{gap:6px}}
 @media (orientation:landscape) and (max-height:300px) and (max-width:600px){#tabs button{font-size:13px}#ms{display:none}}
+@media (orientation:landscape) and (max-width:600px){#art{max-width:17vw}#ttl{font-size:20px}}      /* or the longer words of a title break in two */
 @media (orientation:landscape) and (max-height:300px){#app:not(.art) #ttl{font-size:23px;-webkit-line-clamp:1}#ttl{-webkit-line-clamp:2}#none :is(.ck,p){display:none}#none h1{margin-top:0}}
 /* very narrow: the half of a phone that folds, or letters made larger, which leaves the page less room */
 @media (max-width:300px) and (max-height:560px){#app:not(.art) #ttl{-webkit-line-clamp:2!important}#app:not(.art) #pl::after{display:none}}
 @media (max-width:300px){
-  #app.on #bar:has(#pwc:not([hidden])) #stt{display:none}#st,#stt{font-size:14.5px}#tabs{padding:0 2px}#tabs button{font-size:13px}#pwc{font-size:13.5px;padding:0 9px 0 4px}.ib{width:40px}
+  #app.on #bar:has(#pwc:not([hidden])) #stt{display:none}#st,#stt{font-size:14.5px}#tabs{padding:0 2px;--far:#8c9ccd}#mark{left:2px;width:calc((100% - 4px)/4)}#tabs button{font-size:13px}#pwc{font-size:13.5px;padding:0 9px 0 4px}.ib{width:40px}
   #thumb{grid-template-columns:62px minmax(0,1fr) 70px;gap:6px}#deck{padding-left:7px;padding-right:7px}#keys{gap:4px}.k{font-size:12.5px}#clicks button{font-size:15px}
   #pl{padding:0 16px}#app:not(.art) #ttl{font-size:24px;-webkit-line-clamp:3}#app:not(.art) #by{font-size:16px}#ttl{font-size:21px}#chips button{padding:0 9px 0 7px;gap:5px;font-size:13.5px}
   #none{padding:0 14px 20px}#none p,#hint span:last-child{display:none}#none .ck{width:72px;height:72px}#none h1{font-size:20px}#nonef .btn{min-height:40px;padding:0 13px;font-size:15px}
