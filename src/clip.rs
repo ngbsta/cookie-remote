@@ -1,13 +1,11 @@
 //! The clipboard, one way or the other, and only when somebody asks for it on the phone. Nothing of it is kept or noted down: what comes goes
 //! straight to the clipboard of Windows, what leaves is read at that very moment.
 use crate::app::app;
-use crate::files::refuse;
-use crate::local::{reply, Request};
-use crate::session::{self, Session};
+use crate::asks::{Answer, Ask};
+use crate::session::Session;
 use crate::{keys, plat};
 use serde_json::json;
-use std::io::{self, Read};
-use std::net::TcpStream;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// More than this would make a phone or the program that pastes it freeze. In bytes.
@@ -60,21 +58,17 @@ pub fn put(from: &Session, kind: &str, body: Vec<u8>, paste: bool) -> Result<(),
     Ok(())
 }
 
-/// The same over the home network.
-pub fn receive(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> {
-    let Some(from) = session::by_token(q.q("s")) else { return refuse(s, 403, "") };
-    let Ok(size) = q.h("content-length").parse::<usize>() else { return refuse(s, 411, "") };
-    if size > PICTURE {
-        return refuse(s, 413, "big");
+pub fn receive(from: &Arc<Session>, a: Ask) -> Answer {
+    let Some(size) = a.size else { return Answer::no(411, "") };
+    if size > PICTURE as u64 {
+        return Answer::no(413, "big");
     }
-    s.set_read_timeout(Some(Duration::from_secs(30)))?;
-    let mut body = first;
-    body.truncate(size);
-    let have = body.len();
-    body.resize(size, 0);
-    s.read_exact(&mut body[have..])?;
-    match put(&from, q.q("k"), body, q.q("paste") == "1") {
-        Ok(()) => reply(&mut s, 200, "application/json", b"{}", "", true),
-        Err(why) => reply(&mut s, if why == "big" { 413 } else { 500 }, "application/json", json!({"why": why}).to_string().as_bytes(), "", true),
+    let mut body = vec![0; size as usize];
+    if a.body.read_exact(&mut body).is_err() {
+        return Answer::no(500, "failed");
+    }
+    match put(from, a.q("k"), body, a.q("paste") == "1") {
+        Ok(()) => Answer::json(200, json!({})),
+        Err(why) => Answer::no(if why == "big" { 413 } else { 500 }, why),
     }
 }
