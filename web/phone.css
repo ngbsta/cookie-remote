@@ -163,7 +163,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 #vp,#vt{position:absolute;inset:0;touch-action:none}#app.touch #vp,#app:not(.touch) #vt{display:none}
 #cur{position:absolute;left:0;top:0;pointer-events:none;opacity:0;will-change:transform;transform-origin:0 0}#cur img{display:block;filter:drop-shadow(0 0 .8px #000) drop-shadow(0 1px 2px #0008)}
 #sbar{position:absolute;display:flex;align-items:center;justify-content:space-around;transition:opacity .4s;color:var(--moon)}
-#sbar .ib{width:48px;height:52px}#sbar #xmode{display:flex;align-items:center;justify-content:center;gap:7px;width:auto;height:44px;padding:0 15px 0 12px;border-radius:15px;background:var(--milk);color:var(--night);font-size:14.5px;font-weight:600}#fps{font-size:12.5px;color:var(--far);min-width:44px;text-align:center}
+#sbar .ib{width:48px;height:52px}#sbar #xmode{display:flex;align-items:center;justify-content:center;gap:7px;width:auto;height:44px;padding:0 15px 0 12px;border-radius:15px;background:var(--milk);color:var(--night);font-size:14.5px;font-weight:600}#fps{font-size:12.5px;color:var(--far);min-width:44px;text-align:center}#fps:empty::before{content:"\200b"}
 #side{position:absolute;display:none}
 #app.v-scr #deck{z-index:6}#app.v-scr #hz{display:none}#app.v-scr #deck::before{background:none}
 #zoomx{position:absolute;left:50%;top:calc(var(--st) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:6px;height:38px;padding:0 10px 0 15px;border-radius:19px;background:#26376fe6;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}#zoomx.on{opacity:1;pointer-events:auto}

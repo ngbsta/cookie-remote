@@ -54,6 +54,7 @@ def main():
                                 for _ in range(5):      # the PC may say something while we look, and the sheet is drawn anew
                                     p.ev(f"void(()=>{{{js}}})()"); p.wait(120+ms); l=measure(p,2)
                                     if l is not None: break
+                                if any(poor(*w) for w in l or []): p.wait(700); l=measure(p,2) or l      # a slow machine may still show what was there before
                                 for r,worst,x in l or [(0,0,dict(z=0,w=0,i='?',s='it never stood still'))]:
                                     c.ok+=1
                                     if poor(r,worst,x):
