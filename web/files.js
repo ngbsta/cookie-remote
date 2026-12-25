@@ -128,10 +128,10 @@ $('noteg').onclick = () => { const x = find(noteOf); buzz(); if (!x) return; if 
 for (const k of ['fit', 'view', 'state', 'typed']) after(k, () => setTimeout(knock, 0)); after('gone', () => setTimeout(knock, 0));
 
 /* ---- among the shortcuts ---- */
-const waiting = () => inbox.filter(x => waits(x)).reduce((n, x) => n + x.f.length, 0);
+const waitCount = () => inbox.filter(x => waits(x)).reduce((n, x) => n + x.f.length, 0);
 const fileLines = l => l.map(x => `<div class="got1" data-n="${x.id}"><button class="gotb"><i class="th"></i><span><b>${esc(fileTitle(x))}</b><small></small></span></button><button class="btn"></button><i class="pr"></i></div>`).join('');
 function drawInbox() {
-  const c = waiting(), tab = document.querySelector('#tabs [data-v=more]'); app.classList.toggle('files', c > 0); tab.dataset.c = c > 99 ? '99+' : c || ''; if (c) tab.setAttribute('aria-label', t('more') + ', ' + filesWait(c)); else tab.removeAttribute('aria-label');
+  const c = waitCount(), tab = document.querySelector('#tabs [data-v=more]'); app.classList.toggle('files', c > 0); tab.dataset.c = c > 99 ? '99+' : c || ''; if (c) tab.setAttribute('aria-label', t('more') + ', ' + filesWait(c)); else tab.removeAttribute('aria-label');
   if (on.inbox) on.inbox(c);
   const e = $('inbox'); if (!e) return; const is = LANG + inbox.map(x => x.id).join(); if (e.dataset.is !== is) { e.dataset.is = is; e.innerHTML = inbox.length ? `<div class="hd"><h2>${esc(t('clipShow'))}</h2></div>` + fileLines(inbox) : ''; }
   $$('.got1', e).forEach(r => {

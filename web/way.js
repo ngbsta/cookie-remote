@@ -16,6 +16,7 @@
      where()                 { at, lasts }: the address in the settings, and whether it stays (left out if there is nothing to say about that)
      home                    whether it leads over the home network and nowhere else
    Only at home:   wider(v, kept)    the address that makes this phone one from afar as well, out of the invitation the PC has sent
+                   given(k, n, aside) where the browser itself finds what the PC has for this phone. aside: at another address of the PC than this page, if it has one
    Only from afar: local()           the PC's address at home
                    icon(on, kept)    as long as it is on, the address of the page is one for the home screen
    A page that comes from the internet brings a way of its own, see door/. tests/test_code.py compares this list with what the page uses. */
@@ -125,5 +126,6 @@ const way = window.WAY || (() => {
     where() { const at = ours ? from : good, l = store.get('addr', []).map(a => a.replace('http://', '')).find(a => /\.local(:|$)/.test(a)); return { at: number(at) ? at : l || at, lasts: !number(at) }; },
     /* The invitation is covered, so that nobody else on this network can read it. */
     wider: (v, kept) => v.u + '#i=' + unmask(v.i, covers, 'invite:' + v.n) + '&s=' + pack(kept),
+    given(k, n, aside) { const o = aside && store.get('addr', []).find(a => a !== 'http://' + (base ? good : from)); return (o || base) + '/get/' + unmask(k, covers, 'files:' + n); },
   };
 })();

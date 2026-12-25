@@ -97,6 +97,26 @@ const host = (() => {
         i.onchange = () => done([...i.files]); i.click();
       });
     },
+    /* Files that came from the PC, into the place where this phone keeps such things. No page can put anything there by itself, and how it goes depends on the browser:
+         hand(files)   the phone's own menu with the files in it, as in any other app. An iPhone has that, on a page with https, for somebody who has just tapped.
+                       Promises "" if something was done with them, else "late" (the tap was too long ago), "no" (closed again) or "failed"
+         put(file)     among the downloads. Everything but an iPhone does that
+         open(at)      the browser fetches it by itself from this address, and the page stays where it is. aside: that needs a window of its own, and so an address that is not the one of this page
+         most          how many bytes a page may hold in its hands for one of the first two
+         warns         whether the browser may call something insecure that comes without https */
+    keep: (() => {
+      const safe = window.isSecureContext, apple = pad || kind === 'iPhone', aside = safe || (apple && home);
+      const press = (href, more) => { const a = Object.assign(document.createElement('a'), { href, ...more }); document.body.append(a); a.click(); a.remove(); };
+      return {
+        aside, most: apple ? 200 << 20 : 500 << 20, warns: !apple && chrome > 0,
+        hand: apple && safe && navigator.canShare && (async files => {
+          if (!navigator.canShare({ files })) return 'failed';
+          try { await navigator.share({ files }); return ''; } catch (e) { return { AbortError: 'no', NotAllowedError: 'late' }[e.name] || 'failed'; }
+        }),
+        put: !apple && (file => { const u = URL.createObjectURL(file); press(u, { download: file.name }); setTimeout(() => URL.revokeObjectURL(u), 120000); }),
+        open(at) { press(at + (aside ? '?page=1' : ''), aside ? { target: '_blank', rel: 'noopener' } : {}); },
+      };
+    })(),
     /* The whole screen, without an address bar, where the browser gives it away: on Android with the first touch, and again after something else
        has ended it, such as unfolding the phone. Whoever leaves it on purpose keeps it like that. `close` is told when Back ends it, because then
        Back meant what lies on top. */

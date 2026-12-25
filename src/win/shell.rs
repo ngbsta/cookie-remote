@@ -91,6 +91,13 @@ fn remove() -> bool {
 
 // ---- the short copy ----
 
+pub fn trace(w: &str) {
+    use std::io::Write;
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(std::env::temp_dir().join("cookimote-helper.txt")) {
+        let _ = writeln!(f, "{} {} t{} {w}", t % 10_000_000, std::process::id(), unsafe { windows::Win32::System::Threading::GetCurrentThreadId() });
+    }
+}
 /// What the Explorer has handed over, once it has.
 static TAKEN: Mutex<Option<Vec<PathBuf>>> = Mutex::new(None);
 
@@ -101,6 +108,7 @@ impl IClassFactory_Impl for Door_Impl {
         if outer.is_some() {
             return Err(CLASS_E_NOAGGREGATION.into());
         }
+        trace("CreateInstance");
         let h: IDropTarget = Hand.into();
         unsafe { h.query(iid, to).ok() }
     }
@@ -112,6 +120,7 @@ impl IClassFactory_Impl for Door_Impl {
 struct Hand;
 impl IDropTarget_Impl for Hand_Impl {
     fn DragEnter(&self, _: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
+        trace("DragEnter");
         copy_only(effect)
     }
     fn DragOver(&self, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
@@ -121,10 +130,12 @@ impl IDropTarget_Impl for Hand_Impl {
         Ok(())
     }
     fn Drop(&self, what: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
+        trace("Drop");
         *TAKEN.get() = Some(what.as_ref().and_then(|d| files_in(d).ok()).unwrap_or_default());
         // The Explorer waits for this call to return, so the names are passed on after it. A message to quit would get lost here, among those with which
         // the two programs speak to each other.
-        unsafe { SetTimer(None, 0, 10, None) };
+        let id = unsafe { SetTimer(None, 0, 10, None) };
+        trace(&format!("timer {id} taken {}", TAKEN.get().as_ref().map_or(0, Vec::len)));
         copy_only(effect)
     }
 }
@@ -253,13 +264,18 @@ pub fn helper(args: &[String]) -> bool {
         return true;
     }
     let files: Vec<PathBuf> = args.iter().filter(|a| !a.starts_with('-')).map(PathBuf::from).collect();
+    if args.iter().any(|a| a == SEND) {
+        trace("started");
+    }
     if files.is_empty() && !args.iter().any(|a| a == SEND) {
         return false;
     }
     let files = if files.is_empty() { unsafe { asked() }.unwrap_or_default() } else { files.into_iter().filter_map(|f| std::path::absolute(f).ok()).collect() };
+    trace(&format!("passing on {}", files.len()));
     if !files.is_empty() {
         pass_on(&files);
     }
+    trace("passed on");
     true
 }
 /// Waits for the Explorer, which has started this copy for that.
@@ -270,12 +286,16 @@ unsafe fn asked() -> Result<Vec<PathBuf>> {
         let at = CoRegisterClassObject(&ID, &door, CLSCTX_LOCAL_SERVER, REGCLS_SINGLEUSE)?;
         // It asks at once. Should it ever not, nothing stays behind.
         let end = SetTimer(None, 0, 30_000, None);
+        trace(&format!("registered, end {end}"));
         let mut m = MSG::default();
         while TAKEN.get().is_none() && GetMessageW(&mut m, None, 0, 0).as_bool() && !(m.message == WM_TIMER && m.wParam.0 == end) {
+            trace(&format!("message {:#x} {:#x} at {:?}", m.message, m.wParam.0, m.hwnd));
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
         }
+        trace("loop over");
         let _ = CoRevokeClassObject(at);
+        trace("revoked");
     }
     Ok(TAKEN.get().take().unwrap_or_default())
 }
