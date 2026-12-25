@@ -1,6 +1,6 @@
 """Remote access in the tests: the introduction service in Cloudflare's own runtime, the little page on a server of its own, and a PC that knows both.
 Everything runs on this machine. `Net` puts the parts into networks of their own, each behind a router that translates addresses as those at home do."""
-import atexit, functools, http.server, json, os, subprocess, sys, tempfile, threading, time
+import atexit, functools, http.server, json, os, socket, subprocess, sys, tempfile, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, os.path.join(ROOT, 'door'))
 from build import build
 from common import Server, Phone, sync_playwright, MINI, SAFE
@@ -18,7 +18,10 @@ class Hub:
         if s.p:
             try: os.killpg(s.p.pid, 9)
             except ProcessLookupError: pass
-            s.p.wait(); s.p = None
+            s.p.wait(); s.p = None; end = time.time() + 5
+            while time.time() < end:      # what node has started ends a moment later than node
+                try: socket.create_connection(('127.0.0.1', s.port), .2).close(); time.sleep(.05)
+                except OSError: break
 class Door:
     """The little page, as it would stand on the internet."""
     def __init__(s, port=8090, signal='ws://127.0.0.1:8787', stun=(), moved=''):
