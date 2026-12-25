@@ -15,7 +15,7 @@ miniz_oxide = "0.8"
 hmac-sha256 = "1"
 sha1_smol = "1"
 getrandom = "0.3"
-x25519-dalek = { version = "2", default-features = false }
+x25519-dalek = { version = "3", default-features = false }
 qrcodegen = "1"
 socket2 = "0.6"
 mozjpeg-sys = { version = "2", default-features = false, features = ["jpeg80_abi", "nasm_simd"] }

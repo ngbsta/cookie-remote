@@ -23,7 +23,7 @@ function render() {
   had = n;
   const q = question(); $('answer').hidden = !q; $('acts').hidden = !!q; if (q) [$('yes').textContent, $('no').textContent] = [q.yes || '', q.no]; $('yes').hidden = !(q && q.yes);
   pc.className = (on ? 'on' : 'off') + (q ? ' asks' + (q.n ? ' code' : q.qr ? ' qr' : '') : (codeOn ? ' code' : '') + (showQr ? ' qr' : '')) + (devsOpen ? ' devs' : '') + (farOpen ? ' far' : '');
-  $('head').textContent = q ? q.head : on ? t('on') : t(st.paired ? 'idle' : 'first');
+  $('head').textContent = q ? q.head : on ? t('on') : t(st.paired ? 'idle' : 'first'); $('head').classList.toggle('long', !!q && q.head.length > 40);
   const where = (st.host || (st.addr.find(a => !/\.local/.test(a)) || '').replace('http://', '')) + (st.ports[0] === 80 || !st.host ? '' : ':' + st.ports[0]);
   $('sub').innerHTML = q ? esc(q.sub) : codeOn ? esc(t('codeB', '\u0001')).replace('\u0001', `<b>${esc(where)}</b>`)
     : on ? here().map(p => `<span class="who"><i>${esc(who(p.name))}</i>` + (p.more ? '' : `<span class="ms">${p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p.live ? `, ${t('looks')}` : '')) + '</span>').join('') : esc(t(st.paired ? 'idleB' : 'firstB'));
@@ -32,7 +32,7 @@ function render() {
   const code = q && q.qr || st.qr, key = JSON.stringify(code); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(code); }
   if (q && q.n) { $('dig').textContent = q.n; $('digt').textContent = ''; } else if (st.code) $('dig').textContent = st.code.d.slice(0, 3) + ' ' + st.code.d.slice(3);
   const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, out = st.net === 'no', a = $('alert');
-  a.hidden = !(pow || wall || out || (!st.host && !on && st.seq > 0 && performance.now() > 4000)); a.className = pow ? 'calm' : '';
+  a.hidden = !(pow || (!q && (wall || out || (!st.host && !on && st.seq > 0 && performance.now() > 4000))));      // one thing at a time, but what ends the session can always be stopped a.className = pow ? 'calm' : '';
   $('alertb').hidden = !(pow || wall || out); $('alertb').textContent = t(pow ? 'cancel' : wall ? 'fix' : 'netYes');
   $('alertt').textContent = pow ? '' : t(wall ? 'wall' : out ? 'netNo' : 'ip');
   devices(); far();
@@ -109,7 +109,8 @@ function far() {
   const f = st.remote; $('farr').hidden = !f; $('rows').classList.toggle('six', !!f); if (!f) { farOpen = false; return; }
   const l = st.devices, has = l.filter(d => d.far).length, off = f.off || [];
   $('far').classList.toggle('on', f.on); $('far').setAttribute('aria-checked', f.on); $('farb').hidden = !(f.on || f.old || off.length); $('farb').firstChild.textContent = f.on ? has : '!'; $('farb').setAttribute('aria-expanded', farOpen);
-  $('fart').textContent = f.old ? t('farOld') : off[0] === 'idle' ? t('farIdle') : off[0] === 'phone' ? t('farPhone', off[1]) : !f.on ? '' : f.up ? t('farOn') : t(performance.now() - farAt > 12000 ? 'farDown' : 'farUp'); $('fart').className = f.on && f.up ? '' : 'bad';
+  const soon = f.on && !f.up && performance.now() - farAt < 12000;
+  $('fart').textContent = f.old ? t('farOld') : off[0] === 'idle' ? t('farIdle') : off[0] === 'phone' ? t('farPhone', off[1]) : !f.on ? '' : t(f.up ? 'farOn' : soon ? 'farUp' : 'farDown'); $('fart').className = f.on && (f.up || soon) ? '' : 'bad';
   if (f.up) farAt = performance.now();
   if (f.old) { const b = document.createElement('button'); b.className = 'lk'; b.textContent = t('farGet'); b.onclick = () => tell({ t: 'get' }); $('fart').append(' ', b); }
   $('farn').hidden = !f.on; for (const k in farAll) if (!f.on || !l.some(d => d.id === k)) { farAll[k].remove(); delete farAll[k]; }
@@ -125,7 +126,7 @@ function far() {
 }
 let farAt = 0;
 const showFar = on => { if (on === farOpen) return; farOpen = on; render(); $(on ? 'farx' : 'farb').focus({ preventScroll: true }); };
-$('far').onclick = () => { const on = !st.remote.on; farAt = performance.now(); tell({ t: 'remote', v: on }); if (on) showFar(true); };
+$('far').onclick = () => { const on = !st.remote.on; farAt = performance.now(); tell({ t: 'remote', v: on }); if (!on) return; showFar(true); if (!st.devices.length) tell({ t: 'invite', id: '' }); };      // with nobody on the list yet, a new one is what it is for
 $('farb').onclick = () => showFar(true); $('farx').onclick = () => showFar(false); $('farn').onclick = () => tell({ t: 'invite', id: '' });
 addEventListener('keydown', e => { if (e.key === 'Escape' && farOpen) showFar(false); });
 

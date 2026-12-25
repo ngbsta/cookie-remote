@@ -75,6 +75,8 @@
   /* Takes the permission along to another address of this page. */
   async function away(way) { await way.icon(true, {}); location.replace(MOVED + location.hash); }
 
+  // An icon on an iPhone remembers nothing of this page. All it takes along is the address it was made from, and with a manifest not even that.
+  if (!ios) { const m = document.createElement('link'); m.rel = 'manifest'; m.href = 'manifest.webmanifest'; document.head.append(m); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   const frag = new URLSearchParams(location.hash.slice(1)), given = frag.get('i') || frag.get('m');
