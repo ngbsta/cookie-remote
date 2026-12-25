@@ -128,6 +128,7 @@ $('bset').addEventListener('click', () => { buzz(); settings(); });
 $('st').addEventListener('click', settings);
 
 /* ---- remote access, for phones that have it: who else does, and taking it away when one of them is gone ---- */
+{ const no = on.no; on.no = v => { closeSheet(); no(v); }; }      // nothing may lie on top of what is said then
 on.fars = v => {
   const twice = (e, go) => { let k = 0; const was = e.textContent; e.onclick = () => { buzz(); if (e.classList.contains('sure')) return go(); e.classList.add('sure'); e.textContent = t('farSure'); clearTimeout(k); k = setTimeout(() => { e.classList.remove('sure'); e.textContent = was; }, 3500); }; };
   sheet(() => `<h2>${esc(t('farL'))}</h2><p>${esc(t('farsB'))}</p><div class="fars">${v.l.map((d, i) => `<div class="win"><span class="fd">${icon(d.tablet ? 'tablet' : 'phone', 22)}</span><span><b>${esc(d.name)}</b><small>${esc(d.me ? t('farMe') : d.on ? t('on') : when('at', new Date(d.seen)))}</small></span><button class="btn" data-n="${i}">${esc(t('farRm'))}</button></div>`).join('')}</div>

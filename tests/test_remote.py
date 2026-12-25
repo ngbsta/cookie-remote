@@ -102,7 +102,73 @@ def fails(pw):
     for strict in (('phone',), ('pc', 'phone')):
         w = Place(pw, strict=strict); p = w.phone(invitation(w.pc), standalone=True); letin(w.pc, p); t0 = time.time(); c(f'no direct way ({" and ".join(strict)}): it says so, with what to do beside the PC and elsewhere', says(p, 'no direct connection', 25000) and says(p, "next to the PC", 100) and says(p, 'hotspot', 100), state(p)); print('      after', round(time.time() - t0, 1), 's'); c('  … and the PC writes down why', w.pc.until(lambda st: any(e['id'] in ('far-none', 'far-strict') for e in st['log']), 12), w.pc.state['log'][:3]); print('     ', [(e['id'], e['a']) for e in w.pc.state['log'] if e['id'] in ('far-none', 'far-strict')]); w.end()
 
-PARTS = dict(way=way, everything=everything, screen=screen, breaks=breaks, fails=fails)
+def taken(pw):
+    """The permission is taken away: at the PC, from another phone, after 30 days, by a warning about the version."""
+    w = Place(pw); s = w.pc; p, _ = w.let(standalone=True); p.wait(300); p.ev('closeSheet()'); q, _ = w.let(standalone=True); q.wait(300); q.ev('closeSheet()'); p.wait(500); names = lambda: sorted(d['name'] for d in s.state['devices'] if d['far']); dev = lambda x: x.ev('info.me.id'); mine = dev(p)
+    c('two phones have the permission', len(names()) == 2 and len(far(s)) == 2, s.state['devices'])
+    # one from home cannot do it
+    h, k = s.join('Visitor'); h.send('{"t":"faroff"}'); h.send(json.dumps({'t': 'fargone', 'id': mine})); time.sleep(.5); c('a phone without the permission takes nobody\'s and switches nothing off', s.state['remote']['on'] and len(names()) == 2 and len(far(s)) == 2, s.state['remote'])
+    # another phone of one's own
+    q.ev("ask({ t: 'fars' })"); q.wait(500); c('another one lists those that have it', q.ev("document.querySelectorAll('.fars .win').length") == 2, q.ev("$('sheetb').innerText")); n = q.ev("[...document.querySelectorAll('.fars .win b')].findIndex(e => e.textContent === %s)" % json.dumps(p.ev('info.me.name'))); b = f'.fars .btn[data-n="{n}"]'
+    q.g.locator(b).click(); q.wait(200); c('  … the first tap only asks', len(names()) == 2 and q.ev("document.querySelector('.fars .sure').textContent") == q.ev("t('farSure')")); q.g.locator(b).click(); c('  … the second one takes the lost phone off', s.until(lambda st: len(st['devices']) and not any(d['id'] == mine for d in st['devices'])), s.state['devices']); c('  … which is out at once, and says why', says(p, 'no longer has remote access', 6000), state(p)); c('  … and stays off the PC', len(far(s)) == 1, s.state['phones'])
+    p.g.reload(); c('  … also when it is opened again', says(p, 'no longer has remote access') and p.ev("!document.getElementById('app')") or says(p, 'No PC here yet', 100), state(p)); p.wait(500); p.g.reload(); c('  … and has nothing left', says(p, 'No PC here yet'), state(p)); p.close()
+    # at the PC
+    p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); mine = dev(p); s.win.send(json.dumps({'t': 'unfar', 'id': mine})); c('taken away at the PC: out at once', says(p, 'no longer has remote access', 6000), state(p)); c('  … it stays on the list for home', any(d['id'] == mine and not d['far'] for d in s.state['devices']), s.state['devices']); p.close()
+    # everything off from another phone
+    q.ev('closeSheet()'); q.wait(400); q.ev("ask({ t: 'fars' })"); q.wait(500); q.g.locator('#farx').click(); q.wait(150); q.g.locator('#farx').click(); c('switched off from a phone: off at the PC, with who it was', s.until(lambda st: not st['remote']['on'] and st['remote']['off'][:1] == ['phone']), s.state['remote']); c('  … the phone says it', says(q, 'Remote access is switched off', 6000), state(q)); c('  … and the line to the internet is gone', s.until(lambda st: not st['remote']['up'], 4)); w.net.listen(); time.sleep(4); c('  … nothing goes out any more from the PC', not [x for x in w.net.said if '203.0.113.20' in (x[1][0], x[2][0])], w.net.said[:2])
+    def again(**k):
+        s.p.kill(); s.p.wait(); home = s.home; return w.net.pc(on=False, home=home, **k)
+    s = w.pc = again(); time.sleep(1); c('  … it stays off after a new start', s.state['remote'] == dict(on=False, up=False, off=s.state['remote']['off'], old=False, invite=None, ask=None) and s.state['remote']['off'][0] == 'phone', s.state['remote']); s.win.send('{"t":"remote","v":true}'); s.until(lambda st: st['remote']['up'], 8); q.g.locator('#lostr').click(); c('switched on again: the phone is in without a new invitation', on(q), state(q)); c('  … and nothing is left of who switched it off', s.state['remote']['off'] == [])
+    s = w.pc = again(); c('a new start of the PC: it is there by itself', s.until(lambda st: st['remote']['up'], 10), s.state['remote']); c('  … and so is the phone', s.until(lambda st: len(far(s)) == 1, 40), (s.state['phones'], state(q)))
+    # thirty days
+    s.p.kill(); s.p.wait(); f = s.home + '/settings.json'; j = json.load(open(f)); j['remote']['used'] = int((time.time() - 31 * 86400) * 1000); json.dump(j, open(f, 'w')); s = w.pc = again(); c('not used for 30 days: it has switched itself off, and says why', s.until(lambda st: not st['remote']['on'] and st['remote']['off'] == ['idle'], 6), s.state['remote']); c('  … it stands among the events', any(e['id'] == 'far-idle' for e in s.state['log']), s.state['log'][:2])
+    # a version that is not safe any more
+    s.win.send('{"t":"remote","v":true}'); s.until(lambda st: st['remote']['up'], 8); w.hub.stop(); w.hub.args[-2] = '9.9.9'; w.hub.start(); c('a version that is no longer safe: remote access is off, and the window says so', s.until(lambda st: st['remote']['old'] and not st['remote']['on'], 60), s.state['remote']); h, k = s.join('At home'); c('  … at home everything goes on', h.info.get('t') == 'ok'); n = len(s.log()); h.send('m5,5'); time.sleep(.2); c('  … also the pointer', len(s.log()) > n); s.win.send('{"t":"remote","v":true}'); time.sleep(2); c('  … switching it on does not help', not s.state['remote']['on'] and s.state['remote']['old'], s.state['remote']); s.win.send('{"t":"get"}'); time.sleep(.3); c('  … the button leads to the new version', any('github.com' in str(x) and 'releases' in str(x) for x in s.log()), s.log()[-3:]); w.end()
+
+def strangers(pw):
+    """What somebody can do who has no permission: nothing, and he does not even learn that there is a PC."""
+    import socket, struct
+    w = Place(pw); s = w.pc; w.net.listen(); udp = lambda: [l for l in sh('ip netns exec ck-pc ss -H -uanp', ok=True).split('\n') if 'cookimote' in l]; tcp = lambda: [l.split()[3] for l in sh('ip netns exec ck-pc ss -H -tlnp', ok=True).split('\n') if 'cookimote' in l]
+    c('no door to the internet: the PC listens to nothing but its own page at home', not udp() and all(x.endswith(':2770') for x in tcp()), (udp(), tcp()))
+    p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); time.sleep(.5); hub = p.ev("way.send && indexedDB && 1") and p.ev("async () => { const db = await new Promise(r => { const q = indexedDB.open('cookimote'); q.onsuccess = () => r(q.result); }), l = await new Promise(r => { const q = db.transaction('pcs').objectStore('pcs').getAll(); q.onsuccess = () => r(q.result); }); return [l[0].hub, l[0].slot]; }"); old = [json.loads(x) for x in w.net.letters() if x[:1] == b'{' and b'"letter"' in x]; sent = [x['m'] for x in old if 'from' in x]
+    def knock(hub_, slot, m=None, wait=2.5):
+        """Somebody else at the introduction service: what he hears."""
+        def go():
+            x = Ws('203.0.113.10', 8787, path=f'/1/{hub_}/{slot}', auth=False); heard = []; x.s.settimeout(wait)
+            try:
+                if m: x.send(json.dumps({'t': 'letter', 'm': m}))
+                while True: o, d = x.recv(); heard.append(d.decode('utf-8', 'replace')); assert o != 8
+            except Exception: pass
+            x.close(); return heard
+        return within('ck-phone', go)
+    p.close(); s.until(lambda st: not far(s), 25); time.sleep(1); n = len(udp()); c('the phone is gone, and with it the way that was open', n == 0, udp())
+    import base64; b64 = lambda b: base64.urlsafe_b64encode(b).decode().rstrip('='); nobody = b64(os.urandom(16)); a, b, d = knock(nobody, nobody), knock(hub[0], nobody), knock(nobody, hub[1]); c('a wrong PC and a wrong slot sound the same: nobody there', a == b == d and a, (a, b, d))
+    says_ = knock(hub[0], hub[1], b64(os.urandom(400))); c('a letter that is no letter: silence', not says_, says_); c('  … a real one that was kept, sent once more: silence', sent and not any(knock(hub[0], hub[1], m, 1.2) for m in sent[-6:]), len(sent)); c('  … and no connection was even begun', not udp() and not far(s), udp())
+    m = bytearray(base64.urlsafe_b64decode(sent[-1] + '==')); m[-9] ^= 1; c('  … one with a single changed bit: silence', not knock(hub[0], hub[1], b64(bytes(m)), 1.2)); c('nothing of it stands in the window', not s.state['remote']['ask'] and not [e for e in s.state['log'] if e['id'] in ('far-failed', 'far-asks')], s.state['log'][:3])
+    # from the internet, straight to the PC and to its router
+    def tries():
+        r = []
+        for ip in ('203.0.113.20', '192.168.1.10'):
+            for port in (2770, 80, 443):
+                k = socket.socket(); k.settimeout(.6)
+                try: k.connect((ip, port)); r.append((ip, port))
+                except OSError: pass
+                k.close()
+        return r
+    c('from the internet nothing at the PC can be reached', within('ck-inet', tries) == [])
+    # Somebody in the same Wi-Fi throws everything he can at a connection that stands
+    p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); p.wait(400); port = [l.split()[3] for l in udp() if '192.168.1.10' in l][0]; at = ('192.168.1.10', int(port.rsplit(':', 1)[1]))
+    def storm():
+        k = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); k.settimeout(.02); back = []
+        for i in range(6000):
+            f = [os.urandom(20 + i % 900), bytes([20 + i % 44]) + b'\xfe\xfd' + os.urandom(60), b'\0\1' + struct.pack('>H', 8) + b'\x21\x12\xa4\x42' + os.urandom(12) + os.urandom(8), b'\x16\xfe\xff\0\0\0\0\0\0\0\0\0\x30' + os.urandom(48)][i % 4]; k.sendto(f, at)
+            if i % 400 == 0:
+                try: back.append(k.recvfrom(2000))
+                except OSError: pass
+        return back
+    p.ev('window.was = visits; 0'); back = within('ck-r-pc', storm); p.wait(1500); s.clear(); p.tap((187, 330)); p.wait(300); c('6000 packets of rubbish from the same network: the connection stands, and works', p.ev('live && visits === was') and s.log('button') == ['l', 'l'], (p.ev('[live, visits, was]'), s.log())); c('  … and nobody gets an answer', not back, back[:2]); c('no page errors', not errors(p), errors(p)[:3]); w.end()
+
+PARTS = dict(way=way, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS:

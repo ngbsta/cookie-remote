@@ -115,7 +115,7 @@ class Net:
                     if d: w.setdefault(q, d); said.append(('tcp', (src, a), (dst, z), d))
         threading.Thread(target=hear, daemon=True).start(); s.said, s.ways = said, ways
     def letters(s):
-        """What was said through the introduction service, taken out of its wrapping."""
+        """What was said through the introduction service, taken out of its wrapping. (Browsers pack what they say themselves. It is here all the same, on its way to the PC.)"""
         out = []
         for w in s.ways.values():
             b = b''.join(w[q] for q in sorted(w)); b = b.split(b'\r\n\r\n', 1)[-1]
