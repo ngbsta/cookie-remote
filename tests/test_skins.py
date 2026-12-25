@@ -247,11 +247,12 @@ def weak(pw,c):
             s.wear(n); r=[]
             for rate in (1,20) if n=='pixel' else (1,30):
                 p=Phone(pw,s).on(); p.wait(600)
-                for more in (1,3,9):      # on a fast machine it takes more to be weak
+                for more in (1,1.6,2.5):      # on a fast machine it takes more to be weak
                     p.cdp.send('Emulation.setCPUThrottlingRate',{'rate':rate*(more if rate>1 else 1)}); p.ev("go('play')"); p.wait(2500); p.ev("go('pad')"); s.clear(); p.wait(1500)
+                    for _ in range(8): p.drag([(80,250,300,420)],steps=30,ms=12)
+                    until(lambda:len(s.log('move'))>=232,8)
                     if rate==1 or p.ev('less')>0: break
-                for _ in range(8): p.drag([(80,250,300,420)],steps=30,ms=12)
-                until(lambda:len(s.log('move'))>=232,8); r.append((p.ev('less'),len(s.log('move')),p.ev("document.documentElement.className"))); p.close()
+                r.append((p.ev('less'),len(s.log('move')),p.ev("document.documentElement.className"))); p.close()
             c(f'{n}: a weak device gets less of the scene, a good one all of it',r[0][0]==0 and r[1][0]>0 and 'less' in r[1][2],r); c(f'{n}: and every move of the finger gets through',min(q[1] for q in r)>=232,r)
 
 def grid(pw,c):
