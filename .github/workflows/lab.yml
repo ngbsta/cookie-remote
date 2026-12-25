@@ -347,11 +347,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: A }
-          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: B }
-          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: C }
-          - { os: macos-15, device: iPhone-13-mini, runtime: iOS-18, part: A1 }
-          - { os: macos-15, device: iPhone-13-mini, runtime: iOS-18, part: C1 }
+          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: V }
+          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: Y }
+          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: M }
+          - { os: macos-15, device: iPhone-13-mini, runtime: iOS-18, part: V }
+          - { os: macos-15, device: iPhone-13-mini, runtime: iOS-18, part: Y }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Phone

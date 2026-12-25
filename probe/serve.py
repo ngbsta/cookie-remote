@@ -15,6 +15,10 @@ for (const [k, f] of Object.entries(E)) link('B' + k, `http://${other}/show/${f}
 link('CP', `http://${other}/get/doc.pdf`); link('CZ', `http://${other}/get/pack.zip`);                            // another address, the same window
 link('DP', `http://${port2}/get/doc.pdf`, { target: '_blank' }); link('DZ', `http://${port2}/get/pack.zip`, { target: '_blank' });   // the same name, another port
 link('EL', `http://${other}/land/doc.pdf`, { target: '_blank' }); link('EM', `http://${other}/land/clip.mp4`, { target: '_blank' });   // a page of its own in between
+const G = { Z: 'pack.zip', X: 'data.bin', D: 'words.docx', T: 'notes.txt', S: 'song.mp3', P: 'doc.pdf', M: 'clip.mp4', J: 'hills.jpg' };
+for (const [k, f] of Object.entries(G)) { link('V' + k, `http://${other}/pass/show/${f}`, { target: '_blank' }); link('W' + k, `http://${other}/pass/get/${f}`, { target: '_blank' }); link('Y' + k, `http://${other}/show/${f}`); link('U' + k, `http://${other}/get/${f}`); }
+let held = null; for (const n of [100, 200, 400, 800]) add('H' + n, async () => { say('click H' + n); held = null; const parts = [], t = Date.now(); try { for (let i = 0; i < n; i++) parts.push(new Blob([await (await fetch('/zero?n=1048576&i=' + i)).arrayBuffer()])); held = new File(parts, 'big' + n + '.bin', { type: 'application/octet-stream' }); say('held', n, held.size, 'after', Date.now() - t, 'ms'); } catch (e) { say('held', n, 'failed', e.name, e.message); } });
+add('HS', async () => { say('click HS'); const t = Date.now(); try { await navigator.share({ files: [held] }); say('big shared', Date.now() - t); } catch (e) { say('big share', e.name, e.message, Date.now() - t); } });
 link('FP', '/get/doc.pdf', { target: '_blank' }); link('GP', '/get/doc.pdf', { download: 'doc.pdf' }); link('GZ', '/get/pack.zip');
 add('IF', () => { say('click IF'); const i = document.createElement('iframe'); i.style.cssText = 'width:1px;height:1px'; i.src = '/get/doc.pdf'; document.body.append(i); });
 add('XS', () => { say('click XS'); location.href = 'x-safari-https://example.com/'; }); add('XH', () => { say('click XH'); location.href = `x-safari-http://${other}/get/doc.pdf`; });
@@ -27,12 +31,14 @@ const share = async l => { const files = l.map(n => F[n]); say('can', !!navigato
 if (navigator.share) (async () => { for (const n of ['hills.jpg', 'clip.mp4', 'doc.pdf', 'pack.zip']) await get(n); await get('hills.jpg', 'Fotoğraf ığüşöç 写真 🍪.jpg'); await get('hills.jpg', 'two.jpg'); say('files ready'); })();
 if (navigator.share) { add('S1', () => share(['hills.jpg'])); add('S3', () => share(['hills.jpg', 'two.jpg', 'Fotoğraf ığüşöç 写真 🍪.jpg'])); add('SM', () => share(['clip.mp4'])); add('SP', () => share(['doc.pdf'])); add('SZ', () => share(['pack.zip'])); add('SX', () => share(['hills.jpg', 'clip.mp4', 'doc.pdf'])); add('SA', async () => { await new Promise(r => setTimeout(r, 1500)); share(['doc.pdf']); }); }
 x.insertAdjacentHTML('afterend', '<p><img src="/show/hills.jpg" alt="picture"> <video src="/show/clip.mp4" width="120" playsinline controls aria-label="film"></video></p>');
-say('here', 'standalone', navigator.standalone, 'secure', isSecureContext, 'share', !!navigator.share, 'size', innerWidth + 'x' + innerHeight, 'screen', screen.width + 'x' + screen.height, 'history', history.length, navigator.userAgent);
+say('here', 'standalone', navigator.standalone, 'display', matchMedia('(display-mode: standalone)').matches, matchMedia('(display-mode: fullscreen)').matches, 'secure', isSecureContext, 'share', !!navigator.share, 'size', innerWidth + 'x' + innerHeight, 'screen', screen.width + 'x' + screen.height, 'history', history.length, navigator.userAgent);
 addEventListener('pageshow', e => say('pageshow', e.persisted)); document.addEventListener('visibilitychange', () => say('hidden', document.hidden));
 </script></body></html>'''
 LAND = '''<!doctype html><html><head><meta charset="utf-8"><title>Landing</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#26376f;color:#fff;font:20px system-ui;padding:120px 20px"><h1>Landing</h1>
 <p><a style="color:#fff" href="/get/%(f)s">GETIT</a></p><p><button onclick="history.back()">BACKIT</button> <button onclick="window.close()">CLOSEIT</button></p>
 <script>fetch('/log?x=' + encodeURIComponent('landing standalone ' + navigator.standalone + ' size ' + innerWidth + 'x' + innerHeight + ' screen ' + screen.width + 'x' + screen.height + ' history ' + history.length + ' opener ' + !!window.opener + ' display ' + matchMedia('(display-mode: standalone)').matches))</script></body></html>'''
+PASS = '''<!doctype html><html><head><meta charset="utf-8"><title>Pass</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#26376f;color:#fff;font:20px system-ui;padding:120px 20px"><h1>Pass</h1>
+<script>const own = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches; fetch('/log?x=' + encodeURIComponent('pass own ' + own + ' standalone ' + navigator.standalone + ' size ' + innerWidth + 'x' + innerHeight + ' screen ' + screen.height + ' share ' + !!navigator.share)).then(() => { if (!own) location.replace('/%(f)s'); });</script></body></html>'''
 class S(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     def log_message(s, *a): pass
@@ -48,6 +54,7 @@ class S(http.server.BaseHTTPRequestHandler):
         if p == '/app':
             host = s.headers['Host']; name = host.split(':')[0]; others = json.loads(os.environ['HOSTS']); other = next(o for o in others if o != name) + ':2702'
             return s.out((APP % dict(name=q.get('n', 'Probe'), other=other, second='2703')).encode(), Cache_Control='no-store')
+        if p.startswith('/pass/'): return s.out((PASS % dict(f=p[6:])).encode(), Cache_Control='no-store')
         if p.startswith('/land/'): return s.out((LAND % dict(f=p[6:])).encode(), Cache_Control='no-store')
         if p.startswith(('/get/', '/show/')):
             f = os.path.join(HERE, 'files', 'hills.jpg' if '写真' in p else os.path.basename(p))
@@ -57,6 +64,12 @@ class S(http.server.BaseHTTPRequestHandler):
             if r and r.startswith('bytes='):
                 a, z = r[6:].split('-'); a = int(a or 0); z = min(int(z or len(b) - 1), len(b) - 1); return s.out(b[a:z + 1], kind, 206, Content_Range=f'bytes {a}-{z}/{len(b)}', **h)
             return s.out(b, kind, **h)
+        if p == '/mem':
+            l = subprocess.run(['ps', '-axo', 'rss,comm'], capture_output=True, text=True).stdout.split('\n'); t = {}
+            for x in l:
+                m = x.strip().split(None, 1)
+                if len(m) == 2 and any(w in m[1] for w in ('WebKit', 'MobileSafari', 'SharingViewService', 'ShareSheet')): t[os.path.basename(m[1])] = max(t.get(os.path.basename(m[1]), 0), int(m[0]) // 1024)
+            note('memory', q['n'], t); return s.out(b'')
         if p == '/open': r = subprocess.run(['xcrun', 'simctl', 'openurl', SIM, q['u']], capture_output=True); return s.out(r.stdout + r.stderr, 'text/plain')
         s.out(b'?', code=404)
     def do_POST(s):
