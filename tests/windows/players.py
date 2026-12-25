@@ -69,20 +69,19 @@ def installed(c):
         e = find(*names)
     return e
 
-# pack: its name at chocolatey; exe: where it may be; a: what it is started with; can: what the phone has to offer for it (seek, step, next, rate, subs, langs, full)
+# pack: its name at chocolatey; exe: where it may be; a: what it is started with; can: what the phone has to offer for it (seek, step, next, rate, subs, langs, full); one: it has a single window for all films
 V = 'seek next subs langs full'
 PLAYERS = dict(
     vlc=dict(name='VLC', pack='vlc', exe=['VideoLAN\\VLC\\vlc.exe'], a=['--no-qt-privacy-ask', '--no-qt-updates-notif', ONE, TWO], can='step next subs langs full', slow=45),
-    mpchc=dict(name='MPC-HC', pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate', before=lambda: reg('HKCU\\Software\\MPC-HC\\MPC-HC\\Settings', 'UpdaterAutoCheck', 0)),
-    mpcbe=dict(name='MPC-BE', pack='mpc-be', calm=True, exe=['MPC-BE*\\mpc-be64.exe'], a=SILENT, can='seek next subs full rate', raw=lambda: mpcbe()),
-    mpcbeloud=dict(name='MPC-BE', pack='mpc-be', calm=True, exe=['MPC-BE*\\mpc-be64.exe'], a=[ONE, TWO], can='seek next subs full rate', raw=lambda: mpcbe()),
+    mpchc=dict(name='MPC-HC', one=True, pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate', before=lambda: reg('HKCU\\Software\\MPC-HC\\MPC-HC\\Settings', 'UpdaterAutoCheck', 0)),
+    mpcbe=dict(name='MPC-BE', one=True, pack='mpc-be', calm=True, exe=['MPC-BE*\\mpc-be64.exe'], a=SILENT, can='seek next subs full rate'),
     bsplayer=dict(name='BS.Player', pack='lavfilters', get=['http://download11.bsplayer.com/download/file/mirror1/bsplayer279.setup.exe'], md5='adcb3be5ad8998bc98ccd7782b960e84', quiet=['/S'], exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V, raw=lambda: bsplayer()),
     gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
     potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=SILENT, can='seek next subs full rate'),
     smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can=V + ' step', late=1.5),
     kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[], can=V + ' rate', slow=40, open=lambda: kodi('Player.Open', item=dict(file=ONE)), late=3),
     mpv=dict(name='mpv', pack='mpvio', exe=['**\\mpvio*\\tools\\mpv.exe', '**\\mpv.exe'], a=['--force-window=yes', ONE, TWO], can=V),
-    winamp=dict(name='Winamp', pack='winamp', exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='seek next'),
+    winamp=dict(name='Winamp', pack='winamp', exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='next'),      # without a sound card it stands still at 0:00 and knows no length
     aimp=dict(name='AIMP', get=[f'https://aimp.ru/files/windows/builds/aimp_5.40.{b}_w64.exe' for b in (2732, 2731, 2703, 2683)], quiet=['/SILENT', '/AUTO'], exe=['AIMP*\\AIMP.exe'], a=[SONG], song=True, can='seek next'),
     itunes=dict(name='iTunes', pack='itunes', exe=['iTunes\\iTunes.exe'], a=[SONG], song=True, can='seek next', slow=30),
     foobar=dict(name='foobar2000', pack='foobar2000', calm=True, exe=['foobar2000\\foobar2000.exe'], a=[SONG], song=True, can='seek next'),
@@ -116,26 +115,6 @@ def bsplayer():
     for name, w in (('console', us.value or 0), ('one for messages only', only or 0), ('own', own or 0)):
         ctypes.memset(at, 0, 4096); r = ctypes.c_size_t(77); ok = U.SendMessageTimeoutW(h, 0x4A, w, ctypes.addressof(d), 2, 2000, ctypes.addressof(r)); a = ctypes.string_at(at, 120); time.sleep(1); print('      file name by', name, w, ok, r.value, a.rstrip(b'\0')[:120], ctypes.string_at(at, 120).rstrip(b'\0')[:120], flush=True)
     for what in (0x10100, 0x10101, 0x10102, 0x10105, 0x10110, 0x10111, 0x10112): r = ctypes.c_size_t(77); U.SendMessageTimeoutW(h, 0x402, what, None, 2, 500, ctypes.addressof(r)); print('      asks', hex(what), r.value, flush=True)
-def mpcbe():
-    """Meets it the way the app does, and writes down everything it says."""
-    P = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, W.HWND, W.UINT, ctypes.c_size_t, ctypes.c_ssize_t); heard = []; t0 = time.time()
-    class Data(ctypes.Structure): _fields_ = [('what', ctypes.c_size_t), ('n', W.DWORD), ('p', ctypes.c_void_p)]
-    class Kind(ctypes.Structure): _fields_ = [('style', W.UINT), ('proc', P), ('a', ctypes.c_int), ('b', ctypes.c_int), ('i', W.HINSTANCE), ('icon', W.HANDLE), ('cur', W.HANDLE), ('br', W.HANDLE), ('menu', W.LPCWSTR), ('name', W.LPCWSTR)]
-    U.DefWindowProcW.argtypes = [W.HWND, W.UINT, ctypes.c_size_t, ctypes.c_ssize_t]; U.DefWindowProcW.restype = ctypes.c_ssize_t; U.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, ctypes.c_size_t, ctypes.c_void_p, W.UINT, W.UINT, ctypes.c_void_p]
-    def proc(h, m, w, l):
-        if m != 0x4A: return U.DefWindowProcW(h, m, w, l)
-        d = ctypes.cast(l, ctypes.POINTER(Data))[0]; heard.append((round(time.time() - t0, 2), hex(d.what), ctypes.string_at(d.p, d.n).decode('utf-16-le', 'replace').rstrip('\0')[:90])); return 1
-    k = Kind(); k.proc = keep = P(proc); k.name = 'Probe'; U.RegisterClassW(ctypes.byref(k)); me = U.CreateWindowExW(0, 'Probe', 'me', 0, 0, 0, 9, 9, None, None, None, None); h = U.FindWindowW('MPC-BE', None) or U.FindWindowW('MediaPlayerClassicW', None)
-    def tell(what, b): d = Data(what, len(b), ctypes.cast(ctypes.c_char_p(b), ctypes.c_void_p)); r = ctypes.c_size_t(77); t = time.time(); ok = U.SendMessageTimeoutW(h, 0x4A, me, ctypes.addressof(d), 0, 3000, ctypes.addressof(r)); print('      tells', hex(what), 'taken', ok, r.value, 'after', round((time.time() - t) * 1000), 'ms', flush=True)
-    def wait(s):
-        m = W.MSG(); end = time.time() + s
-        while time.time() < end:
-            while U.PeekMessageW(ctypes.byref(m), None, 0, 0, 1): U.DispatchMessageW(ctypes.byref(m))
-            time.sleep(.01)
-    text = lambda s: (s + '\0').encode('utf-16-le')
-    print('      meets', me, h, flush=True); tell(0x6ABE51, b'\2\0\0\0' + text('/slave') + text(str(me))); wait(1.5)
-    for _ in range(2): tell(0xA0003002, text('')); wait(.5); tell(0xA0003004, text('')); wait(.5)
-    print('      heard', *heard, sep='\n        ', flush=True)
 def kodi(m, **p):
     """Tells Kodi something, as soon as it listens."""
     import socket
@@ -175,6 +154,7 @@ def play(f, k, c, pad):
     if has['full'] and has['seek']: say('Pseek,120000'); time.sleep(.6); is_('  … and can go to a place', near(f, 121500, 5000, 8), pos(f))
     if has['full']: say('Pfull'); is_('  … and back', until(lambda: whole() == was, 5), windows()[:5])
     if has['next'] and len(c['a']) > 1 and not c.get('song') and any(x.endswith(os.path.basename(TWO)) for x in c['a']): say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
+    if c.get('one'): subprocess.Popen([find(*c['exe']), c['a'][1]]); is_('another film, opened from outside in the same window', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 10)); time.sleep(1); say('Pplay'); is_('  … and it can still be steered', until(lambda: now(f).get('play') is False, 4))
     is_('nothing was ever typed into Notepad', pad.text().strip() == '', pad.text())
 
 def desk(f):
@@ -194,7 +174,7 @@ def small(name, title, films):
     return e, log
 def unknown(f):
     """A player that nobody knows, and something that is none."""
-    films(); e, log = small('smallplayer', 'holiday film.mkv - Small Player', True); g, glog = small('somegame', 'Level 3', False); pad = Pad(); a, b = subprocess.Popen([g]), subprocess.Popen([e]); ok = until(lambda: now(f).get('on'), 8); n = now(f); shot('unknown')
+    os.makedirs(FILMS, exist_ok=True); e, log = small('smallplayer', 'holiday film.mkv - Small Player', True); g, glog = small('somegame', 'Level 3', False); pad = Pad(); a, b = subprocess.Popen([g]), subprocess.Popen([e]); ok = until(lambda: now(f).get('on'), 8); n = now(f); shot('unknown')
     check('a player nobody knows is found, by what it calls itself', ok and n['app'] == 'Smallplayer' and n['title'] == 'holiday film.mkv', n); check('a game is none', len(n.get('list', [])) == 1, n.get('list')); check('it is offered what every player can do, and no more', n.get('skip') and not n.get('seek') and not n.get('full') and not n.get('subs'), n)
     pad.up(); f.say('Pplay'); time.sleep(1); f.say('Pskip,10000'); time.sleep(.6); f.say('Pskip,-10000'); time.sleep(.6); k = open(log).read(); check('it gets the keys, in front', k.split() == ['Space', 'Right', 'Left'], (k, front())); check('  … and nobody else does', pad.text().strip() == '' and open(glog).read() == '', (pad.text(), open(glog).read())); b.kill(); check('closed, and gone', until(lambda: not now(f).get('on'), 2.5), now(f)); f.say('Pskip,10000'); f.say('Psub,t'); f.say('Pfull'); pad.up(); time.sleep(.6); check('with nobody there no key goes anywhere', pad.text().strip() == '' and open(glog).read() == '', pad.text()); a.kill(); pad.end()
 

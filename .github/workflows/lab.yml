@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["mpcbe", "mpcbeloud", "winamp", "bsplayer"]
+        what: ["mpcbe", "mpchc", "unknown web", "winamp"]
     defaults:
       run:
         shell: bash

@@ -1,5 +1,5 @@
-"""What only a real Windows can show, seen from a phone: pc.py <Cookimote.exe> <folder for pictures> [clip desk vlc …]
-Needs Pillow, and ffmpeg for the players. Each part is a function of its own; the players are in players.py and are installed when their turn comes."""
+"""What only a real Windows can show, seen from a phone: pc.py <Cookimote.exe> <folder for pictures> [clip desk unknown web vlc …]
+Without names it does the first three. Needs Pillow, and ffmpeg for the others. Each part is a function of its own; the players are in players.py and are installed when their turn comes."""
 import ctypes, io, json, os, subprocess, sys, threading, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from client import Ws, join
@@ -60,6 +60,6 @@ if __name__ == '__main__':
     p, f = start()
     try:
         for n, part in ALL.items():
-            if not only or n in only: print(f'-- {n}', flush=True); part(f)
+            if n in (only or ('clip', 'desk', 'unknown')): print(f'-- {n}', flush=True); part(f)
     finally: p.kill()
     print(f'{bad} failed'); sys.exit(1 if bad else 0)
