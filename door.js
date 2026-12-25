@@ -231,11 +231,12 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
     return { hub: b64(b.slice(1, 17)), pc, ticket: { slot: b64((await mac('slot')).slice(0, 16)), psk: await mac('psk') } };
   }
 
-  /* Puts the page that came from the PC in the place of this one. It keeps the rules of this page (only its own code, nothing from elsewhere), and finds its way under WAY. */
+  /* Puts the page that came from the PC in the place of this one, part by part, so that for the browser it is still the page that was opened. It keeps the rules of this
+     one (only its own code, nothing from elsewhere), and finds its way under WAY. */
   function enter(html, way) {
-    window.WAY = way; const js = [], links = [...document.querySelectorAll('link')].map(e => e.outerHTML).join('');
-    const page = html.replace(/<link [^>]*>/g, '').replace('</head>', () => links + '</head>').replace(/<script>([\s\S]*?)<\/script>/g, (_, s) => { js.push(s); return ''; });
-    document.open(); document.write(page); document.close();
+    window.WAY = way; const page = new DOMParser().parseFromString(html, 'text/html'), js = [...page.querySelectorAll('script')].map(e => (e.remove(), e.textContent)), links = document.querySelectorAll('link');
+    page.querySelectorAll('link').forEach(e => e.remove()); for (const a of page.documentElement.attributes) document.documentElement.setAttribute(a.name, a.value);
+    document.head.replaceChildren(...page.head.childNodes, ...links); document.body.replaceWith(page.body);
     for (const s of js) { const e = document.createElement('script'); e.async = false; e.src = URL.createObjectURL(new Blob([s], { type: 'text/javascript' })); document.body.append(e); }
   }
 
