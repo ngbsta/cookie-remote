@@ -241,3 +241,83 @@ jobs:
           npx wrangler pages deploy public --project-name cookimote-signal --branch main --commit-dirty=true > /tmp/o 2>&1; echo "pages $?"; seal pages < /tmp/o
           curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/cookimote-signal" | jq '{success, sub: .result.subdomain, domains: .result.domains, prod: .result.deployment_configs.production, errors}' > /tmp/o; seal state < /tmp/o
           sleep 25; cd ../..; node tests/real_signal.mjs
+  realexe:
+    if: contains(github.event.head_commit.message, 'real')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: choco install nasm --version=2.16.3 -y --no-progress > /dev/null && echo "C:\\Program Files\\NASM" >> "$GITHUB_PATH"
+      - run: rustup toolchain install 1.100.1 --profile minimal > /dev/null 2>&1; rustup default 1.100.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target
+          key: lab-win-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: lab-win-${{ hashFiles('Cargo.lock') }}-
+      - run: sed -i 's/^lto = "fat"/lto = false/; s/^codegen-units = 1/codegen-units = 16/' Cargo.toml; cargo build --release --target x86_64-pc-windows-msvc 2>&1 | grep -vE "Compiling|Downloaded|Downloading"; mkdir -p exe; cp target/x86_64-pc-windows-msvc/release/cookimote.exe exe/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: realexe, path: exe, retention-days: 1 }
+      - run: pip -q install pillow zxing-cpp playwright && python -m playwright install chromium > /dev/null; python -u tests/windows/remote.py exe/cookimote.exe pictures here; echo "exit $?"
+      - name: Pictures
+        if: always()
+        shell: python
+        run: |
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob('pictures/*.png')):
+              m = Image.open(f).convert('RGB'); m.thumbnail((1200, 1200)); o = io.BytesIO(); m.save(o, 'JPEG', quality=55); b = base64.b64encode(o.getvalue()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:here-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+  realpc:
+    needs: realexe
+    if: contains(github.event.head_commit.message, 'real')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: realexe, path: exe }
+      - run: pip -q install pillow zxing-cpp; (python -u tests/windows/remote.py exe/cookimote.exe pictures far > pc.log 2>&1; echo "exit $?" >> pc.log) & for i in $(seq 90); do [ -f pictures/address.txt ] && break; sleep 1; done; mkdir -p address; cp pictures/address.txt address/ || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: address, path: address, retention-days: 1 }
+      - run: for i in $(seq 400); do grep -q "^exit" pc.log && break; sleep 1; done; cat pc.log
+        if: always()
+      - name: Pictures
+        if: always()
+        shell: python
+        run: |
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob('pictures/*.png')):
+              m = Image.open(f).convert('RGB'); m.thumbnail((1200, 1200)); o = io.BytesIO(); m.save(o, 'JPEG', quality=55); b = base64.b64encode(o.getvalue()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:pc-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+  realphone:
+    needs: realexe
+    if: contains(github.event.head_commit.message, 'real')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, actions: read }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pip -q install pillow playwright && python -m playwright install --with-deps chromium > /dev/null; for i in $(seq 150); do gh run download ${{ github.run_id }} -n address -D address 2>/dev/null && break; sleep 2; done; python -u tests/windows/remote.py - pictures phone "$(cat address/address.txt)"; echo "exit $?"
+      - name: Pictures
+        if: always()
+        shell: python
+        run: |
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob('pictures/*.png')):
+              m = Image.open(f).convert('RGB'); m.thumbnail((1200, 1200)); o = io.BytesIO(); m.save(o, 'JPEG', quality=55); b = base64.b64encode(o.getvalue()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:phone-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
