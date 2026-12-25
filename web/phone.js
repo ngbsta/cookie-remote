@@ -185,7 +185,7 @@ function fit() {
   if (on.fit) on.fit();
 }
 if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); if (host.droid) document.addEventListener('focusin', fit); }      // there it also depends on the field
-addEventListener('resize', () => { reshape(); fitCover(); drawTime(true); few(); if (on.fit) on.fit(); });
+addEventListener('resize', () => { reshape(); fitCover(); drawTime(true); few(); if (host.droid) fit(); else if (on.fit) on.fit(); });      // there the page itself may become shorter, a moment after its visible part
 document.addEventListener('touchstart', () => {}, { passive: true });   // without one, iOS shows no pressed buttons
 ['gesturestart', 'dblclick', 'contextmenu'].forEach(n => document.addEventListener(n, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); }));
 

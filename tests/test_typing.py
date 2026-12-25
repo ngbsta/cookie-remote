@@ -125,7 +125,7 @@ def elder(p,s,c):
     def left(w,t):
         ev("closeType()"); p.wait(40); ev("openType()"); p.wait(40); s.set(text='',bar=[],clear=1); [put(w[:i+1]) for i in range(len(w))]; until(lambda: s.get()['text']==w); p.tap((187,300)); p.wait(400); s.set(text=t,clear=1)
     left('xy','ab'); put('xyo'); put('xyon'); p.cdp.send('Input.insertText',{'text':'xyon '}); c('an older Chrome on Android: a click in the middle of a word, and only what comes after it is typed there',pc()=='abon ',repr(pc()))
-    left('xy','ab'); put('x'); c('  … Backspace too deletes one letter there',pc()=='a',repr(pc())); left('xy','ab'); put('o'); put('ok'); c('  … a new word is a new word',pc()=='abok',repr(pc()))
+    left('xy','abc'); p.g.keyboard.press('Backspace'); put('x'); put('xz'); c('  … after a Backspace it has let go too, and a new word may begin like the old one',pc()=='abxz',repr(pc())); left('xy','ab'); put('o'); put('ok'); c('  … a new word is a new word',pc()=='abok',repr(pc()))
 if __name__=='__main__':
     c=Check()
     with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL,standalone=False).on(); p.ev("store.set('add',1);closeSheet()"); gboard(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL.replace('143','113'),standalone=False).on(); p.ev("store.set('add',1);closeSheet()"); elder(p,s,c); p.close()
