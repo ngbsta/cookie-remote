@@ -106,12 +106,14 @@ const host = (() => {
       document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); }, () => {}); }, { passive: true });
       document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden && size() === was) wish = close(); });
     },
+    /* How high the page is without a keyboard. An older Chrome on Android may have made the page itself shorter by it, and says that the screen is too. */
+    whole: () => droid && document.fullscreenElement ? Math.max(innerHeight, glass[+!wide()]) : innerHeight,
     /* How much of the page a keyboard leaves free, if the browser says `h`. While the page has the whole screen Chrome on Android gets that wrong: it takes the phone's own bar at
        the bottom off the height of the keyboard, although the page reaches below that bar, and before version 159 it says nothing of the strip for passwords and cards that it lays
        over the keyboard for every field with a single line. At times it makes the page itself shorter by one of them, or by the whole keyboard, and then that part is accounted for.
        Measured on Android 13 to 16, with gestures and with three buttons, with the engines of Chrome 109 to 159. */
     free(h) {
-      const v = chrome, w = wide(), short = Math.max(0, glass[+!w] - innerHeight); if (!droid || !document.fullscreenElement) return h;      // the screen's own height follows the page's in older versions
+      const v = chrome, w = wide(), short = this.whole() - innerHeight; if (!droid || !document.fullscreenElement) return h;
       if (short > 150) return innerHeight;
       if (!(v > 119)) return h;
       const notch = Math.max(24, px('paddingTop'), px('paddingLeft'), px('paddingRight')), bar = w => kept[w] && Math.min(56, Math.max(kept[w][1], kept[w][0] - (w ? 24 : notch))), other = bar(!w) ?? 24, a = document.activeElement;

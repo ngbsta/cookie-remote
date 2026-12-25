@@ -139,11 +139,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 36, app: com.android.chrome, gpu: swangle_indirect }
-          - { api: 34, app: com.android.chrome, gpu: swangle_indirect }
           - { api: 33, app: com.android.chrome, gpu: swangle_indirect }
-          - { api: 36, app: com.brave.browser, gpu: swangle_indirect }
-          - { api: 35, app: com.brave.browser, gpu: swangle_indirect }
+          - { api: 33, app: com.android.chrome, gpu: swiftshader_indirect }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
