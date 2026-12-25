@@ -7,6 +7,14 @@ EXE=os.environ.get('COOKIMOTE_EXE','/tmp/cookimote-target/release/cookimote')
 for k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY'): os.environ.pop(k,None)
 OPEN=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 MINI=dict(width=375,height=812); SAFE=dict(top=50,left=0,bottom=34,right=0); SAFEL=dict(top=0,left=50,bottom=21,right=50)
+def until(f,sec=3):
+    """Waits until f gives something, for so many seconds at most. Says how long it took, or None."""
+    t=time.time()
+    while time.time()-t<sec:
+        try:
+            if f(): return time.time()-t or 1e-6
+        except Exception: pass
+        time.sleep(.02)
 class Server:
     def __init__(s,port=2700,live=True,env=None,home=None):
         s.port=port; s.home=home or tempfile.mkdtemp(prefix='cookimote-t-'); e={**os.environ,'COOKIMOTE_HOME':s.home,'COOKIMOTE_PORTS':str(port),'COOKIMOTE_MDNS':'0',**(env or {})}

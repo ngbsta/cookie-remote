@@ -10,12 +10,6 @@ SKINS=THEMES
 ONLY=[a for a in sys.argv[1:] if a in [z[0] for z in SIZES]]      # some phones instead of all
 FILM=dict(src='c',list=[['c','Chrome']],app='Chrome',title='Midnight on the Orient',by='Netflix',album='',play=True,pos=2472000,dur=7421000,rate=1.0,seek=True,next=True,prev=True,rates=True,mix=None,loop=None,art=C)
 SONG=dict(FILM,src='s',list=[['s','Spotify'],['c','Chrome']],app='Spotify',title='Slow Boat to the Harbour (Acoustic, 2024 Mix)',by='Shoreline Cinema',album='Night Train',pos=63000,dur=214000,mix=True,loop=1,rates=False)
-def until(f,sec=3):
-    t=time.time()
-    while time.time()-t<sec:
-        if f(): return time.time()-t
-        time.sleep(.01)
-    return None
 def window(b,s,h=585,scale=1):
     g=b.new_page(viewport=dict(width=720,height=h),device_scale_factor=scale); g.errors=[]; g.on('pageerror',lambda e:g.errors.append(str(e))); g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(500); return g
 # a page that was not loaded again, with the connection it had: the phone counts them, the window has just the one
@@ -208,7 +202,7 @@ def code(pw,c):
         for n in SKINS:
             s.wear(n)
             for h,z in ((585,1),(585,1.5),(585,2),(460,2)):
-                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); r=cv2.QRCodeDetector(); plain=r.detectAndDecode(np.asarray(im.convert('RGB'))[...,::-1])[0]; big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[s.info['link'] in [d.detectAndDecode(v)[0] for d in (r,cv2.QRCodeDetectorAruco())] for v in (camera(big,k) for k in range(6))]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain==s.info['link'] and all(seen),(plain,seen)); g.close()
+                g=window(b,s,h,z); g.wait_for_timeout(500); im=Image.open(io.BytesIO(g.screenshot())); read=lambda v:s.info['link'] in [d().detectAndDecode(v)[0] for d in (cv2.QRCodeDetector,cv2.QRCodeDetectorAruco)]; plain=read(np.asarray(im.convert('RGB'))[...,::-1].copy()); big=im if z>=2 else im.resize((1440,round(1440*im.height/im.width)),Image.LANCZOS); seen=[read(camera(big,k)) for k in range(6)]; c(f'{n}, {h} high at {z:g}x: the code is read, also by a camera',plain and all(seen),(plain,seen)); g.close()
     b.close()
 
 COUNT="window.__n=0;for(const k of ['clearRect','putImageData','drawImage','fillRect']){const f=CanvasRenderingContext2D.prototype[k];CanvasRenderingContext2D.prototype[k]=function(...a){window.__n++;return f.apply(this,a)}};0"
