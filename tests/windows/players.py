@@ -216,3 +216,24 @@ def web(f):
         v = installed(PLAYERS['vlc']); calmly = subprocess.Popen([v, '--no-qt-privacy-ask', '--no-qt-updates-notif', TWO]); ok = until(lambda: now(f).get('app') == 'VLC', 40); check('a player that is opened takes over from the paused page', ok and len(now(f)['list']) == 2, now(f)); time.sleep(2); f.say('Pplay'); time.sleep(1.5); f.say('Pplay'); time.sleep(1.5); f.say('Pnext'); time.sleep(1.5); shot('web-3')
         f.say('Psrc,' + next(x[0] for x in now(f)['list'] if x[1] == 'Chrome')); check('the page did not start by itself', until(lambda: now(f).get('app') == 'Chrome', 4) and now(f)['play'] is False, now(f)); calmly.kill(); sh('taskkill', '/F', '/IM', 'vlc.exe')
     close()
+
+def rpc(m, **p):
+    import socket
+    with socket.create_connection(('127.0.0.1', 9090), 3) as s:
+        s.settimeout(8); t = time.time(); s.sendall(json.dumps(dict(jsonrpc='2.0', id=9, method=m, params=p)).encode()); b = ''
+        while '"id":9' not in b.replace(' ', ''): b += s.recv(9999).decode()
+        return round((time.time() - t) * 1000), b[:300]
+def kodilook(f):
+    c = PLAYERS['kodi']; films(); exe = installed(c); p = subprocess.Popen([exe], cwd=os.path.dirname(exe)); c['open'](); until(lambda: kodi_clock() > 1500, 60); own = kodi_clock; t0 = time.time()
+    def watch(what, sec=14):
+        l = []; e = time.time() + sec
+        while time.time() < e:
+            try: t = time.time(); x = own(); l.append(f'{x / 1000:.1f}({(time.time() - t) * 1000:.0f})')
+            except Exception as err: l.append(repr(err)[:40])
+            time.sleep(.6)
+        print(f'{time.time() - t0:6.1f}', what, ' '.join(l), '| phone', round(pos(f)), now(f).get('play'), flush=True)
+    watch('plays')
+    for m in ('Pseek,60000', 'Pskip,10000', 'Pskip,-10000', 'Pfull', 'Pseek,120000', 'Pskip,10000', 'Pfull', 'Pseek,30000', 'Pskip,10000', 'Pplay', 'Pseek,90000', 'Pplay'): f.say(m); watch('we say ' + m)
+    for m, v in (('Player.Seek', dict(playerid=1, value=dict(time=dict(hours=0, minutes=1, seconds=0, milliseconds=0)))), ('Player.Seek', dict(playerid=1, value=dict(seconds=10))), ('Player.Seek', dict(playerid=1, value=dict(seconds=-10))), ('Player.Seek', dict(playerid=1, value=dict(percentage=66.0))), ('Player.Seek', dict(playerid=1, value=dict(time=dict(hours=0, minutes=2, seconds=0, milliseconds=0))))): r = rpc(m, **v); watch(f'direct {v["value"]} {r}')
+    print(open(os.path.join(os.environ['APPDATA'], 'Kodi', 'kodi.log'), encoding='utf-8', errors='replace').read()[-7000:], flush=True)
+    shot('kodilook'); sh('taskkill', '/F', '/T', '/IM', 'kodi.exe')
