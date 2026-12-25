@@ -151,7 +151,9 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
       text(m) {
         if (!seen) {
           const v = JSON.parse(m); if (v.t !== 'ok') { if (v.t === 'no') { if (v.why === 'gone') lose(); end(v.why); } return; }
-          seen = true; p.name = v.pc; p.used = Date.now(); p.addr = v.addr; keep(); if (!p.home) mine.send('{"t":"home"}');
+          seen = true; p.name = v.pc; p.used = Date.now(); p.addr = v.addr;
+          // What went wrong before there was a page that could say it.
+          if (p.trouble) mine.send(JSON.stringify({ t: 'oops', l: p.trouble.map(([at, why]) => [Math.round((Date.now() - at) / 1000), 'the first page: ' + why]) })); delete p.trouble; keep(); if (!p.home) mine.send('{"t":"home"}');
           page(v, path => mine.ask(path).then(r => r.body)).then(stays => { if (!stays || link !== mine) return; hello = { v, fresh }; if (tell) { const l = said; said = []; tell.ready(v, fresh); for (const x of l) if (tell) tell.text(x); else said.push(x); } }, () => end('away')); return;
         }
         if (m[0] === '{') { const v = JSON.parse(m); if (v.t === 'home') { p.home = v.k; keep(); return; } if (v.t === 'move') { if (moved) moved(v.i); return; } if (v.t === 'no' && v.why === 'gone') lose(); }
@@ -255,7 +257,7 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
     const go = () => { inside = true; enter(p.ui.html, way); };
     const plain = () => !p.ui && show(says('wait'), p.name || '');
     const fail = (w, more) => {
-      if (w === 'used' || w === 'refused') box.drop(p.hub);
+      if (w === 'used' || w === 'refused') box.drop(p.hub); else { p.trouble = [...(p.trouble || []).slice(-5), [Date.now(), w]]; box.put(p); }
       const k = why[w] || 'away', home = atHome(p) ? `<a href="${esc(atHome(p))}">${esc(says('homeGo'))}</a>` : '';
       if (w === 'old') show(says('oldT'), says(more === 'pc' ? 'oldPc' : 'oldPhone'), again, false);
       else if (w === 'direct') show(says('directT'), '', `<details open><summary>${esc(says('besideT'))}</summary><p>${esc(says('besideB'))}</p></details><details open><summary>${esc(says('elseT'))}</summary><p>${esc(says('elseB'))}</p></details>` + home + again, false);
@@ -270,6 +272,8 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
   /* Takes the permission along to another address of this page. */
   async function away(way) { await way.icon(true, {}); location.replace(MOVED + location.hash); }
 
+  // An icon on an iPhone remembers nothing of this page. All it takes along is the address it was made from, and with a manifest not even that.
+  if (!ios) { const m = document.createElement('link'); m.rel = 'manifest'; m.href = 'manifest.webmanifest'; document.head.append(m); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   const frag = new URLSearchParams(location.hash.slice(1)), given = frag.get('i') || frag.get('m');
