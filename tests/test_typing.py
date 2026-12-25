@@ -111,5 +111,5 @@ def gboard(p,s,c):
     p.tap('#bcorr'); p.wait(60); s.set(text='',clear=1); [commit(x) for x in 'S3cret']; c('  … without corrections, in a field that keyboards leave alone',pc()=='S3cret' and ev("document.activeElement.type")=='password' and n()==PADDED,(pc(),ev("document.activeElement.type"),n())); p.tap('#bcorr'); c('no page errors on Android',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e and 'Ignored attempt' not in e],p.errors)
 if __name__=='__main__':
     c=Check()
-    with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL,standalone=False).on(); p.ev("closeSheet()"); gboard(p,s,c); p.close()
+    with Server(2701) as s, sync_playwright() as pw: p=Phone(pw,s).on(); run(p,s,c); p.close(); p=Phone(pw,s,ua=PIXEL,standalone=False).on(); p.ev("store.set('add',1);closeSheet()"); gboard(p,s,c); p.close()
     c.end()
