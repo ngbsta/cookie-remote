@@ -118,7 +118,7 @@ final class Phones: XCTestCase {
             let before = devices; safari.terminate(); rest(6); open(icon, "r8"); check("from afar: the icon is in without a question", until(25) { self.far > 0 }, "\(json("/state"))"); check("from afar:   … as the same phone", devices == before, "\(devices)")
             let t = shows("r9"); check("from afar:   … and the page is on the screen", t < 12, "\(t)"); print("WEBAPP", web.debugDescription)
             // Once more: now it lives from its own memory.
-            web.terminate(); rest(7); check("from afar: closed, and gone", far == 0, "\(json("/state")["phones"] ?? "")"); open(icon, "ra"); check("from afar: opened again it is in at once", until(20) { self.far > 0 }); let u = shows("rb"); check("from afar:   … and on the screen", u < 12, "\(u)")
+            web.terminate(); check("from afar: closed, and gone", until(30) { self.far == 0 }, "\(json("/state")["phones"] ?? "")"); open(icon, "ra"); check("from afar: opened again it is in at once", until(20) { self.far > 0 }); let u = shows("rb"); check("from afar:   … and on the screen", u < 12, "\(u)")
         }
     }
     // ---- icons on the home screen ----
@@ -131,11 +131,12 @@ final class Phones: XCTestCase {
         if share.waitForExistence(timeout: 3) { share.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(5) }; shot(tag + "4-share")
         // Its list of things to do is folded away at first.
         let list = safari.otherElements["ActivityListView"].firstMatch, unfold = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'View More'")).firstMatch
-        if unfold.exists { unfold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); rest(2.5); shot(tag + "5-unfolded") }
         // The page may say the same words, so what lies on top of it counts.
         func item() -> XCUIElement? { let l = [safari.cells, safari.buttons].map { $0.matching(NSPredicate(format: "label == 'Add to Home Screen'")).firstMatch }.filter { $0.exists }; return l.first { $0.isHittable } ?? l.first }
         func yes() -> XCUIElement { safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch }
+        _ = until(10) { unfold.exists || item() != nil }
         for n in 0..<4 where !yes().exists {
+            if unfold.exists { unfold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); rest(2.5); shot(tag + "5-unfolded") }
             for _ in 0..<5 where !(item()?.isHittable ?? false) {
                 if list.exists { list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))) } else { at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.35)) }
                 rest(0.8)

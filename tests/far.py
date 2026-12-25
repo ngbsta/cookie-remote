@@ -103,6 +103,12 @@ class Net:
         """The phone changes its network: to "wifi", where it begins, "cell" for mobile data, "home" where the PC is, or "none"."""
         for i, n in enumerate(('wifi', 'cell', 'home')): sh(f'ip netns exec ck-phone ip link set eth{i} {"up" if n == to else "down"}')
         if to != 'none': sh(f'ip netns exec ck-phone ip route replace default via {dict(wifi="10.0.0.1", cell="10.0.1.1", home="192.168.1.1")[to]}')
+    def still(s, sec):
+        """The phone's browser stands still, as it does behind a lock or under a menu of the phone."""
+        l = [int(x) for x in sh('ip netns pids ck-phone').split()]
+        for n in l: os.kill(n, 19)
+        time.sleep(sec)
+        for n in l: os.kill(n, 18)
     def listen(s):
         """Everything that crosses the internet from now on, as whoever runs the introduction service or sits in between sees it."""
         import socket, struct
