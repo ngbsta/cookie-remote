@@ -48,9 +48,9 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr, agent: &str) -> io::Result<(
     let mut r = Reader::new(s, out.clone(), rest);
     r.patience(Duration::from_secs(10))?;
     let p = match greet(&mut r, &out, ip) {
-        Ok(Ok(p)) => p,
-        e => {
-            not(e.map_or("it said nothing", |e| e.err().unwrap_or("")));
+        Ok(p) => p,
+        Err(why) => {
+            not(why);
             out.close();
             return Ok(());
         }
@@ -67,27 +67,27 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr, agent: &str) -> io::Result<(
 }
 
 /// Either who it is, or why it does not get in.
-fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Result<Pass, &'static str>> {
+fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> Result<Pass, &'static str> {
     let a = app();
     let g: &Guard = &a.guard;
     if let Some(w) = g.blocked(ip) {
         out.json(&json!({"t": "no", "why": "wait", "s": w.as_secs() + 1}));
-        return Ok(Err("too many wrong attempts, it has to wait"));
+        return Err("too many wrong attempts, it has to wait");
     }
     let nonce = hex(&random::<16>());
     out.json(&json!({"t": "hi", "n": nonce, "v": SPOKEN, "min": OLDEST}));
-    let mut why = "it gave up";
+    let mut why = "it said nothing";
     for _ in 0..6 {
-        let Some(Msg::Text(t)) = r.next()? else { return Ok(Err(why)) };
+        let Ok(Some(Msg::Text(t))) = r.next() else { return Err(why) };
         let v: Value = serde_json::from_str(&t).unwrap_or_default();
         if let Some(who) = too_old(&v) {
             out.json(&json!({"t": "no", "why": "old", "who": who}));
-            return Ok(Err(if who == "pc" { "it is newer than this version understands" } else { "its page is too old" }));
+            return Err(if who == "pc" { "it is newer than this version understands" } else { "its page is too old" });
         }
         match one(a, &v, &nonce, ip, out) {
             Answer::In(p) => {
                 g.ok(ip);
-                return Ok(Ok(p));
+                return Ok(p);
             }
             // A key that is no longer on the list is no attempt to guess one.
             Answer::Gone => {
@@ -105,14 +105,14 @@ fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> io::Result<Result<Pas
                 };
                 if let Some(w) = wait {
                     out.json(&json!({"t": "no", "why": "wait", "s": w.as_secs()}));
-                    return Ok(Err(why));
+                    return Err(why);
                 }
                 out.json(&json!({"t": "no", "why": v["t"]}));
             }
-            Answer::Nonsense => return Ok(Err("it said something else than expected")),
+            Answer::Nonsense => return Err("it said something else than expected"),
         }
     }
-    Ok(Err(why))
+    Err(why)
 }
 
 /// Which of the two has to be updated before they understand each other.
