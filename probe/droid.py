@@ -35,21 +35,34 @@ def ev(js):
     while True:
         j = ws.json()
         if j.get('id') == num: return j.get('result', {}).get('result', {}).get('value', j.get('result', {}).get('exceptionDetails'))
+def cdp(method, **k):
+    global num; num += 1; ws.send(json.dumps({'id': num, 'method': method, 'params': k}))
+    while True:
+        j = ws.json()
+        if j.get('id') == num: return j.get('result') or j.get('error')
+def hit(label):
+    """A real touch on something in the page. Newer browsers do not show what is in it to anybody else."""
+    r = ev(f"(() => {{ const e = [...document.querySelectorAll('a,button')].find(e => e.textContent.trim() === {json.dumps(label)}); if (!e) return null; e.scrollIntoView({{ block: 'center' }}); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }})()")
+    if not r: return False
+    cdp('Input.synthesizeTapGesture', x=r[0], y=r[1]); return True
 def files(): return sh('ls -la /sdcard/Download/')
 def go(u, part): sh(f"am start -a android.intent.action.VIEW -d '{u}' {APP}"); time.sleep(6); press('Use without an account', 'Accept & continue', 'No thanks', 'Got it', wait=2); return attach(part)
 def way(name, label, pause=5):
-    a = files(); ok = press(label); time.sleep(1.2); shot(f'{name}-{label}-1'); w1 = words(); time.sleep(pause); shot(f'{name}-{label}-2'); w2 = words(); print(f'== {name} {label} pressed {ok}\n   first: {w1}\n   later: {w2}\n   new files: {[l for l in files().splitlines() if l not in a]}', flush=True)
+    a = files(); ok = hit(label); time.sleep(1.2); shot(f'{name}-{label}-1'); w1 = words(); time.sleep(pause); shot(f'{name}-{label}-2'); w2 = words(); print(f'== {name} {label} pressed {ok}\n   first: {w1}\n   later: {w2}\n   new files: {[l for l in files().splitlines() if l not in a]}', flush=True)
     for b in ('Download anyway', 'Keep', 'Allow', 'Download'):
         if b.lower() in [x.strip().lower() for x in w2.split('|')]: press(b, wait=2); time.sleep(4); shot(f'{name}-{label}-3-{b[:4]}'); print(f'   after {b}: {words()}\n   files: {[l for l in files().splitlines() if l not in a]}', flush=True); break
-    print('   page there:', [t for t, d, c, m, b, p in nodes() if t in ('GP', 'Home', 'Safe')][:2])
+    try: print('   page there:', ev('document.title + " " + location.href'), flush=True)
+    except Exception as x: print('   the page is gone:', repr(x)[:100], flush=True)
 print(sh('getprop', 'ro.build.version.release'), sh(f'dumpsys package {APP} | grep versionName'), flush=True)
 sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=*' > /data/local/tmp/chrome-command-line"); sh('am', 'set-debug-app', '--persistent', APP); sh('settings', 'put', 'global', 'development_settings_enabled', '1'); sh('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS')
 print('opened', go('http://10.0.2.2:2702/app?n=Home', '10.0.2.2')); shot('0'); print(words())
 for l in ('GP', 'GZ', 'NN', 'T3'): way('home', l, 8 if l == 'T3' else 5)
 adb('reverse', 'tcp:2702', 'tcp:2702'); print('opened', go('http://localhost:2702/app?n=Safe', 'localhost'))
 for l in ('CZ', 'AZ', 'EL', 'K3'): print('again', go('http://localhost:2702/app?n=Safe', 'localhost')); way('safe', l, 8 if l == 'K3' else 5)
-if press('GETIT', wait=2): time.sleep(5); shot('safe-landing'); print('landing', words())
+print('again', go('http://localhost:2702/app?n=Safe', 'localhost')); hit('EL'); time.sleep(3)
+if attach('/land/') and hit('GETIT'): time.sleep(5); shot('safe-landing'); print('landing', words())
 print('https', go('https://example.com/', 'example.com')); print(ev("""(() => { document.body.innerHTML = '<h1>Safe</h1>' + [['HS', 'http://10.0.2.2:2702/get/pack.zip', ''], ['HN', 'http://10.0.2.2:2702/get/pack.zip', '_blank'], ['HL', 'http://10.0.2.2:2702/land/pack.zip', '_blank']].map(([n, u, t]) => `<p><a href="${u}" target="${t}" style="font-size:30px">${n}</a></p>`).join(''); return isSecureContext; })()"""))
-for l in ('HS', 'HN', 'HL'): way('https', l)
-if press('GETIT', wait=3): time.sleep(1.5); shot('https-landing-1'); print('landing', words()); time.sleep(4); shot('https-landing-2'); print('landing', words())
+page = ws
+for l in ('HS', 'HN', 'HL'): ws = page; way('https', l)
+if attach('/land/') and hit('GETIT'): time.sleep(1.5); shot('https-landing-1'); print('landing', words()); time.sleep(4); shot('https-landing-2'); print('landing', words())
 print(files())

@@ -19,7 +19,7 @@ link('FP', '/get/doc.pdf', { target: '_blank' }); link('GP', '/get/doc.pdf', { d
 add('IF', () => { say('click IF'); const i = document.createElement('iframe'); i.style.cssText = 'width:1px;height:1px'; i.src = '/get/doc.pdf'; document.body.append(i); });
 add('XS', () => { say('click XS'); location.href = 'x-safari-https://example.com/'; }); add('XH', () => { say('click XH'); location.href = `x-safari-http://${other}/get/doc.pdf`; });
 add('BL', async () => { const b = await (await fetch('/show/doc.pdf')).blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'doc.pdf'; document.body.append(a); a.click(); say('click BL'); });
-link('NN', '/get/' + encodeURIComponent('Fotoğraf ığüşöç 写真 🍪 & %20 .jpg'), { download: '' });
+link('NN', '/get/' + encodeURIComponent('Fotoğraf ığüşöç 写真 🍪 & %%20 .jpg'), { download: '' });
 add('T3', async () => { say('click T3'); for (const n of ['hills.jpg', 'clip.mp4', 'doc.pdf']) { const a = document.createElement('a'); a.href = '/get/' + n + '?x=3'; a.download = ''; document.body.append(a); a.click(); a.remove(); await new Promise(r => setTimeout(r, 400)); } });
 add('K3', async () => { say('click K3'); for (const n of ['hills.jpg', 'clip.mp4', 'doc.pdf']) { const a = document.createElement('a'), b = await (await fetch('/show/' + n)).blob(); a.href = URL.createObjectURL(b); a.download = 'blob ' + n; document.body.append(a); a.click(); a.remove(); await new Promise(r => setTimeout(r, 400)); } });
 const F = {}; const get = async (n, name) => F[name || n] || (F[name || n] = new File([await (await fetch('/show/' + n)).blob()], name || n, { type: { jpg: 'image/jpeg', mp4: 'video/mp4', pdf: 'application/pdf', zip: 'application/zip' }[n.split('.')[1]] }));
