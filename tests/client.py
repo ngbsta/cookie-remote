@@ -1,4 +1,4 @@
-"""A bare phone: speaks the protocol without a browser. Used for Wine, for the real PC and for speed tests."""
+"""A bare phone: speaks the protocol without a browser. Used beside the browser, on real Windows and for speed tests."""
 import socket, os, base64, hashlib, hmac, json, struct, time
 mac=lambda k,m:hmac.new(k.encode(),m.encode(),hashlib.sha256).hexdigest()
 class Ws:

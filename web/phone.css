@@ -215,7 +215,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 .note.calm{background:var(--key);color:var(--moon)!important}.note+.eats,.note+.soon{margin-top:10px}
 .foot{color:var(--far);font-size:14px;line-height:1.5;margin-top:16px;overflow-wrap:anywhere}
 /* just above the keys, never on them; above an open sheet it moves to the top */
-#toast{grid-area:views;align-self:end;justify-self:center;position:relative;margin:0 0 30px;transform:translateY(12px);max-width:min(330px,calc(100% - 40px));padding:12px 18px;border-radius:18px;background:var(--milk-big);color:var(--ink);font-weight:600;font-size:15.5px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .18s,transform .22s;z-index:30;text-align:center}
+#toast{grid-area:views;text-wrap:pretty;align-self:end;justify-self:center;position:relative;margin:0 0 30px;transform:translateY(12px);max-width:min(330px,calc(100% - 40px));padding:12px 18px;border-radius:18px;background:var(--milk-big);color:var(--ink);font-weight:600;font-size:15.5px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .18s,transform .22s;z-index:30;text-align:center}
 #toast.on{opacity:1;transform:none}#app.v-scr #toast{grid-area:1/1/-1/-1;margin-bottom:calc(var(--sb) + 152px)}#app.sheet #toast,#app.v-scr.typing #toast{grid-area:1/1/-1/-1;align-self:start;margin:calc(var(--st) + 12px) 0 0}#toast.bad{background:#5d3568;color:#fbe3e8}
 /* with a way out of what it says */
 #toast.on.go{pointer-events:auto}#toast button{display:block;min-height:42px;margin:9px auto 1px;padding:0 20px;border-radius:14px;background:#ffffff26;color:inherit;font-weight:650;font-size:15.5px}
@@ -223,7 +223,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 
 .wide{display:grid;width:100%;height:54px;margin-top:20px;border-radius:18px;font-size:17px}
 .steps{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}.steps li{display:flex;align-items:center;gap:14px;font-weight:550}.steps span{flex:none;width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:var(--key)}
-#sheetb p{color:var(--moon);text-wrap:pretty}.note{margin-top:16px;padding:12px 14px;border-radius:15px;background:var(--warn-bg);color:#f6c9d1!important;font-size:15px}
+#sheetb>h2{text-wrap:balance}#sheetb p{color:var(--moon);text-wrap:pretty}.note{margin-top:16px;padding:12px 14px;border-radius:15px;background:var(--warn-bg);color:#f6c9d1!important;font-size:15px}
 
 /* ---- sideways: sky on the left, keys on the right ---- */
 @media (orientation:landscape) and (max-height:599.98px){

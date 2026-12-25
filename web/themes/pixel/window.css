@@ -21,3 +21,5 @@ html.pixel .dev{border-top:0;background:repeating-linear-gradient(90deg,#3b2877 
 html.pixel #log{scrollbar-color:#4a3390 transparent;color:var(--moon)}html.pixel #pc #log div{grid-template-columns:50px minmax(0,1fr)}html.pixel #log time{color:var(--far)}html.pixel #log .bad :is(span,time),html.pixel #log .bad{color:var(--warn)}
 @media (max-height:565px){html.pixel #qr>div{transform:scale(.8)}html.pixel #digits{inset:34px 0 30px;gap:4px}}
 @media (max-height:493px){html.pixel body .lk{height:28px}}
+/* the answer that lets somebody in stands out from the one that does not */
+html.pixel body #pc #yes{--fc:#ffc35f;--hi:#ffeab8;--lo:#c9793a;color:#120a28}html.pixel body #pc #yes:hover{--fc:#ffd184}

@@ -599,7 +599,7 @@ pub fn cursor_image(shape: u64) -> Option<CursorImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// The graphics card and the processor have to agree about the same picture. Runs in Wine too, which has no screen duplication.
+    /// The graphics card and the processor have to agree about the same picture.
     #[test]
     fn gpu_matches_cpu() {
         unsafe {
