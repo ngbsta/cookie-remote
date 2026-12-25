@@ -347,8 +347,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26 }
-          - { os: macos-15, device: iPhone-13-mini, runtime: iOS-18 }
+          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: A }
+          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: B }
+          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26, part: C }
+          - { os: macos-15, device: iPhone-13-mini, runtime: iOS-18, part: A1 }
+          - { os: macos-15, device: iPhone-13-mini, runtime: iOS-18, part: C1 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Phone
@@ -357,7 +360,7 @@ jobs:
           export IP=$(ipconfig getifaddr en0); export HOSTS="[\"$IP\",\"localhost\"]"; echo "address $IP $(scutil --get LocalHostName)"
           R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | grep ${{ matrix.runtime }} | tail -1); echo "runtime $R"; D=$(xcrun simctl create Phone com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }} $R); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1; sleep 20; xcrun simctl launch $D com.apple.mobilesafari; sleep 25
           (python3 -u probe/serve.py x $PWD/pictures $D > serve.log 2>&1 &); sleep 2
-          cd probe/ios && sed -i '' "s/__IP__/$IP/" Probe.swift && xcodegen -q; xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$D" -derivedDataPath /tmp/dd > /tmp/xcode.log 2>&1 || echo "xcodebuild $?"
+          export TEST_RUNNER_PART=${{ matrix.part }}; cd probe/ios && sed -i '' "s/__IP__/$IP/" Probe.swift && xcodegen -q; xcodebuild test -project Probe.xcodeproj -scheme Probe -destination "id=$D" -derivedDataPath /tmp/dd > /tmp/xcode.log 2>&1 || echo "xcodebuild $?"
           grep -E 'error:|TREE' /tmp/xcode.log | head -40 | cut -c1-300; tail -5 /tmp/xcode.log | cut -c1-300; cd ../..; cat serve.log
       - name: Trees
         if: always()
@@ -369,7 +372,7 @@ jobs:
           import base64, glob
           for f in sorted(glob.glob('*.jpg')):
               b = base64.b64encode(open(f, 'rb').read()).decode()
-              for i in range(0, len(b), 6000): print(f'PIC:${{ matrix.os }}-{f}:{i // 6000}:{b[i:i + 6000]}')
+              for i in range(0, len(b), 6000): print(f'PIC:${{ matrix.runtime }}-${{ matrix.part }}-{f}:{i // 6000}:{b[i:i + 6000]}')
           P
   shellexe:
     if: contains(github.event.head_commit.message, 'shell')

@@ -48,11 +48,12 @@ final class Probe: XCTestCase {
     }
     func open(_ name: String) -> Bool {
         let icon = home.icons[name].firstMatch
-        XCUIDevice.shared.press(.home); rest(1.5); for _ in 0..<4 where !icon.isHittable { home.swipeLeft(); rest(1) }; for _ in 0..<4 where !icon.isHittable { home.swipeRight(); rest(1) }
-        if icon.isHittable { icon.tap() }; return web.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'AP'")).firstMatch.waitForExistence(timeout: 15)
+        func seen() -> Bool { let f = icon.exists ? icon.frame : .zero; return f.width > 10 && f.minX >= 0 && f.maxX <= home.frame.width && f.minY >= 0 }
+        XCUIDevice.shared.press(.home); rest(2); for _ in 0..<4 where !seen() { home.swipeLeft(); rest(1.2) }; for _ in 0..<5 where !seen() { home.swipeRight(); rest(1.2) }
+        if seen() { mid(icon) }; return web.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'AP'")).firstMatch.waitForExistence(timeout: 15)
     }
     func thing(_ a: XCUIApplication, _ label: String) -> XCUIElement { a.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch }
-    func alive(_ a: XCUIApplication, _ name: String) -> Bool { let e = thing(a, "AP"); return e.exists && e.isHittable }
+    func alive(_ a: XCUIApplication, _ name: String) -> Bool { let e = thing(a, "AP"); return e.exists && e.frame.width > 5 && e.frame.minY >= 0 && a.state == .runningForeground }
     /// One way: pressed, looked at, taken, and back again.
     func way(_ a: XCUIApplication, _ page: String, _ k: String, _ where_: String) {
         let e = thing(a, k); guard e.waitForExistence(timeout: 5) else { note("\(where_) \(k): not there"); return }
@@ -70,24 +71,26 @@ final class Probe: XCTestCase {
         let l = a.cells.allElementsBoundByIndex.map { $0.label }; note("\(n) sheet: \(l.joined(separator: " | "))")
         let want = ["Save Image", "Save Video", "Save to Files", "Save 3 Images", "Save 2 Images", "Save 3 Items", "Save 2 Items"]
         var tapped = ""
-        for w in want where tapped == "" { let c = a.descendants(matching: .any).matching(NSPredicate(format: "label == %@", w)).firstMatch; if c.exists { if !c.isHittable { a.swipeUp(); rest(1) }; mid(c); tapped = w; rest(3.5); shot(n + "-2-" + w.replacingOccurrences(of: " ", with: "_")); note("\(n) after \(w): \(words(a).prefix(500)) // \(words(home).prefix(200))") } }
+        for w in want where tapped == "" { let c = a.descendants(matching: .any).matching(NSPredicate(format: "label == %@", w)).firstMatch; if c.exists { if c.frame.maxY > a.frame.maxY - 20 { a.swipeUp(); rest(1) }; mid(c); tapped = w; rest(3.5); shot(n + "-2-" + w.replacingOccurrences(of: " ", with: "_")); note("\(n) after \(w): \(words(a).prefix(500)) // \(words(home).prefix(200))") } }
         if tapped == "Save to Files" { for b in ["Save", "Open"] { let s = a.buttons[b].firstMatch; if s.exists && s.isEnabled { s.tap(); rest(3); break } }; shot(n + "-3-saved") }
         for b in ["Allow", "Allow Full Access", "OK"] where home.alerts.buttons[b].exists { home.alerts.buttons[b].tap(); rest(2) }
-        for b in ["Close", "Cancel", "Done"] { let s = a.buttons[b].firstMatch; if s.exists && s.isHittable && !alive(a, "") { s.tap(); rest(1.5) } }
+        for b in ["Close", "Cancel", "Done"] { let s = a.buttons[b].firstMatch; if s.exists && s.frame.minY >= 0 && !alive(a, "") { s.tap(); rest(1.5) } }
     }
     func testWays() {
         continueAfterFailure = true; note("system \(UIDevice.current.systemVersion) \(UIDevice.current.model)"); quiet()
-        for (name, host) in [("Home", ip), ("Safe", "localhost")] {
+        let part = ProcessInfo.processInfo.environment["PART"] ?? "A", icons = part.hasPrefix("C") ? [("Safely", "localhost")] : [("Plainly", ip)]
+        for (name, host) in icons {
             ask("/open?u=" + enc("http://\(host):2702/app?n=\(name)")); rest(5); shot("tab-" + name)
             let i = icon(name); note("icon \(name) \(i.exists)"); safari.activate(); rest(2)
         }
-        let plain = ["AP", "AZ", "AJ", "AM", "BP", "BJ", "BM", "CP", "CZ", "DP", "DZ", "EL", "EM", "FP", "GP", "GZ", "IF", "XS", "XH", "BL"]
-        for k in plain { web.terminate(); rest(1); guard open("Home") else { note("Home did not open for \(k)"); shot("closed-\(k)"); continue }; way(web, "Home", k, "icon") }
+        let all = ["A": ["AP", "AZ", "AJ", "AM", "BP", "BJ", "BM", "EL", "EM", "GZ"], "B": ["CP", "CZ", "DP", "DZ", "FP", "GP", "IF", "XS", "BL", "NN"], "A1": ["AP", "AZ", "AM", "BP", "EL", "GP", "GZ", "CZ"]]
+        for k in all[part] ?? [] { web.terminate(); rest(1); guard open("Plainly") else { note("The icon did not open for \(k)"); shot("closed-\(k)"); continue }; way(web, "Plainly", k, "icon") }
         // the picture itself
-        web.terminate(); if open("Home") { for (l, n) in [("picture", "picture"), ("film", "film")] { let e = thing(web, l); if e.exists { e.press(forDuration: 1.3); rest(2); shot("icon-hold-" + n); note("holding the \(n): \(words(web))"); let s = web.buttons["Save to Photos"].firstMatch; if s.exists { s.tap(); rest(2); shot("icon-hold-saved-" + n); note("alive after saving \(alive(web, "Home")); springboard \(words(home).prefix(200))") } else { at(web, 0.5, 0.05).tap(); rest(1) } } } }
-        web.terminate(); if open("Safe") { _ = until(10) { self.ask("/logs").contains("Safe files ready") }; for k in ["S1", "S3", "SM", "SP", "SZ", "SX", "SA"] { way(web, "Safe", k, "safe"); if !alive(web, "Safe") { note("Safe is covered after \(k)"); shot("covered-\(k)"); web.terminate(); rest(1); _ = open("Safe"); rest(3) } } }
-        web.terminate(); safari.activate(); rest(2)
-        for k in ["AP", "AZ", "GZ", "GP", "IF", "FP"] { ask("/open?u=" + enc("http://\(ip):2702/app?n=Tab")); rest(4); way(safari, "Tab", k, "tab"); }
-        ask("/open?u=" + enc("http://localhost:2702/app?n=SafeTab")); rest(6); for k in ["S1", "SZ"] { way(safari, "SafeTab", k, "safetab") }
+        if part == "B" || part == "A1" { web.terminate(); if open("Plainly") { for (l, n) in [("picture", "picture"), ("film", "film")] { let e = thing(web, l); if e.exists { e.press(forDuration: 1.3); rest(2); shot("icon-hold-" + n); note("holding the \(n): \(words(web))"); let s = web.buttons["Save to Photos"].firstMatch; if s.exists { mid(s); rest(2); shot("icon-hold-saved-" + n); note("alive after saving \(alive(web, "Plainly")); springboard \(words(home).prefix(200))") } else { at(web, 0.5, 0.05).tap(); rest(1) } } } } }
+        if part.hasPrefix("C") {
+            web.terminate(); if open("Safely") { _ = until(10) { self.ask("/logs").contains("Safely files ready") }; for k in ["S1", "S3", "SM", "SP", "SZ", "SX", "SA"] { way(web, "Safely", k, "safe"); if !alive(web, "Safely") { note("Safely is covered after \(k)"); shot("covered-\(k)"); web.terminate(); rest(1); _ = open("Safely"); rest(3) } } }
+            web.terminate(); safari.activate(); rest(2)
+            for k in ["GZ", "GP", "FP", "AZ", "AP"] { ask("/open?u=" + enc("http://\(ip):2702/app?n=Tab")); rest(4); way(safari, "Tab", k, "tab"); }
+        }
     }
 }
