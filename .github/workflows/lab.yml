@@ -216,12 +216,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           set +e
-          cat > pub.pem <<'K'
+          cat > /tmp/pub.pem <<'K'
           -----BEGIN PUBLIC KEY-----
           MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAti9gARgQLCh9HFWxZOcV
           m3trM/zArTXtbi9/+YLv9apvNIWNSiENXmHnYoDZZfl4kcqCbGEsDOAyXKZyjSQF
@@ -232,11 +234,10 @@ jobs:
           fQIDAQAB
           -----END PUBLIC KEY-----
           K
-          seal() { openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep | base64 -w0 | sed "s|^|SEALED:$1:|"; echo; }
-          get() { curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/$1"; }
-          [ -n "$T" ] && echo "token: there" || echo "token: missing"; [ -n "$A" ] && echo "account: there, ${#A} letters" || echo "account: missing"
-          get user/tokens/verify | jq -c '{success, status: .result.status, errors: [.errors[]?.message]}' | cut -c1-170 | seal verify
-          get "accounts/$A/workers/subdomain" | jq -c '{success, r: .result, errors: [.errors[]?.message]}' | cut -c1-170 | seal sub
-          get "accounts/$A/workers/scripts" | jq -c '{success, n: [.result[]?.id], errors: [.errors[]?.message]}' | cut -c1-170 | seal scripts
-          get "accounts/$A/pages/projects" | jq -c "{success, n: [.result[]?.name], errors: [.errors[]?.message]}" | cut -c1-170 | seal pages
-          get "accounts/$A/tokens/permission_groups" | jq -c "{success, errors: [.errors[]?.message]}" | cut -c1-170 | seal groups
+          seal() { cat > /tmp/x; openssl rand -hex 32 > /tmp/k; openssl pkeyutl -encrypt -pubin -inkey /tmp/pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/k | base64 -w0 | sed "s|^|LOCKED:$1:|"; echo; openssl enc -aes-256-cbc -pbkdf2 -pass file:/tmp/k -in /tmp/x | base64 -w 900 | sed "s|^|TEXT:$1:|"; }
+          cd signal; npm ci --no-fund > /tmp/o 2>&1; echo "npm $?"; tail -2 /tmp/o
+          npx wrangler deploy > /tmp/o 2>&1; echo "worker $?"; seal worker < /tmp/o
+          cd site; npx wrangler pages project create cookimote-signal --production-branch main > /tmp/o 2>&1; echo "project $?"; seal project < /tmp/o
+          npx wrangler pages deploy public --project-name cookimote-signal --branch main --commit-dirty=true > /tmp/o 2>&1; echo "pages $?"; seal pages < /tmp/o
+          curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/cookimote-signal" | jq '{success, sub: .result.subdomain, domains: .result.domains, prod: .result.deployment_configs.production, errors}' > /tmp/o; seal state < /tmp/o
+          sleep 25; cd ../..; node tests/real_signal.mjs

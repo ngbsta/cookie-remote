@@ -1,0 +1,9 @@
+# The address of the introduction service. It passes everything on to the worker beside it, which has none of its own: the free addresses of workers carry the
+# name of the account, this one only the name of the project.
+name = "cookimote-signal"
+pages_build_output_dir = "public"
+compatibility_date = "2026-07-01"
+
+[[services]]
+binding = "SIGNAL"
+service = "cookimote-signal"
