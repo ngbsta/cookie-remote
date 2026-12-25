@@ -79,7 +79,7 @@ PLAYERS = dict(
     gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
     potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=SILENT, can='seek next subs full rate'),
     smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can=V + ' step', late=1.5),
-    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[], can=V + ' rate', slow=40, open=lambda: kodi('Player.Open', item=dict(file=ONE)), late=3, clock=lambda: kodi_clock(), patience=30),
+    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[], can=V + ' rate', slow=40, open=lambda: kodi('Player.Open', item=dict(file=ONE)), late=3, clock=lambda: kodi_clock()),
     mpv=dict(name='mpv', pack='mpvio', exe=['**\\mpvio*\\tools\\mpv.exe', '**\\mpv.exe'], a=['--force-window=yes', ONE, TWO], can=V),
     winamp=dict(name='Winamp', pack='winamp', exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='next'),      # without a sound card it stands still at 0:00 and knows no length
     aimp=dict(name='AIMP', get=[f'https://aimp.ru/files/windows/builds/aimp_5.40.{b}_w64.exe' for b in (2732, 2731, 2703, 2683)], quiet=['/SILENT', '/AUTO'], exe=['AIMP*\\AIMP.exe'], a=[SONG], song=True, can='seek next'),
@@ -129,15 +129,15 @@ def kodi_clock():
         s.settimeout(5); s.sendall(json.dumps(dict(jsonrpc='2.0', id=8, method='Player.GetProperties', params=dict(playerid=1, properties=['time']))).encode()); b = ''
         while '"id":8' not in b.replace(' ', ''): b += s.recv(9999).decode()
         t = json.loads(re.search(r'"time":\s*(\{[^}]*\})', b)[1]); return ((t['hours'] * 60 + t['minutes']) * 60 + t['seconds']) * 1000 + t['milliseconds']
+def leaps(f, own, do, to=0, by=0):
+    """Whether its own clock takes the step, however long it needs for it, and the phone says the same."""
+    last = own(); do(); end = time.time() + 40
+    while time.time() < end:
+        time.sleep(.25); x = own()
+        if (abs(x - to) < 5000 if to else (x - last) * by > 5000 * abs(by)): return until(lambda: abs(pos(f) - own()) < 2500, 8)
+        last = x
 def play(f, k, c, pad):
-    can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'
-    def say(m):
-        f.say(m); t = time.time(); seen = None
-        while time.time() - t < 1:
-            w = front(); w = w and w[2:4]
-            if w != seen: print('        ', m, round((time.time() - t) * 1000), 'ms: in front', w, flush=True); seen = w
-            time.sleep(.02)
-    is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
+    can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
     ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)
     if not n.get('on'): return
     c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
@@ -146,8 +146,10 @@ def play(f, k, c, pad):
     is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); own = c.get('clock'); own and until(lambda: own() > 1500, 60); a = (pos(f), own and own()); time.sleep(2); b = (pos(f), own and own()); is_('its time runs', not has['seek'] or (b[0] > a[0] and abs(a[0] - a[1]) < 1500 and abs(b[0] - b[1]) < 1500 if own else 1200 < b[0] - a[0] < 3300), (a, b))
     is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); a = pos(f); time.sleep(1.5); is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - a) < 700, (a, pos(f), now(f)))
     say('kplay' if False else 'k,play'); is_('the media key among the shortcuts plays it again', until(lambda: now(f).get('play'), 4))
-    if has['seek']: say('Pseek,60000'); time.sleep(.6); is_('goes to a place', near(f, 60000 + 1500, 3500), pos(f)); time.sleep(1)
-    if has['seek'] or has['step']:
+    if own:
+        for t, do, how in (('goes to a place', 'Pseek,60000', dict(to=61000)), ('ten seconds on', 'Pskip,10000', dict(by=1)), ('ten seconds back', 'Pskip,-10000', dict(by=-1))): is_(t, leaps(f, own, lambda: say(do), **how), (pos(f), own()))
+    elif has['seek']: say('Pseek,60000'); time.sleep(.6); is_('goes to a place', near(f, 60000 + 1500, 3500), pos(f)); time.sleep(1)
+    if not own and (has['seek'] or has['step']):
         a = pos(f); t = time.time(); say('Pskip,10000'); time.sleep(1.2 + c.get('late', 0)); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds on', not has['seek'] or 5000 < d < 13500, d); a = pos(f); t = time.time(); say('Pskip,-10000'); time.sleep(1.2 + c.get('late', 0)); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds back', not has['seek'] or -13500 < d < -5000, d)
     is_('until here Notepad stayed in front, and empty', U.GetForegroundWindow() == pad.h and pad.text().strip() == '', (front(), pad.text())) if c['name'] not in ('MusicBee', 'KMPlayer') else None
     if has['rate']: say('Prate,1.5'); time.sleep(2.5); a = pos(f); n = now(f); time.sleep(2); is_('goes faster', abs(now(f)['rate'] - 1.5) < .01, now(f)); say('Prate,1'); time.sleep(1); is_('and as before', abs(now(f)['rate'] - 1) < .01)
@@ -165,7 +167,7 @@ def play(f, k, c, pad):
     if 'raw' in c: c['raw']()
     was = whole()
     if has['full']: pad.up(); say('Pfull'); is_('fills the screen, or does not any more', until(lambda: whole() != was, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
-    if has['full'] and has['seek']: say('Pseek,120000'); time.sleep(.6); is_('  … and can go to a place', near(f, 121500, 5000, c.get('patience', 8)), (pos(f), c.get('clock', lambda: '')()))
+    if has['full'] and has['seek']: is_('  … and can go to a place', leaps(f, own, lambda: say('Pseek,120000'), to=121000) if own else (say('Pseek,120000'), time.sleep(.6), near(f, 121500, 5000, 8))[2], (pos(f), own and own()))
     if has['full']: say('Pfull'); is_('  … and back', until(lambda: whole() == was, 5), windows()[:5])
     if has['next'] and len(c['a']) > 1 and not c.get('song') and any(x.endswith(os.path.basename(TWO)) for x in c['a']): say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
     if c.get('one'): subprocess.Popen([find(*c['exe']), c['a'][1]]); is_('another film, opened from outside in the same window', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 10)); time.sleep(1); say('Pplay'); is_('  … and it can still be steered', until(lambda: now(f).get('play') is False, 4))
@@ -214,3 +216,25 @@ def web(f):
         v = installed(PLAYERS['vlc']); calmly = subprocess.Popen([v, '--no-qt-privacy-ask', '--no-qt-updates-notif', TWO]); ok = until(lambda: now(f).get('app') == 'VLC', 40); check('a player that is opened takes over from the paused page', ok and len(now(f)['list']) == 2, now(f)); time.sleep(2); f.say('Pplay'); time.sleep(1.5); f.say('Pplay'); time.sleep(1.5); f.say('Pnext'); time.sleep(1.5); shot('web-3')
         f.say('Psrc,' + next(x[0] for x in now(f)['list'] if x[1] == 'Chrome')); check('the page did not start by itself', until(lambda: now(f).get('app') == 'Chrome', 4) and now(f)['play'] is False, now(f)); calmly.kill(); sh('taskkill', '/F', '/IM', 'vlc.exe')
     close()
+
+def gomalone(f):
+    """Does GOM fall over by itself?"""
+    c = PLAYERS['gom']; films(); exe = installed(c); print(exe, flush=True); name = os.path.basename(exe); dumps = os.path.join(out, 'dumps'); os.makedirs(dumps, exist_ok=True)
+    for k in ('HKLM\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting\\LocalDumps\\GOM.exe', 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\Windows Error Reporting\\LocalDumps\\GOM.exe'):
+        for n, t, v in (('DumpFolder', 'REG_EXPAND_SZ', dumps), ('DumpType', 'REG_DWORD', '1'), ('DumpCount', 'REG_DWORD', '40')): sh('reg', 'add', k, '/v', n, '/t', t, '/d', v, '/f')
+    def once(what):
+        p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); t0 = time.time(); ended = None
+        while time.time() - t0 < 14:
+            time.sleep(.5)
+            if p.poll() is not None: ended = round(time.time() - t0, 1); break
+        print('     ', what, 'ended by itself after', ended, 'exit', hex(p.poll() & 0xffffffff) if p.poll() is not None else None, flush=True); sh('taskkill', '/F', '/T', '/IM', name); time.sleep(1.5); return ended is not None
+    n = {'alone': 0, 'watched': 0}
+    for i in range(14):
+        subprocess.run(['taskkill', '/F', '/IM', os.path.basename(pc.exe)], capture_output=True); time.sleep(1); n['alone'] += once('alone')
+        p, f2 = pc.start(); n['watched'] += once('watched')
+    print('CRASHES of 14 each', n, flush=True)
+    print(pc.ps("Get-WinEvent -LogName Application -MaxEvents 200 | Where-Object { $_.Message -match 'GOM' } | Select-Object -First 6 | ForEach-Object { $_.TimeCreated.ToString('HH:mm:ss') + ' ' + $_.Message.Substring(0, [Math]::Min(700, $_.Message.Length)).Replace(\"`r`n\", ' / ') }"), flush=True)
+    sh(os.sys.executable, '-m', 'pip', '-q', 'install', 'minidump')
+    for d in sorted(glob.glob(dumps + '\\*.dmp'))[:6]:
+        code = "import sys\nfrom minidump.minidumpfile import MinidumpFile\nm=MinidumpFile.parse(sys.argv[1])\nmods=[(x.baseaddress,x.baseaddress+x.size,x.name.split(chr(92))[-1]) for x in m.modules.modules]\nw=lambda a:next((f'{n}+{hex(a-b)}' for b,e,n in mods if b<=a<e),hex(a))\nfor r in m.exception.exception_records:\n  e=r.ExceptionRecord; print('exception',hex(e.ExceptionCode_raw if hasattr(e,'ExceptionCode_raw') else 0),w(e.ExceptionAddress),[hex(x) for x in e.ExceptionInformation[:4]],'thread',r.ThreadId)\n  t=[t for t in m.threads.threads if t.ThreadId==r.ThreadId][0]; rd=m.get_reader(); s=t.Stack.StartOfMemoryRange; n=t.Stack.MemoryLocation.DataSize; import struct\n  b=rd.read(s,min(n,24000)); seen=[]\n  for i in range(0,len(b)-3,4):\n    a=struct.unpack('<I',b[i:i+4])[0]; q=w(a)\n    if '+' in q and (not seen or seen[-1]!=q): seen.append(q)\n  print('stack',' '.join(seen[:150]))\n"
+        r = sh(os.sys.executable, '-c', code, d); print(os.path.basename(d), r[0], r[1][-6000:], flush=True)
