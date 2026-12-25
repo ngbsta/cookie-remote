@@ -7,7 +7,7 @@ How a phone reaches the PC from another network, and what keeps everybody else o
 There is no server in the middle. The phone and the PC talk directly to each other (WebRTC data channels), encrypted from end to end. Two small things on the internet help them to find each other,
 and both can be had for nothing:
 
-- **The little page** (`door/`, on GitHub Pages) is what the phone opens. It knows how to reach the PC, and the real page then comes from the PC itself.
+- **The little page** (`door/`, at [cookimote.github.io](https://github.com/cookimote/cookimote.github.io), on GitHub Pages) is what the phone opens. It knows how to reach the PC, and the real page then comes from the PC itself.
 - **The introduction service** (`signal/`, on Cloudflare) passes a handful of sealed letters from one to the other. After that it is out of it.
 
 Two public STUN servers tell the PC and the phone their own address as others see it. There is no relay (TURN): if two networks do not let a direct connection through, there is none, and the phone says
@@ -45,7 +45,8 @@ read along or change anything.
 **Keys that cannot be carried away.** On the phone the private key is made by the browser and never leaves it: no script can read it. On the PC it is locked with Windows' own protection for the user's account (DPAPI).
 
 **The little page is the weak spot.** Whoever can change it can use the PCs of those who open it. So it is small, loads nothing from anywhere else (its content security policy forbids it), and is built from this repository. The account that can
-write to this repository needs two-factor authentication. It should have an address of its own: other pages under the same `github.io` address could not read the keys, but they could use them.
+write to this repository needs two-factor authentication. It has an address of its own, because other pages under the same one could not read the keys, but they could use them. Until 3.0 it was at
+`ngbsta.github.io/cookimote`. The page there takes its phones along to the new address, so nobody has to give permission again.
 
 **A lost phone.** Every other phone with remote access can take it off the list or switch remote access off altogether, from anywhere. At the PC it can be switched on again. After 30 days without use it switches itself off.
 
