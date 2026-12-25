@@ -52,7 +52,14 @@ impl BsPlayer {
         let at = self.low.as_ref()?.0;
         let b = unsafe {
             std::ptr::write_bytes(at, 0, SIZE);
-            hand(h, FILE, &(at as usize as u32).to_le_bytes())?;
+            hand(h, FILE, &(at as usize as u32).to_le_bytes());
+            // It takes its time over this, and may have said that it is done before or after.
+            for _ in 0..12 {
+                if at.read_volatile() != 0 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
             std::slice::from_raw_parts(at, SIZE)
         };
         let n = b.iter().position(|c| *c == 0).filter(|n| *n > 0)?;

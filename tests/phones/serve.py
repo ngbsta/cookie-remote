@@ -3,10 +3,14 @@ hands it its pictures: serve.py ADDRESS PICTURES [command for the simulator, "xc
 import http.server, json, os, subprocess, sys, threading, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import Server
+from far import Hub, Door
 class Pc(Server):
     """`address` is the one under which the phone finds this computer."""
     def __init__(s, address, port=2700):
-        os.environ['COOKIMOTE_IP'] = address; s.address = address; super().__init__(port, live=False)
+        os.environ['COOKIMOTE_IP'] = address; s.address = address; env = {}
+        # With the introduction service at hand (tests/hub.mjs), the way from afar too. A simulator reaches this computer as localhost, which browsers trust like https.
+        if os.environ.get('MINIFLARE'): s.hub = Hub(); s.door = Door(); env['COOKIMOTE_PLACES'] = json.dumps(dict(door=s.door.url, signal='127.0.0.1:8787', stun=[]))
+        super().__init__(port, live=False, env=env); s.win.send('{"t":"remote","v":true}') if env else None
         s.set(anim=1, now={'src': 'YouTube', 'app': 'chrome', 'title': 'Aurora over the fjord', 'by': 'Slow Nature', 'play': True, 'dur': 5400000, 'pos': 754000}, vol=[40, False, 'Speakers'])
     def ticket(s): return f"http://{s.address}:{s.port}/#t=" + s.link().split('#t=')[1]
 if __name__ == '__main__':
@@ -20,6 +24,9 @@ if __name__ == '__main__':
             elif u.path == '/get': s.say(pc.get())
             elif u.path == '/set': s.say(pc.set(**json.loads(q['j'])))
             elif u.path == '/state': s.say(pc.state)
+            elif u.path == '/blank': s.send_response(200); s.send_header('Content-Type', 'text/html'); s.end_headers(); s.wfile.write(b'<title>Blank</title><p>Nothing here')
+            elif u.path == '/invite': pc.win.send('{"t":"invite","id":""}'); s.say(pc.get('/test/invite')['u'] if (pc.state.get('remote') or {}).get('on') and pc.until(lambda x: x['remote']['invite'], 8) else '')
+            elif u.path == '/allow': pc.win.send('{"t":"allow","v":true}'); s.say('')
             elif u.path == '/open': r = sim('openurl', q['u']); s.say((r.stdout + r.stderr).decode())
             elif u.path == '/clip': s.say(sim('pbpaste').stdout.decode()) if 't' not in q else s.say(str(sim('pbcopy', input=q['t'].encode()).returncode))      # the clipboard of the phone
             elif u.path == '/check': bad.append(q['name']) if q['ok'] == '0' else None; print('ok   ' if q['ok'] == '1' else 'FAIL ', q['name'], q.get('info', '')[:600], flush=True); s.say('')

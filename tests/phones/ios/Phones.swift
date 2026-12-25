@@ -38,17 +38,25 @@ final class Phones: XCTestCase {
     func connected() -> Bool { until(12) { (self.json("/get")["phones"] as? Int ?? 0) > 0 } }
     func turn(_ o: UIDeviceOrientation) { XCUIDevice.shared.orientation = o; rest(2) }
 
-    func testPhone() {
-        continueAfterFailure = true
+    /// A new Safari explains itself with a balloon over the first page.
+    func quiet() {
         safari.launch(); rest(4); shot("0-safari")
         for b in ["Continue", "Not Now", "OK", "Close"] where safari.buttons[b].firstMatch.exists { safari.buttons[b].firstMatch.tap(); rest(1) }
+        ask("/open?u=" + enc("http://127.0.0.1:2701/blank")); rest(4)
+        if safari.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'View Bookmarks'")).firstMatch.exists {
+            let x = safari.buttons["Close"].firstMatch; if x.exists { x.tap() } else { at(0.5, 0.2).tap() }; rest(1)
+        }
+        shot("0-quiet"); print("SAFARI", safari.debugDescription)
+    }
+    /// The question for a name, and the advice to put an icon on the home screen.
+    func done() { for _ in 0..<3 where thing("Done").exists { _ = tap("Done"); rest(0.8) } }
+
+    func testPhone() {
+        continueAfterFailure = true; quiet()
         print("OPENED", ask("/open?u=" + enc(ask("/link"))))
         check("connects", connected(), page.debugDescription); rest(2); shot("1-name")
-        check("is asked for a name", thing("Done").exists || thing("Save").exists || thing("OK").exists); print("PAGE", page.webViews.firstMatch.debugDescription)
-        for b in ["Done", "Save", "OK"] where thing(b).exists { _ = tap(b); break }
-        rest(1); shot("2-after-name"); check("one more on the list", devices >= 2, "\(devices)")
-        for b in ["Got it", "Later", "Close", "OK"] where thing(b).exists { _ = tap(b); break }
-        rest(1); shot("3-pad")
+        check("is asked for a name", thing("Done").exists); print("PAGE", page.webViews.firstMatch.debugDescription)
+        done(); rest(1); shot("3-pad"); check("one more on the list", devices >= 2, "\(devices)")
 
         // the touchpad
         clear(); let y = pad ? 0.5 : 0.38
@@ -62,9 +70,9 @@ final class Phones: XCTestCase {
         if keys.exists {
             for k in ["Continue"] where page.buttons[k].exists { page.buttons[k].tap(); rest(1) }
             for c in "hello" { let k = keys.keys[String(c)]; if k.exists { k.tap() } else { keys.keys[String(c).uppercased()].tap() } }
-            keys.keys["space"].exists ? keys.keys["space"].tap() : page.buttons["space"].tap()
-            rest(0.6); check("letters arrive", text.lowercased() == "hello ", text)
-            for c in "teh" { keys.keys[String(c)].tap() }; keys.keys["space"].exists ? keys.keys["space"].tap() : page.buttons["space"].tap(); rest(0.8)
+            let space = { keys.keys["space"].exists ? keys.keys["space"].tap() : keys.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: self.pad ? 0.88 : 0.85)).tap() }
+            space(); rest(0.6); check("letters arrive", text.lowercased() == "hello ", text)
+            for c in "teh" { keys.keys[String(c)].tap() }; space(); rest(0.8)
             check("a correction arrives", text.lowercased() == "hello the ", text); print("TEXT", text)
             if keys.keys["delete"].exists { for _ in 0..<3 { keys.keys["delete"].tap() } }; rest(0.6); print("TEXT", text); shot("6-typed")
         }
@@ -82,7 +90,35 @@ final class Phones: XCTestCase {
         rest(1.5); shot("e-pasted"); let c = json("/get")["clip"] as? [Any] ?? []; check("pasted there it is on the PC", (c.last as? String) == "from the phone 🍪", "\(c)")
         check("settings", tap("Settings")); rest(1); shot("a-settings"); print("SETTINGS", page.webViews.firstMatch.debugDescription)
         check("still the same connection", (json("/get")["phones"] as? Int ?? 0) > 0)
-        ask("/end")
     }
+
+    // ---- not at home ----
+    var far: Int { ((json("/state")["phones"] as? [[String: Any]]) ?? []).filter { ($0["road"] as? String) != "home" }.count }
+    /// The page on the little page's address: through the introduction service, and then directly. After that its icon, which Safari's memory is closed to.
+    func testRemote() {
+        continueAfterFailure = true; let invitation = ask("/invite"); guard invitation.hasPrefix("http") else { return }
+        quiet(); ask("/open?u=" + enc(invitation)); var digits = ""
+        check("from afar: the PC asks", until(15) { digits = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return digits != "" }); rest(1); shot("r1-number"); check("from afar: the same number on both", thing(digits).exists, digits)
+        ask("/allow"); check("from afar: it is in", until(20) { self.far > 0 }, page.webViews.firstMatch.debugDescription); rest(2.5); shot("r2-in")
+        if thing("Done").exists { _ = tap("Done") }; rest(1.5); shot("r3-icon"); check("from afar: the advice for the icon", thing("Add to Home Screen").exists)
+        // Safari's own way to an icon
+        let bar = safari.buttons["More"].firstMatch.exists ? safari.buttons["More"].firstMatch : safari.buttons["MoreMenuButton"].firstMatch
+        if bar.exists { bar.tap(); rest(1.5); shot("r4-more") }
+        let share = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")).firstMatch
+        if share.waitForExistence(timeout: 3) { share.tap(); rest(2.5) }; shot("r5-share"); print("SHARE", safari.debugDescription)
+        let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")); let item = { (0..<add.count).map { add.element(boundBy: $0) }.last { $0.isHittable && $0.elementType != .staticText } ?? add.firstMatch }
+        for _ in 0..<4 where !item().isHittable { safari.swipeUp(); rest(0.8) }
+        item().tap(); rest(2.5); shot("r6-add"); print("ADD", safari.debugDescription)
+        let yes = safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch; if yes.exists { yes.tap() }; rest(3); shot("r7-added")
+        XCUIDevice.shared.press(.home); rest(2); let icon = home.icons["Cookimote"].firstMatch
+        for _ in 0..<4 where !icon.isHittable { home.swipeLeft(); rest(1) }
+        shot("r8-home"); check("from afar: there is an icon", icon.exists)
+        if icon.exists {
+            let before = devices; safari.terminate(); rest(6); icon.tap(); check("from afar: the icon is in without a question", until(25) { self.far > 0 }, "\(json("/state"))"); rest(3); shot("r9-web-app"); check("from afar:   … as the same phone", devices == before, "\(devices)")
+            // Once more: now it lives from its own memory.
+            let web = XCUIApplication(bundleIdentifier: "com.apple.webapp"); web.terminate(); rest(7); check("from afar: closed, and gone", far == 0, "\(json("/state")["phones"] ?? "")"); XCUIDevice.shared.press(.home); rest(1); icon.tap(); check("from afar: opened again it is in at once", until(20) { self.far > 0 }); rest(2); shot("ra-again")
+        }
+    }
+    override class func tearDown() { Phones().ask("/end") }
     func turning(_ n: String) { turn(.landscapeLeft); shot("4-\(n)-sideways"); turn(.portrait) }
 }

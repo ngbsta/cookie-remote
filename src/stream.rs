@@ -4,6 +4,7 @@ use crate::jpeg::{Encoder, Rect};
 use crate::link::Road;
 use crate::plat;
 use crate::session::Session;
+use crate::thrift::{self, Thrift};
 use crate::tiles::Tiles;
 use crate::util::Lock;
 use serde_json::{json, Value};
@@ -119,21 +120,10 @@ fn viewers(mon: usize) -> Vec<Arc<Session>> {
 /// (quality in motion, lowest quality on a slow network, fine quality, fine quality with full colour)
 const TIERS: [(u8, u8, u8, bool); 3] = [(62, 38, 84, false), (74, 42, 91, false), (84, 56, 95, true)];
 
-/// From afar the picture starts small and grows if the network has room for it: how much of its size it has, step by step.
-const SIZES: [f64; 4] = [0.36, 0.5, 0.71, 1.0];
-/// And how much it may take in a second there, in bytes, for each of the three choices. The last one takes what it gets.
-const THRIFT: [f64; 3] = [400_000.0, 1_000_000.0, f64::MAX];
-/// Bytes that a point of a whole picture takes, about. Only to guess how long the next larger one would be on its way.
-const POINT: f64 = 0.16;
-
 /// What the watching thread knows about one phone.
 struct Eye {
-    /// It is not at home.
-    far: bool,
-    size: usize,
-    sized: Instant,
-    /// Bytes in a millisecond, seen on large pictures.
-    rate: f64,
+    /// Only if it is not at home.
+    thrift: Option<Thrift>,
     asked: u32,
     view: u32,
     tier: usize,
@@ -154,14 +144,14 @@ struct Eye {
 impl Eye {
     fn new() -> Self {
         Eye {
-            far: false, size: 3, sized: Instant::now(), rate: 0.0, asked: 0, view: 0, tier: 1, area: Area { key: 0, x: 0, y: 0, sw: 1, sh: 1, w: 0, h: 0 }, tiles: Tiles::new(1, 1), id: 0, flight: VecDeque::new(), next: Instant::now(),
+            thrift: None, asked: 0, view: 0, tier: 1, area: Area { key: 0, x: 0, y: 0, sw: 1, sh: 1, w: 0, h: 0 }, tiles: Tiles::new(1, 1), id: 0, flight: VecDeque::new(), next: Instant::now(),
             quick: 30.0, slow: 0.0, quality: 0.0, good: 0, cursor: None, shapes: HashSet::new(),
         }
     }
     fn follow(&mut self, s: &Session, m: &plat::Monitor) {
         let far = s.road() == Road::Far;
-        if far != self.far {
-            (self.far, self.size, self.quality, self.asked) = (far, if far { 1 } else { 3 }, 0.0, u32::MAX);
+        if far != self.thrift.is_some() {
+            (self.thrift, self.quality, self.asked) = (far.then(|| Thrift::new(1, Instant::now())), 0.0, u32::MAX);
         }
         let st = s.view.s.get();
         if st.asked == self.asked {
@@ -172,12 +162,15 @@ impl Eye {
         let (mw, mh) = (m.w as f64, m.h as f64);
         let (x, y) = ((w.r[0] * mw).floor() as usize, (w.r[1] * mh).floor() as usize);
         let (sw, sh) = (((w.r[2] * mw).ceil() as usize).min(m.w as usize) - x, ((w.r[3] * mh).ceil() as usize).min(m.h as usize) - y);
-        let k = (w.w as f64 / sw as f64).min(w.h as f64 / sh as f64).min(1.0) * SIZES[self.size];
+        let k = (w.w as f64 / sw as f64).min(w.h as f64 / sh as f64).min(1.0) * self.thrift.as_ref().map_or(1.0, Thrift::scale);
         self.area = Area { key: s.id, x, y, sw, sh, w: ((sw as f64 * k).round() as usize).max(16), h: ((sh as f64 * k).round() as usize).max(16) };
         self.view = w.view;
         if self.tier != w.tier || self.quality == 0.0 {
             self.tier = w.tier;
-            self.quality = if self.far { TIERS[w.tier].1 } else { TIERS[w.tier].0 } as f64;
+            self.quality = if self.thrift.is_some() { TIERS[w.tier].1 } else { TIERS[w.tier].0 } as f64;
+        }
+        if let Some(t) = &mut self.thrift {
+            t.follow(w.tier);
         }
         self.tiles = Tiles::new(self.area.w, self.area.h);
         self.next = Instant::now();
@@ -194,9 +187,8 @@ impl Eye {
                     let ms = t.duration_since(sent).as_secs_f64() * 1000.0;
                     self.quick = if ms < self.quick { ms } else { self.quick + (ms - self.quick) * 0.01 };
                     self.slow += (ms - self.slow) * 0.15;
-                    if size > 12_000 {
-                        let r = size as f64 / ms.max(1.0);
-                        self.rate += (r - self.rate) * if self.rate == 0.0 { 1.0 } else { 0.2 };
+                    if let Some(t) = &mut self.thrift {
+                        t.seen(size, ms, self.quick);
                     }
                 }
             }
@@ -209,17 +201,15 @@ impl Eye {
             s.out.forget_pictures();
         }
     }
-    /// How many pictures may be under way: enough to fill the time an answer takes, no more, or they would queue up.
-    fn room(&self) -> usize {
-        ((self.quick / 16.0).ceil() as usize + 1).clamp(2, 4)
+    /// Whether another picture may go out: enough of them to fill the time an answer takes, no more, or they would queue up.
+    fn room(&self) -> bool {
+        let sent: usize = self.flight.iter().map(|f| f.2).sum();
+        self.flight.len() < ((self.quick / 16.0).ceil() as usize + 1).clamp(2, 4) && self.thrift.as_ref().is_none_or(|t| self.flight.is_empty() || (sent as f64) < t.budget() * 0.2)
     }
     /// Answers taking much longer than they could means the network is full: smaller pictures, and slowly back up again.
     fn tune(&mut self) {
         let (top, low, ..) = TIERS[self.tier];
         if self.slow > self.quick * 2.0 + 22.0 {
-            if self.far && self.quality <= low as f64 && self.sized.elapsed() > Duration::from_secs(3) {
-                self.resize(self.size.saturating_sub(1));
-            }
             self.quality = (self.quality - 3.0).max(low as f64);
             self.slow *= 0.8;
             self.good = 0;
@@ -227,32 +217,31 @@ impl Eye {
             self.good += 1;
             if self.good > 24 {
                 self.good = 0;
-                if self.quality >= top as f64 {
-                    self.grow(400.0);
-                }
                 self.quality = (self.quality + 2.0).min(top as f64);
             }
         }
     }
-    /// The next larger picture, if a whole one would not be on its way for longer than this.
-    fn grow(&mut self, ms: f64) {
-        let next = (self.size + 1).min(3);
-        let points = (self.area.w * self.area.h) as f64 * (SIZES[next] / SIZES[self.size]).powi(2);
-        if self.far && next != self.size && self.rate * ms > points * POINT && self.sized.elapsed() > Duration::from_secs(2) {
-            self.resize(next);
+    /// What moved has gone out. At home the network decides how fine the next one is, from afar what this one cost.
+    fn paid(&mut self) {
+        let (top, low, ..) = TIERS[self.tier];
+        if let (Some(t), Some(f)) = (&mut self.thrift, self.flight.back()) {
+            if t.paid(f.2, &mut self.quality, (top as f64, low as f64), Instant::now()) {
+                self.asked = u32::MAX;
+            }
         }
     }
-    fn resize(&mut self, to: usize) {
-        if to != self.size {
-            (self.size, self.sized, self.asked) = (to, Instant::now(), u32::MAX);
+    /// Nothing moves. True if the picture is about to come in another size.
+    fn still(&mut self) -> bool {
+        let points = self.area.w * self.area.h;
+        let grows = self.flight.is_empty() && self.thrift.as_mut().is_some_and(|t| t.still(points, Instant::now()));
+        if grows {
+            self.asked = u32::MAX;
         }
+        grows
     }
     /// How long to wait after a picture of this size.
     fn rest(&self, bytes: usize) -> Duration {
-        if !self.far {
-            return FRAME - Duration::from_millis(3);
-        }
-        Duration::from_secs_f64((bytes as f64 / THRIFT[self.tier]).clamp(0.030, 0.5))
+        self.thrift.as_ref().map_or(FRAME - Duration::from_millis(3), |t| t.rest(bytes))
     }
 }
 
@@ -320,7 +309,7 @@ fn watch(mon: usize) {
             .iter()
             .map(|(_, e)| {
                 if e.tiles.stale() {
-                    if e.flight.len() < e.room() { e.next.saturating_duration_since(now) } else { Duration::from_millis(3) }
+                    if e.room() { e.next.saturating_duration_since(now) } else { Duration::from_millis(3) }
                 } else if e.tiles.rough() || !e.flight.is_empty() {
                     Duration::from_millis(12)
                 } else {
@@ -358,27 +347,30 @@ fn watch(mon: usize) {
                     }
                 }
                 plat::News::Look => {
-                    if e.flight.len() < e.room() && Instant::now() >= e.next {
+                    if e.room() && Instant::now() >= e.next {
                         for r in c.compare(&e.area) {
                             e.tiles.mark(r);
                         }
                     }
                 }
             }
-            if e.flight.len() >= e.room() || Instant::now() < e.next || !c.ready() {
+            if !e.room() || Instant::now() < e.next || !c.ready() {
                 continue;
             }
-            let (_, _, fine, full) = TIERS[e.tier];
-            let (rects, q, half) = if e.tiles.stale() {
-                e.tune();
-                (e.tiles.take(ms), e.quality as u8, true)
-            } else if e.tiles.rough() && e.flight.is_empty() {
-                (e.tiles.polish(ms.saturating_sub(STILL), 330_000), fine, !full)
-            } else {
-                // Nothing moves and everything is sharp: time to see whether it can be larger.
-                if e.flight.is_empty() {
-                    e.grow(900.0);
+            let (top, _, fine, full) = TIERS[e.tier];
+            let moves = e.tiles.stale();
+            let (rects, q, half) = if moves {
+                if e.thrift.is_none() {
+                    e.tune();
                 }
+                (e.tiles.take(ms), e.quality as u8, true)
+            } else if e.still() {
+                continue;
+            } else if e.tiles.rough() && e.flight.is_empty() {
+                // From afar only the best choice gets the very best.
+                let (still, fine) = if e.thrift.is_some() { (thrift::STILL, if full { fine } else { top }) } else { (STILL, fine) };
+                (e.tiles.polish(ms.saturating_sub(still), 330_000), fine, !full)
+            } else {
                 continue;
             };
             if rects.is_empty() {
@@ -387,6 +379,9 @@ fn watch(mon: usize) {
             if send(s, e, c, &rects, q, half, &mut enc).is_err() {
                 cap = None;
                 break;
+            }
+            if moves {
+                e.paid();
             }
         }
     }

@@ -171,7 +171,7 @@ impl Read for Body {
         b[..n].copy_from_slice(&self.now[self.at..self.at + n]);
         (self.at, self.left, self.taken) = (self.at + n, self.left - n as u64, self.taken + n as u64);
         // The phone only sends on once this is written down, so nothing piles up here.
-        if self.taken - self.told >= 32 << 10 || self.left == 0 {
+        if self.taken - self.told >= PIECE as u64 || self.left == 0 {
             self.told = self.taken;
             self.line.answer(self.id, 3, self.taken.to_string().as_bytes());
         }

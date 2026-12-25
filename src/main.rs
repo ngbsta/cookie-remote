@@ -25,6 +25,7 @@ mod remote;
 mod session;
 mod stream;
 mod themes;
+mod thrift;
 mod tiles;
 mod title;
 mod touch;
