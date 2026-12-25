@@ -11,13 +11,16 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// Address inside the QR code: always a plain IP, because that works on every network. The page then moves to the lasting name.
-/// The ticket in it pairs one phone, once.
-pub fn link() -> String {
+/// What the QR code leads to: the page that finds this PC from anywhere. Without the internet it is the address in this network: a plain IP, because that works everywhere, and the
+/// page then moves to the lasting name. The ticket in it pairs one phone, once. `new`: one that has not been on the screen for long.
+pub fn link(new: bool) -> (String, bool) {
     let a = app();
+    if let Some(l) = a.remote.link(new) {
+        return (l, false);
+    }
     let v = a.addresses();
     let base = v.iter().find(|x| !x.contains(".local")).or(v.first()).cloned().unwrap_or_default();
-    format!("{base}/#t={}", a.tickets.current())
+    (format!("{base}/#t={}", a.tickets.current()), true)
 }
 
 pub fn qr(text: &str) -> Value {
@@ -35,12 +38,13 @@ pub fn qr(text: &str) -> Value {
 pub fn state() -> Value {
     let a = app();
     let (seq, log) = a.events.list();
-    let l = link();
+    // Right after the start the line to the internet needs a moment. Until then there is no code, rather than one that changes under the camera.
+    let (l, local) = if a.remote.soon() { (String::new(), false) } else { link(false) };
     let code = a.code.get().as_ref().filter(|c| c.until > Instant::now() && c.tries > 0).map(|c| json!({"d": c.digits, "left": c.until.duration_since(Instant::now()).as_secs()}));
     json!({
         "t": "state", "lang": a.lang(), "skin": a.skin(), "seq": seq, "log": log,
         "phones": a.phones().iter().map(|s| json!({"id": s.device, "name": s.name(), "road": s.road().name(), "ms": s.ms.load(Ordering::Relaxed), "live": s.view.live()})).collect::<Vec<_>>(), "devices": a.device_list(), "late": a.late_ones(),
-        "paired": a.cfg.get().paired, "host": *a.host.get(), "ports": *a.ports.get(), "addr": a.addresses(), "qr": qr(&l), "code": code, "power": a.power.json(),
+        "paired": a.cfg.get().paired, "host": *a.host.get(), "ports": *a.ports.get(), "addr": a.addresses(), "qr": if l.is_empty() { Value::Null } else { qr(&l) }, "local": local, "code": code, "power": a.power.json(),
         "auto": plat::autostart(), "wall": plat::firewall(), "remote": a.remote.state(), "net": a.nets.state(),
     })
 }
@@ -82,28 +86,24 @@ fn command(v: &Value, out: &Outbox) {
         "ms" => {
             out.json(&json!({"t": "ms", "l": a.phones().iter().map(|s| s.ms.load(Ordering::Relaxed)).collect::<Vec<_>>()}));
             // The QR code on the screen has had its time.
-            if !a.tickets.stale() {
+            if !a.remote.stale().unwrap_or_else(|| a.tickets.stale()) {
                 return;
             }
         }
         "copy" => {
-            let l = link();
+            let l = link(true).0;
             out.json(&json!({"t": "copied", "ok": plat::copy(&l)}));
             return;
         }
         "code" => {
             a.new_code();
         }
-        "remote" => return a.remote.switch(v["v"] == true),
-        "invite" => return a.remote.invite(v["id"].as_str().unwrap_or_default()),
-        "uninvite" => return a.remote.uninvite(),
         "net" => return a.nets.answer(v["v"] == true),
         "allow" => return a.remote.allow(v["v"] == true),
         // The address is ours: whoever says that this version is no longer safe does not get to say where the next one is.
         "get" => {
             plat::open(crate::app::RELEASES);
         }
-        "unfar" => return a.remote.take_back(v["id"].as_str().unwrap_or_default()),
         "forget" => a.forget_all(),
         "remove" => return a.forget(v["id"].as_str().unwrap_or_default()),
         "rename" => return a.rename(v["id"].as_str().unwrap_or_default(), v["v"].as_str().unwrap_or_default()),

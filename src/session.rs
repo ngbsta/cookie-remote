@@ -9,6 +9,7 @@ use crate::util::{clip, cover, hex, random, same, Lock};
 use crate::{keys, log, plat, power, stream};
 use serde_json::{json, Value};
 use std::io;
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -23,6 +24,8 @@ pub struct Session {
     /// Known to both ends and never sent: covers what nobody else on the network may read. Empty where everything is encrypted anyway.
     cover: String,
     road: AtomicU8,
+    /// From where it comes right now.
+    at: Mutex<Option<IpAddr>>,
     pub ms: AtomicU32,
     pub mon: AtomicUsize,
     held: Mutex<Vec<char>>,
@@ -110,7 +113,7 @@ impl Session {
         self.out.close();
     }
     pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), at: Mutex::default(), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
@@ -118,6 +121,12 @@ impl Session {
     }
     pub fn road(&self) -> Road {
         [Road::Home, Road::Near, Road::Far][self.road.load(Ordering::Relaxed) as usize]
+    }
+    pub fn at(&self) -> Option<IpAddr> {
+        *self.at.get()
+    }
+    pub fn set_at(&self, a: Option<IpAddr>) {
+        *self.at.get() = a;
     }
     /// True if that is something new.
     pub fn set_road(&self, r: Road) -> bool {
@@ -347,17 +356,18 @@ impl Session {
                 app().event(if ok { "link" } else { "open-failed" }, &[clip(u.split('/').nth(2).unwrap_or(u), 60), &self.name()]);
                 self.out.json(&json!({"t": "opened", "ok": ok, "name": ""}));
             }
-            // What a phone with remote access can do about the others that have it: one of them may be lost or stolen.
-            "fars" | "fargone" | "faroff" if app().device(&self.device).is_some_and(|d| !d.far.is_empty()) => {
-                match text("t") {
-                    "fargone" => app().forget(text("id")),
-                    "faroff" => return app().remote.switch_off(&self.name()),
-                    _ => {}
+            // The list of paired devices, also on a phone: another one may be lost or stolen.
+            "devs" | "remove" if app().device(&self.device).is_some() => {
+                if text("t") == "remove" {
+                    app().forget(text("id"));
                 }
-                self.out.json(&json!({"t": "fars", "l": app().far_list(&self.device)}));
+                self.out.json(&json!({"t": "devs", "l": app().device_list(), "me": self.device}));
             }
+            // It uses the address in this network, and wants to go on where it works from everywhere.
+            "wider" if self.road() == Road::Home => app().remote.hand(self),
             "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "k": app().home_key(&self.device)})),
-            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device)})),
+            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device, true, self.at())})),
+            "icon" if self.road() != Road::Home => self.out.json(&json!({"t": "icon", "i": app().remote.moving(&self.device, false, self.at())})),
             // What the phone says about itself, and what went wrong on it, also while there was no connection.
             "agent" => log::line("phone", &format!("{} is {}{}", log::who(&self.device), log::browser(text("v")), if v["home"] == true { ", from its home screen" } else { "" })),
             "oops" => {

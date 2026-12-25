@@ -37,8 +37,7 @@ pub fn start(a: &App) {
     let _ = WHERE.set(a.dir.clone());
     *LOG.get() = Some(Log { dir: a.dir.clone(), last: String::new(), again: 0, at: Instant::now() });
     let c = a.cfg.get();
-    let far = c.devices.iter().filter(|d| !d.far.is_empty()).count();
-    let text = format!("{} on {}, {} processors; {} devices, {far} of them from afar; remote access {}", build(), plat::system(), std::thread::available_parallelism().map_or(0, |n| n.get()), c.devices.len(), if c.remote.on { "on" } else { "off" });
+    let text = format!("{} on {}, {} processors; {} devices", build(), plat::system(), std::thread::available_parallelism().map_or(0, |n| n.get()), c.devices.len());
     drop(c);
     line("start", &text);
 }

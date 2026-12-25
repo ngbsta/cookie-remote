@@ -1,4 +1,4 @@
-//! The line to the introduction service. It is only there while remote access is on, and all that comes through it are letters that are opened
+//! The line to the introduction service. All that comes through it are letters that are opened
 //! elsewhere, plus the one word that this version is no longer safe.
 use super::Tell;
 use crate::app::{app, VERSION};
@@ -14,7 +14,7 @@ const ANSWER: Duration = Duration::from_secs(12);
 
 /// Why one round came to its end.
 enum End {
-    /// Remote access was switched off.
+    /// It was said that this version is not safe any more.
     Off,
     /// It stood for a while, or never.
     Lost(bool),
@@ -23,7 +23,6 @@ enum End {
 pub fn run() {
     let mut tries = 0;
     loop {
-        // Nothing at all goes out before somebody switches it on.
         app().remote.until_on();
         match round() {
             End::Off => tries = 0,
@@ -65,7 +64,6 @@ fn round() -> End {
         }
         // Another network, or a long sleep: the old line may be dead without a sign.
         if now >= due || plat::addresses() != net {
-            r.idle();
             net = plat::addresses();
             if asked.is_none() {
                 wire.send("ping");

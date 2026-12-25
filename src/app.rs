@@ -174,7 +174,7 @@ impl App {
         if let (Some(i), Value::Object(ok)) = (i.as_object_mut(), ok) {
             i.extend(ok);
         }
-        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name, "far": !d.far.is_empty()})).into();
+        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name})).into();
         s.out.json(&i);
         true
     }

@@ -96,7 +96,7 @@ pub fn main() {
             format!("{}.{}", j.key, j.secret)
         }
     };
-    println!("{}", json!({"ports": ports, "pc": app().pc_token, "key": key, "link": crate::pcui::link()}));
+    println!("{}", json!({"ports": ports, "pc": app().pc_token, "key": key, "link": crate::pcui::link(false).0}));
     loop {
         std::thread::park();
     }
@@ -464,9 +464,9 @@ impl Desk {
 }
 
 pub fn test(path: &str, q: &Request) -> String {
-    if path == "/test/invite" {
+    if path == "/test/code" {
         // What a camera would read off the window.
-        return json!({"u": app().remote.code()}).to_string();
+        return json!({"u": crate::pcui::link(false).0}).to_string();
     }
     if path == "/test/set" {
         let v: Value = serde_json::from_str(q.q("j")).unwrap_or_default();

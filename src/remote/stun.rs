@@ -1,4 +1,4 @@
-//! Asks a public server from which address our packets come once they have left the house (STUN, RFC 8489).
+//! Asks a public server from which address our packets come once they have left the house (STUN, RFC 8489), and a phone whether it is where its packets say it is.
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 
 const MAGIC: u32 = 0x2112_A442;
@@ -35,6 +35,47 @@ pub fn answer(b: &[u8]) -> Option<(Id, SocketAddr)> {
     None
 }
 
+/// A question to the phone itself, the way ICE asks it (RFC 8445). Only the one who can read our letter knows the names and the password in it, and the answer has to come from
+/// where the question went. So whoever answers really is there, and nobody can pretend it from outside.
+pub fn check(id: &Id, names: &str, password: &str) -> Vec<u8> {
+    let mut b = question(id).to_vec();
+    let put = |b: &mut Vec<u8>, kind: u16, v: &[u8]| {
+        b.extend(kind.to_be_bytes());
+        b.extend((v.len() as u16).to_be_bytes());
+        b.extend(v);
+        b.resize(b.len().next_multiple_of(4), 0);
+        let n = (b.len() - 20) as u16;
+        b[2..4].copy_from_slice(&n.to_be_bytes());
+    };
+    put(&mut b, 0x0006, names.as_bytes());
+    put(&mut b, 0x0024, &1_853_824_767u32.to_be_bytes());
+    // We are the one that was called.
+    put(&mut b, 0x8029, &id[..8]);
+    // Both sums count the length as if they stood there already.
+    for (kind, size) in [(0x0008, 20), (0x8028, 4)] {
+        let n = (b.len() - 20 + 4 + size) as u16;
+        b[2..4].copy_from_slice(&n.to_be_bytes());
+        let sum = if kind == 0x0008 { hmac_sha1(password.as_bytes(), &b).to_vec() } else { (crate::util::crc(&b) ^ 0x5354_554e).to_be_bytes().to_vec() };
+        put(&mut b, kind, &sum);
+    }
+    b
+}
+fn hmac_sha1(key: &[u8], m: &[u8]) -> [u8; 20] {
+    let mut k = [0u8; 64];
+    if key.len() > 64 {
+        k[..20].copy_from_slice(&sha1_smol::Sha1::from(key).digest().bytes());
+    } else {
+        k[..key.len()].copy_from_slice(key);
+    }
+    let pad = |x: u8, m: &[u8]| {
+        let mut s = sha1_smol::Sha1::new();
+        s.update(&k.map(|b| b ^ x));
+        s.update(m);
+        s.digest().bytes()
+    };
+    pad(0x5c, &pad(0x36, m))
+}
+
 /// Where these servers are right now, of each one address of either kind.
 pub fn servers(names: &[String]) -> Vec<SocketAddr> {
     names.iter().flat_map(|n| {
@@ -47,6 +88,15 @@ pub fn servers(names: &[String]) -> Vec<SocketAddr> {
 mod tests {
     use super::*;
     use crate::util::unhex;
+    /// The first example of RFC 5769, with the attributes in our order: its own sums are checked by the browsers in tests/test_remote.py.
+    #[test]
+    fn a_question_to_a_phone() {
+        // RFC 2202, test case 2.
+        assert_eq!(crate::util::hex(&hmac_sha1(b"Jefe", b"what do ya want for nothing?")), "effcdf6ae5eb2fa2d27416d5f184df9c259a7c79");
+        let b = check(&[7; 12], "abcd:efgh", "secret");
+        assert_eq!((b.len(), u16::from_be_bytes([b[2], b[3]]) as usize), (20 + 16 + 8 + 12 + 24 + 8, b.len() - 20));
+        assert_eq!((&b[20..24], &b[24..33], &b[56..60], &b[80..84]), (&[0, 6, 0, 9][..], &b"abcd:efgh"[..], &[0, 8, 0, 20][..], &[0x80, 0x28, 0, 4][..]));
+    }
     /// From RFC 5769.
     #[test]
     fn the_examples_of_the_rfc() {

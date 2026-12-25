@@ -68,7 +68,7 @@ pub struct Device {
     pub keys: Vec<Key>,
     pub made: u64,
     pub seen: u64,
-    /// Its permission for remote access, one for each place that has it. Empty: it has none.
+    /// Its places on the phone that come through the page on the internet, from anywhere: the browser, the icon.
     pub far: Vec<Far>,
     /// Where it was last, to know it again: network card and address together. Behind some repeaters several phones share a card.
     pub mac: String,
@@ -191,12 +191,18 @@ impl App {
         self.save();
         j
     }
-    /// A phone that comes from afar first, and is not on the list yet.
-    pub fn add(&self, name: &str, tablet: bool) -> String {
+    /// A phone that came through the page on the internet. `here`: where it is in this house, if it is, and then it may turn out to be one that is on the list already.
+    /// Gives its place there, and whether it is new.
+    pub fn add(&self, name: &str, tablet: bool, here: Option<IpAddr>) -> (String, bool) {
+        let mac = here.and_then(plat::card_of).unwrap_or_default();
+        let ip = here.map(|i| i.to_string()).unwrap_or_default();
         let mut c = self.cfg.get();
+        if let Some(d) = c.devices.iter().find(|d| !mac.is_empty() && d.mac == mac && d.ip == ip && d.tablet == tablet) {
+            return (d.id.clone(), false);
+        }
         let (id, name) = (random_text::<8>(), free_name(&c.devices, name, ""));
-        c.devices.push(Device { id: id.clone(), name, tablet, made: unix_ms(), seen: unix_ms(), ..Default::default() });
-        id
+        c.devices.push(Device { id: id.clone(), name, tablet, made: unix_ms(), seen: unix_ms(), mac, ip, ..Default::default() });
+        (id, true)
     }
     /// A key with which a phone that came from afar gets in at home too: for when something on the internet is missing.
     pub fn home_key(&self, id: &str) -> Option<String> {
@@ -268,6 +274,7 @@ impl App {
             let Some(i) = c.devices.iter().position(|d| d.id == id) else { return };
             let d = c.devices.remove(i);
             c.remote.bury(&d.far);
+            c.remote.uninvite(Some(id));
             c.shared = None;
             drop(c);
             self.cut_off(|s| s.device == id || s.device.is_empty());
@@ -283,6 +290,7 @@ impl App {
             let mut c = self.cfg.get();
             let far: Vec<Far> = c.devices.drain(..).flat_map(|d| d.far).collect();
             c.remote.bury(&far);
+            c.remote.uninvite(None);
             c.shared = None;
             drop(c);
             *self.code.get() = None;
@@ -300,7 +308,7 @@ impl App {
         let here = self.phones();
         let mut l: Vec<(bool, Device)> = self.cfg.get().devices.iter().map(|d| (here.iter().any(|s| s.device == d.id), d.clone())).collect();
         l.sort_by_key(|(on, d)| (!on, std::cmp::Reverse(d.seen)));
-        l.iter().map(|(on, d)| json!({"id": d.id, "name": d.name, "tablet": d.tablet, "on": on, "seen": d.seen, "far": !d.far.is_empty()})).collect()
+        l.iter().map(|(on, d)| json!({"id": d.id, "name": d.name, "tablet": d.tablet, "on": on, "seen": d.seen})).collect()
     }
     /// Whether phones of an older version may still be on their way, which would have to pair again.
     pub fn late_ones(&self) -> bool {

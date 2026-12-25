@@ -155,17 +155,13 @@ pub fn clip(s: &str, n: usize) -> &str {
     s.char_indices().nth(n).map(|(i, _)| &s[..i]).unwrap_or(s)
 }
 
+pub fn crc(data: &[u8]) -> u32 {
+    !data.iter().fold(!0u32, |c, x| (0..8).fold(c ^ *x as u32, |c, _| if c & 1 != 0 { c >> 1 ^ 0xedb8_8320 } else { c >> 1 }))
+}
 pub fn gzip(data: &[u8]) -> Vec<u8> {
     let mut o = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
     o.extend(miniz_oxide::deflate::compress_to_vec(data, 8));
-    let mut crc = !0u32;
-    for &x in data {
-        crc ^= x as u32;
-        for _ in 0..8 {
-            crc = if crc & 1 != 0 { crc >> 1 ^ 0xedb8_8320 } else { crc >> 1 };
-        }
-    }
-    o.extend((!crc).to_le_bytes());
+    o.extend(crc(data).to_le_bytes());
     o.extend((data.len() as u32).to_le_bytes());
     o
 }
