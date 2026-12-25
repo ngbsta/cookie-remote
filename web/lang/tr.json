@@ -391,6 +391,7 @@
     "e:clip-in": "%1 panoya bir şey koydu",
     "e:phone-far": "%1 uzaktan bağlandı",
     "e:far-new": "%1 ev dışından eşleşti",
+    "e:far-wide": "%1 artık her yerden bağlanabilir",
     "e:far-icon": "%1 artık ana ekranındaki simgeden de bağlanıyor",
     "e:far-none": "%1 uzaktan denedi, doğrudan bağlantı kurulamadı",
     "e:far-strict": "%1 doğrudan bağlanamadı: buradaki modem her bağlantıya ayrı adres veriyor",

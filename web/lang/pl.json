@@ -391,6 +391,7 @@
     "e:clip-in": "%1: coś trafiło do schowka",
     "e:phone-far": "Połączono zdalnie: %1",
     "e:far-new": "Sparowano z zewnątrz: %1",
+    "e:far-wide": "Może się teraz łączyć z każdego miejsca: %1",
     "e:far-icon": "Łączy się teraz także z ikony na ekranie początkowym: %1",
     "e:far-none": "%1: nie udało się zdalnie połączyć bezpośrednio",
     "e:far-strict": "%1: brak bezpośredniego połączenia, tutejszy router daje każdemu połączeniu inny adres",

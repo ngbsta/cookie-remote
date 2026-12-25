@@ -30,6 +30,8 @@ const PATIENCE: Duration = Duration::from_secs(18);
 const GATHER: Duration = Duration::from_millis(150);
 /// A phone in this house has shown within this time that it is. After that somebody has to be asked.
 const GRACE: Duration = Duration::from_millis(1200);
+/// So long may it take until the last words have arrived.
+const LAST_WORDS: Duration = Duration::from_millis(1500);
 /// So long the question in the window counts. A browser does not go on trying for much longer.
 const QUESTION: Duration = Duration::from_secs(150);
 
@@ -61,6 +63,9 @@ pub struct Handle {
     tell: mpsc::Sender<Do>,
 }
 impl Handle {
+    pub fn is_way_of(&self, s: &Session) -> bool {
+        std::ptr::addr_eq(Arc::as_ptr(&self.line), Arc::as_ptr(&s.out))
+    }
     pub fn tell(&self, d: Do) {
         let _ = self.tell.send(d);
     }
@@ -75,7 +80,8 @@ struct Queue {
     gone: usize,
     /// Whose turn it is of the two that can wait.
     turn: bool,
-    closing: bool,
+    /// Since when it is to end, once the last words have arrived.
+    closing: Option<Instant>,
     dead: bool,
 }
 /// What waits to go out. Small things always go first.
@@ -87,7 +93,7 @@ pub struct Line {
 impl Line {
     fn put(&self, f: impl FnOnce(&mut Queue)) {
         let mut q = self.q.get();
-        if q.dead || q.closing || q.small.len() > 4000 {
+        if q.dead || q.closing.is_some() || q.small.len() > 4000 {
             return;
         }
         f(&mut q);
@@ -126,7 +132,7 @@ impl Out for Line {
         q.pictures.truncate(keep);
     }
     fn close(&self) {
-        self.q.get().closing = true;
+        self.q.get().closing.get_or_insert_with(Instant::now);
         self.wake();
     }
     fn kill(&self) {
@@ -135,7 +141,7 @@ impl Out for Line {
     }
     fn dead(&self) -> bool {
         let q = self.q.get();
-        q.dead || q.closing
+        q.dead || q.closing.is_some()
     }
 }
 
@@ -231,7 +237,7 @@ struct Gate {
     names: String,
     password: String,
     /// What we asked at addresses in this house.
-    checks: Vec<(stun::Id, SocketAddr)>,
+    checks: Vec<(stun::Id, usize, SocketAddr)>,
     /// Since when there is a way.
     way: Option<Instant>,
     /// Since when the window asks.
@@ -475,7 +481,7 @@ impl Peer {
                 if self.outside(i, &b) {
                     return;
                 }
-                if self.proof(from, &b) {
+                if self.proof(i, from, &b) {
                     return;
                 }
                 if b.is_empty() || (b[0] > 3 && !self.known.contains(&from)) {
@@ -516,18 +522,18 @@ impl Peer {
     fn question(&mut self, i: usize, at: SocketAddr) {
         let Some(g) = self.gate.as_mut().filter(|_| at.is_ipv4() && is_local(at.ip())) else { return };
         let id: stun::Id = random();
-        g.checks.push((id, at));
+        g.checks.push((id, i, at));
         let _ = self.socks[i].1.send_to(&stun::check(&id, &g.names, &g.password), at);
     }
     /// Whether this was the answer to that.
-    fn proof(&mut self, from: SocketAddr, b: &[u8]) -> bool {
+    fn proof(&mut self, i: usize, from: SocketAddr, b: &[u8]) -> bool {
         let Some(g) = &self.gate else { return false };
         let Some((id, _)) = stun::answer(b) else { return false };
-        if !g.checks.contains(&(id, from)) {
+        if !g.checks.contains(&(id, i, from)) || !stun::is_signed(b, &g.password) {
             return false;
         }
-        let ours = self.socks.iter().map(|s| s.0.ip()).find(|o| app().nets.house(*o, from.ip()));
-        if ours.is_some() {
+        // The network it came through is the one that counts: this PC may be in others as well, a VPN for example.
+        if app().nets.house(self.socks[i].0.ip(), from.ip()) {
             if let Some(d) = app().remote.proven(&self.job.slot, from.ip()) {
                 log::line("remote", "it is in this house: no question");
                 self.open(d);
@@ -621,7 +627,7 @@ impl Peer {
     }
     /// A request: its number, what this piece of it is, and the piece.
     fn ask(&mut self, b: &[u8]) {
-        let (Some(ses), Some((id, rest))) = (self.session.clone(), b.split_first_chunk::<4>()) else { return };
+        let (Some(ses), Some((id, rest))) = (self.session.clone().filter(|s| !s.out.dead()), b.split_first_chunk::<4>()) else { return };
         let (id, Some((kind, b))) = (u32::from_be_bytes(*id), rest.split_first()) else { return };
         match kind {
             0 if self.bodies.len() < 24 => {
@@ -650,8 +656,12 @@ impl Peer {
     /// Puts into the channels what they take without delay. Some(true) if it did anything, None once it is over.
     fn pump(&mut self) -> Option<bool> {
         self.line.told.store(false, Relaxed);
-        if self.line.q.get().dead {
-            return None;
+        {
+            // The other end may not want to hear that it is over. It does not get to decide that.
+            let q = self.line.q.get();
+            if q.dead || q.closing.is_some_and(|t| t.elapsed() > LAST_WORDS) {
+                return None;
+            }
         }
         let [Some(talk), Some(screen), Some(asks)] = self.channels else { return Some(false) };
         let mut did = false;
@@ -670,7 +680,7 @@ impl Peer {
                 }
                 q.small.pop_front();
                 n
-            } else if q.closing {
+            } else if q.closing.is_some() {
                 // The last words have arrived, then it is over.
                 return if waiting == 0 { None } else { Some(did) };
             } else if waiting > self.flow.room() || (q.answers.is_empty() && q.pictures.is_empty()) {

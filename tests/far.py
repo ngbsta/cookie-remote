@@ -157,7 +157,7 @@ class Net:
         r.set(nets=[['192.168.1.10', 'aabbccddee01']], card='aabbccddee99'); return r
     def browser(s, pw, kind='chromium'):
         t = getattr(pw, kind); w = os.path.join(tempfile.mkdtemp(), 'browser'); open(w, 'w').write(f'#!/bin/sh\nexec ip netns exec ck-phone "{t.executable_path}" "$@"\n'); os.chmod(w, 0o755)
-        return t.launch(executable_path=w, args=['--no-proxy-server'] if kind == 'chromium' else [])
+        return t.launch(executable_path=w, args=['--no-proxy-server', '--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] if kind == 'chromium' else [])      # the little page stands on this machine here, which a page may not ask for
 def wire(a, da, b, db, ms, rate, loss):
     """A cable between two networks that takes its time, as a mobile connection does. It ends with the networks."""
     import collections, fcntl, random, select, struct

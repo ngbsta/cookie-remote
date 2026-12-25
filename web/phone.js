@@ -134,11 +134,12 @@ on.devs = v => {
    A page in a browser goes there by itself, once and without a word, and takes along what is set here. An icon made from the address at home cannot go anywhere: it says so where one asks
    for a new one. */
 let going = '';
-on.wide = v => { info.wide = v.v; if (v.v && info.me && !host.home && way.wider && !store.get('moved', 0) && !going) { going = 'go'; ask({ t: 'wider' }); } };
+const goes = () => info.wide && info.me && way.home && !host.home && way.wider && !store.get('moved', 0), occupied = () => typing() || app.classList.contains('sheet');
+on.wide = v => { info.wide = v.v; if (!goes() || going) return; if (occupied()) { setTimeout(() => { if (live) on.wide({ v: info.wide }); }, 3000); return; } going = 'go'; setTimeout(() => { going = ''; }, 9000); ask({ t: 'wider' }); };
 on.invite = v => {
   const how = going; going = ''; if (!way.wider || !how) return;
   const to = way.wider(v, { ...S, add: store.get('add', 0) });
-  if (how === 'go') { if (typing() || app.classList.contains('sheet')) return; host.page.leave(to).then(() => store.set('moved', 1)).catch(() => {}); return; }
+  if (how === 'go') { host.page.leave(to).then(() => store.set('moved', 1)).catch(() => {}); return; }
   sheet(() => `<h2>${esc(t('inviteT'))}</h2><p>${esc(t('inviteB'))}</p>${host.ios ? `<p class="note calm">${esc(t('inviteS'))}</p>` : ''}<a class="btn main wide" id="ok" href="${esc(to)}">${esc(t('inviteGo'))}</a>`, () => {});
 };
 if (S.add !== undefined) { if (S.add) store.set('add', S.add); delete S.add; save(); }
@@ -169,7 +170,7 @@ on.settled = how => {
 };
 function addHint() {
   if (host.home || !host.kind || store.get('add', 0) || !settled) return;
-  setTimeout(() => { if (live && !store.get('add', 0) && !app.classList.contains('sheet') && !typing()) { store.set('add', 1); addSheet(host.menu); } }, 1600);
+  setTimeout(() => { if (live && !goes() && !store.get('add', 0) && !app.classList.contains('sheet') && !typing()) { store.set('add', 1); addSheet(host.menu); } }, 1600);
 }
 /* How to get there: `menu` says where the way begins in this browser, see host.js. */
 function addSheet(menu, then) {

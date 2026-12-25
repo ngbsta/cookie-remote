@@ -391,6 +391,7 @@
     "e:clip-in": "%1 hat etwas in die Zwischenablage gelegt",
     "e:phone-far": "%1 von unterwegs verbunden",
     "e:far-new": "%1 von außen gekoppelt",
+    "e:far-wide": "%1 kann sich jetzt von überall verbinden",
     "e:far-icon": "%1 verbindet sich jetzt auch vom Home-Bildschirm",
     "e:far-none": "%1 fand von unterwegs keinen direkten Weg",
     "e:far-strict": "%1 fand keinen direkten Weg: Der Router hier gibt jeder Verbindung eine andere Adresse",

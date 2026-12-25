@@ -391,6 +391,7 @@
     "e:clip-in": "%1 a mis quelque chose dans le presse-papiers",
     "e:phone-far": "%1 connecté à distance",
     "e:far-new": "%1 associé depuis l'extérieur",
+    "e:far-wide": "%1 peut maintenant se connecter de partout",
     "e:far-icon": "%1 se connecte maintenant aussi depuis son écran d'accueil",
     "e:far-none": "%1 n'a pas trouvé de chemin direct à distance",
     "e:far-strict": "%1 n'a pas trouvé de chemin direct : la box donne ici une autre adresse à chaque connexion",

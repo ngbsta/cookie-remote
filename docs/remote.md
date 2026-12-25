@@ -47,7 +47,7 @@ or was seen before gets no answer, nothing else happens, and no WebRTC code runs
 in the house. Otherwise the window asks and shows four digits, the same as on the phone.
 
 Whether it is in the house is not something the phone may say. The PC looks: at least one packet has to come from an address on the same cable or Wi-Fi, on a network that was said to be one's own, and not from the router (which speaks
-for all the world outside). Then the PC asks at exactly that address, with the password from the sealed letter, and only an answer from there counts. A VPN, a common internet address or a common range of IPv6 addresses are not enough: then
+for all the world outside). Then the PC asks at exactly that address, with the password from the sealed letter, and only an answer from there that is signed with it counts. A VPN, a common internet address or a common range of IPv6 addresses are not enough: then
 it asks. Until that is decided, what the phone says is kept unread, not even the encryption begins.
 
 A phone that is connected at home by its address there gets the invitation over that connection, covered with its own key.
@@ -75,6 +75,8 @@ it cannot send commands, and nothing is downloaded. At home everything goes on.
   let in: the page says it is only for an icon, the PC takes it back, and the icon can still use it. But whether a page was opened from an icon only the phone itself can say. Somebody who knows how, and gets the link within that day, can
   pretend it, and is in as this phone. It would show: the window notes every use, and the real icon then says that it does not know the PC. Taking the phone off the list puts both out. So do not pass on the address while it carries
   something behind `#`. This is the price for an icon that never asks.
+- A phone that comes by the plain address at home is handed the way to the encrypted page over that same connection. Somebody on the Wi-Fi at home who does not only listen but changes what passes by could take that way himself at that moment,
+  and would then get in from anywhere as this phone. The window notes when a phone has gone over ("can now connect from anywhere"). It happens once for each browser, and never with a phone that was paired by the code in the window.
 - Whoever is on the Wi-Fi at home, sees the code in the window and scans it, is paired. That was so before, too. The window lists every device.
 - The introduction service can be swamped from many addresses at once. Then nobody finds his PC until that is over, or until the next day if the free daily limit is used up. Everything at home goes on.
 - Two networks that both give every partner another address do not let each other through. Many mobile networks do that, but few routers at home.

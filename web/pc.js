@@ -98,7 +98,7 @@ setInterval(() => { if (devsOpen && st && !document.hidden) devices(); }, 20000)
 /* What the upper half asks instead of saying who is connected: whether to let a phone in that is not in this house, or whether this network is one's own. */
 function question() {
   const f = st.remote || {};
-  if (f.ask) return { head: t('farAsk', who(f.ask.name)), sub: t('farAskB'), n: f.ask.n, yes: t('allow'), no: t('deny'), go: v => tell({ t: 'allow', v }) };
+  if (f.ask) return { head: t('farAsk', who(f.ask.name)), sub: t('farAskB'), n: f.ask.n, yes: t('allow'), no: t('deny'), go: v => tell({ t: 'allow', v, n: f.ask.n }) };
   if (st.net === 'ask') return { head: t('netT'), sub: t('netB'), yes: t('yes'), no: t('no'), go: v => tell({ t: 'net', v }) };
   return null;
 }

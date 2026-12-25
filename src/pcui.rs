@@ -100,7 +100,7 @@ fn command(v: &Value, out: &Outbox) {
             a.new_code();
         }
         "net" => return a.nets.answer(v["v"] == true),
-        "allow" => return a.remote.allow(v["v"] == true),
+        "allow" => return a.remote.allow(v["v"] == true, v["n"].as_str()),
         // The address is ours: whoever says that this version is no longer safe does not get to say where the next one is.
         "get" => {
             plat::open(crate::app::RELEASES);

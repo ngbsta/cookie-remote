@@ -131,7 +131,11 @@ impl Nets {
     /// the world outside. Whatever is not certain counts as no.
     pub fn house(&self, ours: IpAddr, who: IpAddr) -> bool {
         let (IpAddr::V4(o), IpAddr::V4(w)) = (ours, who) else { return false };
+        // A router that never says who it is cannot be told from the others.
         let Some(Some(router)) = self.at(ours).filter(|_| w.is_private()) else { return false };
+        if router.starts_with("at ") {
+            return false;
+        }
         let ours = app().cfg.get().networks.as_ref().is_some_and(|k| judge(k, &router) == Verdict::Yes);
         ours && (o == w || plat::card_of(who).is_some_and(|c| c != router))
     }

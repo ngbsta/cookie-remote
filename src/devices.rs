@@ -255,6 +255,7 @@ impl App {
             return;
         }
         let old = c.devices.remove(from);
+        c.remote.hand_on(&old.id, into);
         if let Some(d) = c.devices.iter_mut().find(|d| d.id == into) {
             d.keys.extend(old.keys);
             d.far.extend(old.far);
@@ -276,8 +277,11 @@ impl App {
             c.remote.bury(&d.far);
             c.remote.uninvite(Some(id));
             c.shared = None;
+            // A connection may still go by a name that this phone had before, see `merge`.
+            let on: Vec<String> = c.devices.iter().map(|d| d.id.clone()).collect();
             drop(c);
-            self.cut_off(|s| s.device == id || s.device.is_empty());
+            self.remote.shut(Some((id, &d.far)));
+            self.cut_off(|s| !on.contains(&s.device));
             d.name
         };
         self.save();
@@ -295,6 +299,7 @@ impl App {
             drop(c);
             *self.code.get() = None;
             self.tickets.clear();
+            self.remote.shut(None);
             self.cut_off(|_| true);
         }
         self.save();

@@ -60,6 +60,21 @@ pub fn check(id: &Id, names: &str, password: &str) -> Vec<u8> {
     }
     b
 }
+/// Whether an answer to that comes from somebody who knows the password.
+pub fn is_signed(b: &[u8], password: &str) -> bool {
+    let mut at = 20;
+    while let Some(h) = b.get(at..at + 4) {
+        let (kind, len) = (u16::from_be_bytes([h[0], h[1]]), u16::from_be_bytes([h[2], h[3]]) as usize);
+        if kind == 0x0008 {
+            // The length counts as far as the end of this sum.
+            let mut m = b[..at].to_vec();
+            m[2..4].copy_from_slice(&((at + 4) as u16).to_be_bytes());
+            return !password.is_empty() && b.get(at + 4..at + 24).is_some_and(|s| s == hmac_sha1(password.as_bytes(), &m));
+        }
+        at += 4 + len.next_multiple_of(4);
+    }
+    false
+}
 fn hmac_sha1(key: &[u8], m: &[u8]) -> [u8; 20] {
     let mut k = [0u8; 64];
     if key.len() > 64 {
@@ -95,6 +110,7 @@ mod tests {
         assert_eq!(crate::util::hex(&hmac_sha1(b"Jefe", b"what do ya want for nothing?")), "effcdf6ae5eb2fa2d27416d5f184df9c259a7c79");
         let b = check(&[7; 12], "abcd:efgh", "secret");
         assert_eq!((b.len(), u16::from_be_bytes([b[2], b[3]]) as usize), (20 + 16 + 8 + 12 + 24 + 8, b.len() - 20));
+        assert!(is_signed(&b, "secret") && !is_signed(&b, "secreT") && !is_signed(&b[..50], "secret") && !is_signed(&b, ""));
         assert_eq!((&b[20..24], &b[24..33], &b[56..60], &b[80..84]), (&[0, 6, 0, 9][..], &b"abcd:efgh"[..], &[0, 8, 0, 20][..], &[0x80, 0x28, 0, 4][..]));
     }
     /// From RFC 5769.

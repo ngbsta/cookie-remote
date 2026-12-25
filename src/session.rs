@@ -165,6 +165,10 @@ impl Session {
         plat::button(b, down);
     }
     fn handle(&self, t: &str) {
+        // It has to go: whatever it still says, before it has noticed or because it does not want to, does not count.
+        if self.out.dead() {
+            return;
+        }
         let Some(op) = t.chars().next() else { return };
         if self.is_untried() && !matches!(op, 'p' | '{') {
             return;

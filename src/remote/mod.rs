@@ -73,6 +73,9 @@ pub struct Far {
     /// The number of its last letter. An old letter that somebody kept is worth nothing.
     #[serde(default)]
     pub last: u64,
+    /// It came with the invitation for an icon and still has to say that it is one.
+    #[serde(default)]
+    pub untried: bool,
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Gone {
@@ -174,6 +177,10 @@ impl Settings {
     pub fn uninvite(&mut self, device: Option<&str>) {
         let l = self.moves.extract_if(.., |m| device.is_none_or(|d| m.device == d)).collect();
         self.bin(l);
+    }
+    /// One phone turned out to be the same as another.
+    pub fn hand_on(&mut self, from: &str, to: &str) {
+        self.moves.iter_mut().filter(|m| m.device == from).for_each(|m| m.device = to.into());
     }
     fn take(&mut self, ticket: &Ticket) -> Option<Move> {
         let i = self.moves.iter().position(|m| m.ticket().is_some_and(|t| t == *ticket))?;
@@ -535,11 +542,16 @@ impl Remote {
     fn join(&self, who: Caller, v: Value, digits: String) {
         // It has a place here already, and only scanned the code once more.
         let known = self.holder(&who.key);
+        let seen = known.as_ref().map_or(0, |k| k.2);
         let (slot, enough) = {
             let mut s = self.s.get();
             let Some(i) = s.invites.iter_mut().find(|i| i.ticket.slot() == who.slot) else { return };
             // Somebody else was faster, or it is too old. The same phone may come again: its page was loaded anew, or our answer got lost.
-            if i.asked.as_ref().map_or(i.until < unix_ms(), |a| a.who.key != who.key) {
+            // The same letter once more is nobody's: somebody has kept it.
+            if who.n <= i.asked.as_ref().filter(|a| a.who.key == who.key).map_or(seen, |a| a.who.n.max(seen)) {
+                return;
+            }
+            if i.until < unix_ms() || i.asked.as_ref().is_some_and(|a| a.who.key != who.key) {
                 drop(s);
                 log::line("remote", "a phone came with an invitation that was used or too old");
                 return self.say(&who, json!({"no": "used"}));
@@ -591,19 +603,37 @@ impl Remote {
             app().windows_changed();
         }
     }
-    /// The answer to "is this your phone?".
-    pub fn allow(&self, yes: bool) {
+    /// A phone is off the list, or all of them: what it came with or was handed is worth nothing any more, and no connection that is still on its way gets there.
+    pub fn shut(&self, who: Option<(&str, &[Far])>) {
+        let gone = |slot: &str| who.is_none_or(|w| w.1.iter().any(|f| f.slot == slot));
+        let mut s = self.s.get();
+        s.invites.retain(|i| {
+            let its = matches!((&i.kind, who), (Kind::Phone(d) | Kind::Icon(d), Some(w)) if d == w.0);
+            who.is_some() && !its && !i.asked.as_ref().is_some_and(|a| gone(&a.slot))
+        });
+        s.icons.retain(|i| !gone(&i.0) && who.is_some_and(|w| i.1.device != w.0));
+        let here = app().phones();
+        for p in s.peers.iter().filter(|p| gone(&p.1.slot)) {
+            // Whoever is in already hears why first, see `dismiss`.
+            if !here.iter().any(|x| p.1.is_way_of(x)) {
+                p.1.line.kill();
+            }
+        }
+        drop(s);
+        self.tell(Tell::Slots);
+    }
+    /// The answer to "is this your phone?", for the one with these digits: another one may have come meanwhile.
+    pub fn allow(&self, yes: bool, digits: Option<&str>) {
         let (who, slot, ticket) = {
             let s = self.s.get();
-            let Some((i, a)) = s.invites.iter().find_map(|i| i.asked.as_ref().filter(|a| a.stage == Stage::Ask).map(|a| (i, a))) else { return };
+            let Some((i, a)) = s.invites.iter().find_map(|i| i.asked.as_ref().filter(|a| a.stage == Stage::Ask && digits.is_none_or(|d| d == a.digits)).map(|a| (i, a))) else { return };
             (a.who.clone(), a.slot.clone(), i.ticket.clone())
         };
         let device = if yes { self.admit(&slot, None) } else { None };
         let mut s = self.s.get();
-        let peer = s.peers.iter().position(|p| p.1.slot == slot);
         if let Some(d) = device {
-            if let Some(i) = peer {
-                s.peers[i].1.tell(peer::Do::Open(d));
+            if let Some(p) = s.peers.iter().find(|p| p.1.slot == slot) {
+                p.1.tell(peer::Do::Open(d));
             }
             return;
         }
@@ -612,13 +642,14 @@ impl Remote {
         drop(s);
         log::line("remote", "somebody at the PC did not let a phone in");
         self.say(&who, json!({"no": "refused"}));
-        if let Some(i) = peer {
-            self.s.get().peers[i].1.line.kill();
-        }
+        self.s.get().peers.iter().filter(|p| p.1.slot == slot).for_each(|p| p.1.line.kill());
         self.slots_changed();
     }
     /// Lets the phone in whose connection has this slot: it gets its place and its name on the list. `here`: where it is in this house. Gives the device it is.
     fn admit(&self, slot: &str, here: Option<IpAddr>) -> Option<String> {
+        // One after the other: somebody may say yes at the very moment in which it shows that it is at home.
+        static TURN: Mutex<()> = Mutex::new(());
+        let _turn = TURN.get();
         let (who, v, kind, ticket, first) = {
             let mut s = self.s.get();
             let i = s.invites.iter_mut().find(|i| i.asked.as_ref().is_some_and(|a| a.slot == slot))?;
@@ -638,7 +669,7 @@ impl Remote {
             let now = unix_ms();
             let l = &mut c.devices.iter_mut().find(|d| d.id == id)?.far;
             if !l.iter().any(|x| x.key == key) {
-                l.push(Far { slot: slot.into(), key, used: now, last: who.n });
+                l.push(Far { slot: slot.into(), key, used: now, last: who.n, untried: matches!(kind, Kind::Icon(_)) });
                 // The one that was not used for the longest time gives way.
                 l.sort_by_key(|x| std::cmp::Reverse(x.used));
                 l.truncate(PLACES);
@@ -656,44 +687,50 @@ impl Remote {
         self.slots_changed();
         if first {
             let name = app().device(&id).map(|d| d.name).unwrap_or_default();
-            if kind == Kind::Window && here.is_none() {
-                app().event("far-new", &[&name]);
+            match kind {
+                Kind::Window if here.is_none() => app().event("far-new", &[&name]),
+                // Its key came over the home network, where somebody could have been listening. So it does not happen without a trace.
+                Kind::Phone(_) => app().event("far-wide", &[&name]),
+                _ => {}
             }
         }
         Some(id)
     }
-    /// Which phone has this key already, and in which slot.
-    fn holder(&self, key: &Public) -> Option<(String, String)> {
+    /// Which phone has this key already, and in which slot, and the number of its last letter.
+    fn holder(&self, key: &Public) -> Option<(String, String, u64)> {
         let k = base64url(key);
-        app().cfg.get().devices.iter().find_map(|d| d.far.iter().find(|f| f.key == k).map(|f| (d.id.clone(), f.slot.clone())))
+        app().cfg.get().devices.iter().find_map(|d| d.far.iter().find(|f| f.key == k).map(|f| (d.id.clone(), f.slot.clone(), f.last)))
     }
     /// Whether the place in this slot still has to show that it is an icon.
     pub fn untried(&self, slot: &str) -> bool {
-        self.s.get().icons.iter().any(|i| i.0 == slot)
+        app().cfg.get().devices.iter().flat_map(|d| &d.far).any(|f| f.slot == slot && f.untried)
     }
     /// It says what it is. If it is not an icon, somebody has opened the link in a browser: then all is as if that had not happened, and the invitation still waits for its icon. False then.
     pub fn tried(&self, slot: &str, icon: bool) -> bool {
         let m = {
             let mut s = self.s.get();
-            let Some(i) = s.icons.iter().position(|i| i.0 == slot) else { return true };
-            let m = s.icons.remove(i).1;
-            if !icon {
-                s.invites.retain(|i| Some(&i.ticket) != m.ticket().as_ref());
+            // None if the PC was started anew in between. Then the invitation is lost, and nothing else.
+            let m = s.icons.iter().position(|i| i.0 == slot).map(|i| s.icons.remove(i).1);
+            if let Some(t) = m.as_ref().filter(|_| !icon).and_then(Move::ticket) {
+                s.invites.retain(|i| i.ticket != t);
             }
             m
         };
-        let id = m.device.clone();
-        {
+        let id = {
             let mut c = app().cfg.get();
+            let Some(d) = c.devices.iter_mut().find(|d| d.far.iter().any(|f| f.slot == slot)) else { return false };
+            let id = d.id.clone();
             if icon {
-                c.remote.bin(vec![m]);
-            } else if let Some(d) = c.devices.iter_mut().find(|d| d.id == id) {
+                d.far.iter_mut().filter(|f| f.slot == slot).for_each(|f| f.untried = false);
+                c.remote.bin(m.into_iter().collect());
+            } else {
                 let l: Vec<Far> = d.far.extract_if(.., |f| f.slot == slot).collect();
                 c.remote.bury(&l);
-                c.remote.moves.push(m);
+                c.remote.moves.extend(m);
                 c.remote.tidy();
             }
-        }
+            id
+        };
         save_soon();
         self.slots_changed();
         if icon {

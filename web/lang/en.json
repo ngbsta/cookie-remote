@@ -391,6 +391,7 @@
     "e:clip-in": "%1 put something on the clipboard",
     "e:phone-far": "%1 connected from afar",
     "e:far-new": "%1 was paired from outside",
+    "e:far-wide": "%1 can now connect from anywhere",
     "e:far-icon": "%1 now also connects from its home screen",
     "e:far-none": "%1 found no direct way from afar",
     "e:far-strict": "%1 found no direct way: the router here gives every connection another address",
