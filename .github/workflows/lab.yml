@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["gomalone"]
+        what: ["smplayer", "kodi", "kodi unknown"]
     defaults:
       run:
         shell: bash

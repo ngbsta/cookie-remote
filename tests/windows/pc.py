@@ -97,7 +97,7 @@ def crash(f):
 
 ALL = dict(clip=clip, tray=tray)
 if __name__ == '__main__':
-    sys.modules['pc'] = sys.modules['__main__']; import players; ALL.update(gomalone=players.gomalone, desk=players.desk, unknown=players.unknown, web=players.web, edge=players.edge, firefox=players.firefox, **{n: (lambda f, n=n: players.run(f, n)) for n in players.PLAYERS})
+    sys.modules['pc'] = sys.modules['__main__']; import players; ALL.update(desk=players.desk, unknown=players.unknown, web=players.web, edge=players.edge, firefox=players.firefox, **{n: (lambda f, n=n: players.run(f, n)) for n in players.PLAYERS})
     p, f = start()
     try:
         for n, part in ALL.items():

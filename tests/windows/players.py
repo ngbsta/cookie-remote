@@ -216,25 +216,3 @@ def web(f):
         v = installed(PLAYERS['vlc']); calmly = subprocess.Popen([v, '--no-qt-privacy-ask', '--no-qt-updates-notif', TWO]); ok = until(lambda: now(f).get('app') == 'VLC', 40); check('a player that is opened takes over from the paused page', ok and len(now(f)['list']) == 2, now(f)); time.sleep(2); f.say('Pplay'); time.sleep(1.5); f.say('Pplay'); time.sleep(1.5); f.say('Pnext'); time.sleep(1.5); shot('web-3')
         f.say('Psrc,' + next(x[0] for x in now(f)['list'] if x[1] == 'Chrome')); check('the page did not start by itself', until(lambda: now(f).get('app') == 'Chrome', 4) and now(f)['play'] is False, now(f)); calmly.kill(); sh('taskkill', '/F', '/IM', 'vlc.exe')
     close()
-
-def gomalone(f):
-    """Does GOM fall over by itself?"""
-    c = PLAYERS['gom']; films(); exe = installed(c); print(exe, flush=True); name = os.path.basename(exe); dumps = os.path.join(out, 'dumps'); os.makedirs(dumps, exist_ok=True)
-    for k in ('HKLM\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting\\LocalDumps\\GOM.exe', 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\Windows Error Reporting\\LocalDumps\\GOM.exe'):
-        for n, t, v in (('DumpFolder', 'REG_EXPAND_SZ', dumps), ('DumpType', 'REG_DWORD', '1'), ('DumpCount', 'REG_DWORD', '40')): sh('reg', 'add', k, '/v', n, '/t', t, '/d', v, '/f')
-    def once(what):
-        p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); t0 = time.time(); ended = None
-        while time.time() - t0 < 14:
-            time.sleep(.5)
-            if p.poll() is not None: ended = round(time.time() - t0, 1); break
-        print('     ', what, 'ended by itself after', ended, 'exit', hex(p.poll() & 0xffffffff) if p.poll() is not None else None, flush=True); sh('taskkill', '/F', '/T', '/IM', name); time.sleep(1.5); return ended is not None
-    n = {'alone': 0, 'watched': 0}
-    for i in range(14):
-        subprocess.run(['taskkill', '/F', '/IM', os.path.basename(pc.exe)], capture_output=True); time.sleep(1); n['alone'] += once('alone')
-        p, f2 = pc.start(); n['watched'] += once('watched')
-    print('CRASHES of 14 each', n, flush=True)
-    print(pc.ps("Get-WinEvent -LogName Application -MaxEvents 200 | Where-Object { $_.Message -match 'GOM' } | Select-Object -First 6 | ForEach-Object { $_.TimeCreated.ToString('HH:mm:ss') + ' ' + $_.Message.Substring(0, [Math]::Min(700, $_.Message.Length)).Replace(\"`r`n\", ' / ') }"), flush=True)
-    sh(os.sys.executable, '-m', 'pip', '-q', 'install', 'minidump')
-    for d in sorted(glob.glob(dumps + '\\*.dmp'))[:6]:
-        code = "import sys\nfrom minidump.minidumpfile import MinidumpFile\nm=MinidumpFile.parse(sys.argv[1])\nmods=[(x.baseaddress,x.baseaddress+x.size,x.name.split(chr(92))[-1]) for x in m.modules.modules]\nw=lambda a:next((f'{n}+{hex(a-b)}' for b,e,n in mods if b<=a<e),hex(a))\nfor r in m.exception.exception_records:\n  e=r.ExceptionRecord; print('exception',hex(e.ExceptionCode_raw if hasattr(e,'ExceptionCode_raw') else 0),w(e.ExceptionAddress),[hex(x) for x in e.ExceptionInformation[:4]],'thread',r.ThreadId)\n  t=[t for t in m.threads.threads if t.ThreadId==r.ThreadId][0]; rd=m.get_reader(); s=t.Stack.StartOfMemoryRange; n=t.Stack.MemoryLocation.DataSize; import struct\n  b=rd.read(s,min(n,24000)); seen=[]\n  for i in range(0,len(b)-3,4):\n    a=struct.unpack('<I',b[i:i+4])[0]; q=w(a)\n    if '+' in q and (not seen or seen[-1]!=q): seen.append(q)\n  print('stack',' '.join(seen[:150]))\n"
-        r = sh(os.sys.executable, '-c', code, d); print(os.path.basename(d), r[0], r[1][-6000:], flush=True)
