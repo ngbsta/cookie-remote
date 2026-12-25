@@ -84,19 +84,16 @@ for a in ('window_animation_scale', 'transition_animation_scale'): sh('settings'
 sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh('pm', 'grant', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS'); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 print(open_url(link()), flush=True); time.sleep(8); shot('0-first'); press('Use without an account', 'Accept & continue', 'No thanks', 'Got it', wait=5)
 check('the page opens', g.attach()); check('connects', g.on("document.querySelector('#app.on') !== null", 15)); print(g.ev("JSON.stringify([innerWidth, innerHeight, devicePixelRatio, screen.width, screen.height, navigator.userAgent, isSecureContext, host.menu, host.kind, host.droid, 'vibrate' in navigator, typeof navigator.wakeLock])"), flush=True)
-g.ev("""(()=>{window.LOG=[]; const t0=Date.now(), sz=()=>[Date.now()-t0,innerWidth,innerHeight,visualViewport.height.toFixed(0),screen.width,screen.height,document.hidden,!!document.fullscreenElement,JSON.stringify(history.state),history.length,app.className].join('|');
-for (const [o,n] of [[document,'fullscreenchange'],[window,'popstate'],[window,'resize'],[visualViewport,'resize'],[document,'visibilitychange'],[document,'touchend'],[window,'blur'],[window,'focus'],[document,'fullscreenerror']]) o.addEventListener(n,()=>LOG.push((o===visualViewport?'vv ':'')+n+' '+sz()));})()""")
-def log(n): print('EVENTS', n, *json.loads(g.ev('JSON.stringify(LOG.splice(0))') or '[]'), sep='\n   ', flush=True)
 time.sleep(1.5); shot('1-name'); check('asked for a name, with one that fits', 'Android' in (g.ev("($('f1') || {}).value") or ''), g.ev("($('f1') || {}).value"))
-g.tap('#ok'); g.on('!!document.fullscreenElement && innerHeight <= screen.height', 12); time.sleep(3); shot('2-hint'); check('it is as large as the glass, not larger', g.ev('innerHeight <= screen.height'), g.ev('[innerHeight, screen.height]')); check('the first touch gave the page the whole screen', g.ev('!!document.fullscreenElement')); log('first touch'); print('INSETS', g.ev("JSON.stringify([innerWidth, innerHeight, getComputedStyle(document.documentElement).getPropertyValue('--st'), getComputedStyle(document.documentElement).getPropertyValue('--sb'), history.length, JSON.stringify(history.state)])"))
-if g.ev("app.classList.contains('sheet')"): sh('input', 'keyevent', '4'); check('Back closes the sheet', g.on("!app.classList.contains('sheet')", 6)); log('after Back'); time.sleep(1.5); tap(*g.at('#pad')); time.sleep(3)
-fits('3-pad'); log('after a tap')
+g.tap('#ok'); g.on('!!document.fullscreenElement && innerHeight <= screen.height', 12); time.sleep(3); shot('2-hint'); check('it is as large as the glass, not larger', g.ev('innerHeight <= screen.height'), g.ev('[innerHeight, screen.height]')); check('the first touch gave the page the whole screen', g.ev('!!document.fullscreenElement')); print('INSETS', g.ev("JSON.stringify([innerWidth, innerHeight, getComputedStyle(document.documentElement).getPropertyValue('--st'), getComputedStyle(document.documentElement).getPropertyValue('--sb'), history.length, JSON.stringify(history.state)])"))
+if g.ev("app.classList.contains('sheet')"): sh('input', 'keyevent', '4'); check('Back closes the sheet', g.on("!app.classList.contains('sheet')", 6)); time.sleep(1.5); tap(*g.at('#pad')); time.sleep(3)
+fits('3-pad')
 
 # the touchpad
 pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); check('a finger moves the pointer', len(pc.log('move')) > 3, pc.log()[-4:]); pc.clear(); tap(*g.at('#pad')); time.sleep(.4); check('a tap is a click', pc.log(), pc.log())
 
 # the real keyboard
-pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and 'a' in k else None)(keys()), 15) or {}; shot('4-keyboard'); check('the keyboard comes up', bool(k), [n for n in nodes() if 'inputmethod' in n[5]][:12]); print('KEYS', sorted(k)[:70], flush=True); log('keyboard'); print('VIEW', g.ev('JSON.stringify([innerHeight, visualViewport.height, !!document.fullscreenElement])'))
+pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and 'a' in k else None)(keys()), 15) or {}; shot('4-keyboard'); check('the keyboard comes up', bool(k), [n for n in nodes() if 'inputmethod' in n[5]][:12]); print('KEYS', sorted(k)[:70], flush=True); print('VIEW', g.ev('JSON.stringify([innerHeight, visualViewport.height, !!document.fullscreenElement])'))
 def word(w):
     for c in w: tap(*k[{' ': 'space'}.get(c, c)] if {' ': 'space'}.get(c, c) in k else next(m for n, m in k.items() if n.startswith('space')))
 if k:
@@ -113,7 +110,7 @@ if k:
     if e:
         tap(*e); time.sleep(2); shot('6-emoji'); l = [n for n in nodes() if 'inputmethod' in n[5] and any(ord(c) > 0x1f000 for c in n[0] + n[1])]
         if l: pc.set(text=''); g.ev('forget()'); tap(*l[0][3]); time.sleep(.6); check('an emoji arrives', any(ord(c) > 0x2000 for c in text()), repr(text()) + str(l[0][:2]))
-    sh('input', 'keyevent', '4'); time.sleep(1); check('Back closes the keyboard, and typing ends with it', not any('inputmethod' in n[5] and n[1].lower() == 'q' for n in nodes()) and g.on("!app.classList.contains('typing')", 3)); log('typing ended'); print('TYPING', g.ev("app.className")); shot('7-keyboard-gone')
+    sh('input', 'keyevent', '4'); time.sleep(1); check('Back closes the keyboard, and typing ends with it', not any('inputmethod' in n[5] and n[1].lower() == 'q' for n in nodes()) and g.on("!app.classList.contains('typing')", 3)); print('TYPING', g.ev("app.className")); shot('7-keyboard-gone')
     if g.ev("app.classList.contains('typing')"): g.tap('#bkbx'); time.sleep(.6)
 
 # the clipboard, on a page the browser does not trust
@@ -141,7 +138,7 @@ sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(5); g.attach
 sh('settings', 'put', 'system', 'font_scale', '1.5'); time.sleep(3); g.attach(); g.on("document.querySelector('#app.on') !== null", 15); print('LARGE', g.ev("JSON.stringify([innerWidth, devicePixelRatio, getComputedStyle(document.querySelector('#keys .k')).fontSize])")); views('large-letters'); sh('settings', 'put', 'system', 'font_scale', '1.0'); time.sleep(3); g.attach()
 
 # Back leaves only when it is pressed twice
-g.ev("go('pad')"); tap(*g.at('#pad')); time.sleep(.5); g.ev("settings()"); time.sleep(.8); time.sleep(2); sh('input', 'keyevent', '4'); check('Back closes the settings', g.on("!app.classList.contains('sheet')", 6)); time.sleep(2); log('settings'); print('FULL', g.ev('!!document.fullscreenElement')); shot('8-after-back')
+g.ev("go('pad')"); tap(*g.at('#pad')); time.sleep(.5); g.ev("settings()"); time.sleep(.8); time.sleep(2); sh('input', 'keyevent', '4'); check('Back closes the settings', g.on("!app.classList.contains('sheet')", 6)); time.sleep(2); print('FULL', g.ev('!!document.fullscreenElement')); shot('8-after-back')
 for i in range(3):
     f = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"); print('BACK', i, g.ev("JSON.stringify([!!document.fullscreenElement, $('toast').textContent, JSON.stringify(history.state)])") if 'chrome' in f else f, flush=True)
     if 'chrome' not in f: break

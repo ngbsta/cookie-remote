@@ -136,7 +136,7 @@ def play(f, k, c, pad):
     c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
     if 'seek' in can and not has['seek']: h = next((w[0] for w in windows() if want.split(' (')[0].split()[0] in w[3]), 0); print('      in its window:', inside(h), flush=True)
     if has['seek']: is_('knows how long it takes', abs(n['dur'] - 180000) < 1500)
-    is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); own = c.get('clock'); a = (pos(f), own and own()); time.sleep(2); b = (pos(f), own and own()); is_('its time runs', not has['seek'] or (b[0] > a[0] and abs(a[0] - a[1]) < 1500 and abs(b[0] - b[1]) < 1500 if own else 1200 < b[0] - a[0] < 3300), (a, b))
+    is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); own = c.get('clock'); own and until(lambda: own() > 1500, 60); a = (pos(f), own and own()); time.sleep(2); b = (pos(f), own and own()); is_('its time runs', not has['seek'] or (b[0] > a[0] and abs(a[0] - a[1]) < 1500 and abs(b[0] - b[1]) < 1500 if own else 1200 < b[0] - a[0] < 3300), (a, b))
     is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); a = pos(f); time.sleep(1.5); is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - a) < 700, (a, pos(f), now(f)))
     say('kplay' if False else 'k,play'); is_('the media key among the shortcuts plays it again', until(lambda: now(f).get('play'), 4))
     if has['seek']: say('Pseek,60000'); time.sleep(.6); is_('goes to a place', near(f, 60000 + 1500, 3500), pos(f)); time.sleep(1)
@@ -207,3 +207,20 @@ def web(f):
         v = installed(PLAYERS['vlc']); calmly = subprocess.Popen([v, '--no-qt-privacy-ask', '--no-qt-updates-notif', TWO]); ok = until(lambda: now(f).get('app') == 'VLC', 40); check('a player that is opened takes over from the paused page', ok and len(now(f)['list']) == 2, now(f)); time.sleep(2); f.say('Pplay'); time.sleep(1.5); f.say('Pplay'); time.sleep(1.5); f.say('Pnext'); time.sleep(1.5); shot('web-3')
         f.say('Psrc,' + next(x[0] for x in now(f)['list'] if x[1] == 'Chrome')); check('the page did not start by itself', until(lambda: now(f).get('app') == 'Chrome', 4) and now(f)['play'] is False, now(f)); calmly.kill(); sh('taskkill', '/F', '/IM', 'vlc.exe')
     close()
+
+def gomalone(f):
+    """Does GOM fall over by itself?"""
+    c = PLAYERS['gom']; films(); exe = installed(c); print(exe, flush=True); name = os.path.basename(exe)
+    def rounds(what, act):
+        for i in range(5):
+            p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); t0 = time.time(); ended = None
+            for step in range(60):
+                time.sleep(.5)
+                if step in (14, 18, 22, 26, 30): act(step)
+                if p.poll() is not None and not [w for w in windows() if pc.stem(w[1]) == name.lower()]: ended = round(time.time() - t0, 1); break
+            print('     ', what, i, 'ended by itself after', ended, 'exit', p.poll(), flush=True); shot(f'gom-{what}-{i}'); sh('taskkill', '/F', '/T', '/IM', name); time.sleep(2)
+    rounds('watched', lambda n: None)
+    rounds('steered', lambda n: f.say('Pplay' if n in (14, 18) else 'Pskip,10' if n == 22 else 'Pfull'))
+    f.dead = True; sh('taskkill', '/F', '/IM', 'cookimote.exe'); time.sleep(2)
+    rounds('alone', lambda n: None)
+    print(pc.ps("Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error','Windows Error Reporting'} -MaxEvents 12 -ErrorAction SilentlyContinue | ForEach-Object { $_.TimeCreated.ToString('HH:mm:ss') + ' ' + $_.Message.Substring(0, [Math]::Min(500, $_.Message.Length)).Replace(\"`r`n\", ' / ') }"), flush=True)

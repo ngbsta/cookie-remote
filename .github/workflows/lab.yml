@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["web edge", "gom", "kodi", "gom unknown", "clip web"]
+        what: ["gomalone"]
     defaults:
       run:
         shell: bash
