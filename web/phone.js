@@ -165,9 +165,11 @@ on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a
 const vv = window.visualViewport;
 function fit() {
   if (!vv) return;
-  const open = vv.height < innerHeight * .8;
+  const open = vv.height < innerHeight * .8, was = app.classList.contains('kb');
   app.style.bottom = open ? 'auto' : ''; app.style.height = open ? vv.height + 'px' : ''; app.style.transform = open ? `translateY(${vv.offsetTop}px)` : '';
   app.classList.toggle('kb', open); app.classList.toggle('slit', open && vv.height < 135 && lying());
+  // Android puts its keyboard away and leaves the caret where it was. The page takes it as the end of typing, as an iPhone does.
+  if (was && !open && host.droid) setTimeout(() => { if (typing() && !app.classList.contains('kb')) closeType(); }, 300);
   if (on.fit) on.fit();
 }
 if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }

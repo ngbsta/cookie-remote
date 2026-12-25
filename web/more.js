@@ -6,12 +6,10 @@ const CUTS = [
   ['gMedia', [['prev', ',prev'], ['playpause', ',play'], ['next', ',next'], ['volDn', ',voldn'], ['muteK', ',mute'], ['volUp', ',volup'], ['outNo', 'wc,v']]],
 ];
 const KEYS = [['Home', 'home'], ['End', 'end'], ['PgUp', 'pgup'], ['PgDn', 'pgdn'], ['Del', 'del'], ['Ins', 'ins'], ['PrtSc', 'prtsc'], ['', 'space']];
-let editing = false, draft = '';
+let editing = false;
 /* Well known places get a drawing of what they are for, the rest their first letter. An emoji of one's own beats both. */
 const KINDS = [['note', /spotify|music\.|soundcloud|deezer|tidal\.|radio/], ['tv', /youtu\.?be|twitch|kick\.com|exxen|blutv|gain\.tv|tabii|trtizle|puhutv/], ['film', /netflix|primevideo|disneyplus|hbomax|\bmax\.com|mubi|skyshowtime|plex\.|jellyfin|stremio|imdb|tv\.apple|hulu/], ['game', /^steam:|steampowered|epicgames|gog\.com|xbox|playstation|battle\.net|riotgames/]];
 const badge = f => { const k = !f.icon && KINDS.find(x => x[1].test(f.url.toLowerCase())); return k ? icon(k[0], 35) : `<b>${esc(f.icon || [...f.name][0].toLocaleUpperCase(LANG))}</b>`; };
-const HOME = /^(\d+(\.\d+){3}|[\w.-]+\.(local|lan|home|internal))([:/?#]|$)/i;      // what stands at home hardly ever speaks https
-const isLink = s => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/i.test(s.trim()) && !/^\d+([.,]\d+)+$/.test(s.trim());
 function favHtml() {
   const l = info.favs || [];
   return `<div class="hd"><h2>${esc(t('favs'))}</h2><span>${l.length && l.length < 12 ? `<button class="fa">${esc(t('add'))}</button>` : ''}${l.length ? `<button class="fe">${esc(t(editing ? 'editDone' : 'edit'))}</button>` : ''}</span></div><div class="favs">${l.map((f, i) => `<button class="fav" data-n="${i}">${badge(f)}<span>${esc(f.name)}</span>${editing ? `<i class="pn">${icon('pen', 16)}</i>` : ''}</button>`).join('')}${l.length ? '' : `<button class="fav add">${icon('plus', 28)}<span>${esc(t('add'))}</span></button>`}</div>`;
@@ -20,7 +18,7 @@ function moreHtml(short) {
   const cut = (k, l, c = '') => `<div class="hd"><h2>${esc(t(k))}</h2></div><div class="cut${c}">${l.map(([n, x]) => `<button data-x="${x}">${esc(t(n))}</button>`).join('')}</div>`;
   const two = short ? [CUTS[3], CUTS[0], CUTS[2], CUTS[1]] : CUTS;      // sideways the page has two columns of about the same length
   return `<div class="col"><div class="fv">${favHtml()}</div>` + (short ? '' : `<div class="hd"><h2>${esc(t('sendT'))}</h2></div><div class="two"><button class="btn" data-f="p">${icon('photo', 23)}${esc(t('photo'))}</button><button class="btn" data-f="f">${icon('file', 22)}${esc(t('file'))}</button></div>
-    <div class="note2"><textarea id="note" rows="1" autocapitalize="off" placeholder="${esc(t('noteP'))}"></textarea><div><button class="btn" id="noteE" disabled>${esc(t('writeE'))}</button><button class="btn main" id="noteW" disabled>${esc(t('write'))}</button></div></div><div id="ups"></div>`)
+    ${boxHtml()}<div id="ups"></div><div class="hd"><h2>${esc(t('clip'))}</h2></div>${clipHtml()}`)
     + two.map(([k, l], i) => cut(k, l) + (i === 1 ? '</div><div class="col">' : '')).join('') + `<div class="hd"><h2>${esc(t('gKeys'))}</h2></div><div class="cut six">${[...Array(12)].map((_, i) => `<button data-x=",f${i + 1}">F${i + 1}</button>`).join('')}</div><div class="cut four">${KEYS.map(([n, x]) => `<button data-x=",${x}">${esc(n || t(x))}</button>`).join('')}</div></div>`;
 }
 /* In a list that scrolls, a button answers when the finger lifts: otherwise every scroll would press something. */
@@ -29,13 +27,7 @@ function bindMore(b, short) {
   $$('[data-x]', b).forEach(e => { e.onclick = () => { if (e.dataset.x === 'wc,v') return askOuts(); buzz(); act('k' + e.dataset.x); }; });      // sound output: chosen here, not in a panel on the PC
   if (short) return;
   $$('[data-f]', b).forEach(e => { e.onclick = () => { buzz(); pick(e.dataset.f === 'p'); }; });
-  const n = $('note'), w = $('noteW'), e = $('noteE');
-  const show = () => { draft = n.value; n.style.height = ''; if (n.value) n.style.height = Math.min(n.scrollHeight, 180) + 'px'; const v = n.value.trim(); w.disabled = e.disabled = !v; w.textContent = t(isLink(v) ? 'openL' : 'write'); e.textContent = t(isLink(v) ? 'write' : 'writeE'); };
-  const type = enter => { act('t' + n.value + (enter ? '\n' : '')); toast(t('written')); n.value = ''; show(); n.blur(); };
-  n.value = draft; n.oninput = show; show();
-  w.onclick = () => { buzz(); const v = n.value.trim(); if (isLink(v)) { ask({ t: 'link', u: /^https?:/i.test(v) ? v : (HOME.test(v) ? 'http://' : 'https://') + v }); n.value = ''; show(); n.blur(); } else type(false); };
-  e.onclick = () => { buzz(); type(!isLink(n.value.trim())); };
-  drawUps();
+  bindBox(b); drawUps();
 }
 function bindFavs(b, short) {
   $$('.fav', b).forEach(e => { e.onclick = () => { buzz(); if (e.classList.contains('add')) editFav(-1); else if (editing) editFav(+e.dataset.n); else { ask({ t: 'open', i: +e.dataset.n }); if (short) closeSheet(); } }; });

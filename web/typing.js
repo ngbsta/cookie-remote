@@ -95,6 +95,7 @@ function release(e, fn, slip = 40) {
 }
 release($('bkb'), () => typing() ? closeType() : openType());
 release($('bkbx'), closeType);
+release($('bclip'), () => { buzz(); clipSheet(); });
 /* It is remembered, and it sits next to the button that closes the keyboard: so it says what it did, and only a real tap counts. */
 release($('bcorr'), () => { S.corr = !S.corr; save(); swap = true; showCorr(); (S.corr ? fc : fp).focus({ preventScroll: true }); swap = false; setTyped(''); toast(t(S.corr ? 'corrOn' : 'corrOff')); }, 14);
 $('typef').addEventListener('touchstart', e => { if (e.target.tagName !== 'INPUT' && !typing()) openType(); }, { passive: true });

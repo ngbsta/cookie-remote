@@ -46,7 +46,7 @@ impl Drop for Partial {
 
 /// The answer to a file that is not wanted. The phone may still be sending it, and closing the connection right away would
 /// take the answer along: so the rest is let in and thrown away, for a while.
-fn refuse(mut s: TcpStream, code: u16, why: &str) -> io::Result<()> {
+pub fn refuse(mut s: TcpStream, code: u16, why: &str) -> io::Result<()> {
     reply(&mut s, code, "application/json", json!({"why": why}).to_string().as_bytes(), "", true)?;
     s.shutdown(Shutdown::Write)?;
     s.set_read_timeout(Some(Duration::from_secs(3)))?;

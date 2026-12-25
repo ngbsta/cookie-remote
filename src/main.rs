@@ -3,6 +3,7 @@
 
 mod app;
 mod before;
+mod clip;
 mod config;
 mod cpu;
 mod devices;

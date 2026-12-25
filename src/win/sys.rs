@@ -1,5 +1,5 @@
 //! Questions to Windows that are not about input: monitors, network, folders, power, startup, clipboard, firewall.
-use super::{wide, Reg};
+use super::Reg;
 use crate::app::{app, NAME};
 use crate::before;
 use crate::geom::Monitor;
@@ -21,8 +21,6 @@ use windows::Win32::Security::Cryptography::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Com::*;
-use windows::Win32::System::DataExchange::*;
-use windows::Win32::System::Memory::*;
 use windows::Win32::System::Ole::IEnumVARIANT;
 use windows::Win32::System::Power::SetSuspendState;
 use windows::Win32::System::Shutdown::*;
@@ -230,35 +228,7 @@ pub fn open(target: &str) -> bool {
 }
 
 pub fn copy(s: &str) -> bool {
-    let w = wide(s);
-    // Another program may be looking at the clipboard right now, so try for a moment.
-    (0..12).any(|i| {
-        if i > 0 {
-            std::thread::sleep(Duration::from_millis(15));
-        }
-        copy_once(&w, if i % 2 == 0 { Some(super::ui::host()) } else { None })
-    })
-}
-fn copy_once(w: &[u16], owner: Option<HWND>) -> bool {
-    unsafe {
-        if OpenClipboard(owner).is_err() {
-            return false;
-        }
-        let _ = EmptyClipboard();
-        let ok = (|| {
-            let h = GlobalAlloc(GMEM_MOVEABLE, w.len() * 2).ok()?;
-            let p = GlobalLock(h) as *mut u16;
-            if p.is_null() {
-                return None;
-            }
-            std::ptr::copy_nonoverlapping(w.as_ptr(), p, w.len());
-            let _ = GlobalUnlock(h);
-            SetClipboardData(13, Some(HANDLE(h.0))).ok()
-        })()
-        .is_some();
-        let _ = CloseClipboard();
-        ok
-    }
+    super::clip::write(&crate::clip::Content::Text(s.into()))
 }
 
 // ---- power ----
