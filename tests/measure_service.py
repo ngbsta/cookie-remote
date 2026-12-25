@@ -35,7 +35,7 @@ class Count:
 def main():
     times = int((sys.argv + ['10'])[1]); hub = Hub(); n = Count(8786, 8787); door = Door(signal='ws://127.0.0.1:8786')
     with pc(2766, signal='127.0.0.1:8786') as s, sync_playwright() as pw:
-        print('a PC switches remote access on:', n.calls['pc'], 'call,', n.said['pc'], 'messages'); p = Far(pw, s, invitation(s)); s.until(lambda st: st['remote']['ask'], 10); s.win.send('{"t":"allow","v":true}'); assert p.until("!!document.getElementById('app') && app.classList.contains('on')", 20000); p.wait(500); print('a phone gets the permission:', n.calls['phone'], 'call,', n.said['phone'] + n.said['pc'], 'messages in all')
+        print('a PC starts:', n.calls['pc'], 'call,', n.said['pc'], 'messages'); p = Far(pw, s, invitation(s)); s.until(lambda st: st['remote']['ask'], 10); s.win.send('{"t":"allow","v":true}'); assert p.until("!!document.getElementById('app') && app.classList.contains('on')", 20000); p.wait(500); print('a phone is paired:', n.calls['phone'], 'call,', n.said['phone'] + n.said['pc'], 'messages in all')
         c0, m0 = dict(n.calls), dict(n.said)
         for _ in range(times): p.g.reload(); assert p.until("typeof live !== 'undefined' && live", 20000); p.wait(300)
         calls = (n.calls['phone'] - c0['phone']) / times; said = sum(n.said[k] - m0[k] for k in n.said) / times; print(f'one connection: {calls:.1f} calls, {said:.1f} messages (measured {times} times)')

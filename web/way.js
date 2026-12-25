@@ -17,7 +17,6 @@
      home                    whether it leads over the home network and nowhere else
    Only at home:   wider(v, kept)    the address that makes this phone one from afar as well, out of the invitation the PC has sent
    Only from afar: local()           the PC's address at home
-                   icon(on, kept)    as long as it is on, the address of the page is one for the home screen
    A page that comes from the internet brings a way of its own, see door/. tests/test_code.py compares this list with what the page uses. */
 const way = window.WAY || (() => {
   const { at: from, own: ours } = host.page, frag = new URLSearchParams(host.page.link), given = frag.get('k') || '', split = k => { const [d, s] = (k || '').split('.'); return s ? { d, s } : null; };

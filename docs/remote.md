@@ -71,9 +71,10 @@ it cannot send commands, and nothing is downloaded. At home everything goes on.
 ### What remains
 
 - Whoever unlocks a phone that has the permission can use the PC. That is true at home as well.
-- On an iPhone the address of the page in Safari carries an invitation for an icon, see below. While the instructions are open it is enough by itself: who photographs the whole address in that moment, and is faster
-  than the icon, is in. It would show: in the events of the window, and because the icon then does not get in. At all other times it is only enough at home, or from the internet address from which this phone was connected just before.
-  In some mobile networks many people share one such address. Somebody there would also need the link.
+- **The link in Safari's address.** On an iPhone the address of the page always carries an invitation for an icon, see below. It works once, for one day, from anywhere, and nobody is asked. Who gets that link and opens it in a browser is not
+  let in: the page says it is only for an icon, the PC takes it back, and the icon can still use it. But whether a page was opened from an icon only the phone itself can say. Somebody who knows how, and gets the link within that day, can
+  pretend it, and is in as this phone. It would show: the window notes every use, and the real icon then says that it does not know the PC. Taking the phone off the list puts both out. So do not pass on the address while it carries
+  something behind `#`. This is the price for an icon that never asks.
 - Whoever is on the Wi-Fi at home, sees the code in the window and scans it, is paired. That was so before, too. The window lists every device.
 - The introduction service can be swamped from many addresses at once. Then nobody finds his PC until that is over, or until the next day if the free daily limit is used up. Everything at home goes on.
 - Two networks that both give every partner another address do not let each other through. Many mobile networks do that, but few routers at home.
@@ -95,10 +96,12 @@ If the network changes or the phone wakes up, a new connection is made in the sa
 ### The icon on an iPhone
 
 An iPhone keeps what a page knows apart for Safari and for the icon on the home screen, and all that an icon takes along is the address it was made from. So in Safari the address always carries an invitation for this same phone, good for
-one time. The icon starts with it, gets a key of its own under the same entry on the PC's list, and never needs it again. The window notes when one was used, and Safari's address gets a new one.
+one time and for one day. The icon starts with it, gets a key of its own under the same entry on the PC's list, and never needs it again. The key that lasts never stands in the address.
 
-There are two kinds. While the instructions are on the screen, somebody is about to make an icon: that invitation is enough from anywhere, for one day. At all other times it lies there for those who go straight to *Share*. An address
-gets around more easily than one thinks (bookmarks, open tabs on other devices, a link that is passed on), so that one is only enough at home or from the internet address from which the phone was connected, for a week; otherwise the window asks.
+It is there whether the instructions are open or not. The PC hands out the same one for half a day and then a new one, so there are never more than a few for one phone, and an icon that was made with an older one still opens until that is a
+day old. As soon as an icon has used one, the page gets another. All that a phone has given out is worth nothing at the moment it is taken off the list.
+
+What came with such an invitation has to say first that it was opened from the home screen. Until then the PC listens to nothing else it says; if it was not, the entry is taken back and the invitation waits on for its icon.
 
 An icon that has no way to a PC says so, and how to make one that has. The instructions can be opened again in the settings of the page.
 

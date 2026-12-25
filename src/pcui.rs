@@ -15,12 +15,13 @@ use std::time::Instant;
 /// page then moves to the lasting name. The ticket in it pairs one phone, once. `new`: one that has not been on the screen for long.
 pub fn link(new: bool) -> (String, bool) {
     let a = app();
-    if let Some(l) = a.remote.link(new) {
-        return (l, false);
-    }
+    a.remote.link(new).map_or_else(|| (home_link(), true), |l| (l, false))
+}
+pub fn home_link() -> String {
+    let a = app();
     let v = a.addresses();
     let base = v.iter().find(|x| !x.contains(".local")).or(v.first()).cloned().unwrap_or_default();
-    (format!("{base}/#t={}", a.tickets.current()), true)
+    format!("{base}/#t={}", a.tickets.current())
 }
 
 pub fn qr(text: &str) -> Value {

@@ -729,6 +729,10 @@ impl Remote {
         self.address(&t).and_then(|a| a.split_once('#').map(|a| a.1.to_string()))
     }
 
+    #[cfg(not(windows))]
+    pub fn age(&self, hours: u64) {
+        app().cfg.get().remote.moves.iter_mut().for_each(|m| m.until -= hours * 3600 * 1000);
+    }
     /// This version turned out not to be safe: everybody who came this way has to go, and nobody new gets in. The network at home is not touched.
     fn unsafe_now(&self) {
         app().cfg.get().remote.unsafe_version = VERSION.into();

@@ -52,7 +52,7 @@ class Server:
     def join(s,name='iPhone',tablet=False,**k):
         """Another phone on the list; gives its connection and its key."""
         from client import join
-        w,said,key=join('127.0.0.1',s.port,name,tablet,ticket=s.link().split('#t=')[1],**k); assert key,said; return w,key
+        w,said,key=join('127.0.0.1',s.port,name,tablet,ticket=s.get('/test/code?home=1')['u'].split('#t=')[1],**k); assert key,said; return w,key
     def get(s,path='/test/get'): return json.loads(OPEN.open(s.base+path,timeout=5).read())
     def set(s,**k): return s.get('/test/set?j='+urllib.parse.quote(json.dumps(k)))
     def clear(s): return s.set(clear=1)

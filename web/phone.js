@@ -183,7 +183,10 @@ function iconSheet() { if (!host.home) return addSheet(host.menu); going = 'icon
 /* An iPhone keeps what an icon knows apart from Safari, and all it takes along is the address. So in Safari the address always carries an invitation for one, good for one time and one day,
    whether the instructions are open or not. The PC gives the same one for half a day and then a new one; it is asked again now and then, and at once when an icon has used it. */
 function carry() { if (!way.home && !host.home && host.ios && live) ask({ t: 'icon' }); }
-on.icon = v => { if (v.i) host.page.hold(v.i.replace(/^i=/, 'm=') + '&s=' + encodeURIComponent(JSON.stringify(S))); };
+let ticket = '', noted = 0;
+const inscribe = () => { if (ticket) host.page.hold(ticket + '&s=' + encodeURIComponent(JSON.stringify(S))); };
+on.icon = v => { if (v.i) { ticket = v.i.replace(/^i=/, 'm='); inscribe(); } };
+on.saved = () => { clearTimeout(noted); noted = setTimeout(inscribe, 400); };      // what is set here goes along with it
 on.iconed = carry; setInterval(carry, 36e5);
 on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
   if (S.lang) { if (!v.lang) ask({ t: 'lang', v: v.lang = S.lang }); delete S.lang; save(); }      // until 3.0 every phone had a language of its own. It counts if nobody has chosen one on the PC

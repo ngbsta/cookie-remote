@@ -161,13 +161,13 @@ The first letter says what it is; numbers are written as decimals.
 | `{"t":"wins"}`, `{"t":"win","i":ID,"do":"front"\|"min"\|"close"\|"move"}` | the open windows, and one of them |
 | `{"t":"devs"}`, `{"t":"remove","id":…}` | the paired devices, take one off the list |
 | `{"t":"wider"}` | only by the address at home: an invitation to the page that works everywhere, see `invite` |
-| `{"t":"move"}`, `{"t":"icon"}`, `{"t":"home"}` | only by the page on the internet: an invitation for an icon on this phone while its instructions are open, one that is only enough at home, a key for the address at home |
+| `{"t":"move"}`, `{"t":"icon"}`, `{"t":"home"}` | only by the page on the internet: an invitation for the same page at another address, one for an icon on this phone, a key for the address at home |
 | `{"t":"agent","v":USER AGENT,"home":BOOL}`, `{"t":"oops","l":[[SECONDS AGO,TEXT]…]}` | for the log on the PC: what the phone is, what went wrong on it |
 
 ### The first message
 
 `{"t":"ok", …}`: `pc` its name, `ver` and `build`, `id` of this run, `addr` its addresses, best first, `mons` its monitors `[{w,h,name,main}]`, `favs`, `lang`, `skin`, `power`, `boot` (after a restart Cookimote
-comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name}`, `new` (it is on the list since just now), `wide` (whether the PC can be reached over the internet right now), `road` (by the page on the internet only).
+comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name}`, `new` (it is on the list since just now), `wide` (whether the PC can be reached over the internet right now), `road` and `icon` (by the page on the internet only; `icon`: it came with the invitation for an icon, and nothing but `agent` with `home` true counts until that is there).
 
 ### Messages from the PC
 
