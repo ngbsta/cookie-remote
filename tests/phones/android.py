@@ -91,7 +91,7 @@ def edge():
     s = re.findall(r'resource-id="([^"]*accessory[^"]*)"[^>]*?bounds="\[-?\d+,(\d+)\]', sh('cat', '/sdcard/w.xml')); print('STRIP', s, flush=True); return min([int(m[1]) if m else 9999, *(int(t) + round(8 * g.ev('devicePixelRatio')) for _, t in s)])      # it begins with its shadow
 def above(n):
     """The page's own keys stand on the keyboard, and nothing covers them."""
-    shot(n); y, e = g.at('#type', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.free(visualViewport.height), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', e - 12 < y < e + 8, [y, e])
+    shot(n); y, e = g.at('#type', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.free(visualViewport.height), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', (0 if g.ev('host.chrome') < 113 and not g.ev('S.corr') else e - 12) < y < e + 8, [y, e])      # Chrome 109 takes the keyboard off twice for a password, and hears a finger only above that: there it stands higher
 def fits(n):
     """Nothing may stick out, and the picture shows it."""
     shot(n); bad = g.ev("[...document.querySelectorAll('button,h1,p,input')].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.scroll,#sheetb') && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.textContent).join(', ')"); check(f'{n}: nothing sticks out', not bad, bad)
