@@ -77,8 +77,8 @@ pub fn on_crash() {
                 let mut m = HMODULE::default();
                 let _ = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, PCWSTR(r.ExceptionAddress as *const u16), &mut m);
                 let mut b = [0u16; 300];
-                let n = GetModuleFileNameW(Some(m), &mut b) as usize;
-                let name = String::from_utf16_lossy(&b[..n]);
+                let n = if m.is_invalid() { 0 } else { GetModuleFileNameW(Some(m), &mut b) as usize };
+                let name = if n > 0 { String::from_utf16_lossy(&b[..n]) } else { "nothing".into() };
                 crate::log::crash(&format!("{:#x} in {} at {:#x}", r.ExceptionCode.0, name.rsplit('\\').next().unwrap_or(""), (r.ExceptionAddress as usize).wrapping_sub(m.0 as usize)));
             }
         }

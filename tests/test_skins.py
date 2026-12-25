@@ -157,7 +157,9 @@ def alike(pw,c):
                         if d>40: bad.append((name,f'{n} to {k}',d))
                 [p.c.close() for p in l.values()]
             c(f'{how}: a page that changed its theme looks as if it had been opened in it, {len(PLACES)} times 6',not bad,bad)
-        def pic(g): g.evaluate("$('log').textContent=''"); return np.asarray(Image.open(io.BytesIO(g.screenshot())).convert('RGB'),int)
+        def pic(g):
+            g.evaluate("$('log').textContent='';document.querySelector('#qr path').style.opacity=0")      # the code is another one every three minutes
+            return np.asarray(Image.open(io.BytesIO(g.screenshot())).convert('RGB'),int)
         s.set(now=None); bad=[]; want={}; still=lambda: (lambda g:(g.emulate_media(reduced_motion='reduce'),g)[1])(window(b,s))
         for state in ('waiting','connected'):
             for n in SKINS:
@@ -244,7 +246,10 @@ def weak(pw,c):
         for n in ('oven','pixel'):
             s.wear(n); r=[]
             for rate in (1,20) if n=='pixel' else (1,30):
-                p=Phone(pw,s).on(); p.wait(600); p.cdp.send('Emulation.setCPUThrottlingRate',{'rate':rate}); p.ev("go('play')"); p.wait(2500); p.ev("go('pad')"); s.clear(); p.wait(1500)
+                p=Phone(pw,s).on(); p.wait(600)
+                for more in (1,3,9):      # on a fast machine it takes more to be weak
+                    p.cdp.send('Emulation.setCPUThrottlingRate',{'rate':rate*(more if rate>1 else 1)}); p.ev("go('play')"); p.wait(2500); p.ev("go('pad')"); s.clear(); p.wait(1500)
+                    if rate==1 or p.ev('less')>0: break
                 for _ in range(8): p.drag([(80,250,300,420)],steps=30,ms=12)
                 until(lambda:len(s.log('move'))>=232,8); r.append((p.ev('less'),len(s.log('move')),p.ev("document.documentElement.className"))); p.close()
             c(f'{n}: a weak device gets less of the scene, a good one all of it',r[0][0]==0 and r[1][0]>0 and 'less' in r[1][2],r); c(f'{n}: and every move of the finger gets through',min(q[1] for q in r)>=232,r)

@@ -190,7 +190,9 @@ def browser(f, which):
         check('it can be put on and off, and seen in full', n['subs'] == {'off': True} and n['full'], n); f.say('Pplay'); check('pauses', until(lambda: now(f).get('play') is False, 5), now(f)); pad.up(); f.say('Psub,t'); time.sleep(1.2); f.say('Pfull'); time.sleep(1.2); check('C and F arrive there, and nowhere else', title().split('keys ')[-1].split(' - ')[0].split(' — ')[0].split() == ['c', 'f'] and pad.text().strip() == '', (title(), pad.text())); shot(which + '-2')
     return pad, lambda: (c.kill(), sh('taskkill', '/F', '/IM', os.path.basename(exe)), pad.end()), ok
 def edge(f): browser(f, 'edge')[1]()
-def firefox(f): browser(f, 'firefox')[1]()
+def firefox(f):
+    """Tells Windows of a film only where it can be heard, so this needs a machine with sound."""
+    browser(f, 'firefox')[1]()
 def web(f):
     """A film in a browser, and one in a player beside it."""
     pad, close, ok = browser(f, 'chrome')
