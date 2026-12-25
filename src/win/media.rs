@@ -1,359 +1,310 @@
-//! What is playing (Windows' own media sessions) and the volume of the output device in use.
-use crate::app::app;
-use crate::media::{Cmd, Now, Volume};
+//! Everything on this PC that plays something. There are three ways to one: the player has a way of its own (`players/`),
+//! it stands on Windows' own list (`smtc.rs`), or it is only known by the sound it makes, and gets the keys that nearly every player takes.
+use super::desk::{self, keys_for, Win, Windows};
+use super::players::{self, before_name, main_window, Card, Key, Look, Talk};
+use super::smtc::{self, Entry, Smtc};
+use super::sound::Sound;
+use super::{input, talk};
+use crate::keys::tap;
+use crate::media::{Cmd, Pick, Program, Seen, Show, Tracks, Volume};
+use crate::title;
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
-use windows::core::{GUID, HRESULT, HSTRING, IUnknown, IUnknown_Vtbl, PCWSTR};
-use windows::Foundation::TimeSpan;
-use windows_future::AsyncStatus;
-use windows::Media::Control::{
-    GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager, GlobalSystemMediaTransportControlsSessionMediaProperties as Props,
-    GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
-};
-use windows::Media::MediaPlaybackAutoRepeatMode as Loop;
-use windows::Storage::Streams::DataReader;
-use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
-use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
-use windows::Win32::Media::Audio::{eConsole, eMultimedia, eRender, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE};
-use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ};
-use windows::Win32::System::Variant::VT_LPWSTR;
+use windows::core::HSTRING;
+use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_MULTITHREADED};
+use windows::Win32::UI::Shell::{SHAssocEnumHandlers, ASSOC_FILTER_NONE};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow};
 
-/// Windows has no documented way to choose the sound output. This is what its own settings use, unchanged since Windows 7.
-#[windows_core::interface("f8679f50-850a-41cf-9c72-430f290290c8")]
-unsafe trait IPolicyConfig: IUnknown {
-    fn m0(&self) -> HRESULT;
-    fn m1(&self) -> HRESULT;
-    fn m2(&self) -> HRESULT;
-    fn m3(&self) -> HRESULT;
-    fn m4(&self) -> HRESULT;
-    fn m5(&self) -> HRESULT;
-    fn m6(&self) -> HRESULT;
-    fn m7(&self) -> HRESULT;
-    fn m8(&self) -> HRESULT;
-    fn m9(&self) -> HRESULT;
-    fn set_default(&self, id: PCWSTR, role: i32) -> HRESULT;
+/// One that has a way of its own.
+struct Open {
+    id: String,
+    card: &'static Card,
+    win: Win,
+    talk: Box<dyn Talk>,
+    show: Option<Show>,
+    /// It did not answer then. It gets a rest before it is asked again, and until then it stays what it was.
+    quiet: Option<Instant>,
 }
-const POLICY: GUID = GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
+/// One that is only heard.
+struct Plain {
+    id: String,
+    name: String,
+    win: Win,
+    playing: bool,
+}
 
-unsafe fn id_of(d: &IMMDevice) -> Option<String> {
-    unsafe {
-        let p = d.GetId().ok()?;
-        let id = p.to_string().unwrap_or_default();
-        CoTaskMemFree(Some(p.0 as *const _));
-        Some(id)
+pub struct Desk {
+    list: Smtc,
+    sound: Sound,
+    windows: Windows,
+    wins: Vec<Win>,
+    open: Vec<Open>,
+    entries: Vec<Entry>,
+    plain: Vec<Plain>,
+    /// The programs that films and songs can be opened with. Looked up when it is first needed.
+    openers: Option<HashSet<String>>,
+    /// In which order they appeared, so that the list on the phone does not jump about.
+    order: Vec<String>,
+    heard: HashSet<String>,
+}
+
+/// Programs that Windows offers for films and songs.
+fn openers() -> HashSet<String> {
+    let mut v = HashSet::new();
+    for kind in [".mp4", ".mkv", ".avi", ".mp3", ".flac"] {
+        unsafe {
+            let Ok(l) = SHAssocEnumHandlers(&HSTRING::from(kind), ASSOC_FILTER_NONE) else { continue };
+            loop {
+                let mut h = [None];
+                let mut n = 0;
+                if l.Next(&mut h, Some(&mut n)).is_err() || n == 0 {
+                    break;
+                }
+                if let Some(p) = h[0].take().and_then(|h| h.GetName().ok()) {
+                    v.insert(desk::stem(&p.to_string().unwrap_or_default()));
+                    CoTaskMemFree(Some(p.0 as *const _));
+                }
+            }
+        }
+    }
+    v
+}
+
+/// The part of a window's title that is about what is on: a file, if there is one in it.
+fn on_in(title: &str) -> &str {
+    let mut rest = title;
+    while let Some(i) = [" - ", " – ", " — ", " | "].iter().filter_map(|s| rest.find(s).map(|i| (i, s.len()))).min() {
+        if title::stem(&rest[..i.0]).is_some() {
+            return rest[..i.0].trim();
+        }
+        rest = &rest[i.0 + i.1..];
+    }
+    if title::stem(rest).is_some() { rest.trim() } else { before_name(title) }
+}
+
+fn press(w: &Win, k: Key) -> bool {
+    match k {
+        Key::None => false,
+        Key::Tap(m, n) => keys_for(w.hwnd(), || input::keys(&tap(m, n))),
+        Key::Type(t) => keys_for(w.hwnd(), || input::text(t)),
     }
 }
-unsafe fn name_of(d: &IMMDevice) -> String {
-    unsafe { d.OpenPropertyStore(STGM_READ).and_then(|s| s.GetValue(&PKEY_Device_FriendlyName)).ok().filter(|v| v.Anonymous.Anonymous.vt == VT_LPWSTR).and_then(|v| v.Anonymous.Anonymous.Anonymous.pwszVal.to_string().ok()).unwrap_or_default() }
+/// The key of a player for something that it offers no other way for.
+fn key_for(card: &Card, c: &Cmd) -> Key {
+    match c {
+        Cmd::Subs(Pick::Next) => card.keys.next_subs,
+        Cmd::Subs(_) => card.keys.subs,
+        Cmd::Lang(_) => card.keys.next_lang,
+        Cmd::Full => card.keys.full,
+        Cmd::Skip(d) => if *d > 0 { card.keys.on } else { card.keys.back },
+        _ => Key::None,
+    }
 }
 
-/// Waits for an answer, but not forever: a hung player must not take the whole remote down with it.
-macro_rules! wait {
-    ($op:expr, $ms:expr) => {{
-        let end = Instant::now() + Duration::from_millis($ms);
-        match $op {
-            Ok(op) => loop {
-                match op.Status() {
-                    Ok(AsyncStatus::Started) if Instant::now() < end => std::thread::sleep(Duration::from_millis(2)),
-                    Ok(AsyncStatus::Completed) => break op.GetResults().ok(),
-                    _ => break None,
-                }
-            },
-            Err(_) => None,
-        }
-    }};
+/// Whether a window belongs to something on Windows' list.
+fn fits(e: &str, w: &Win) -> bool {
+    let id = e.to_lowercase();
+    w.exe.len() > 2 && (id == w.exe || desk::stem(&id) == w.exe || players::by_listed(e).is_some_and(|c| c.exes.contains(&w.exe.as_str())) || (w.exe.len() > 3 && id.contains(&w.exe)))
 }
 
-/// Asks a player to do something. One that is slow to answer was asked all the same: only a clear no may lead to
-/// the media key being pressed as well, or it would play and pause in one go.
-macro_rules! ask {
-    ($op:expr) => {{
-        let t = Instant::now();
-        wait!($op, 900).unwrap_or(t.elapsed() >= Duration::from_millis(900))
-    }};
-}
-
-pub struct Player {
-    man: Option<Manager>,
-    tried: Option<Instant>,
-    /// Program the person picked, while it is still around.
-    pick: String,
-    track: String,
-    props: (String, String, String),
-    art: String,
-    art_until: Instant,
-    art_at: Instant,
-    ends: Option<IMMDeviceEnumerator>,
-    out: Option<(String, IAudioEndpointVolume, String)>,
-}
-
-impl Player {
+impl Desk {
     pub fn new() -> Self {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
-        let ends = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.ok();
-        let now = Instant::now();
-        Player { man: None, tried: None, pick: String::new(), track: String::new(), props: Default::default(), art: String::new(), art_until: now, art_at: now, ends, out: None }
+        Desk { list: Smtc::new(), sound: Sound::new(), windows: Windows::default(), wins: Vec::new(), open: Vec::new(), entries: Vec::new(), plain: Vec::new(), openers: None, order: Vec::new(), heard: HashSet::new() }
     }
 
-    fn sessions(&mut self) -> Vec<Session> {
-        if self.man.is_none() && self.tried.is_none_or(|t| t.elapsed() > Duration::from_secs(10)) {
-            self.tried = Some(Instant::now());
-            self.man = wait!(Manager::RequestAsync(), 3000);
-        }
-        let Some(m) = &self.man else { return Vec::new() };
-        match m.GetSessions() {
-            Ok(l) => l.into_iter().collect(),
-            Err(_) => {
-                self.man = None;
-                Vec::new()
-            }
-        }
-    }
-    fn current(&mut self) -> Option<(Session, Vec<Session>)> {
-        let all = self.sessions();
-        let id = |s: &Session| s.SourceAppUserModelId().map(|x| x.to_string()).unwrap_or_default();
-        if let Some(s) = all.iter().find(|s| !self.pick.is_empty() && id(s) == self.pick) {
-            return Some((s.clone(), all));
-        }
-        self.pick.clear();
-        let playing = |s: &Session| s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).is_ok_and(|x| x == Status::Playing);
-        let own = self.man.as_ref().and_then(|m| m.GetCurrentSession().ok());
-        // Windows' own choice, unless that one is paused while another one plays.
-        let s = match own {
-            Some(s) if playing(&s) || !all.iter().any(playing) => s,
-            _ => all.iter().find(|s| playing(s)).or(all.first())?.clone(),
-        };
-        Some((s, all))
-    }
+    // ---- sound ----
 
-    pub fn now(&mut self) -> Option<Now> {
-        let (s, all) = self.current()?;
-        let src = s.SourceAppUserModelId().ok()?.to_string();
-        let info = s.GetPlaybackInfo().ok()?;
-        let c = info.Controls().ok()?;
-        let playing = info.PlaybackStatus().is_ok_and(|x| x == Status::Playing);
-        if info.PlaybackStatus().is_ok_and(|x| x == Status::Closed) {
-            return None;
-        }
-        let rate = info.PlaybackRate().and_then(|r| r.Value()).unwrap_or(1.0);
-        let rate = if rate > 0.0 { rate } else { 1.0 };
-        if let Some(p) = wait!(s.TryGetMediaPropertiesAsync(), 700) {
-            let g = |x: windows::core::Result<HSTRING>| x.map(|v| v.to_string()).unwrap_or_default();
-            let album_artist = g(p.AlbumArtist());
-            self.props = (g(p.Title()), Some(g(p.Artist())).filter(|a| !a.is_empty()).unwrap_or(album_artist), g(p.AlbumTitle()));
-            self.cover(&src, &p);
-        }
-        let ms = |t: windows::core::Result<TimeSpan>| t.map(|t| t.Duration / 10_000).unwrap_or(0);
-        let (mut pos, mut dur) = (0, 0);
-        if let Ok(t) = s.GetTimelineProperties() {
-            let start = ms(t.StartTime());
-            dur = (ms(t.EndTime()) - start).max(0);
-            pos = ms(t.Position()) - start;
-            if playing {
-                // Players report their place only now and then; add the time that has passed since.
-                let since = t.LastUpdatedTime().map(|d| (filetime_now() - d.UniversalTime) / 10_000).unwrap_or(0);
-                if (0..6 * 3_600_000).contains(&since) {
-                    pos += (since as f64 * rate) as i64;
-                }
-            }
-            pos = pos.clamp(0, dur.max(0));
-        }
-        let on = |x: windows::core::Result<bool>| x.unwrap_or(false);
-        let mut sources: Vec<(String, String)> = Vec::new();
-        for x in &all {
-            if let Ok(i) = x.SourceAppUserModelId() {
-                let i = i.to_string();
-                if !sources.iter().any(|s| s.0 == i) {
-                    sources.push((i.clone(), readable(&i)));
-                }
-            }
-        }
-        Some(Now {
-            sources,
-            app: readable(&src),
-            src,
-            title: self.props.0.clone(),
-            artist: self.props.1.clone(),
-            album: self.props.2.clone(),
-            playing,
-            pos,
-            dur,
-            rate,
-            can_seek: on(c.IsPlaybackPositionEnabled()) && dur > 0,
-            can_next: on(c.IsNextEnabled()),
-            can_prev: on(c.IsPreviousEnabled()),
-            can_rate: on(c.IsPlaybackRateEnabled()),
-            shuffle: on(c.IsShuffleEnabled()).then(|| info.IsShuffleActive().and_then(|b| b.Value()).unwrap_or(false)),
-            repeat: on(c.IsRepeatEnabled()).then(|| match info.AutoRepeatMode().and_then(|m| m.Value()) {
-                Ok(Loop::Track) => 1,
-                Ok(Loop::List) => 2,
-                _ => 0,
-            }),
-            art: self.art.clone(),
-        })
-    }
-
-    /// Covers often arrive a moment after the title, so a new track is looked at again for a few seconds.
-    fn cover(&mut self, src: &str, p: &Props) {
-        let track = format!("{src}|{}|{}", self.props.0, self.props.1);
-        let now = Instant::now();
-        if track != self.track {
-            self.track = track;
-            self.art_until = now + Duration::from_secs(6);
-            self.art_at = now;
-        } else if now < self.art_at {
-            return;
-        }
-        self.art_at = now + if now < self.art_until { Duration::from_millis(600) } else { Duration::from_secs(30) };
-        let read = || {
-            let s = wait!(p.Thumbnail().ok()?.OpenReadAsync(), 1500)?;
-            let n = s.Size().ok()?.min(12 << 20) as u32;
-            if n < 64 {
-                return None;
-            }
-            let r = DataReader::CreateDataReader(&s.GetInputStreamAt(0).ok()?).ok()?;
-            wait!(r.LoadAsync(n), 1500)?;
-            let mut b = vec![0u8; r.UnconsumedBufferLength().ok()? as usize];
-            r.ReadBytes(&mut b).ok()?;
-            Some(b)
-        };
-        match read() {
-            Some(b) => {
-                let v = crate::util::hex(&hmac_sha256::Hash::hash(&b)[..8]);
-                if v != self.art {
-                    let kind = match &b[..4] {
-                        [0x89, b'P', b'N', b'G'] => "image/png",
-                        [0xff, 0xd8, ..] => "image/jpeg",
-                        [b'R', b'I', b'F', b'F'] => "image/webp",
-                        [b'G', b'I', b'F', _] => "image/gif",
-                        _ => "image/bmp",
-                    };
-                    app().media.set_art(v.clone(), kind, b);
-                    self.art = v;
-                }
-            }
-            // Only believe "no cover" once it had time to arrive, or the old one would flash away between two songs.
-            None if now + Duration::from_secs(4) > self.art_until => self.art.clear(),
-            None => {}
-        }
-    }
-
-    pub fn command(&mut self, c: &Cmd) -> bool {
-        match c {
-            Cmd::Volume(v) => {
-                if let Some((_, o, _)) = self.output() {
-                    unsafe {
-                        let _ = o.SetMasterVolumeLevelScalar(*v as f32 / 100.0, std::ptr::null());
-                        if *v > 0 && o.GetMute().is_ok_and(|m| m.as_bool()) {
-                            let _ = o.SetMute(false, std::ptr::null());
-                        }
-                    }
-                }
-                return true;
-            }
-            Cmd::Mute => {
-                return match self.output() {
-                    Some((_, o, _)) => unsafe { o.GetMute().and_then(|m| o.SetMute(!m.as_bool(), std::ptr::null())).is_ok() },
-                    None => false,
-                }
-            }
-            Cmd::Output(id) => return self.choose(id),
-            Cmd::Source(s) => {
-                self.pick = s.clone();
-                return true;
-            }
-            _ => {}
-        }
-        let Some((s, _)) = self.current() else { return false };
-        let place = |ms: i64| ask!(s.TryChangePlaybackPositionAsync(ms.max(0) * 10_000));
-        match c {
-            Cmd::Toggle => ask!(s.TryTogglePlayPauseAsync()),
-            Cmd::Next => ask!(s.TrySkipNextAsync()),
-            Cmd::Prev => ask!(s.TrySkipPreviousAsync()),
-            Cmd::Seek(ms) => {
-                let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map(|t| t.Duration / 10_000).unwrap_or(0);
-                place(ms + start);
-                true
-            }
-            Cmd::Skip(d) => {
-                let Some(n) = self.now() else { return false };
-                if !n.can_seek {
-                    return false;
-                }
-                let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map(|t| t.Duration / 10_000).unwrap_or(0);
-                place((n.pos + d).clamp(0, n.dur) + start)
-            }
-            Cmd::Shuffle(b) => wait!(s.TryChangeShuffleActiveAsync(*b), 900).is_some(),
-            Cmd::Repeat(n) => wait!(s.TryChangeAutoRepeatModeAsync(match n { 1 => Loop::Track, 2 => Loop::List, _ => Loop::None }), 900).is_some(),
-            Cmd::Rate(r) => wait!(s.TryChangePlaybackRateAsync(*r), 900).is_some(),
-            _ => true,
-        }
-    }
-
-    /// Id and name of every output that is plugged in, and the id of the one in use.
     pub fn outputs(&mut self) -> (Vec<(String, String)>, String) {
-        let cur = self.output().map(|o| o.0.clone()).unwrap_or_default();
-        let list = || unsafe {
-            let l = self.ends.as_ref()?.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE).ok()?;
-            Some((0..l.GetCount().ok()?).filter_map(|i| l.Item(i).ok()).filter_map(|d| Some((id_of(&d)?, name_of(&d)))).collect())
-        };
-        (list().unwrap_or_default(), cur)
+        self.sound.outputs()
     }
-    fn choose(&mut self, id: &str) -> bool {
-        // Only something from the list: whatever else a phone sends never gets as far as Windows' settings.
-        if !self.outputs().0.iter().any(|o| o.0 == id) {
-            return false;
-        }
-        let w = HSTRING::from(id);
-        unsafe {
-            let Ok(p) = CoCreateInstance::<_, IPolicyConfig>(&POLICY, None, CLSCTX_ALL) else { return false };
-            for role in [eConsole, eMultimedia] {
-                if p.set_default(PCWSTR(w.as_ptr()), role.0).is_err() {
-                    return false;
-                }
-            }
-        }
-        // Windows may need a moment until it says so itself.
-        (0..20).any(|_| self.output().is_some_and(|o| o.0 == id) || { std::thread::sleep(Duration::from_millis(30)); false })
-    }
-
-    /// The output in use right now. It can change at any time, for example when the TV is plugged in.
-    fn output(&mut self) -> Option<&(String, IAudioEndpointVolume, String)> {
-        unsafe {
-            let d: IMMDevice = self.ends.as_ref()?.GetDefaultAudioEndpoint(eRender, eMultimedia).ok()?;
-            let id = id_of(&d)?;
-            if self.out.as_ref().is_none_or(|o| o.0 != id) {
-                let v: IAudioEndpointVolume = d.Activate(CLSCTX_ALL, None).ok()?;
-                self.out = Some((id, v, name_of(&d)));
-            }
-        }
-        self.out.as_ref()
+    pub fn programs(&mut self) -> Vec<Program> {
+        self.sound.programs()
     }
     pub fn volume(&mut self) -> Option<Volume> {
-        let (_, o, name) = self.output()?;
-        unsafe { Some(Volume { level: (o.GetMasterVolumeLevelScalar().ok()? * 100.0).round() as u8, mute: o.GetMute().is_ok_and(|m| m.as_bool()), device: name.clone() }) }
+        self.sound.volume()
+    }
+    pub fn sound(&mut self, c: &Cmd) -> bool {
+        self.sound.command(c)
+    }
+
+    // ---- players ----
+
+    /// Everything that plays or is paused, each once.
+    pub fn look(&mut self) -> Vec<Seen> {
+        self.wins = self.windows.all();
+        self.meet();
+        self.ask();
+        let all = self.list.all();
+        let (open, heard) = (&self.open, &mut self.heard);
+        self.entries = all.into_iter().filter(|e| {
+            if e.playing {
+                heard.insert(e.id.clone());
+            }
+            // Stopped is not paused. But some say so when they mean it, and then they were playing before.
+            let on = e.playing || e.paused || (heard.contains(&e.id) && !e.title.is_empty());
+            on && !open.iter().any(|o| o.show.is_some() && fits(&e.id, &o.win))
+        }).collect();
+        self.listen();
+
+        let depth = |f: &dyn Fn(&Win) -> bool| self.wins.iter().find(|w| w.seen && f(w)).map_or(usize::MAX, |w| w.depth);
+        let mut v: Vec<Seen> = Vec::new();
+        for o in &self.open {
+            if let Some(s) = &o.show {
+                v.push(Seen { id: o.id.clone(), app: o.card.name.into(), title: s.title.clone(), playing: s.playing, depth: depth(&|w| w.pid == o.win.pid), first: false });
+            }
+        }
+        for e in &self.entries {
+            let card = players::by_listed(&e.id);
+            v.push(Seen { app: card.map_or_else(|| smtc::readable(&e.id), |c| c.name.into()), title: titled(card, &e.title), playing: e.playing, depth: depth(&|w| fits(&e.id, w)), first: e.first, id: e.id.clone() });
+        }
+        for p in &self.plain {
+            v.push(Seen { id: p.id.clone(), app: p.name.clone(), title: title::shown(on_in(&p.win.title)), playing: p.playing, depth: depth(&|w| w.id == p.win.id), first: false });
+        }
+        self.order.retain(|i| v.iter().any(|s| s.id == *i));
+        for s in &v {
+            if !self.order.contains(&s.id) {
+                self.order.push(s.id.clone());
+            }
+        }
+        v.sort_by_key(|s| self.order.iter().position(|i| *i == s.id));
+        v
+    }
+
+    /// Players with a way of their own that have been opened, and those that are gone.
+    fn meet(&mut self) {
+        let wins = &self.wins;
+        self.open.retain_mut(|o| match wins.iter().find(|w| w.id == o.win.id && w.pid == o.win.pid) {
+            Some(w) => {
+                o.win = w.clone();
+                true
+            }
+            None => false,
+        });
+        for w in wins {
+            let Some((card, meet)) = players::by_exe(&w.exe).and_then(|c| Some((c, c.meet?))) else { continue };
+            if (card.window)(w) && !self.open.iter().any(|o| o.win.pid == w.pid) {
+                self.open.push(Open { id: format!("{}:{}", w.exe, w.pid), card, win: w.clone(), talk: meet(), show: None, quiet: None });
+            }
+        }
+    }
+    fn ask(&mut self) {
+        for o in &mut self.open {
+            if o.quiet.is_some_and(|t| t.elapsed() < Duration::from_secs(3)) {
+                continue;
+            }
+            let hung = unsafe { IsHungAppWindow(o.win.hwnd()) }.as_bool();
+            let answer = if hung { Look::Quiet } else { o.talk.look(&o.win) };
+            o.quiet = matches!(answer, Look::Quiet).then(Instant::now);
+            match answer {
+                Look::On(s) => o.show = Some(s),
+                Look::Nothing => o.show = None,
+                Look::Quiet => {}
+            }
+        }
+    }
+    /// Players nobody knows: they make a sound, and Windows would open films or songs with them. A game or a chat does not get here.
+    fn listen(&mut self) {
+        let voices = self.sound.voices();
+        let silent = voices.is_empty() && self.sound.volume().is_none();
+        let mut found: Vec<Plain> = Vec::new();
+        for w in self.wins.iter().filter(|w| main_window(w)) {
+            let file = title::stem(on_in(&w.title)).is_some();
+            let heard = voices.iter().any(|v| desk::stem(&v.path) == w.exe);
+            // A PC without any sound output has no mixer to look at: then the name of a film in the title has to do.
+            if !(heard || (silent && file)) || players::by_exe(&w.exe).is_some() || found.iter().any(|p| p.win.exe == w.exe) || self.entries.iter().any(|e| fits(&e.id, w)) {
+                continue;
+            }
+            if !self.openers.get_or_insert_with(openers).contains(&w.exe) && !(file && heard) {
+                continue;
+            }
+            let id = format!("{}:{}", w.exe, w.pid);
+            let was = self.plain.iter().find(|p| p.id == id);
+            let playing = if heard { voices.iter().any(|v| v.on && desk::stem(&v.path) == w.exe) } else { was.is_none_or(|p| p.playing) };
+            found.push(Plain { id, name: desk::about(&w.path), win: w.clone(), playing });
+        }
+        self.plain = found;
+    }
+
+    pub fn show(&mut self, id: &str) -> Option<Show> {
+        if let Some(o) = self.open.iter().find(|o| o.id == id) {
+            return o.show.clone();
+        }
+        if let Some(e) = self.entries.iter().find(|e| e.id == id) {
+            let mut s = self.list.show(e)?;
+            let card = players::by_listed(id);
+            s.title = titled(card, &s.title);
+            if let Some(k) = card.map(|c| c.keys) {
+                let has = |k: Key| k != Key::None;
+                s.subs = if has(k.next_subs) { Tracks::Step { off: has(k.subs) } } else if has(k.subs) { Tracks::Switch } else { Tracks::None };
+                s.langs = if has(k.next_lang) { Tracks::Step { off: false } } else { Tracks::None };
+                s.full = has(k.full);
+                s.can_skip = !s.can_seek && has(k.back);
+            }
+            return Some(s);
+        }
+        let p = self.plain.iter().find(|p| p.id == id)?;
+        Some(Show { title: title::shown(on_in(&p.win.title)), playing: p.playing, rate: 1.0, can_skip: true, ..Default::default() })
+    }
+
+    pub fn act(&mut self, id: &str, c: &Cmd) -> bool {
+        if let Some(o) = self.open.iter_mut().find(|o| o.id == id) {
+            // Every answer it owes us would make the next one wait.
+            return o.quiet.is_none() && o.talk.act(&o.win, c);
+        }
+        if let Some(e) = self.entries.iter().find(|e| e.id == id) {
+            if self.list.act(e, c) {
+                return true;
+            }
+            // Its own key instead, in the window that shows it: a browser can have several.
+            let Some(k) = players::by_listed(id).map(|card| key_for(card, c)).filter(|k| *k != Key::None) else { return false };
+            let mine = || self.wins.iter().filter(|w| main_window(w) && fits(id, w));
+            return match mine().find(|w| !e.title.is_empty() && w.title.contains(&e.title)).or_else(|| mine().next()) {
+                Some(w) => press(w, k),
+                None => false,
+            };
+        }
+        let Some(p) = self.plain.iter_mut().find(|p| p.id == id) else { return false };
+        let k = match c {
+            Cmd::Toggle => "space",
+            Cmd::Skip(d) if *d > 0 => "right",
+            Cmd::Skip(_) => "left",
+            _ => return false,
+        };
+        let ok = press(&p.win, Key::Tap("", k));
+        if ok && *c == Cmd::Toggle {
+            p.playing = !p.playing;
+        }
+        ok
+    }
+
+    /// Whether a browser is in front: its keys work even for what is on no list.
+    pub fn web(&mut self) -> bool {
+        self.browser().is_some()
+    }
+    fn browser(&self) -> Option<(Win, &'static Card)> {
+        let h = unsafe { GetForegroundWindow() };
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        let exe = desk::stem(&desk::path_of(pid));
+        let card = players::by_exe(&exe).filter(|c| c.browser)?;
+        Some((Win { id: h.0 as isize, pid, exe, ..Default::default() }, card))
+    }
+    pub fn web_key(&mut self, c: &Cmd) {
+        if let Some((w, card)) = self.browser() {
+            press(&w, key_for(card, c));
+        }
+    }
+}
+impl Drop for Desk {
+    fn drop(&mut self) {
+        talk::deaf();
     }
 }
 
-fn filetime_now() -> i64 {
-    let t = unsafe { windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime() };
-    (t.dwHighDateTime as i64) << 32 | t.dwLowDateTime as i64
-}
-
-/// "MSEdge.exe" and "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify" are not names anyone uses.
-fn readable(id: &str) -> String {
-    let l = id.to_lowercase();
-    const KNOWN: [(&str, &str); 16] = [
-        ("chrome", "Chrome"), ("msedge", "Edge"), ("microsoftedge", "Edge"), ("firefox", "Firefox"), ("308046b0af4a39cb", "Firefox"), ("brave", "Brave"), ("opera", "Opera"), ("vivaldi", "Vivaldi"),
-        ("spotify", "Spotify"), ("vlc", "VLC"), ("zunemusic", "Media Player"), ("zunevideo", "Films & TV"), ("netflix", "Netflix"), ("primevideo", "Prime Video"), ("disney", "Disney+"), ("steam", "Steam"),
-    ];
-    if let Some(k) = KNOWN.iter().find(|k| l.contains(k.0)) {
-        return k.1.into();
-    }
-    let s = id.rsplit(['\\', '/']).next().unwrap_or(id);
-    let s = s.split('!').next_back().unwrap_or(s).split('_').next().unwrap_or(s);
-    let s = s.trim_end_matches(".exe").trim_end_matches(".EXE").rsplit('.').next().unwrap_or(s);
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+/// Film players put the name of the file on the list. Of a page or a song nothing is changed.
+fn titled(card: Option<&Card>, t: &str) -> String {
+    if card.map_or(title::stem(t).is_some(), |c| c.films) { title::shown(t) } else { t.into() }
 }
