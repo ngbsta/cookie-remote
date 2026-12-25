@@ -113,7 +113,7 @@ def bsplayer():
     U.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, ctypes.c_size_t, ctypes.c_void_p, W.UINT, W.UINT, ctypes.c_void_p]; adr = W.DWORD(at); d = Data(0x1010B, 4, ctypes.addressof(adr)); h = U.FindWindowW('BSPlayer', None); mine = U.FindWindowW('Notepad', None); us = W.HWND(ctypes.windll.kernel32.GetConsoleWindow() or 0)
     own, only = (U.CreateWindowExW(0, 'STATIC', 'me', 0, 0, 0, 9, 9, W.HWND(under), None, None, None) for under in (0, -3))
     for name, w in (('console', us.value or 0), ('one for messages only', only or 0), ('own', own or 0)):
-        ctypes.memset(at, 0, 4096); r = ctypes.c_size_t(77); ok = U.SendMessageTimeoutW(h, 0x4A, w, ctypes.addressof(d), 2, 2000, ctypes.addressof(r)); a = ctypes.string_at(at, 120); time.sleep(1); print('      file name by', name, w, ok, r.value, a.rstrip(b'\0')[:120], ctypes.string_at(at, 120).rstrip(b'\0')[:120], flush=True)
+        ctypes.memset(at, 0, 4096); r = ctypes.c_size_t(77); t = time.time(); ok = U.SendMessageTimeoutW(h, 0x4A, w, ctypes.addressof(d), 2, 2000, ctypes.addressof(r)); t1 = time.time(); a = ctypes.string_at(at, 120); time.sleep(1); print('      file name by', name, w, ok, r.value, 'at', hex(at), 'after', round((t1 - t) * 1000), 'ms', a.rstrip(b'\0')[:120], ctypes.string_at(at, 120).rstrip(b'\0')[:120], flush=True)
     for what in (0x10100, 0x10101, 0x10102, 0x10105, 0x10110, 0x10111, 0x10112): r = ctypes.c_size_t(77); U.SendMessageTimeoutW(h, 0x402, what, None, 2, 500, ctypes.addressof(r)); print('      asks', hex(what), r.value, flush=True)
 def kodi(m, **p):
     """Tells Kodi something, as soon as it listens."""

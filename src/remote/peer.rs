@@ -171,7 +171,7 @@ impl Read for Body {
         b[..n].copy_from_slice(&self.now[self.at..self.at + n]);
         (self.at, self.left, self.taken) = (self.at + n, self.left - n as u64, self.taken + n as u64);
         // The phone only sends on once this is written down, so nothing piles up here.
-        if self.taken - self.told >= 128 << 10 || self.left == 0 {
+        if self.taken - self.told >= 32 << 10 || self.left == 0 {
             self.told = self.taken;
             self.line.answer(self.id, 3, self.taken.to_string().as_bytes());
         }
@@ -202,6 +202,11 @@ struct Peer {
     /// Requests that are still being handed something.
     bodies: HashMap<u32, mpsc::Sender<Vec<u8>>>,
     from: Option<SocketAddr>,
+    /// Where somebody has knocked who knows our letter, and the word that shows it.
+    known: Vec<SocketAddr>,
+    word: Vec<u8>,
+    /// Packets that nothing could be done with.
+    faults: u32,
     flow: Flow,
     notes: Notes,
 }
@@ -300,7 +305,7 @@ fn run(job: Job, line: Arc<Line>, tell: mpsc::Sender<Do>, rx: mpsc::Receiver<Do>
     // What a phone sends has been through somebody's hands. Whatever is wrong with it ends here.
     let rtc = RtcConfig::new().clear_codecs().set_sctp_max_message_size(65_536).set_sctp_max_buffered_amount(512 << 10).build(Instant::now());
     let socks = sockets(&tell, &line);
-    let mut p = Peer { rtc, socks, line, job, seen: Vec::new(), asked: Vec::new(), channels: [None; 3], session: None, heard: None, bodies: HashMap::new(), from: None, flow: Flow::new(), notes: Notes::default() };
+    let mut p = Peer { rtc, socks, line, job, seen: Vec::new(), asked: Vec::new(), channels: [None; 3], session: None, heard: None, bodies: HashMap::new(), from: None, known: Vec::new(), word: Vec::new(), faults: 0, flow: Flow::new(), notes: Notes::default() };
     if let Err(e) = p.answer(&rx) {
         app().event("far-failed", &[&e]);
         return;
@@ -342,6 +347,7 @@ impl Peer {
         self.notes.theirs = kinds(self.job.sdp.lines());
         let answer = self.rtc.sdp_api().accept_offer(offer).map_err(|e| format!("answer: {e}"))?.to_sdp_string();
         self.notes.mine = kinds(answer.lines());
+        self.word = answer.lines().find_map(|l| l.strip_prefix("a=ice-ufrag:")).map(|u| format!("{u}:")).unwrap_or_default().into_bytes();
         (self.job.reply)(json!({"sdp": answer, "strict": self.notes.strict}));
         Ok(())
     }
@@ -366,18 +372,7 @@ impl Peer {
     fn live(&mut self, rx: &mpsc::Receiver<Do>) {
         let t0 = Instant::now();
         loop {
-            let until = loop {
-                match self.rtc.poll_output() {
-                    Ok(Output::Timeout(t)) => break t,
-                    Ok(Output::Transmit(t)) => self.send(&t),
-                    Ok(Output::Event(e)) => {
-                        if !self.event(e) {
-                            return;
-                        }
-                    }
-                    Err(e) => return app().events.add("far-failed", &[&e.to_string()]),
-                }
-            };
+            let Some(until) = self.settle() else { return };
             if self.session.is_none() && t0.elapsed() > PATIENCE {
                 // The phone says why on its screen, this is for the PC.
                 let name = app().device(&self.job.device).map_or(String::new(), |d| d.name);
@@ -396,7 +391,9 @@ impl Peer {
             }
             for _ in 0..64 {
                 let Some(d) = next else { break };
-                if !self.take(d) {
+                self.take(d);
+                // What came in has to be worked off before there is room for more.
+                if self.settle().is_none() {
                     return;
                 }
                 next = rx.try_recv().ok();
@@ -406,31 +403,56 @@ impl Peer {
             }
         }
     }
+    /// Sends what wants to go out and looks at what has happened, until there is nothing left. Says when it wants to be asked again, or nothing if it is over.
+    fn settle(&mut self) -> Option<Instant> {
+        loop {
+            match self.rtc.poll_output() {
+                Ok(Output::Timeout(t)) => return Some(t).filter(|_| self.faults < 100),
+                Ok(Output::Transmit(t)) => self.send(&t),
+                Ok(Output::Event(e)) => {
+                    if !self.event(e) {
+                        return None;
+                    }
+                }
+                Err(e) => {
+                    app().events.add("far-failed", &[&e.to_string()]);
+                    return None;
+                }
+            }
+        }
+    }
     fn send(&self, t: &Transmit) {
         if let Some((_, s)) = self.socks.iter().find(|s| s.0 == t.source) {
             let _ = s.send_to(&t.contents, t.destination);
         }
     }
-    fn take(&mut self, d: Do) -> bool {
+    fn take(&mut self, d: Do) {
         match d {
             Do::Packet(i, from, b) => {
                 if self.outside(i, &b) {
-                    return true;
+                    return;
                 }
-                let Ok(contents) = b.as_slice().try_into() else { return true };
-                // Everything but the knocking of the search for a way comes from where the phone really is.
-                if b[0] > 3 && self.from != Some(from) {
-                    self.from = Some(from);
-                    self.moved();
+                let Ok(contents) = b.as_slice().try_into() else { return };
+                if b[0] > 3 {
+                    // Everything but the search for a way is only heard from where somebody knew the word that stands in our letter. Whoever else finds this
+                    // address cannot even disturb.
+                    if !self.known.contains(&from) {
+                        return;
+                    }
+                    if self.from != Some(from) {
+                        self.from = Some(from);
+                        self.moved();
+                    }
+                } else if self.known.len() < 40 && !self.known.contains(&from) && !self.word.is_empty() && b.windows(self.word.len()).any(|w| w == self.word) {
+                    self.known.push(from);
                 }
                 let r = Receive { proto: Protocol::Udp, source: from, destination: self.socks[i].0, contents };
-                self.rtc.handle_input(Input::Receive(Instant::now(), r)).is_ok()
+                self.faults += self.rtc.handle_input(Input::Receive(Instant::now(), r)).is_err() as u32;
             }
-            Do::Wake => true,
+            Do::Wake => {}
             Do::Also(l) => {
                 self.notes.theirs += &kinds(l.iter().map(String::as_str));
                 l.iter().filter_map(|c| Candidate::from_sdp_string(c).ok()).for_each(|c| self.rtc.add_remote_candidate(c));
-                true
             }
         }
     }
