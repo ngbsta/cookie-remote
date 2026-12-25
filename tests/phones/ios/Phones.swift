@@ -145,7 +145,8 @@ final class Phones: XCTestCase {
             if n % 2 == 0 { item()?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { item()?.tap() }
             _ = until(5) { yes().exists }; shot(tag + "6-add")
         }
-        if yes().exists { _ = until(8) { yes().isEnabled }; yes().tap() }; rest(3); return home.icons[name].firstMatch
+        if yes().exists { _ = until(45) { yes().isEnabled }; yes().tap() }      // a slow Mac takes its time to fill that sheet
+        rest(3); _ = home.icons[name].firstMatch.waitForExistence(timeout: 20); return home.icons[name].firstMatch
     }
     func open(_ icon: XCUIElement, _ tag: String) {
         XCUIDevice.shared.press(.home); rest(2); for _ in 0..<5 where !icon.isHittable { home.swipeLeft(); rest(1) }; for _ in 0..<5 where !icon.isHittable { home.swipeRight(); rest(1) }

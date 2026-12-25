@@ -9,7 +9,7 @@ Both were made from this source by GitHub, see [release.yml](https://github.com/
 
 New in 3.0:
 
-- **Remote access.** Reach your PC from mobile data or another Wi-Fi, encrypted from end to end and without a server in between. It is off until you switch it on in the window on the PC, and only the devices you choose can use it.
+- **Remote access.** Reach your PC from mobile data or another Wi-Fi, encrypted from end to end. No server in between can read along. It is off until you switch it on in the window on the PC, and only the devices you choose can use it.
 - **Every phone and tablet.** Tablets show player and touchpad side by side. Android opens without an address bar and knows the Back button.
 - **A list of devices.** Each has a name and a key of its own. Rename it, or take off a single one.
 - **Players.** VLC, PotPlayer, BS.Player, MPC-HC, MPC-BE, GOM Player, SMPlayer, mpv, Kodi and others: name, time, seeking, subtitles, language, full screen. A key goes only to the player that the phone shows.
