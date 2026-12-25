@@ -148,6 +148,7 @@ def play(f, k, c, pad):
         l = now(f).get('langs') or {}
         if l.get('l'): is_('languages by name', len(l['l']) == 2, l); say('Plang,1'); is_('the second one', until(lambda: now(f)['langs']['i'] == 1, 3))
         else: say('Plang,n'); time.sleep(1); shot(k + '-6lang')
+    print(open('C:\\bs.txt').read()[:5000] if os.path.exists('C:\\bs.txt') else 'no bs.txt')
     if 'raw' in c: c['raw']()
     was = whole()
     if has['full']: pad.up(); say('Pfull'); is_('fills the screen, or does not any more', until(lambda: whole() != was, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
