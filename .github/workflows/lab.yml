@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["kodilook"]
+        what: ["smplayer", "unknown smplayer", "clip smplayer", "desk smplayer", "tray smplayer", "clip unknown smplayer"]
     defaults:
       run:
         shell: bash

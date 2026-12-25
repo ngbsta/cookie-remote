@@ -102,6 +102,7 @@ def run(f, k):
     finally:
         if 'raw' in c and 'played' not in c: c['raw']()
         shot(k + '-9'); print('     ', now(f)); print('     ', [w[1:4] for w in windows() if w[3]][:14]); sh('taskkill', '/F', '/T', '/IM', name); pad.end()
+    import tempfile; q = os.path.join(tempfile.gettempdir(), 'clock.txt'); print('CLOCK', open(q).read() if os.path.exists(q) else None, flush=True)
     if 'played' in c: r = until(lambda: not now(f).get('on') or now(f).get('app') != c['name'], 2.5); check(f'{k}: closed, and gone from the phone at once', r, now(f))
 def calm(exe):
     """Closes the boxes a player shows at its first start, or because this PC has no sound."""
@@ -236,26 +237,3 @@ def web(f):
         v = installed(PLAYERS['vlc']); calmly = subprocess.Popen([v, '--no-qt-privacy-ask', '--no-qt-updates-notif', TWO]); ok = until(lambda: now(f).get('app') == 'VLC', 40); check('a player that is opened takes over from the paused page', ok and len(now(f)['list']) == 2, now(f)); time.sleep(2); f.say('Pplay'); time.sleep(1.5); f.say('Pplay'); time.sleep(1.5); f.say('Pnext'); time.sleep(1.5); shot('web-3')
         f.say('Psrc,' + next(x[0] for x in now(f)['list'] if x[1] == 'Chrome')); check('the page did not start by itself', until(lambda: now(f).get('app') == 'Chrome', 4) and now(f)['play'] is False, now(f)); calmly.kill(); sh('taskkill', '/F', '/IM', 'vlc.exe')
     close()
-
-def rpc(m, **p):
-    import socket
-    with socket.create_connection(('127.0.0.1', 9090), 3) as s:
-        s.settimeout(8); t = time.time(); s.sendall(json.dumps(dict(jsonrpc='2.0', id=9, method=m, params=p)).encode()); b = ''
-        while '"id":9' not in b.replace(' ', ''): b += s.recv(9999).decode()
-        return round((time.time() - t) * 1000), b[:300]
-def kodilook(f):
-    c = PLAYERS['kodi']; films(); exe = installed(c); p = subprocess.Popen([exe], cwd=os.path.dirname(exe)); c['open'](); until(lambda: kodi_clock() > 1500, 60); own = kodi_clock; t0 = time.time()
-    def watch(what, sec=14):
-        l = []; e = time.time() + sec
-        while time.time() < e:
-            try: t = time.time(); x = own(); l.append(f'{x / 1000:.1f}({(time.time() - t) * 1000:.0f})')
-            except Exception as err: l.append(repr(err)[:40])
-            time.sleep(.6)
-        print(f'{time.time() - t0:6.1f}', what, ' '.join(l), '| phone', round(pos(f)), now(f).get('play'), flush=True)
-    watch('plays', 5)
-    for l in (('Pseek,60000', 1, 'Pskip,10000'), ('Pskip,10000', .4, 'Pskip,10000'), ('Pseek,30000', .1, 'Pskip,-10000'), ('Psub,1', 1, 'Pseek,100000'), ('Plang,1', 1, 'Pseek,50000'), ('Pfull', 2, 'Pseek,120000'), ('Pfull', 2, 'Pseek,20000')): f.say(l[0]); time.sleep(l[1]); f.say(l[2]); watch(' then '.join(map(str, l)), 16)
-    import pathlib
-    for q in pathlib.Path(os.environ['APPDATA'], 'Cookimote').rglob('*.txt'): print(q, open(q, encoding='utf-8', errors='replace').read()[-6000:], flush=True)
-    for q in pathlib.Path(os.environ['APPDATA'], 'Cookimote').rglob('*.log'): print(q, open(q, encoding='utf-8', errors='replace').read()[-6000:], flush=True)
-    print(open(os.path.join(os.environ['APPDATA'], 'Kodi', 'kodi.log'), encoding='utf-8', errors='replace').read()[-7000:], flush=True)
-    shot('kodilook'); sh('taskkill', '/F', '/T', '/IM', 'kodi.exe')

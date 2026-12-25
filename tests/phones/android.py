@@ -99,7 +99,7 @@ def word(w):
 if k:
     word('hello '); check('letters arrive', until(lambda: text().lower() == 'hello ', 10), text()); word('teh '); until(lambda: text().endswith(' ') and len(text()) == 10, 10); print('TEXT', repr(text())); check('what the keyboard makes of a word arrives', text().lower() in ('hello the ', 'hello teh ') and (g.ev("tidy($('tc').value)") or '').lower().endswith(text().lower()), [text(), g.ev("$('tc').value")])      # not every version corrects before it has learned
     d = next((m for n, m in k.items() if n in ('delete', 'backspace')), None)
-    if d: tap(*d); tap(*d); check('Backspace deletes', until(lambda: text() == 'hello te', 10), text())
+    if d: tap(*d); tap(*d); check('Backspace deletes', until(lambda: text() in ('hello te', 'hello th'), 10), text())
     if d: swipe(*d, *d, ms=5000); check('holding it deletes all', until(lambda: text() == '', 10), text())
     if d: pc.set(text='abcdef'); g.ev('forget()'); tap(*d); tap(*d); check('Backspace on a text that was there before', until(lambda: text() == 'abcd', 10), text()); word('xy'); check('  … and letters after it', until(lambda: text().lower() == 'abcdxy', 10), text())
     r = [k[c] for c in 'water']

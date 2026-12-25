@@ -2,7 +2,6 @@
 use super::talk;
 use crate::title::clocks;
 use std::time::{Duration, Instant};
-use windows::core::Interface;
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Variant::VARIANT;
@@ -11,11 +10,14 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// The times in the window of one player: how far it is, how long it takes, and the bar that shows it.
 pub struct Clock {
-    ui: Option<IUIAutomation>,
+    ui: Option<IUIAutomation2>,
     texts: Vec<IUIAutomationElement>,
     bar: Option<IUIAutomationElement>,
     looked: Option<Instant>,
 }
+
+/// How long a player may take for one answer, in milliseconds.
+const QUICK: u32 = 300;
 
 impl Clock {
     pub fn new() -> Self {
@@ -23,12 +25,17 @@ impl Clock {
         if let Some(u) = &ui {
             unsafe {
                 let _ = u.SetConnectionTimeout(300);
-                let _ = u.SetTransactionTimeout(300);
+                let _ = u.SetTransactionTimeout(QUICK);
                 // Or moving the bar of a player would bring its window to the front.
                 let _ = u.SetAutoSetFocus(false);
             }
         }
-        Clock { ui: ui.and_then(|u| u.cast().ok()), texts: Vec::new(), bar: None, looked: None }
+        Clock { ui, texts: Vec::new(), bar: None, looked: None }
+    }
+    fn wait(&self, ms: u32) {
+        if let Some(u) = &self.ui {
+            let _ = unsafe { u.SetTransactionTimeout(ms) };
+        }
     }
     /// Position and length in milliseconds. A player that shows the time left instead of the length is understood too.
     pub fn read(&mut self, h: HWND) -> Option<(i64, i64)> {
@@ -37,7 +44,17 @@ impl Clock {
         }
         if self.looked.is_none_or(|t| t.elapsed() > Duration::from_secs(3)) {
             self.looked = Some(Instant::now());
+            // Going through a whole window takes longer than one question, above all on a slow PC.
+            self.wait(1500);
+            let t0 = Instant::now();
             self.find(h);
+            {
+                use std::io::Write;
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("clock.txt")) {
+                    let _ = writeln!(f, "find took {} ms, {} texts, bar {}", t0.elapsed().as_millis(), self.texts.len(), self.bar.is_some());
+                }
+            }
+            self.wait(QUICK);
             return self.times();
         }
         None
