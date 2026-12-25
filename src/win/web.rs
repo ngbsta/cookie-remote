@@ -5,9 +5,11 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
-use webview2_com::{CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler, NewWindowRequestedEventHandler, ProcessFailedEventHandler};
-use windows::core::{s, Interface, HRESULT, HSTRING, PCWSTR};
+use webview2_com::{CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler, NewWindowRequestedEventHandler, ProcessFailedEventHandler, WebMessageReceivedEventHandler};
+use std::os::windows::ffi::OsStringExt;
+use windows::core::{s, Interface, HRESULT, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{E_FAIL, HWND, RECT};
+use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_WITH_ALTERED_SEARCH_PATH};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_32KEY};
 use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
@@ -124,6 +126,23 @@ fn behind(c: &ICoreWebView2Controller) {
     }
 }
 
+unsafe fn dropped(a: &ICoreWebView2WebMessageReceivedEventArgs) -> windows::core::Result<Vec<PathBuf>> {
+    unsafe {
+        let l = a.cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?.AdditionalObjects()?;
+        let mut n = 0;
+        l.Count(&mut n)?;
+        (0..n)
+            .map(|i| {
+                let mut p = PWSTR::null();
+                l.GetValueAtIndex(i)?.cast::<ICoreWebView2File>()?.Path(&mut p)?;
+                let f = PathBuf::from(std::ffi::OsString::from_wide(p.as_wide()));
+                CoTaskMemFree(Some(p.0 as *const _));
+                Ok(f)
+            })
+            .collect()
+    }
+}
+
 unsafe fn dress(h: HWND, c: ICoreWebView2Controller, url: &str, me: &Cell, news: Rc<dyn Fn(Page)>) -> windows::core::Result<()> {
     unsafe {
         let mut r = RECT::default();
@@ -149,6 +168,16 @@ unsafe fn dress(h: HWND, c: ICoreWebView2Controller, url: &str, me: &Cell, news:
         }
         let mut t = 0;
         v.add_NewWindowRequested(&NewWindowRequestedEventHandler::create(Box::new(|_, a| a.map(|a| a.SetHandled(true)).unwrap_or(Ok(())))), &mut t)?;
+        // Files that are dropped on the window. The page itself never learns where they are, it can only pass them on.
+        v.add_WebMessageReceived(
+            &WebMessageReceivedEventHandler::create(Box::new(|_, a| {
+                if let Some(l) = a.and_then(|a| dropped(&a).ok()) {
+                    super::shell::chosen(l);
+                }
+                Ok(())
+            })),
+            &mut t,
+        )?;
         let (cell, tell) = (me.clone(), news.clone());
         v.add_NavigationCompleted(
             &NavigationCompletedEventHandler::create(Box::new(move |_, _| {

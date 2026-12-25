@@ -55,11 +55,19 @@ struct Pc {
     nets: Vec<(String, String)>,
     /// The network card every phone seems to have.
     card: Option<String>,
-    /// The clipboard: "text", "png" or "files", and whether it is marked as secret.
+    /// The clipboard: "text", "png" or "files" (one in a line), and whether it is marked as secret.
     clip: (&'static str, Vec<u8>, bool),
+    /// Files that another program holds on to, those of which only the name is here, and those that will be chosen in the window for it.
+    locked: Vec<String>,
+    cloud: Vec<String>,
+    picks: Vec<String>,
+    /// The right-click menu has a row for this program.
+    row: bool,
+    /// The window can be seen.
+    seen: bool,
 }
 
-static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), shows: Vec::new(), at: None, apps: Vec::new(), wins: Vec::new(), shut: "", web: false, boot: "", vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, nets: Vec::new(), card: None, clip: ("", Vec::new(), false), tip: String::new() });
+static PC: Mutex<Pc> = Mutex::new(Pc { log: Vec::new(), t0: None, x: 960.0, y: 540.0, text: String::new(), rest: String::new(), bar: Vec::new(), all: false, down: Vec::new(), shows: Vec::new(), at: None, apps: Vec::new(), wins: Vec::new(), shut: "", web: false, boot: "", vol: (40, false, String::new()), mons: Vec::new(), auto: false, wall: String::new(), touch_error: 0, held: Vec::new(), fingers: Vec::new(), tired: false, nets: Vec::new(), card: None, clip: ("", Vec::new(), false), tip: String::new(), locked: Vec::new(), cloud: Vec::new(), picks: Vec::new(), row: false, seen: false });
 
 impl Pc {
     fn note(&mut self, v: Value) {
@@ -176,7 +184,7 @@ pub fn clip_read() -> (Content, bool) {
     let what = match p.clip.0 {
         "text" => Content::Text(String::from_utf8_lossy(&p.clip.1).into()),
         "png" => Content::Picture(p.clip.1.clone()),
-        "files" => Content::Files,
+        "files" => Content::Files(String::from_utf8_lossy(&p.clip.1).lines().map(PathBuf::from).collect()),
         _ => Content::Nothing,
     };
     (what, p.clip.2)
@@ -194,6 +202,48 @@ pub fn clip_write(what: &Content) -> bool {
 pub fn notify(id: &str, args: &[&str]) {
     let says = crate::lang::tray(app().lang(), id, args);
     PC.get().note(json!({"notify": id, "says": says}));
+}
+pub fn show_window(asks: bool) {
+    PC.get().note(json!({"window": asks}));
+}
+pub fn window_seen() -> bool {
+    PC.get().seen
+}
+pub fn pick_files() {
+    let l = PC.get().picks.iter().map(PathBuf::from).collect();
+    std::thread::spawn(move || crate::send::these(l));
+}
+pub fn row() -> bool {
+    PC.get().row
+}
+pub fn row_tip() -> &'static str {
+    "shift"
+}
+pub fn set_row(on: bool, lang: &str) -> bool {
+    let mut p = PC.get();
+    p.row = on;
+    p.note(json!({"row": on, "says": crate::lang::tray(lang, "menu", &[])}));
+    true
+}
+pub fn open_shared(p: &Path) -> Result<std::fs::File, &'static str> {
+    if PC.get().locked.iter().any(|l| Path::new(l) == p) {
+        return Err("locked");
+    }
+    std::fs::File::open(p).map_err(|_| "gone")
+}
+pub fn in_cloud(p: &Path) -> bool {
+    PC.get().cloud.iter().any(|l| Path::new(l) == p)
+}
+/// It takes a moment. One that is called so never comes.
+pub fn fetch(p: &Path) -> bool {
+    std::thread::sleep(Duration::from_millis(900));
+    PC.get().cloud.retain(|l| Path::new(l) != p);
+    !p.to_string_lossy().contains("never")
+}
+/// The picture itself, if it is a small one.
+pub fn thumb(p: &Path) -> Option<(&'static str, Vec<u8>)> {
+    let b = std::fs::read(p).ok().filter(|b| b.len() < 2_000_000)?;
+    if b.starts_with(b"\x89PNG") { Some(("image/png", b)) } else { b.starts_with(b"\xff\xd8").then_some(("image/jpeg", b)) }
 }
 pub fn open(u: &str) -> bool {
     PC.get().note(json!({"open": u}));
@@ -468,6 +518,11 @@ pub fn test(path: &str, q: &Request) -> String {
         // What a camera would read off the window.
         return json!({"u": app().remote.code()}).to_string();
     }
+    if path == "/test/send" {
+        // Chosen in the Explorer.
+        let l: Vec<String> = serde_json::from_str(q.q("j")).unwrap_or_default();
+        crate::send::these(l.into_iter().map(PathBuf::from).collect());
+    }
     if path == "/test/set" {
         let v: Value = serde_json::from_str(q.q("j")).unwrap_or_default();
         let moved = v["nets"].is_array();
@@ -503,11 +558,19 @@ pub fn test(path: &str, q: &Request) -> String {
                         ("text", t.repeat(x["times"].as_u64().unwrap_or(1) as usize).into_bytes(), secret)
                     } else if let Some(f) = x["png"].as_str() {
                         ("png", std::fs::read(f).unwrap_or_default(), secret)
+                    } else if let Some(l) = x["files"].as_array() {
+                        ("files", l.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("\n").into_bytes(), secret)
                     } else {
-                        (if x["files"].is_null() { "" } else { "files" }, Vec::new(), secret)
+                        ("", Vec::new(), secret)
                     };
                 }
                 "mons" => p.mons = x.as_array().into_iter().flatten().enumerate().map(|(i, m)| Monitor { x: m[0].as_i64().unwrap_or(0) as i32, y: m[1].as_i64().unwrap_or(0) as i32, w: m[2].as_i64().unwrap_or(1920) as i32, h: m[3].as_i64().unwrap_or(1080) as i32, name: m[4].as_str().unwrap_or("").into(), main: i == 0 }).collect(),
+                "locked" | "cloud" | "picks" => {
+                    let l = x.as_array().into_iter().flatten().filter_map(|f| Some(f.as_str()?.to_string())).collect();
+                    *(match k.as_str() { "locked" => &mut p.locked, "cloud" => &mut p.cloud, _ => &mut p.picks }) = l;
+                }
+                "row" => p.row = x == true,
+                "seen" => p.seen = x == true,
                 "anim" | "shape" => set_screen(k, x.as_u64().unwrap_or(0) as u32),
                 "clear" => p.log.clear(),
                 "events" => {
