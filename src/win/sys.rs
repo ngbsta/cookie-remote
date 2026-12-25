@@ -259,11 +259,6 @@ pub fn shut_down() -> bool {
     leave_windows(EWX_SHUTDOWN | EWX_POWEROFF | EXIT_WINDOWS_FLAGS(0x0040_0000))
 }
 pub fn restart() -> bool {
-    // The tests go all the way up to here. The PC they run on is still needed.
-    if crate::util::test_switch("COOKIMOTE_STAY").is_some() {
-        app().event("fault", &["restart"]);
-        return true;
-    }
     leave_windows(EWX_REBOOT)
 }
 /// What would keep phones out after a restart until somebody comes to the PC: "hand" if this program is not started with Windows,

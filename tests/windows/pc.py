@@ -1,10 +1,10 @@
-"""What only a real Windows can show, seen from a phone: pc.py <Cookimote.exe> <folder for pictures> [clip …]
-Needs Pillow. Each part is a function of its own."""
+"""What only a real Windows can show, seen from a phone: pc.py <Cookimote.exe> <folder for pictures> [clip desk vlc …]
+Needs Pillow, and ffmpeg for the players. Each part is a function of its own; the players are in players.py and are installed when their turn comes."""
 import ctypes, io, json, os, subprocess, sys, threading, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from client import Ws, join
 from PIL import Image
-exe, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); only = sys.argv[3:]; os.makedirs(out, exist_ok=True); U = ctypes.windll.user32; bad = 0
+sys.stdout.reconfigure(encoding='utf-8', errors='replace'); exe, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]); only = sys.argv[3:]; os.makedirs(out, exist_ok=True); U = ctypes.windll.user32; bad = 0
 def check(name, ok, info=''):
     global bad; print('ok   ' if ok else 'FAIL ', name, '' if ok else str(info)[:600], flush=True); bad += not ok
 def until(f, sec=8):
@@ -16,6 +16,8 @@ def until(f, sec=8):
 def ps(code):
     """Windows PowerShell, which has the clipboard at hand. Texts travel in files, so that no letter is lost."""
     r = subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; ' + code], capture_output=True, text=True, timeout=60); return (r.stdout + r.stderr).strip()
+def stem(pid):
+    h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid); b = ctypes.create_unicode_buffer(600); n = ctypes.c_ulong(600); ctypes.windll.kernel32.QueryFullProcessImageNameW(ctypes.c_void_p(h), 0, b, ctypes.byref(n)); ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(h)); return os.path.basename(b.value).lower()
 class Phone:
     """A phone that speaks every second, as long as it is there."""
     def __init__(s, port, key, name='iPhone'):
@@ -23,7 +25,7 @@ class Phone:
         s.w.s.settimeout(None); threading.Thread(target=s.listen, daemon=True).start(); threading.Thread(target=s.beat, daemon=True).start()
     def listen(s):
         try:
-            while True: s.heard.append(s.w.json())
+            while True: m = s.w.json(); m['_at'] = time.time(); s.heard.append(m)
         except Exception: pass
     def beat(s):
         n = 0
@@ -54,6 +56,7 @@ def clip(f):
 
 ALL = dict(clip=clip)
 if __name__ == '__main__':
+    sys.modules['pc'] = sys.modules['__main__']; import players; ALL.update(desk=players.desk, **{n: (lambda f, n=n: players.run(f, n)) for n in players.PLAYERS})
     p, f = start()
     try:
         for n, part in ALL.items():

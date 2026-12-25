@@ -102,13 +102,20 @@ $('srcb').addEventListener('click', () => { buzz(); if (!P) return; const l = P.
 /* ---- subtitles and languages: where there is no more to it than on and off, the button does it at once ---- */
 press($('bsub'), () => { buzz(); if (P && (P.langs || (P.subs && (P.subs.step || P.subs.l)))) trackSheet(); else act('Psub,t'); });
 press($('bfull'), () => { buzz(); act('Pfull'); });
+/* "tur<tab>Forced": a player that knows the language only as a code leaves its name to us. */
+function trackName(n, i) {
+  const [c, more] = n.includes('\t') ? n.split('\t') : ['', n]; let l = '';
+  try { l = c && !/^(und|mis|zxx|mul)$/.test(c) ? new Intl.DisplayNames([LANG], { type: 'language', fallback: 'none' }).of(c) || c : ''; } catch (e) { l = c; }
+  l = l && l[0].toLocaleUpperCase(LANG) + l.slice(1);
+  return [l, more !== l ? more : ''].filter(Boolean).join(', ') || t('ccNo', i + 1);
+}
 function trackSheet(again) {
   const open = app.classList.contains('sheet') && $('trk');
   if (again && !open) return;
   if (!P || !(P.subs || P.langs)) return again && closeSheet();
   const part = (v, k, title) => {
     if (!v) return '';
-    const l = v.l ? (v.off ? pickRow('-1', t('ccOff'), '', v.i < 0) : '') + v.l.map((n, i) => pickRow(i, n || t('ccNo', i + 1), '', i === v.i)).join('')
+    const l = v.l ? (v.off ? pickRow('-1', t('ccOff'), '', v.i < 0) : '') + v.l.map((n, i) => pickRow(i, trackName(n, i), '', i === v.i)).join('')
       : `<div class="two">${v.off ? `<button class="btn" data-n="t">${esc(t('ccOnOff'))}</button>` : ''}${v.step ? `<button class="btn" data-n="n">${esc(t(k === 'sub' ? 'ccNext' : 'langNext'))}</button>` : ''}</div>`;
     const h = `<h2>${esc(t(title))}</h2>`;
     return `${k === 'lang' && P.subs ? `<div class="hd">${h}</div>` : h}<div data-w="${k}">${l}</div>`;

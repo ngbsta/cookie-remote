@@ -138,14 +138,15 @@ impl Desk {
         self.meet();
         self.ask();
         let all = self.list.all();
-        let (open, heard) = (&self.open, &mut self.heard);
+        let (open, wins, heard) = (&self.open, &self.wins, &mut self.heard);
         self.entries = all.into_iter().filter(|e| {
             if e.playing {
                 heard.insert(e.id.clone());
             }
             // Stopped is not paused. But some say so when they mean it, and then they were playing before.
             let on = e.playing || e.paused || (heard.contains(&e.id) && !e.title.is_empty());
-            on && !open.iter().any(|o| o.show.is_some() && fits(&e.id, &o.win))
+            let part = |o: &Open| o.card.inside.contains(&desk::stem(&e.id).as_str()) && !wins.iter().any(|w| main_window(w) && fits(&e.id, w));
+            on && !open.iter().any(|o| part(o) || (o.show.is_some() && fits(&e.id, &o.win)))
         }).collect();
         self.listen();
 

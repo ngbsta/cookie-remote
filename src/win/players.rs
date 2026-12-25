@@ -40,12 +40,14 @@ pub struct Card {
     pub window: fn(&Win) -> bool,
     /// For what Windows' list cannot do.
     pub keys: Keys,
+    /// Programs that it starts to do the work. They are not players of their own while it is open.
+    pub inside: &'static [&'static str],
     /// Its titles are names of files.
     pub films: bool,
     pub browser: bool,
 }
 /// Everything a card does not say.
-pub const CARD: Card = Card { name: "", exes: &[], listed: &[], meet: None, window: main_window, keys: NO_KEYS, films: false, browser: false };
+pub const CARD: Card = Card { name: "", exes: &[], listed: &[], meet: None, window: main_window, keys: NO_KEYS, inside: &[], films: false, browser: false };
 
 pub fn main_window(w: &Win) -> bool {
     w.seen && !w.title.is_empty()

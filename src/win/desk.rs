@@ -217,6 +217,12 @@ fn screen_of(h: HWND) -> RECT {
     }
     i.rcMonitor
 }
+/// Whether a window takes up all of its monitor.
+pub fn fills(h: HWND) -> bool {
+    let (mut r, s) = (RECT::default(), screen_of(h));
+    let _ = unsafe { GetWindowRect(h, &mut r) };
+    r.left <= s.left && r.top <= s.top && r.right >= s.right && r.bottom >= s.bottom
+}
 /// Windows has a shortcut for it that takes care of everything. Only a window that fills the screen without a frame may ignore it.
 fn other_monitor(h: HWND) -> bool {
     let all = sys::monitors();

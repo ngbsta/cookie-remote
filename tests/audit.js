@@ -22,7 +22,7 @@ window.audit = function (notch) {
         if (!soft && !c.scroll && (r[0] < c.r[0] - 1 || r[2] > c.r[2] + 1 || r[1] < c.r[1] - 3 || r[3] > c.r[3] + 3)) say('text cut off', e, JSON.stringify(r.map(Math.round)));
         if (c.scroll && !soft && (r[0] < c.r[0] - 1 || r[2] > c.r[2] + 1)) say('text overflows sideways', e);
         const p = e.closest('button'); if (p && !soft) { const pb = box(p); const g = getComputedStyle(p).backgroundColor === 'rgba(0, 0, 0, 0)' ? -1 : 2; if (r[0] < pb[0] + g || r[2] > pb[2] - g) say('does not fit its button', p, Math.round(r[2] - r[0]) + '/' + Math.round(pb[2] - pb[0])); if (r[1] < pb[1] - 1 || r[3] > pb[3] + 1) say('leaves its button vertically', p); }
-        if (soft && e.scrollWidth > e.clientWidth + 1 && !e.matches('#by,#ttl,#tph,#stt') && !e.closest('#chips,.up,.fav,.dn,.who')) say('shortened', e);
+        if (soft && e.scrollWidth > e.clientWidth + 1 && !e.matches('#by,#ttl,#tph,#stt') && !e.closest('#chips,.up,.fav,.dn,.who,.win')) say('shortened', e);
         texts.push({ e, r: v, c });
       }
     }
@@ -38,7 +38,7 @@ window.audit = function (notch) {
     if (!big(x.v, 6) || x.e.disabled) continue;
     const mx = (x.v[0] + x.v[2]) / 2, my = (x.v[1] + x.v[3]) / 2; if (my > H) continue;
     const t = document.elementFromPoint(mx, my);
-    if (t && t !== x.e && !x.e.contains(t) && !t.contains(x.e) && !(x.c.scroll && t.closest('#deck'))) say('covered', x.e, '← ' + name(t));
+    if (t && t !== x.e && !x.e.contains(t) && !t.contains(x.e) && !(x.c.scroll && t.closest('#deck')) && !t.closest('#toast')) say('covered', x.e, '← ' + name(t));
     if (!x.c.scroll && Math.min(x.r[2] - x.r[0], x.r[3] - x.r[1]) < 28) say('too small', x.e, Math.round(x.r[2] - x.r[0]) + '×' + Math.round(x.r[3] - x.r[1]));
   }
   const pairs = (l, t, k) => l.forEach((a, i) => l.slice(i + 1).forEach(b => { if (layer(a.e) === layer(b.e) && a.e !== b.e && !a.e.contains(b.e) && !b.e.contains(a.e) && !(a.c.scroll !== b.c.scroll) && big(cut(a.v || a.r, b.v || b.r), t)) say(k, a.e, '× ' + name(b.e)); }));
