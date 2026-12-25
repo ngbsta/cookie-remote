@@ -13,7 +13,7 @@ STAYS={
  'tests/test_name.py':(None,'this list'),
 }
 IN_EXE={'Cookie Remote','CookieRemote','cookie remote'}      # as folder, window and lock, rule
-c=Check(); files=subprocess.check_output(['git','-C',ROOT,'ls-files','-co','--exclude-standard'],text=True).split('\n'); seen={}
+c=Check(); files=subprocess.check_output(['git','-C',ROOT,'ls-files','-co','--exclude-standard'],text=True).split('\n'); files=[f for f in files if 'node_modules' not in f]; seen={}
 for f in filter(None,files):
     if not os.path.exists(os.path.join(ROOT,f)): continue
     if OLD.search(f): seen.setdefault(f,[]).append('its own name')

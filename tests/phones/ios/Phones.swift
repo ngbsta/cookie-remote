@@ -91,7 +91,7 @@ final class Phones: XCTestCase {
         let words = "Grüße 🍪 こんにちは\nsecond line"; _ = tap("Shortcuts"); rest(1); show("To the PC"); clear()
         ask("/set?j=" + enc("{\"clip\":{\"text\":\"Grüße 🍪 こんにちは\\nsecond line\"}}")); check("the button for it", tap(pad ? "To this tablet" : "To this phone")); rest(1.5); shot("b-clip")
         // The answer may take longer than the finger. Then there is a button.
-        if thing("Copy").exists && thing("From the PC").exists { _ = tap("Copy"); rest(1.5) }; print("CLIP", ask("/clip"))
+        if until(6, { self.thing("From the PC").exists }) { rest(0.6); _ = tap("Copy"); rest(1.5) }; print("CLIP", ask("/clip")); ask("/set?j=" + enc("{\"clip\":{\"text\":\"something else\"}}"))
         // What is on the phone's clipboard now goes back to the PC, by the other button.
         check("the other button", tap("To the PC")); rest(1.5); shot("c-paste"); let box = thing("Press and hold here, then tap Paste"); check("the box waits for it", box.exists)
         if box.exists { box.press(forDuration: 1.2); rest(1); shot("d-menu"); for q in [page.menuItems["Paste"], page.buttons["Paste"], page.collectionViews.buttons["Paste"]] where q.firstMatch.exists { q.firstMatch.tap(); break } }
@@ -109,31 +109,52 @@ final class Phones: XCTestCase {
         check("from afar: the PC asks", until(45) { digits = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return digits != "" }); rest(1); shot("r1-number"); check("from afar: the same number on both", thing(digits).exists, digits)
         ask("/allow"); check("from afar: it is in", until(20) { self.far > 0 }, page.webViews.firstMatch.debugDescription); rest(2.5); shot("r2-in")
         if thing("Done").exists { _ = tap("Done") }; rest(1.5); shot("r3-icon"); check("from afar: the advice for the icon", thing("Add to Home Screen").exists)
-        // Safari's own way to an icon
+        let icon = icon("Cookimote", "r"); check("from afar: there is an icon", icon.exists)
+        if icon.exists {
+            let before = devices; safari.terminate(); rest(6); open(icon, "r8"); check("from afar: the icon is in without a question", until(25) { self.far > 0 }, "\(json("/state"))"); check("from afar:   … as the same phone", devices == before, "\(devices)")
+            let t = shows("r9"); check("from afar:   … and the page is on the screen", t < 12, "\(t)"); print("WEBAPP", web.debugDescription)
+            // Once more: now it lives from its own memory.
+            web.terminate(); rest(7); check("from afar: closed, and gone", far == 0, "\(json("/state")["phones"] ?? "")"); open(icon, "ra"); check("from afar: opened again it is in at once", until(20) { self.far > 0 }); let u = shows("rb"); check("from afar:   … and on the screen", u < 12, "\(u)")
+        }
+    }
+    // ---- icons on the home screen ----
+    lazy var web = XCUIApplication(bundleIdentifier: "com.apple.webapp")
+    /// Safari's own way to an icon for the page it shows.
+    func icon(_ name: String, _ tag: String) -> XCUIElement {
         let bar = safari.buttons["More"].firstMatch.exists ? safari.buttons["More"].firstMatch : safari.buttons["MoreMenuButton"].firstMatch
-        if bar.exists { bar.tap(); rest(1.5); shot("r4-more") }
+        if bar.exists { bar.tap(); rest(1.5) }
         let share = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")).firstMatch
-        if share.waitForExistence(timeout: 3) { share.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(5) }; shot("r5-share")
+        if share.waitForExistence(timeout: 3) { share.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(5) }; shot(tag + "4-share")
         // Its list of things to do is folded away at first.
         let list = safari.otherElements["ActivityListView"].firstMatch, unfold = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'View More'")).firstMatch
-        if unfold.exists { unfold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); rest(2.5); shot("r5-unfolded") }; print("SHARE", safari.debugDescription)
-        // The page says the same words, so only what lies outside it counts.
-        let inside = safari.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")).count
+        if unfold.exists { unfold.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap(); rest(2.5); shot(tag + "5-unfolded") }
+        // The page may say the same words, so what lies on top of it counts.
         let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")); func item() -> XCUIElement? { let l = (0..<add.count).map { add.element(boundBy: $0) }.filter { [.cell, .button].contains($0.elementType) }; return l.first { $0.isHittable } ?? l.first }
-        print("ICON", inside, add.count)
         for _ in 0..<5 where !(item()?.isHittable ?? false) {
             if list.exists { list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))) } else { at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.35)) }
             rest(0.8)
         }
-        item()?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(3.5); shot("r6-add"); print("ADD", safari.debugDescription)
-        let yes = safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch; if yes.exists { yes.tap() }; rest(3); shot("r7-added")
-        XCUIDevice.shared.press(.home); rest(2); let icon = home.icons["Cookimote"].firstMatch
-        for _ in 0..<4 where !icon.isHittable { home.swipeLeft(); rest(1) }
-        shot("r8-home"); check("from afar: there is an icon", icon.exists)
-        if icon.exists {
-            let before = devices; safari.terminate(); rest(6); icon.tap(); check("from afar: the icon is in without a question", until(25) { self.far > 0 }, "\(json("/state"))"); rest(3); shot("r9-web-app"); check("from afar:   … as the same phone", devices == before, "\(devices)")
-            // Once more: now it lives from its own memory.
-            let web = XCUIApplication(bundleIdentifier: "com.apple.webapp"); web.terminate(); rest(7); check("from afar: closed, and gone", far == 0, "\(json("/state")["phones"] ?? "")"); XCUIDevice.shared.press(.home); rest(1); icon.tap(); check("from afar: opened again it is in at once", until(20) { self.far > 0 }); rest(2); shot("ra-again")
+        item()?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(3.5); shot(tag + "6-add"); let yes = safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch
+        if yes.exists { _ = until(8) { yes.isEnabled }; yes.tap() }; rest(3); return home.icons[name].firstMatch
+    }
+    func open(_ icon: XCUIElement, _ tag: String) {
+        XCUIDevice.shared.press(.home); rest(2); for _ in 0..<5 where !icon.isHittable { home.swipeLeft(); rest(1) }; for _ in 0..<5 where !icon.isHittable { home.swipeRight(); rest(1) }
+        shot(tag + "-home"); if icon.isHittable { icon.tap() }
+    }
+    /// How bright the middle of the screen is, 0…1. As long as a page is not there it is white.
+    func light() -> Double {
+        guard let i = XCUIScreen.main.screenshot().image.cgImage, let part = i.cropping(to: CGRect(x: i.width / 4, y: i.height / 3, width: i.width / 2, height: i.height / 3)) else { return -1 }
+        var p = [UInt8](repeating: 0, count: 4); let c = CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        c?.interpolationQuality = .medium; c?.draw(part, in: CGRect(x: 0, y: 0, width: 1, height: 1)); return (Double(p[0]) + Double(p[1]) + Double(p[2])) / 765
+    }
+    /// Seconds until the page of an icon, a dark one, is on the screen; 60 if it never comes.
+    func shows(_ tag: String) -> Double { let t0 = Date(); var n = 0; while -t0.timeIntervalSinceNow < 40 { let l = light(); if n % 4 == 0 { shot("\(tag)-\(n)") }; if l >= 0 && l < 0.45 { rest(1); shot(tag + "-there"); return -t0.timeIntervalSinceNow }; n += 1; rest(1) }; return 60 }
+    /// What a page may do to itself while the icon opens, and still be seen: plain pages that stand there, are written anew, or get another body.
+    func testIcons() {
+        continueAfterFailure = true; guard ask("/icons") == "yes" else { return }; quiet()
+        for n in ["Plain", "Written", "Early", "Swapped"] {
+            ask("/open?u=" + enc("http://127.0.0.1:2701/\(n.lowercased())")); rest(5); let i = icon(n, "i\(n)"); guard i.exists else { check("icon: \(n)", false, "no icon"); continue }
+            open(i, "i\(n)8"); let t = shows("i\(n)9"); check("icon: \(n) is on the screen", t < 12, "\(t)"); web.terminate(); rest(2); open(i, "i\(n)a"); let u = shows("i\(n)b"); check("icon: \(n) again", u < 12, "\(u)"); web.terminate(); rest(1); safari.activate(); rest(2)
         }
     }
     override class func tearDown() { Phones().ask("/end") }

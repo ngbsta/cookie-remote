@@ -383,7 +383,7 @@ impl Peer {
             if self.session.is_none() && t0.elapsed() > PATIENCE {
                 // The phone says why on its screen, this is for the PC.
                 let name = app().device(&self.job.device).map_or(String::new(), |d| d.name);
-                app().event(if self.notes.strict { "far-strict" } else { "far-none" }, &[&name, &self.notes.mine, &self.notes.theirs]);
+                app().event(if self.notes.strict { "far-strict" } else { "far-none" }, &[&name]);
                 return;
             }
             match self.pump() {

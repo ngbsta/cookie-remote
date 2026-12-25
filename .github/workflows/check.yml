@@ -117,7 +117,8 @@ jobs:
   pages:
     needs: linux
     if: contains(github.ref_name, 'pages') || contains(github.ref_name, 'all')
-    runs-on: ubuntu-latest
+    # (The newest system has no small browser with Safari's engine any more.)
+    runs-on: ${{ matrix.what == 'webkit' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -135,7 +136,7 @@ jobs:
             case $t in
               signal) node test_signal.mjs ;;
               # It makes networks of its own.
-              remote) sudo -E env "PATH=$PATH" "PYTHONPATH=$(python3 -m site --user-site)" "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" python3 test_remote.py ;;
+              remote) sudo env "COOKIMOTE_EXE=$COOKIMOTE_EXE" "PATH=$PATH" "PYTHONPATH=$(python3 -m site --user-site)" "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" python3 test_remote.py ;;
               layout-*) python3 test_layout.py ${t#layout-} ;;
               webkit) sudo apt-get install -y webkit2gtk-driver xvfb > /dev/null; pip -q install --break-system-packages selenium; xvfb-run -a -s "-screen 0 1280x1000x24" python3 test_webkit.py ;;
               *) python3 test_$t.py ;;
@@ -162,7 +163,7 @@ jobs:
           R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | tail -1); D=$(xcrun simctl create Phone com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }} $R); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
           xcrun simctl spawn $D defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
           xcrun simctl spawn $D defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true; defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          (~/v/bin/python3 -u tests/phones/serve.py $IP $PWD/pictures "xcrun simctl" $D > serve.log 2>&1 &); sleep 12
+          (~/v/bin/python3 -u tests/phones/serve.py $IP $PWD/pictures "xcrun simctl" $D > serve.log 2>&1 &); for i in $(seq 60); do curl -s http://127.0.0.1:2701/blank > /dev/null && break; sleep 2; done
           cd tests/phones/ios && xcodegen -q; xcodebuild test -project Phones.xcodeproj -scheme Phones -destination "id=$D" -derivedDataPath /tmp/dd > /tmp/xcode.log 2>&1 || tail -40 /tmp/xcode.log
           cat ../../../serve.log; grep -q "^0 failed" ../../../serve.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

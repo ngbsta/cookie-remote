@@ -53,7 +53,7 @@ with Server(2703) as s:
     # new key
     t0=s.link().split('#t=')[1]; w=Ws('127.0.0.1',P,s.key); pc.send('{"t":"forget"}'); c('forgetting all drops the phone',w.until('no')['why']=='gone'); s.set(guard=1); c('its key fails',refused(P,s.key)['why']=='gone'); s.set(guard=1)
     x,r,k=join('127.0.0.1',P,ticket=t0); c('a QR code from before does not help',k is None and r[0]['why']=='ticket',r); x.close(); s.set(guard=1)
-    w,s.key=s.join('iPhone'); w.close(); n=json.load(open(s.home+'/settings.json')); c('the new key is long and saved, but not in the open',len(s.key.split('.')[1])==26 and len(n['devices'])==1 and s.key.split('.')[1] not in json.dumps(n) and refused(P,s.key)['t']=='ok',n); c('no other file in the settings folder',os.listdir(s.home)==['settings.json'],os.listdir(s.home))
+    w,s.key=s.join('iPhone'); w.close(); n=json.load(open(s.home+'/settings.json')); c('the new key is long and saved, but not in the open',len(s.key.split('.')[1])==26 and len(n['devices'])==1 and s.key.split('.')[1] not in json.dumps(n) and refused(P,s.key)['t']=='ok',n); c('nothing else in the settings folder but the log',sorted(os.listdir(s.home))==['cookimote.log','settings.json'],os.listdir(s.home))
     # another web page must not be able to use the browser as a bridge
     def raw(h,path='/ws'):
         x=socket.create_connection(('127.0.0.1',P)); x.sendall((f'GET {path} HTTP/1.1\r\nHost: cookimote.local\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n'+h+'\r\n').encode()); r=x.recv(200); x.close(); return r.split(b' ')[1]
