@@ -79,7 +79,7 @@
     plain(); first();
   }
   /* Takes the permission along to another address of this page. */
-  async function away(way) { await way.icon(true, {}); location.replace(MOVED + location.hash); }
+  async function away(way) { await way.icon(true, {}); location.replace(MOVED + location.hash.replace('#m=', '#i=')); }
 
   // An icon on an iPhone remembers nothing of this page. All it takes along is the address it was made from, and with a manifest not even that.
   if (!ios) { const m = document.createElement('link'); m.rel = 'manifest'; m.href = 'manifest.webmanifest'; document.head.append(m); }
@@ -90,6 +90,8 @@
   if (location.hash) history.replaceState(null, '', location.pathname);
   let all; try { all = await box.all(); } catch (e) { return show(says('boxT'), says('boxB'), '', false); }
   if (given) {
+    // An invitation that stands in the address for an icon is of no use to anybody else, a browser that got the link for example. It stays as it is.
+    const mine = frag.get('m') && await read(given); if (mine && mine.hub && !icon && !all.some(p => p.hub === mine.hub && p.slot)) return show(says('linkT'), says('emptyB'), '', false);
     const v = await read(given); if (v === 'new') return show(says('oldT'), says('oldPhone'), again, false); if (!v) return show(says('usedT'), says('usedB'), '', false);
     const old = all.find(p => p.hub === v.hub);
     // An icon keeps its first address for ever. Once it is in, that means nothing any more.

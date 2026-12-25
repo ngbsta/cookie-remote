@@ -312,7 +312,8 @@
     "icon2": "Open the Cookimote page in Safari. If your PC doesn't open there either, scan the QR code on the PC.",
     "icon3": "Once your PC is connected, tap Share.",
     "icon4": "Choose \"Add to Home Screen\", then open the new icon once while you are at home.",
-    "devL": "Paired devices"
+    "devL": "Paired devices",
+    "linkT": "This link is only for a Home Screen icon"
   },
   "window": {
     "first": "Connect your phone",

@@ -9,7 +9,6 @@ use crate::util::{clip, cover, hex, random, same, Lock};
 use crate::{keys, log, plat, power, stream};
 use serde_json::{json, Value};
 use std::io;
-use std::net::IpAddr;
 use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -24,8 +23,8 @@ pub struct Session {
     /// Known to both ends and never sent: covers what nobody else on the network may read. Empty where everything is encrypted anyway.
     cover: String,
     road: AtomicU8,
-    /// From where it comes right now.
-    at: Mutex<Option<IpAddr>>,
+    /// It came with the invitation for an icon and has not said yet that it is one: the slot it came through. Until then nothing it says counts.
+    icon: Mutex<Option<String>>,
     pub ms: AtomicU32,
     pub mon: AtomicUsize,
     held: Mutex<Vec<char>>,
@@ -113,7 +112,7 @@ impl Session {
         self.out.close();
     }
     pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), at: Mutex::default(), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), icon: Mutex::default(), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
@@ -122,11 +121,11 @@ impl Session {
     pub fn road(&self) -> Road {
         [Road::Home, Road::Near, Road::Far][self.road.load(Ordering::Relaxed) as usize]
     }
-    pub fn at(&self) -> Option<IpAddr> {
-        *self.at.get()
+    pub fn untried(&self, slot: Option<String>) {
+        *self.icon.get() = slot;
     }
-    pub fn set_at(&self, a: Option<IpAddr>) {
-        *self.at.get() = a;
+    pub fn is_untried(&self) -> bool {
+        self.icon.get().is_some()
     }
     /// True if that is something new.
     pub fn set_road(&self, r: Road) -> bool {
@@ -167,6 +166,9 @@ impl Session {
     }
     fn handle(&self, t: &str) {
         let Some(op) = t.chars().next() else { return };
+        if self.is_untried() && !matches!(op, 'p' | '{') {
+            return;
+        }
         let a = &t[op.len_utf8()..];
         match op {
             'm' => {
@@ -323,6 +325,16 @@ impl Session {
     }
     fn command(&self, v: &Value) {
         let text = |k: &str| v[k].as_str().unwrap_or("");
+        if self.is_untried() {
+            if text("t") != "agent" {
+                return;
+            }
+            let slot = self.icon.get().clone().unwrap_or_default();
+            if !app().remote.tried(&slot, v["home"] == true) {
+                return self.dismiss("gone");
+            }
+            self.untried(None);
+        }
         match text("t") {
             "mon" => {
                 self.release();
@@ -366,8 +378,8 @@ impl Session {
             // It uses the address in this network, and wants to go on where it works from everywhere.
             "wider" if self.road() == Road::Home => app().remote.hand(self),
             "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "k": app().home_key(&self.device)})),
-            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device, true, self.at())})),
-            "icon" if self.road() != Road::Home => self.out.json(&json!({"t": "icon", "i": app().remote.moving(&self.device, false, self.at())})),
+            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device, true)})),
+            "icon" if self.road() != Road::Home => self.out.json(&json!({"t": "icon", "i": app().remote.moving(&self.device, false)})),
             // What the phone says about itself, and what went wrong on it, also while there was no connection.
             "agent" => log::line("phone", &format!("{} is {}{}", log::who(&self.device), log::browser(text("v")), if v["home"] == true { ", from its home screen" } else { "" })),
             "oops" => {

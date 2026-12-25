@@ -312,7 +312,8 @@
     "icon2": "Safari'de Cookimote sayfasını aç. PC'n orada da açılmazsa PC'deki QR kodu okut.",
     "icon3": "PC'ne bağlanınca Paylaş'a dokun.",
     "icon4": "\"Ana Ekrana Ekle\"yi seç, sonra yeni simgeyi evdeyken bir kez aç.",
-    "devL": "Eşleşen cihazlar"
+    "devL": "Eşleşen cihazlar",
+    "linkT": "Bu bağlantı sadece ana ekran simgesi için"
   },
   "window": {
     "first": "Telefonunu bağla",

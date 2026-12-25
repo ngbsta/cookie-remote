@@ -175,19 +175,19 @@ function addHint() {
 function addSheet(menu, then) {
   const [mark, first, second] = { '': ['share', 'add1', 'add2'], c: ['share', 'add1_c', 'add2'], a: ['dots', 'add1_a', 'add2_a'], s: ['lines', 'add1_a', 'add2_s'] }[menu];
   sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="${mark} 24"></span>${esc(t(first))}</li><li><span data-i="addbox 24"></span>${esc(t(second))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`,
-    () => { $('ok').onclick = closeSheet; if (way.icon && host.ios) way.icon(true, S); }, () => { if (way.icon && host.ios) { way.icon(false); quiet(); } if (then) then(); });
+    () => { $('ok').onclick = closeSheet; carry(); }, then);
 }
 /* Whether there is an icon to be made from here, and how: with the instructions, or, from an icon that only works at home, by the page that works everywhere. */
 const iconRow = () => host.kind && (!host.home || (way.home && host.ios && info.wide));
 function iconSheet() { if (!host.home) return addSheet(host.menu); going = 'icon'; ask({ t: 'wider' }); }
-/* An iPhone keeps what an icon knows apart from Safari, and all it takes along is the address. So the address always carries an invitation for one, also when nobody has asked for the
-   instructions. That one is worth less, see docs/remote.md: a link that gets into other hands must not be enough. */
-function quiet() { if (!way.home && !host.home && host.ios && live) ask({ t: 'icon' }); }
-on.icon = v => { if (v.i && !(app.classList.contains('sheet') && $('sheetb').querySelector('.steps'))) host.page.hold(v.i.replace(/^i=/, 'm=') + '&s=' + encodeURIComponent(JSON.stringify(S))); };
-on.iconed = quiet;
+/* An iPhone keeps what an icon knows apart from Safari, and all it takes along is the address. So in Safari the address always carries an invitation for one, good for one time and one day,
+   whether the instructions are open or not. The PC gives the same one for half a day and then a new one; it is asked again now and then, and at once when an icon has used it. */
+function carry() { if (!way.home && !host.home && host.ios && live) ask({ t: 'icon' }); }
+on.icon = v => { if (v.i) host.page.hold(v.i.replace(/^i=/, 'm=') + '&s=' + encodeURIComponent(JSON.stringify(S))); };
+on.iconed = carry; setInterval(carry, 36e5);
 on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
   if (S.lang) { if (!v.lang) ask({ t: 'lang', v: v.lang = S.lang }); delete S.lang; save(); }      // until 3.0 every phone had a language of its own. It counts if nobody has chosen one on the PC
-  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); on.wide({ v: v.wide }); quiet(); };
+  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); on.wide({ v: v.wide }); carry(); };
 
 /* ---- the keyboard covers part of the page: fit into what is left ----
    The page itself stays as tall as it was: the line about the viewport in its head asks for that, as some browsers would make it lower instead. */

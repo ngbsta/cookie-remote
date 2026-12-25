@@ -3,7 +3,7 @@ The addresses come from remote.json at the top of the repository, the texts from
 import hashlib, json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.dirname(HERE)
 TEXTS = '''wait lnaB retry homeGo askT askB usedT usedB refusedT refusedB awayT awayB netT netB hubT hubB busyT busyB farGoneT farGoneB farOffT farOffB directT besideT besideB elseT elseB
-    oldT oldPc oldPhone emptyT emptyB iconT icon1 icon2 icon3 icon4 whichT boxT boxB nPhone nTablet nAndroid'''.split()
+    oldT oldPc oldPhone emptyT emptyB linkT iconT icon1 icon2 icon3 icon4 whichT boxT boxB nPhone nTablet nAndroid'''.split()
 
 def text(*p):
     with open(os.path.join(TOP, *p), encoding='utf-8') as f: return f.read()

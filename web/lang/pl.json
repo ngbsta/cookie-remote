@@ -312,7 +312,8 @@
     "icon2": "Otwórz w Safari stronę Cookimote. Jeśli komputer nie otworzy się także tam, zeskanuj kod QR na komputerze.",
     "icon3": "Gdy komputer się połączy, stuknij Udostępnij.",
     "icon4": "Wybierz „Do ekranu początkowego”, a potem otwórz nową ikonę raz w domu.",
-    "devL": "Sparowane urządzenia"
+    "devL": "Sparowane urządzenia",
+    "linkT": "Ten link jest tylko dla ikony na ekranie początkowym"
   },
   "window": {
     "first": "Połącz telefon",

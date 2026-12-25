@@ -549,11 +549,11 @@ impl Peer {
         if g.way.is_none() && !g.waiting.is_empty() {
             g.way = Some(Instant::now());
         }
-        let Some(at) = g.waiting.back().map(|w| w.1).filter(|_| g.way.is_some_and(|t| t.elapsed() > GRACE)) else { return true };
-        g.asking = Some(Instant::now());
-        if let Some(d) = app().remote.unsure(&self.job.slot, at.ip()) {
-            self.open(d);
+        if g.way.is_none_or(|t| t.elapsed() <= GRACE) {
+            return true;
         }
+        g.asking = Some(Instant::now());
+        app().remote.unsure(&self.job.slot);
         true
     }
     /// It may come in, as this device: now its words are heard.
@@ -573,7 +573,6 @@ impl Peer {
     }
     fn moved(&self) {
         let Some(s) = &self.session else { return };
-        s.set_at(self.from.map(|a| a.ip()));
         let r = self.road();
         if s.set_road(r) {
             s.out.json(&json!({"t": "road", "v": r.name()}));
@@ -610,13 +609,14 @@ impl Peer {
         let (tx, heard) = mpsc::channel();
         let ses = Session::new(self.line.clone(), &self.job.device, hex(&random::<16>()), String::new());
         ses.set_road(self.road());
-        ses.set_at(self.from.map(|a| a.ip()));
+        ses.untried(app().remote.untried(&self.job.slot).then(|| self.job.slot.clone()));
         (self.session, self.heard) = (Some(ses.clone()), Some(tx));
         let new = app().device(&self.job.device).is_some_and(|d| d.made + 60_000 > unix_ms() && d.keys.is_empty() && d.far.len() < 2);
+        let icon = app().remote.untried(&self.job.slot);
         let (device, slot, road) = (self.job.device.clone(), self.job.slot.clone(), self.road().name());
         let _ = std::thread::Builder::new().name("far".into()).stack_size(512 << 10).spawn(move || {
             let last = || super::may(&device, &slot);
-            let _ = session::serve(ses, &mut Ear { heard, patience: Duration::from_secs(10) }, last, json!({"road": road, "new": new, "v": crate::link::SPOKEN, "min": crate::link::OLDEST}));
+            let _ = session::serve(ses, &mut Ear { heard, patience: Duration::from_secs(10) }, last, json!({"road": road, "new": new, "icon": icon, "v": crate::link::SPOKEN, "min": crate::link::OLDEST}));
         });
     }
     /// A request: its number, what this piece of it is, and the piece.
@@ -716,6 +716,14 @@ fn kinds<'a>(l: impl Iterator<Item = &'a str>) -> String {
 fn reply(from: &Arc<Session>, path: &str, size: Option<u64>, body: &mut Body) -> Answer {
     let (path, query) = path.split_once('?').unwrap_or((path, ""));
     let query = pairs(query);
+    // The word that it is an icon comes through another channel and may be a moment behind.
+    let end = Instant::now() + Duration::from_secs(3);
+    while path != "/" && from.is_untried() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    if path != "/" && from.is_untried() {
+        return Answer::no(404, "");
+    }
     if path == "/" {
         // The page itself, for the little one that stands on the internet.
         let p = pages::phone_alone();

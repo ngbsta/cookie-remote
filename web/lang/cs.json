@@ -312,7 +312,8 @@
     "icon2": "V Safari otevřete stránku Cookimote. Pokud se počítač neotevře ani tam, naskenujte QR kód na počítači.",
     "icon3": "Až bude počítač připojený, klepněte na Sdílet.",
     "icon4": "Vyberte „Přidat na plochu“ a novou ikonu jednou otevřete doma.",
-    "devL": "Spárovaná zařízení"
+    "devL": "Spárovaná zařízení",
+    "linkT": "Tento odkaz je jen pro ikonu na ploše"
   },
   "window": {
     "first": "Připojte telefon",

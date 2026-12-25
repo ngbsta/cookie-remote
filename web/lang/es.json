@@ -312,7 +312,8 @@
     "icon2": "Abre la página de Cookimote en Safari. Si tu PC tampoco se abre ahí, escanea el código QR del PC.",
     "icon3": "Cuando el PC esté conectado, toca Compartir.",
     "icon4": "Elige \"Añadir a pantalla de inicio\" y abre el icono nuevo una vez en casa.",
-    "devL": "Dispositivos vinculados"
+    "devL": "Dispositivos vinculados",
+    "linkT": "Este enlace es solo para un icono de la pantalla de inicio"
   },
   "window": {
     "first": "Conecta tu teléfono",

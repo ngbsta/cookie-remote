@@ -312,7 +312,8 @@
     "icon2": "Öffne in Safari die Seite von Cookimote. Geht dein PC auch dort nicht auf, scanne den QR-Code am PC.",
     "icon3": "Sobald dein PC verbunden ist, tippe auf „Teilen“.",
     "icon4": "Wähle „Zum Home-Bildschirm“ und öffne das neue Symbol einmal zu Hause.",
-    "devL": "Gekoppelte Geräte"
+    "devL": "Gekoppelte Geräte",
+    "linkT": "Dieser Link ist nur für ein Symbol auf dem Home-Bildschirm"
   },
   "window": {
     "first": "Verbinde dein Handy",

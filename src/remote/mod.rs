@@ -31,11 +31,11 @@ const DAY: u64 = 24 * 3600 * 1000;
 const INVITE: u64 = 5 * 60 * 1000;
 /// A code that has been on the screen for this long gives way to a new one. The old one still counts for whoever has just scanned it.
 const FRESH: u64 = 3 * 60 * 1000;
-/// The icon on the home screen of an iPhone starts with an invitation of its own, which is used up when it is opened for the first time. Nobody at the
-/// PC is asked about that one, so it does not live long, and the window tells that it was used.
+/// The icon on the home screen of an iPhone starts with an invitation of its own, which is used up when it is opened for the first time. Nobody is asked about that one, so it does not
+/// live long, only an icon can use it, and the window tells that it was used. The address of the page always carries one, and it is replaced by a new one after half of that time.
 const MOVE: u64 = DAY;
-/// One that stands in the address although nobody has asked for an icon. It is worth less: only at home, or from where the phone was when it got it, is it enough.
-const QUIET: u64 = 7 * DAY;
+/// Whoever comes with one that is used up or too old hears so for this long.
+const SPENT: u64 = 30 * DAY;
 /// Phones that were taken off the list still hear why, for a while.
 const BURIED: u64 = 90 * DAY;
 /// Connections at the same time, in all and for each place on a phone.
@@ -86,9 +86,9 @@ struct Move {
     ticket: Secret,
     device: String,
     until: u64,
-    /// From which address the phone spoke when it got it.
+    /// Not for an icon, but for the same page at another address.
     #[serde(default)]
-    from: String,
+    page: bool,
 }
 impl Move {
     fn ticket(&self) -> Option<Ticket> {
@@ -116,8 +116,8 @@ pub struct Settings {
     used: u64,
     gone: Vec<Gone>,
     moves: Vec<Move>,
-    /// Those that are worth less. They have a list of their own, because an older version would take them for the others.
-    quiet: Vec<Move>,
+    /// Those that are worth nothing any more.
+    spent: Vec<Move>,
 }
 fn public(s: &str) -> Option<Public> {
     unbase64url(s)?.try_into().ok()
@@ -146,9 +146,7 @@ impl Settings {
         self.on = self.equip();
         let now = unix_ms();
         self.gone.retain(|g| g.until > now);
-        for l in [&mut self.moves, &mut self.quiet] {
-            l.retain(|m| m.until > now && m.ticket().is_some());
-        }
+        self.tidy();
         self
     }
     /// The keys of this PC, if it has none yet.
@@ -160,16 +158,26 @@ impl Settings {
         }
         true
     }
+    fn tidy(&mut self) {
+        let now = unix_ms();
+        self.moves.retain(|m| m.ticket().is_some());
+        let old: Vec<Move> = self.moves.extract_if(.., |m| m.until <= now).collect();
+        self.bin(old);
+        self.spent.retain(|m| m.until + SPENT > now && m.ticket().is_some());
+    }
+    fn bin(&mut self, l: Vec<Move>) {
+        self.spent.extend(l);
+        let n = self.spent.len().saturating_sub(40);
+        self.spent.drain(..n);
+    }
     /// A phone is off the list, or all of them: what it had for an icon is worth nothing any more either.
     pub fn uninvite(&mut self, device: Option<&str>) {
-        for l in [&mut self.moves, &mut self.quiet] {
-            l.retain(|m| device.is_some_and(|d| m.device != d));
-        }
+        let l = self.moves.extract_if(.., |m| device.is_none_or(|d| m.device == d)).collect();
+        self.bin(l);
     }
-    fn spend(&mut self, ticket: &Ticket) {
-        for l in [&mut self.moves, &mut self.quiet] {
-            l.retain(|m| m.ticket().is_none_or(|t| t != *ticket));
-        }
+    fn take(&mut self, ticket: &Ticket) -> Option<Move> {
+        let i = self.moves.iter().position(|m| m.ticket().is_some_and(|t| t == *ticket))?;
+        Some(self.moves.remove(i))
     }
     /// A phone is off the list. When it comes once more, it hears so.
     pub fn bury(&mut self, l: &[Far]) {
@@ -194,8 +202,8 @@ enum Kind {
     Window,
     /// It was handed to this phone over its own connection at home. That is enough.
     Phone(String),
-    /// For the icon of this phone. `sure`: it was asked for with the instructions open. Otherwise the icon has to be in this house, or where the phone was.
-    Icon { device: String, sure: bool, from: String },
+    /// For the icon of this phone.
+    Icon(String),
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Stage {
@@ -240,6 +248,8 @@ struct State {
     up: bool,
     trying: Option<Instant>,
     invites: Vec<Invite>,
+    /// Places that came with the invitation for an icon and have not shown yet that they are one.
+    icons: Vec<(String, Move)>,
     /// Connections, by the number under which the introduction service knows the phone.
     peers: Vec<(String, peer::Handle)>,
     /// Where the servers are that tell us our own address.
@@ -268,13 +278,6 @@ fn servers() -> Vec<SocketAddr> {
         });
     }
     s.servers.1.clone()
-}
-/// Whether two addresses are the same place: a provider hands out whole ranges of the long ones, one to each home.
-fn same_place(a: &IpAddr, b: &IpAddr) -> bool {
-    match (a, b) {
-        (IpAddr::V6(a), IpAddr::V6(b)) => a.segments()[..4] == b.segments()[..4],
-        _ => a == b,
-    }
 }
 fn save_soon() {
     // Whoever waits for an answer does not wait for the disk as well.
@@ -346,7 +349,7 @@ impl Remote {
         let mut v: Vec<String> = self.s.get().invites.iter().filter(|i| i.until > now || i.asked.is_some()).map(|i| i.ticket.slot()).collect();
         let c = app().cfg.get();
         v.extend(c.devices.iter().flat_map(|d| d.far.iter().map(|f| f.slot.clone())));
-        v.extend(c.remote.moves.iter().chain(&c.remote.quiet).filter(|m| m.until > now).filter_map(Move::slot));
+        v.extend(c.remote.moves.iter().chain(&c.remote.spent).filter_map(Move::slot));
         v.extend(c.remote.gone.iter().map(|g| g.slot.clone()));
         v
     }
@@ -367,13 +370,13 @@ impl Remote {
     /// Somebody wrote. Whoever cannot show a key that we know gets no answer, and nothing else happens either.
     fn letter(&self, from: &str, slot: &str, m: &str) {
         let Some(letter) = unbase64url(m) else { return };
-        let (pair, hub, known, gone, moved) = {
+        let (pair, hub, known, gone, moved, spent) = {
             let c = app().cfg.get();
             let known = c.devices.iter().find_map(|d| d.far.iter().find(|f| f.slot == slot).map(|f| (d.id.clone(), f.clone())));
             let gone = c.remote.gone.iter().find(|g| g.slot == slot).cloned();
             let of = |l: &[Move]| l.iter().find(|m| m.slot().as_deref() == Some(slot)).cloned();
-            let moved = of(&c.remote.moves).map(|m| (m, true)).or_else(|| of(&c.remote.quiet).map(|m| (m, false)));
-            (c.remote.pair(), c.remote.hub().map(|k| post::hub_of(&k)), known, gone, moved)
+            let (moved, spent) = (of(&c.remote.moves), of(&c.remote.spent));
+            (c.remote.pair(), c.remote.hub().map(|k| post::hub_of(&k)), known, gone, moved, spent)
         };
         let (Some(me), Some(hub)) = (pair, hub) else { return };
         let place = Place { hub: &hub, slot };
@@ -395,15 +398,20 @@ impl Remote {
             }
         } else {
             // An invitation: the phone brings its key along, and shows that it holds both that and the invitation.
-            let ticket = self.s.get().invites.iter().find(|i| i.ticket.slot() == slot).map(|i| i.ticket.clone()).or_else(|| moved.as_ref()?.0.ticket());
+            let ticket = self.s.get().invites.iter().find(|i| i.ticket.slot() == slot).map(|i| i.ticket.clone()).or_else(|| moved.as_ref().or(spent.as_ref())?.ticket());
             let (Some(ticket), Some((key, rest))) = (ticket, letter.split_first_chunk::<65>()) else { return };
             if let Some(v) = place.read("join", &me, key, Some(&ticket), rest) {
-                if let Some((m, sure)) = moved {
-                    let mut s = self.s.get();
-                    if !s.invites.iter().any(|i| i.ticket == ticket) {
-                        s.invites.push(Invite { ticket, kind: Kind::Icon { device: m.device, sure, from: m.from }, made: unix_ms(), until: m.until, asked: None });
-                    }
+                let mut s = self.s.get();
+                if !s.invites.iter().any(|i| i.ticket == ticket) {
+                    let Some(m) = moved.filter(|m| m.until > unix_ms()) else {
+                        drop(s);
+                        log::line("remote", "an icon came with an invitation that was used or too old");
+                        return self.say(&caller(*key, &v), json!({"no": "used"}));
+                    };
+                    let kind = if m.page { Kind::Phone(m.device) } else { Kind::Icon(m.device) };
+                    s.invites.push(Invite { ticket, kind, made: unix_ms(), until: m.until, asked: None });
                 }
+                drop(s);
                 self.join(caller(*key, &v), v, post::digits(&letter));
             } else if let Some(v) = place.read("more", &me, key, None, rest) {
                 self.more(from, &v);
@@ -538,7 +546,7 @@ impl Remote {
             }
             let old = i.asked.take();
             let slot = known.as_ref().map(|k| k.1.clone()).or(old.as_ref().map(|a| a.slot.clone())).unwrap_or_else(|| base64url(&random::<16>()));
-            let enough = known.is_some() || matches!(i.kind, Kind::Phone(_) | Kind::Icon { sure: true, .. }) || old.is_some_and(|a| a.stage == Stage::In);
+            let enough = known.is_some() || matches!(i.kind, Kind::Phone(_) | Kind::Icon(_)) || old.is_some_and(|a| a.stage == Stage::In);
             i.asked = Some(Asked { who: who.clone(), v: v.clone(), digits, slot: slot.clone(), stage: Stage::Look });
             (slot, enough)
         };
@@ -559,25 +567,17 @@ impl Remote {
     pub fn proven(&self, slot: &str, at: IpAddr) -> Option<String> {
         self.admit(slot, Some(at))
     }
-    /// It does not. An icon that comes from where its phone was just now is let in all the same. About everybody else the window has to ask.
-    pub fn unsure(&self, slot: &str, at: IpAddr) -> Option<String> {
+    /// It does not, so the window has to ask.
+    pub fn unsure(&self, slot: &str) {
         let (who, name) = {
             let mut s = self.s.get();
-            let i = s.invites.iter_mut().find(|i| i.asked.as_ref().is_some_and(|a| a.slot == slot))?;
-            if let Kind::Icon { from, .. } = &i.kind {
-                if from.parse().is_ok_and(|f| !crate::local::is_local(f) && same_place(&f, &at)) {
-                    drop(s);
-                    return self.admit(slot, None);
-                }
-            }
-            let a = i.asked.as_mut()?;
+            let Some(a) = s.invites.iter_mut().filter_map(|i| i.asked.as_mut()).find(|a| a.slot == slot) else { return };
             a.stage = Stage::Ask;
             (a.who.clone(), name_in(&a.v))
         };
         self.say(&who, json!({"wait": true}));
         app().windows_changed();
         plat::notify("far-asks", &[&name]);
-        None
     }
     /// Its connection has come to an end before that was settled.
     pub fn left(&self, slot: &str) {
@@ -615,11 +615,6 @@ impl Remote {
         if let Some(i) = peer {
             self.s.get().peers[i].1.line.kill();
         }
-        {
-            let mut c = app().cfg.get();
-            c.remote.spend(&ticket);
-        }
-        app().save();
         self.slots_changed();
     }
     /// Lets the phone in whose connection has this slot: it gets its place and its name on the list. `here`: where it is in this house. Gives the device it is.
@@ -634,7 +629,7 @@ impl Remote {
         let meant = match &kind {
             Kind::Window => None,
             // It was taken off the list in the meantime: then this is worth nothing either.
-            Kind::Phone(d) | Kind::Icon { device: d, .. } => Some(app().device(d)?.id),
+            Kind::Phone(d) | Kind::Icon(d) => Some(app().device(d)?.id),
         };
         let id = self.holder(&who.key).map(|h| h.0).or(meant).unwrap_or_else(|| app().add(&name_in(&v), v["tablet"] == true, here).0);
         {
@@ -648,20 +643,21 @@ impl Remote {
                 l.sort_by_key(|x| std::cmp::Reverse(x.used));
                 l.truncate(PLACES);
             }
-            c.remote.spend(&ticket);
+            if let Some(m) = c.remote.take(&ticket) {
+                if m.page {
+                    c.remote.bin(vec![m]);
+                } else {
+                    drop(c);
+                    self.s.get().icons.push((slot.into(), m));
+                }
+            }
         }
         save_soon();
         self.slots_changed();
         if first {
             let name = app().device(&id).map(|d| d.name).unwrap_or_default();
-            match kind {
-                Kind::Window if here.is_none() => app().event("far-new", &[&name]),
-                Kind::Icon { .. } => {
-                    app().event("far-icon", &[&name]);
-                    // The page it came from has none left in its address now.
-                    app().phones().iter().filter(|s| s.device == id).for_each(|s| s.out.json(&json!({"t": "iconed"})));
-                }
-                _ => {}
+            if kind == Kind::Window && here.is_none() {
+                app().event("far-new", &[&name]);
             }
         }
         Some(id)
@@ -671,26 +667,65 @@ impl Remote {
         let k = base64url(key);
         app().cfg.get().devices.iter().find_map(|d| d.far.iter().find(|f| f.key == k).map(|f| (d.id.clone(), f.slot.clone())))
     }
-    /// An address that takes this phone along to another place on it, once. `sure`: somebody is looking at the instructions for the icon right now. Without that it only stands there in
-    /// case somebody makes one all the same, and it is worth less.
-    pub fn moving(&self, device: &str, sure: bool, at: Option<IpAddr>) -> Option<String> {
-        let t = Ticket::new();
+    /// Whether the place in this slot still has to show that it is an icon.
+    pub fn untried(&self, slot: &str) -> bool {
+        self.s.get().icons.iter().any(|i| i.0 == slot)
+    }
+    /// It says what it is. If it is not an icon, somebody has opened the link in a browser: then all is as if that had not happened, and the invitation still waits for its icon. False then.
+    pub fn tried(&self, slot: &str, icon: bool) -> bool {
+        let m = {
+            let mut s = self.s.get();
+            let Some(i) = s.icons.iter().position(|i| i.0 == slot) else { return true };
+            let m = s.icons.remove(i).1;
+            if !icon {
+                s.invites.retain(|i| Some(&i.ticket) != m.ticket().as_ref());
+            }
+            m
+        };
+        let id = m.device.clone();
         {
             let mut c = app().cfg.get();
-            let now = unix_ms();
-            let l = if sure { &mut c.remote.moves } else { &mut c.remote.quiet };
-            l.retain(|m| m.until > now);
-            // An icon may have been made with an earlier one and not been opened yet. So the last few of each phone count.
-            let mut n = l.iter().filter(|m| m.device == device).count();
-            l.retain(|m| {
-                let old = m.device == device && n > 3;
-                n -= old as usize;
-                !old
-            });
-            l.push(Move { ticket: Secret::new(hex(&t.0)), device: device.into(), until: now + if sure { MOVE } else { QUIET }, from: at.map(|a| a.to_string()).unwrap_or_default() });
+            if icon {
+                c.remote.bin(vec![m]);
+            } else if let Some(d) = c.devices.iter_mut().find(|d| d.id == id) {
+                let l: Vec<Far> = d.far.extract_if(.., |f| f.slot == slot).collect();
+                c.remote.bury(&l);
+                c.remote.moves.push(m);
+                c.remote.tidy();
+            }
         }
         save_soon();
-        self.tell(Tell::Slots);
+        self.slots_changed();
+        if icon {
+            let name = app().device(&id).map(|d| d.name).unwrap_or_default();
+            app().event("far-icon", &[&name]);
+            // The page it came from needs another one in its address now.
+            app().phones().iter().filter(|s| s.device == id).for_each(|s| s.out.json(&json!({"t": "iconed"})));
+        } else {
+            log::line("remote", "the link for an icon was opened in a browser: not let in");
+        }
+        icon
+    }
+    /// An address that takes this phone along to another place on it, once: to an icon, or with `page` to the same page somewhere else. An icon may have been made with an earlier one and
+    /// not been opened yet, so those stay. The same one is handed out for half a day, so there are never more than a few.
+    pub fn moving(&self, device: &str, page: bool) -> Option<String> {
+        let (t, new) = {
+            let mut c = app().cfg.get();
+            c.remote.tidy();
+            let now = unix_ms();
+            match c.remote.moves.iter().rfind(|m| m.device == device && m.page == page && m.until > now + MOVE / 2).and_then(Move::ticket) {
+                Some(t) => (t, false),
+                None => {
+                    let t = Ticket::new();
+                    c.remote.moves.push(Move { ticket: Secret::new(hex(&t.0)), device: device.into(), until: now + MOVE, page });
+                    (t, true)
+                }
+            }
+        };
+        if new {
+            save_soon();
+            self.tell(Tell::Slots);
+        }
         self.address(&t).and_then(|a| a.split_once('#').map(|a| a.1.to_string()))
     }
 
