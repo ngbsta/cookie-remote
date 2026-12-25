@@ -34,9 +34,10 @@ function advise(s) {
   $('lostx').innerHTML = s !== 'off' || way.home ? '' : (why === 'direct' ? tip('beside') + tip('else') : '') + (over ? '' : `<button class="btn main" id="lostr">${esc(t('retry'))}</button>`) + (home && !over && why !== 'faroff' ? `<a class="btn" href="${esc(home)}">${esc(t('homeGo'))}</a>` : '');
   if ($('lostr')) $('lostr').onclick = () => { host.tick(); pause = 0; tries = 0; why = ''; state('wait'); connect(); };
 }
-/* From afar every attempt costs somebody a call. So they come less and less often, until something changes or somebody asks for one. */
+/* From afar every attempt costs somebody a call. So they come less and less often, until something changes or somebody asks for one. The first comes
+   soon: a network that has just come back often needs a moment. */
 let pause = 0;
-function later() { clearTimeout(again); again = setTimeout(() => { if (!document.hidden) connect(); }, [4, 8, 15, 30][pause++] * 1000 || 60000); }
+function later() { clearTimeout(again); again = setTimeout(() => { if (!document.hidden) connect(); }, [1.2, 4, 8, 15, 30][pause++] * 1000 || 60000); }
 /* A small mark beside "Connected": at home by the encrypted way, or from afar. A page that came from the PC itself is at home anyway and has none. */
 function road(v) { info.road = v; const n = { near: ['house', 'roadNear'], far: ['globe', 'roadFar'] }[v], e = $('road'); e.innerHTML = n ? icon(n[0], 17) : ''; if (n) { e.setAttribute('role', 'img'); e.dataset.a = n[1]; e.setAttribute('aria-label', t(n[1])); } else for (const a of ['role', 'aria-label', 'data-a']) e.removeAttribute(a); app.classList.toggle('afar', v === 'far'); }
 function drop() {            // the connection is dead or about to be: let go of everything that hangs on it

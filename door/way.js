@@ -39,7 +39,8 @@ function call(p, keep, on) {
     ch[0].onmessage = e => { const c = e.data[0]; if (c !== '\u0001' && c !== '\u0002') return on.text(e.data); long += e.data.slice(1); if (c === '\u0002') { const l = long; long = ''; on.text(l); } };
     ch[1].onmessage = e => { const b = new Uint8Array(e.data); half.push(b.subarray(1)); if (b[0]) { const f = letters.join(...half); half = []; on.frame(f.buffer); } };
     ch[2].onmessage = e => answered(new Uint8Array(e.data));
-    rtc.oniceconnectionstatechange = () => { if (rtc.iceConnectionState === 'failed') over(up ? 'lost' : 'direct'); };
+    // A moment without an answer may pass. If it does not, a new connection is there sooner than the old one comes back.
+    rtc.oniceconnectionstatechange = () => { const s = rtc.iceConnectionState; if (s === 'failed') over(up ? 'lost' : 'direct'); else if (s === 'disconnected' && up) setTimeout(() => { if (!done && rtc.iceConnectionState === s) over('lost'); }, 900); };
     // What finds the way home comes at once, what others see of us a moment later. Whatever is still missing then goes after the letter.
     const gathered = new Promise(r => { rtc.onicecandidate = async e => {
       const c = e.candidate && e.candidate.candidate; if (!e.candidate) r(); else if (/ srflx /.test(c)) setTimeout(r, 120);

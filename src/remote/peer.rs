@@ -24,7 +24,7 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig}
 /// Messages are cut into pieces of this size: a long one would hold up everything behind it.
 const PIECE: usize = 16_000;
 /// So long may it take until the first word. After that a phone has given up.
-const PATIENCE: Duration = Duration::from_secs(25);
+const PATIENCE: Duration = Duration::from_secs(18);
 /// Our own address is worth waiting for, but not longer than this.
 const LOOK: Duration = Duration::from_millis(450);
 
