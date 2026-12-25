@@ -196,3 +196,20 @@ jobs:
               m = Image.open(f).convert('RGB'); m.thumbnail((900, 900)); o = io.BytesIO(); m.save(o, 'JPEG', quality=50); b = base64.b64encode(o.getvalue()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:old-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
           P
+  rtc:
+    if: contains(github.event.head_commit.message, 'rtc')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [gnu, msvc]
+    defaults:
+      run:
+        shell: bash
+        working-directory: rtc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install 1.100.1-x86_64-pc-windows-${{ matrix.host }} --profile minimal > /dev/null 2>&1; rustup default 1.100.1-x86_64-pc-windows-${{ matrix.host }}; rustc -vV
+      - run: cargo fetch 2>&1 | tail -1; if [ "${{ matrix.host }}" = gnu ]; then export PATH=$(echo "$PATH" | tr ':' '\n' | grep -viE "mingw|strawberry|msys|LLVM|cmake" | paste -sd:); which gcc clang nasm cmake; fi; time cargo build --release 2>&1 | grep -vE "Compiling|Downloaded|Downloading"
+      - run: ls -la target/release/rtc.exe; for i in 1 2 3; do timeout 30 ./target/release/rtc.exe; done
