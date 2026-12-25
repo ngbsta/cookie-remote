@@ -53,6 +53,7 @@ Name: autostart; Description: {cm:AutoStart}; Flags: unchecked
 Source: cookimote-source.zip; Flags: dontcopy
 Source: small-92.png; Flags: dontcopy
 Source: ..\licences.txt; DestDir: {app}; DestName: Licences.txt; Flags: ignoreversion
+Source: ..\LICENSE.md; DestDir: {app}; Flags: ignoreversion
 Source: {code:Built}; DestDir: {app}; DestName: Cookimote.exe; Flags: external ignoreversion
 
 [Icons]
