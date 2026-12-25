@@ -173,13 +173,11 @@ on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a
   if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); };
 
 /* ---- the keyboard covers part of the page: fit into what is left ----
-   Most browsers leave the page as tall as it was and show less of it. Some make the page itself lower, so what counts is how tall it was before, at the same width. */
-const vv = window.visualViewport, tall = {};
-const writing = () => { const e = document.activeElement; return !!e && (e.isContentEditable || (e.tagName === 'INPUT' && e.type !== 'range')); };
+   The page itself stays as tall as it was: the line about the viewport in its head asks for that, as some browsers would make it lower instead. */
+const vv = window.visualViewport;
 function fit() {
   if (!vv) return;
-  if (!writing() || !(tall[innerWidth] > innerHeight)) tall[innerWidth] = innerHeight;
-  const open = vv.height < tall[innerWidth] * .8, was = app.classList.contains('kb');
+  const open = vv.height < innerHeight * .8, was = app.classList.contains('kb');
   app.style.bottom = open ? 'auto' : ''; app.style.height = open ? vv.height + 'px' : ''; app.style.transform = open ? `translateY(${vv.offsetTop}px)` : '';
   app.classList.toggle('kb', open); app.classList.toggle('slit', open && vv.height < 135 && lying()); app.classList.toggle('low', open && vv.height < 250);
   // Android puts its keyboard away and leaves the caret where it was. The page takes it as the end of typing, as an iPhone does.
