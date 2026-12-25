@@ -6,7 +6,7 @@ let LANG = 'en';
 let onTablet = false;
 function t(k, ...a) {
   const all = (LANGS[LANG] || LANGS.en).w, w = (onTablet && all[k + '_t']) || all[k];
-  return w === undefined ? k : w.replace('Wi-Fi', 'Wi-\u2060Fi').replace(/%(\d)/g, (_, i) => a[i - 1] ?? '');      // no line may end in the middle of Wi-Fi
+  return w === undefined ? k : w.replace(/Wi-Fi/g, 'Wi-\u2060Fi').replace(/%(\d)/g, (_, i) => a[i - 1] ?? '');      // no line may end in the middle of Wi-Fi
 }
 /* "25 min", "2 h", "1 h 25 min". A line may end between the two, but not between a number and its unit. */
 const duration = m => [m >= 60 && t('hours', Math.floor(m / 60)), (m % 60 || m < 60) && t('mins', m % 60)].filter(Boolean).map(x => x.replace(' ', '\u00a0')).join(' ');

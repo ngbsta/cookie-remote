@@ -144,6 +144,8 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 /* ---- no connection, first pairing ---- */
 #lost{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 30px 26px;overflow-y:auto}
 #app.off #lost,#app.pair #lost,#app.slow #lost{display:flex}
+/* what does not fit can be scrolled to, from its beginning */
+#app.off #lost{justify-content:flex-start}#app.off #lost::before,#app.off #lost::after{content:"";margin:auto}#lost:has(.tip) h1{text-wrap:balance}@media (max-width:599.98px){#lost:has(.tip) #lostc{display:none}}
 #lostc{margin-bottom:18px}#app.slow #lostc .ck{animation:roll 1.5s linear infinite}
 #lost h1{font-size:23px;line-height:1.2}#lost p,#none p,#smsg p,#shint span{text-wrap:balance}#lost p{color:var(--moon);margin-top:8px;max-width:310px}
 #codef{margin-top:20px;display:grid;justify-items:center}#codef[hidden]{display:none}
@@ -210,7 +212,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 .tip{padding:12px 16px;border-radius:15px;background:var(--key);text-align:start;font-size:15px;line-height:1.35}.tip b,.tip span{display:block}.tip span{margin-top:3px;color:var(--moon)}
 a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(--ink)}
 .fars{margin:12px 0 18px}.fars .win{gap:12px}.fars .win span{flex:1}.fars .win .fd{flex:none;width:auto;color:var(--moon)}.fars .btn{flex:none;padding:0 14px;font-size:15px}.btn.sure{background:var(--warn-bg);color:#f6c9d1}
-.note.calm{background:var(--key);color:var(--moon)!important}
+.note.calm{background:var(--key);color:var(--moon)!important}.note+.eats,.note+.soon{margin-top:10px}
 .foot{color:var(--far);font-size:14px;line-height:1.5;margin-top:16px;overflow-wrap:anywhere}
 /* just above the keys, never on them; above an open sheet it moves to the top */
 #toast{grid-area:views;align-self:end;justify-self:center;position:relative;margin:0 0 30px;transform:translateY(12px);max-width:min(330px,calc(100% - 40px));padding:12px 18px;border-radius:18px;background:var(--milk-big);color:var(--ink);font-weight:600;font-size:15.5px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .18s,transform .22s;z-index:30;text-align:center}
