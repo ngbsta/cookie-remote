@@ -210,7 +210,7 @@ knows how much the way can carry. What stands still is sent once more in fine qu
 | `POST /clip?k=t` or `k=i` | puts text or a PNG picture there; with `&paste=1` it is pasted at once |
 | `GET /art?v=PATH` | the picture that `now.art` names |
 | `GET /theme/…` | files of the themes |
-| `GET /` | the page itself, packed with gzip; with `?plain=1` unpacked |
+| `GET /` | the page itself. From afar it is packed with gzip, or with `?plain=1` as it is. |
 
 At home these are HTTP requests to the same address, with the token of the connection as `s=TOKEN` in the query. Whoever has none gets 403.
 

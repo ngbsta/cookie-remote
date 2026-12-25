@@ -26,17 +26,18 @@ const FILE: usize = 0x1010B;
 /// The name of the file is not in an answer: BS.Player writes it to an address in our memory. It is a 32-bit program, so that has to be a low one.
 struct Low(*mut u8);
 const SIZE: usize = 4096;
+/// Windows sets everything below 4 GB aside in a program like this one, so that no address there is ever used by mistake. A page of that can still be asked for.
+const AT: usize = 0x2000_0000;
 impl Low {
     fn new() -> Option<Low> {
-        (1..0x7f).map(|i| i << 24).find_map(|at: usize| {
-            let p = unsafe { VirtualAlloc(Some(at as *const _), SIZE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) };
-            (!p.is_null()).then_some(Low(p as *mut u8))
-        })
+        let ask = |how| unsafe { VirtualAlloc(Some(AT as *const _), SIZE, how, PAGE_READWRITE) };
+        let p = Some(ask(MEM_COMMIT)).filter(|p| !p.is_null()).unwrap_or_else(|| ask(MEM_COMMIT | MEM_RESERVE));
+        (!p.is_null()).then(|| Low(p as *mut u8))
     }
 }
 impl Drop for Low {
     fn drop(&mut self) {
-        let _ = unsafe { VirtualFree(self.0 as *mut _, 0, MEM_RELEASE) };
+        let _ = unsafe { VirtualFree(self.0 as *mut _, SIZE, MEM_DECOMMIT) };
     }
 }
 

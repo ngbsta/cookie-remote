@@ -32,7 +32,7 @@ def pc(port=2760, door='http://localhost:8090/', signal='127.0.0.1:8787', stun=(
     return s
 def invitation(s, id=''):
     """What stands in the QR code that the window shows for a phone."""
-    s.win.send(json.dumps({'t': 'invite', 'id': id})); assert s.until(lambda st: st['remote']['invite']), s.state.get('remote'); return s.get('/test/invite')['u']
+    s.win.send(json.dumps({'t': 'invite', 'id': id})); assert s.until(lambda st: st['remote']['invite']), s.state.get('remote'); time.sleep(.3); return s.get('/test/invite')['u']      # the service has to hear of it too; nobody scans a code sooner
 class Far(Phone):
     """A phone that opens the little page. It keeps what it knows for as long as its browser context lives."""
     def __init__(s, pw, srv, url, **k):
