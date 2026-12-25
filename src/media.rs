@@ -3,7 +3,6 @@
 //! The players themselves are the business of `plat::Desk`. Here it is decided which of them the phone controls, and what the phones are told.
 use crate::app::app;
 use crate::plat;
-use crate::session::Session;
 use crate::util::Lock;
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -220,7 +219,7 @@ impl Media {
         }
         self.cv.notify_one();
     }
-    pub fn hello(&self, _: &Session) {
+    pub fn hello(&self) {
         self.q.get().hello = true;
         self.cv.notify_one();
     }

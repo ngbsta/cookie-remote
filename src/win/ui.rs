@@ -88,9 +88,6 @@ pub fn skin_changed() {
 pub fn notify(id: &str, args: &[&str]) {
     post(M_NOTE, 0, Box::into_raw(Box::new((id.to_string(), crate::lang::tray(app().lang(), id, args)))) as isize);
 }
-pub fn quit() {
-    post(M_QUIT, 0, 0);
-}
 
 /// What is around the page wears the theme too: the title bar, the line around the window and the letters.
 pub(super) fn frame() -> [COLORREF; 3] {

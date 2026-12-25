@@ -85,20 +85,25 @@ impl Theme {
         });
         letters.collect::<String>() + &self.text(part, ".css")
     }
-    /// A theme's code has a scope of its own, so its names cannot get in the way of the page's. `picture("x")` is the address of pics/x.webp.
+    /// A theme's code has a scope of its own, so its names cannot get in the way of the page's. `picture("x")` is the address of pics/x.webp, `say("x")`
+    /// one of its own words in the language of the page.
     fn js(&self, part: &str) -> String {
         let js = self.text(part, ".js");
-        if js.is_empty() { js } else { format!("SKINS[{}] = (picture => {{\n{js}\n}})(n => PICTURES[{0}][n + '.webp']);\n", json!(self.id)) }
+        if js.is_empty() { js } else { format!("SKINS[{}] = ((picture, say) => {{\n{js}\n}})(n => PICTURES[{0}][n + '.webp'], sayer({}));\n", json!(self.id), self.about["words"]) }
     }
     fn pictures(&self) -> Vec<&str> {
         self.files.iter().filter_map(|f| f.0.strip_prefix("pics/")).collect()
     }
-    /// Styles and code to stand in the page from the beginning, for the theme that is worn. The pictures come from this server.
-    pub fn inside(&self, part: &str) -> (String, String) {
+    /// Styles and code to stand in the page from the beginning, for the theme that is worn. The pictures come from this server, unless the page
+    /// travels `alone` to a phone that has no way to it: then they are in it as well.
+    pub fn inside(&self, part: &str, alone: bool) -> (String, String) {
         let mut css = self.css(part);
         let mut at = serde_json::Map::new();
         for n in self.pictures() {
-            let a = format!("/theme/{}/pics/{n}?v={}", self.id, crate::app::build());
+            let a = match self.picture(n).filter(|_| alone) {
+                Some(b) => format!("data:image/webp;base64,{}", crate::util::base64(b)),
+                None => format!("/theme/{}/pics/{n}?v={}", self.id, crate::app::build()),
+            };
             css = css.replace(&format!("url(pics/{n})"), &format!("url({a})"));
             at.insert(n.into(), a.into());
         }
@@ -125,25 +130,29 @@ mod tests {
     #[test]
     fn whole() {
         let l = all();
-        assert_eq!(l.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["milk", "oven", "pixel"]);
+        // The first one is the page as it is. What others there are is nobody's business here: a new folder has to be enough for a new theme.
+        assert_eq!((l[0].id.as_str(), l[0].frame()), ("milk", [0x15_2151, 0x2a_3a72, 0xaa_b8de]));
         for t in &l {
-            assert!(t.about["name"].as_object().is_some_and(|n| n.len() == 8) && t.file("look.webp").is_some(), "{}", t.id);
+            assert!(t.about["name"]["en"].is_string() && known(&t.id) && t.picture("").is_none() && t.picture("../theme.json").is_none(), "{}", t.id);
+            assert!(t.pictures().iter().all(|n| t.picture(n).is_some()), "{}", t.id);
+            assert!(t.about["words"].as_object().into_iter().flatten().all(|w| w.1["en"].is_string()), "{}: a word without English", t.id);
             for part in ["phone", "window"] {
-                let (css, js) = t.inside(part);
+                let (css, js) = t.inside(part, false);
                 assert!(!css.contains("url(pics/"), "{}: a picture that is not there", t.id);
-                assert!(t.id == "milk" || (js.contains("return {") && css.len() > 3000), "{} {part}", t.id);
+                assert!(t.text(part, ".js").is_empty() || js.contains("return {"), "{} {part}: code that tells nothing", t.id);
+                let (css, js) = t.inside(part, true);
+                assert!(!(css + &js).contains("/theme/"), "{}: a picture that would not travel along", t.id);
                 for n in t.about[part].as_array().into_iter().flatten() {
                     assert!(t.file(n.as_str().unwrap()).is_some(), "{} {n}", t.id);
                 }
             }
         }
-        assert!(known("oven") && !known("velvet") && or_first("velvet").id == "milk" && l[0].frame() == [0x15_2151, 0x2a_3a72, 0xaa_b8de]);
-        assert!(l[1].picture("key.webp").is_some() && l[1].picture("../theme.json").is_none() && l[1].picture("").is_none());
+        assert!(!known("velvet") && or_first("velvet").id == "milk");
     }
     /// Whatever a folder does not have is taken from the first one, so a theme can be as small as a name.
     #[test]
     fn nearly_empty() {
         let t = Theme::new("bare", vec![("theme.json".into(), Cow::Borrowed(br##"{"frame":["#010203"]}"##))]);
-        assert_eq!((t.frame(), t.inside("phone").0.as_str(), t.js("window").as_str()), ([0x01_0203, 0x2a_3a72, 0xaa_b8de], "", ""));
+        assert_eq!((t.frame(), t.inside("phone", false).0.as_str(), t.js("window").as_str()), ([0x01_0203, 0x2a_3a72, 0xaa_b8de], "", ""));
     }
 }

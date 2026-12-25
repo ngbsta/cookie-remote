@@ -57,8 +57,7 @@ impl Drop for Leave {
 pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok: Value) -> io::Result<()> {
     let _leave = Leave(ses.clone());
     if !app().welcome(&ses, last, ok) {
-        ses.out.json(&json!({"t": "no", "why": "gone"}));
-        ses.out.close();
+        ses.dismiss("gone");
         return Ok(());
     }
     {
@@ -70,7 +69,7 @@ pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok:
     }
     log::line("phone", &format!("{} is in, {}", log::who(&ses.device), ses.road().name()));
     app().event(if ses.road() == Road::Far { "phone-far" } else { "phone-on" }, &[&ses.name()]);
-    app().media.hello(&ses);
+    app().media.hello();
     ses.shut();
     // The phone speaks every second. Silence means nothing may stay pressed.
     r.patience(Duration::from_millis(3000))?;
@@ -105,6 +104,11 @@ fn nums<const N: usize>(s: &str) -> Option<[f64; N]> {
 }
 
 impl Session {
+    /// It may no longer be here: it hears why, and then the connection ends.
+    pub fn dismiss(&self, why: &str) {
+        self.out.json(&json!({"t": "no", "why": why}));
+        self.out.close();
+    }
     pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
         Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
     }

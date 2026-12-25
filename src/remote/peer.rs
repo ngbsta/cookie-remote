@@ -8,7 +8,7 @@ use crate::link::{In, Msg, Out, Road};
 use crate::local::is_local;
 use crate::log;
 use crate::session::{self, Session};
-use crate::util::{hex, percent_decode, random, Lock};
+use crate::util::{hex, pairs, random, Lock};
 use crate::{pages, plat};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -349,7 +349,7 @@ impl Peer {
         let answer = self.rtc.sdp_api().accept_offer(offer).map_err(|e| format!("answer: {e}"))?.to_sdp_string();
         self.notes.mine = kinds(answer.lines());
         self.word = answer.lines().find_map(|l| l.strip_prefix("a=ice-ufrag:")).map(|u| format!("{u}:")).unwrap_or_default().into_bytes();
-        (self.job.reply)(json!({"sdp": answer, "strict": self.notes.strict}));
+        (self.job.reply)(json!({"sdp": answer}));
         log::line("remote", &format!("{} wants in: addresses here {}, there {}{}", log::who(&self.job.device), self.notes.mine, self.notes.theirs, if self.notes.strict { ", behind a strict router here" } else { "" }));
         Ok(())
     }
@@ -514,7 +514,7 @@ impl Peer {
         let (device, slot, road) = (self.job.device.clone(), self.job.slot.clone(), self.road().name());
         let _ = std::thread::Builder::new().name("far".into()).stack_size(512 << 10).spawn(move || {
             let last = || super::may(&device, &slot);
-            let _ = session::serve(ses, &mut Ear { heard, patience: Duration::from_secs(10) }, last, json!({"road": road}));
+            let _ = session::serve(ses, &mut Ear { heard, patience: Duration::from_secs(10) }, last, json!({"road": road, "v": crate::link::SPOKEN, "min": crate::link::OLDEST}));
         });
     }
     /// A request: its number, what this piece of it is, and the piece.
@@ -613,10 +613,10 @@ fn kinds<'a>(l: impl Iterator<Item = &'a str>) -> String {
 
 fn reply(from: &Arc<Session>, path: &str, size: Option<u64>, body: &mut Body) -> Answer {
     let (path, query) = path.split_once('?').unwrap_or((path, ""));
-    let query: HashMap<String, String> = query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect();
+    let query = pairs(query);
     if path == "/" {
         // The page itself, for the little one that stands on the internet.
-        let p = pages::phone();
+        let p = pages::phone_alone();
         return Answer { code: 200, kind: "text/html", body: if query.contains_key("plain") { p.html() } else { p.gz.clone() }, keep: asks::Keep::Never };
     }
     asks::answer(Ask { from: Some(from.clone()), post: size.is_some(), size, body, path, query: &query }).unwrap_or_else(|| Answer::no(404, ""))

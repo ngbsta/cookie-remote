@@ -3,10 +3,9 @@
 use crate::app::app;
 use crate::asks::{Answer, Ask};
 use crate::session::Session;
-use crate::{keys, plat};
+use crate::plat;
 use serde_json::json;
 use std::sync::Arc;
-use std::time::Duration;
 
 /// More than this would make a phone or the program that pastes it freeze. In bytes.
 pub const TEXT: usize = 1 << 20;
@@ -39,8 +38,8 @@ pub fn answer(to: &Session, sure: bool) -> Vec<u8> {
     r
 }
 
-/// Puts on the clipboard what a phone sent, and pastes it where the caret is if `paste` says so.
-pub fn put(from: &Session, kind: &str, body: Vec<u8>, paste: bool) -> Result<(), &'static str> {
+/// Puts on the clipboard what a phone sent.
+pub fn put(from: &Session, kind: &str, body: Vec<u8>) -> Result<(), &'static str> {
     let picture = kind == "i";
     if body.len() > if picture { PICTURE } else { TEXT } {
         return Err("big");
@@ -50,11 +49,6 @@ pub fn put(from: &Session, kind: &str, body: Vec<u8>, paste: bool) -> Result<(),
         return Err("failed");
     }
     app().event("clip-in", &[&from.name()]);
-    if paste {
-        // The program in front hears of the change first.
-        std::thread::sleep(Duration::from_millis(60));
-        plat::keys(&keys::tap("c", "v"));
-    }
     Ok(())
 }
 
@@ -67,7 +61,7 @@ pub fn receive(from: &Arc<Session>, a: Ask) -> Answer {
     if a.body.read_exact(&mut body).is_err() {
         return Answer::no(500, "failed");
     }
-    match put(from, a.q("k"), body, a.q("paste") == "1") {
+    match put(from, a.q("k"), body) {
         Ok(()) => Answer::json(200, json!({})),
         Err(why) => Answer::no(if why == "big" { 413 } else { 500 }, why),
     }

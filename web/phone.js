@@ -13,7 +13,7 @@ on.vol = v => { if (volHold) return; V.v = v.v; V.m = !!v.m; V.d = v.d || ''; dr
 let volHold = false;
 VOLS.forEach((e, tall) => {
   const ends = $$('.end', e), along = c => tall ? -c.clientY : c.clientX, size = () => tall ? e.clientHeight : e.clientWidth;
-  let x0 = 0, v0 = 0, side = 0, id = null, a = 0, b = 0, sent = 0, late = 0;
+  let x0 = 0, v0 = 0, side = 0, a = 0, b = 0, sent = 0, late = 0;
   const step = d => { act('k,' + (d < 0 ? 'voldn' : 'volup')); if (V.v !== null) { V.v = clamp(V.v + d * 2, 0, 100); if (d > 0) V.m = false; drawVol(); } };
   const stop = () => { clearTimeout(a); clearInterval(b); ends.forEach(x => x.classList.remove('dn')); };
   const put = v => { V.v = v; drawVol(); clearTimeout(late); const go = () => { sent = now(); send('V' + V.v); }; if (now() - sent > 40) go(); else late = setTimeout(go, 40); };
@@ -27,13 +27,10 @@ VOLS.forEach((e, tall) => {
     if (!volHold && Math.abs(x - x0) > 9) { volHold = true; x0 += Math.sign(x - x0) * 9; stop(); e.classList.add('drag'); }
     if (volHold) { const n = Math.round(clamp(v0 + (x - x0) / size() * 125, 0, 100)); if (n !== V.v) put(n); }
   };
-  const up = () => { stop(); e.classList.remove('drag'); if (volHold) setTimeout(() => { volHold = false; }, 400); else if (side === 0) { V.m = !V.m; drawVol(); act('Vm'); } else if (Math.abs(side) === 1) step(side); id = null; };
-  e.addEventListener('touchstart', v => { v.preventDefault(); if (id !== null) return; id = v.changedTouches[0].identifier; down(v.changedTouches[0]); }, { passive: false });
-  e.addEventListener('touchmove', v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) move(c); }, { passive: false });
-  ['touchend', 'touchcancel'].forEach(n => e.addEventListener(n, v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) up(); }, { passive: false }));
-  e.addEventListener('mousedown', v => { if (v.button) return; down(v); const u = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', u); up(); }; addEventListener('mousemove', move); addEventListener('mouseup', u); });
+  const up = lifted => { stop(); e.classList.remove('drag'); if (volHold) setTimeout(() => { volHold = false; }, 400); else if (!lifted) return; else if (side === 0) { V.m = !V.m; drawVol(); act('Vm'); } else if (Math.abs(side) === 1) step(side); };
+  slide(e, down, move, up);
   e.addEventListener('keydown', v => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[v.key]; if (d) { v.preventDefault(); step(d); } });
-  stops.push(() => { stop(); id = null; volHold = false; e.classList.remove('drag'); });
+  stops.push(() => { stop(); volHold = false; });
 });
 press($('bplay'), () => { buzz(); act('Pplay'); if (on.toggled) on.toggled(); });
 $('bplay').innerHTML = icon('play', 32);
@@ -80,13 +77,9 @@ function toast(m, bad, ms = bad ? 3600 : 2200, go) {
 
 /* ---- settings ---- */
 function slider(e, get, set, done = save) {
-  let id = null;
-  const at = x => { const r = e.getBoundingClientRect(), p = clamp((x - r.left - 15) / (r.width - 30), 0, 1); set(p); e.style.setProperty('--p', get()); };
+  const at = c => { const r = e.getBoundingClientRect(), p = clamp((c.clientX - r.left - 15) / (r.width - 30), 0, 1); set(p); e.style.setProperty('--p', get()); };
   e.innerHTML = '<i></i>' + cookie('ckb', 30); e.style.setProperty('--p', get());
-  e.addEventListener('touchstart', v => { v.preventDefault(); id = v.changedTouches[0].identifier; at(v.changedTouches[0].clientX); }, { passive: false });
-  e.addEventListener('touchmove', v => { v.preventDefault(); for (const c of v.changedTouches) if (c.identifier === id) at(c.clientX); }, { passive: false });
-  for (const k of ['touchend', 'touchcancel']) e.addEventListener(k, () => { done(); buzz(); });
-  e.addEventListener('mousedown', v => { at(v.clientX); const m = w => at(w.clientX), u = () => { removeEventListener('mousemove', m); removeEventListener('mouseup', u); done(); }; addEventListener('mousemove', m); addEventListener('mouseup', u); });
+  slide(e, at, at, () => { done(); buzz(); });
 }
 const rowSw = (k, w, small) => `<div class="row"><span>${esc(t(w))}${small ? `<small>${esc(t(small))}</small>` : ''}</span><button class="sw${S[k] ? ' on' : ''}" role="switch" aria-checked="${!!S[k]}" data-s="${k}" data-a="${w}"></button></div>`;
 const rowSeg = (k, w, list, now = S[k]) => `<div class="row"><span>${esc(t(w))}</span><div class="seg" data-g="${k}">${list.map(([v, n]) => `<button data-n="${v}"${String(now) === String(v) ? ' class="on"' : ''}>${esc(n)}</button>`).join('')}</div></div>`;
@@ -128,7 +121,7 @@ $('bset').addEventListener('click', () => { buzz(); settings(); });
 $('st').addEventListener('click', settings);
 
 /* ---- remote access, for phones that have it: who else does, and taking it away when one of them is gone ---- */
-{ const no = on.no; on.no = v => { closeSheet(); no(v); }; }      // nothing may lie on top of what is said then
+after('no', closeSheet);      // nothing may lie on top of what is said then
 on.fars = v => {
   const twice = (e, go) => { let k = 0; const was = e.textContent; e.onclick = () => { buzz(); if (e.classList.contains('sure')) return go(); e.classList.add('sure'); e.textContent = t('farSure'); clearTimeout(k); k = setTimeout(() => { e.classList.remove('sure'); e.textContent = was; }, 3500); }; };
   sheet(() => `<h2>${esc(t('farL'))}</h2><p>${esc(t('farsB'))}</p><div class="fars">${v.l.map((d, i) => `<div class="win"><span class="fd">${icon(d.tablet ? 'tablet' : 'phone', 22)}</span><span><b>${esc(d.name)}</b><small>${esc(d.me ? t('farMe') : d.on ? t('on') : when('at', new Date(d.seen)))}</small></span><button class="btn" data-n="${i}">${esc(t('farRm'))}</button></div>`).join('')}</div>
@@ -138,8 +131,8 @@ on.fars = v => {
 };
 /* The PC has given this phone the permission. The page on the internet takes over what is set here, speed and all. */
 on.invite = v => {
-  if (!way.uncover) return;
-  sheet(() => `<h2>${esc(t('inviteT'))}</h2><p>${esc(t('inviteB'))}</p>${host.home && host.ios ? `<p class="note calm">${esc(t('inviteS'))}</p>` : ''}<a class="btn main wide" id="ok" href="${esc(v.u + '#i=' + way.uncover(v.i, 'invite:' + v.n) + '&s=' + encodeURIComponent(JSON.stringify(S)))}">${esc(t('inviteGo'))}</a>`, () => {});
+  if (!way.wider) return;
+  sheet(() => `<h2>${esc(t('inviteT'))}</h2><p>${esc(t('inviteB'))}</p>${host.home && host.ios ? `<p class="note calm">${esc(t('inviteS'))}</p>` : ''}<a class="btn main wide" id="ok" href="${esc(way.wider(v, S))}">${esc(t('inviteGo'))}</a>`, () => {});
 };
 
 /* ---- language: like the theme there is one for everybody, chosen here, on another phone or in the window, and the PC keeps it. Until
@@ -149,7 +142,7 @@ function tongues() {
 }
 on.lang = v => { store.set('pclang', v.v); language(); };
 function language() {
-  LANG = [S.lang, store.get('pclang', ''), ...(navigator.languages || [navigator.language]).map(l => l.slice(0, 2).toLowerCase())].find(l => LANGS[l]) || 'en';
+  LANG = [S.lang, store.get('pclang', ''), ...host.languages].find(l => LANGS[l]) || 'en';
   document.documentElement.lang = LANG; paint(); showCorr(); drawVol();
   const c = ['on', 'off', 'pair', 'slow', 'wait'].find(x => app.classList.contains(x)) || 'wait', m = $('ms').textContent;
   state(c, why); $('ms').textContent = m; if (c === 'off' && why === 'blocked') showBlocked();
@@ -158,8 +151,7 @@ function language() {
   if (app.classList.contains('sheet')) sheetAnew();
 }
 
-/* The address this page has, or the lasting one of the PC where an icon still leads to an older name of it. */
-const whereText = () => { if (!way.home) return t('addr', way.where()); const ip = /^\d+(\.\d+){3}(:|$)/.test(way.where()), lasting = (info.addr || []).map(a => a.replace('http://', '')).find(a => /\.local(:|$)/.test(a)); return t('addr', ip ? way.where() : lasting || way.where()) + ' (' + t(ip ? 'changing' : 'lasting') + ')'; };
+const whereText = () => { const w = way.where(); return t('addr', w.at) + (w.lasts === undefined ? '' : ` (${t(w.lasts ? 'lasting' : 'changing')})`); };
 
 /* ---- add to home screen ---- */
 on.settled = how => {

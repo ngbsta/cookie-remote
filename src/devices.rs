@@ -293,10 +293,7 @@ impl App {
         self.event("new-key", &[]);
     }
     fn cut_off(&self, who: impl Fn(&crate::session::Session) -> bool) {
-        for s in self.phones().iter().filter(|s| who(s)) {
-            s.out.json(&json!({"t": "no", "why": "gone"}));
-            s.out.close();
-        }
+        self.phones().iter().filter(|s| who(s)).for_each(|s| s.dismiss("gone"));
     }
     /// The list as the window shows it: who is there first, then who was there last.
     pub fn device_list(&self) -> Value {

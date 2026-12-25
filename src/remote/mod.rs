@@ -11,7 +11,7 @@ mod stun;
 
 use crate::app::{app, App, VERSION};
 use crate::devices::{Device, Secret};
-use crate::link::Out;
+use crate::link::{self, too_old, Out, Road};
 use crate::log;
 use crate::plat;
 use crate::util::{base64url, clip, hex, random, unbase64url, unhex, unix_ms, Lock};
@@ -29,8 +29,9 @@ const DAY: u64 = 24 * 3600 * 1000;
 const IDLE: u64 = 30 * DAY;
 /// So long an invitation from the window can be used.
 const INVITE: u64 = 5 * 60 * 1000;
-/// The icon on the home screen of an iPhone starts with an invitation of its own, which is used up when it is opened for the first time.
-const MOVE: u64 = 7 * DAY;
+/// The icon on the home screen of an iPhone starts with an invitation of its own, which is used up when it is opened for the first time. Nobody at the
+/// PC is asked about that one, so it does not live long, and the window tells that it was used.
+const MOVE: u64 = DAY;
 /// Phones that lost the permission still hear why, for a while.
 const BURIED: u64 = 90 * DAY;
 /// Connections at the same time, in all and for each place on a phone.
@@ -320,10 +321,12 @@ impl Remote {
     }
     /// Begins a direct connection for the place on a phone that has this slot. `also` goes into the answer.
     fn offer(&self, who: Caller, slot: &str, device: &str, v: &Value, also: Value) {
-        let (spoken, min) = (v["v"].as_u64().unwrap_or(0), v["min"].as_u64().unwrap_or(0));
-        if spoken < post::OLDEST || min > post::SPOKEN {
-            log::line("remote", if spoken < post::OLDEST { "a phone whose page is too old" } else { "a phone that is newer than this version understands" });
-            return self.say(&who, json!({"no": "old", "who": if spoken < post::OLDEST { "phone" } else { "pc" }}));
+        let n = |v: &Value, k: &str, or: u64| v[k].as_u64().unwrap_or(or);
+        // The letters have a language of their own. The conversation only matters to an app: a page comes from this PC and speaks as it does.
+        let talk = &v["talk"];
+        if let Some(old) = too_old(n(v, "v", 0), n(v, "min", 0), (post::OLDEST, post::SPOKEN)).or_else(|| too_old(n(talk, "v", link::SPOKEN), n(talk, "min", 0), (link::OLDEST, link::SPOKEN))) {
+            log::line("remote", if old == "phone" { "a phone whose page is too old" } else { "a phone that is newer than this version understands" });
+            return self.say(&who, json!({"no": "old", "who": old}));
         }
         {
             let mut c = app().cfg.get();
@@ -468,6 +471,7 @@ impl Remote {
     fn move_in(&self, who: Caller, v: &Value, device: &str) {
         app().cfg.get().remote.moves.retain(|m| m.slot().as_deref() != Some(&who.slot));
         self.settle(who, v, device, false);
+        app().event("far-icon", &[&app().device(device).map(|d| d.name).unwrap_or_default()]);
     }
     /// An address that carries the permission of this phone to another place on it, once.
     pub fn moving(&self, device: &str) -> Option<String> {
@@ -527,10 +531,7 @@ impl Remote {
     }
     /// Everybody who came this way has to go, and nobody new gets in.
     fn cut(&self) {
-        for s in app().phones().iter().filter(|s| s.road() != crate::link::Road::Home) {
-            s.out.json(&json!({"t": "no", "why": "faroff"}));
-            s.out.close();
-        }
+        app().phones().iter().filter(|s| s.road() != Road::Home).for_each(|s| s.dismiss("faroff"));
         let mut s = self.s.get();
         s.invites.clear();
         s.up = false;
@@ -543,6 +544,7 @@ impl Remote {
         self.cut();
         app().event("far-unsafe", &[]);
     }
+    /// Whether nobody has used it for so long that it switches itself off.
     fn idle(&self) {
         let long = {
             let mut c = app().cfg.get();
@@ -566,10 +568,7 @@ impl Remote {
             c.remote.moves.retain(|m| m.device != device);
         }
         app().save();
-        for s in app().phones().iter().filter(|s| s.device == device && s.road() != crate::link::Road::Home) {
-            s.out.json(&json!({"t": "no", "why": "gone"}));
-            s.out.close();
-        }
+        app().phones().iter().filter(|s| s.device == device && s.road() != Road::Home).for_each(|s| s.dismiss("gone"));
         self.slots_changed();
     }
 

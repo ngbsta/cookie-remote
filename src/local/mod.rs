@@ -5,7 +5,7 @@ pub mod ws;
 use crate::app::{app, NAME};
 use crate::asks::{self, Answer, Ask, Keep};
 use crate::nets::Verdict;
-use crate::util::{percent_decode, same, Lock};
+use crate::util::{pairs, same, Lock};
 use crate::{pages, pcui, session};
 use serde_json::json;
 use std::collections::HashMap;
@@ -79,6 +79,12 @@ impl Request {
     }
     pub fn q(&self, k: &str) -> &str {
         self.query.get(k).map(String::as_str).unwrap_or("")
+    }
+    /// What lets a page read the answer that did not come from this very address: the PC has several, and the page stays when one of them stops
+    /// working. Pages from anywhere else get none of it, so no web site can find out whether there is a PC with this program.
+    fn readable(&self) -> String {
+        let o = self.h("origin");
+        if o.is_empty() || !origin_ok(o) { String::new() } else { format!("Access-Control-Allow-Origin: {o}\r\nVary: Origin\r\n") }
     }
 }
 
@@ -211,7 +217,10 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
                 v.truncate(v.windows(4).position(|w| w == b"\r\n\r\n").map_or(0, |i| i + 4));
                 s.write_all(&v)?;
             }
-            ("OPTIONS", "/id") => reply(&mut s, 204, "text/plain", b"", "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Private-Network: true\r\n", false)?,
+            ("OPTIONS", _) if !q.readable().is_empty() => {
+                let may = "Access-Control-Allow-Methods: GET, POST\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 600\r\n";
+                reply(&mut s, 204, "text/plain", b"", &(q.readable() + may), false)?;
+            }
             _ => return reply(&mut s, 405, "text/plain", b"", "", true),
         }
         if q.h("connection").eq_ignore_ascii_case("close") {
@@ -246,7 +255,7 @@ fn take(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> {
     let size = q.h("content-length").parse::<u64>().ok();
     let mut body = Body { first, s: s.try_clone()?, left: size.unwrap_or(0) };
     let a = asks::answer(Ask { from: session::by_token(q.q("s")), post: true, size, body: &mut body, path: &q.path, query: &q.query }).unwrap_or_else(|| Answer::no(404, ""));
-    reply(&mut s, a.code, a.kind, &a.body, "", true)?;
+    reply(&mut s, a.code, a.kind, &a.body, &q.readable(), true)?;
     if body.left > 0 {
         // It was not wanted, but the phone may still be sending it, and closing the connection right away would take the answer along: so the
         // rest is let in and thrown away, for a while.
@@ -270,20 +279,22 @@ fn parse(b: &[u8], ip: IpAddr) -> Option<Request> {
     Some(Request {
         method,
         path: path.to_string(),
-        query: query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect(),
+        query: pairs(query),
         head: l.filter_map(|h| h.split_once(':')).map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())).collect(),
         ip,
     })
 }
 
-/// Only names that can belong to a PC on this network, so a web page elsewhere cannot reach us under its own domain.
+/// Only names that can belong to this PC, so a web page elsewhere cannot reach us under its own domain.
 fn host_ok(h: &str) -> bool {
     let name = h.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map(|(n, _)| n).unwrap_or(h).trim_end_matches('.').to_ascii_lowercase();
-    name.parse::<Ipv4Addr>().is_ok() || name == "localhost" || name.ends_with(".local") || (!name.is_empty() && !name.contains('.'))
+    name.parse::<Ipv4Addr>().is_ok() || name == "localhost" || name.ends_with(".local") || (!name.is_empty() && name == crate::plat::pc_name().to_lowercase())
 }
 
+/// Where the page comes from that asks. An app says nothing about that, or will get an origin of its own that stands here. Never "null": any page
+/// on the internet can call itself so. Only the tests open the screens from a file.
 fn origin_ok(o: &str) -> bool {
-    o.is_empty() || o.strip_prefix("http://").is_some_and(host_ok)
+    o.is_empty() || o.strip_prefix("http://").is_some_and(host_ok) || crate::util::test_switch("COOKIMOTE_ORIGIN").is_some_and(|x| x == o)
 }
 
 pub fn reply(s: &mut impl Write, code: u16, kind: &str, body: &[u8], extra: &str, close: bool) -> io::Result<()> {
@@ -329,7 +340,7 @@ fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
         "/" => page(s, q, &pages::phone()),
         "/pc" if q.ip.is_loopback() && same(q.q("t"), &app().pc_token) => page(s, q, &pages::pc()),
         // Lets a phone that came in by IP find a lasting name, and check that it leads to this same PC.
-        "/id" => reply(s, 200, "application/json", json!({"app": NAME, "id": app().run, "names": app().addresses().iter().filter(|a| a.contains(".local")).collect::<Vec<_>>()}).to_string().as_bytes(), "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\n", false),
+        "/id" => reply(s, 200, "application/json", json!({"app": NAME, "id": app().run, "names": app().addresses().iter().filter(|a| a.contains(".local")).collect::<Vec<_>>()}).to_string().as_bytes(), &(q.readable() + "Cache-Control: no-store\r\n"), false),
         "/favicon.ico" | "/icon-48.png" => reply(s, 200, "image/png", pages::ICON_48, DAY, false),
         "/icon-512.png" => reply(s, 200, "image/png", pages::TILE_512, DAY, false),
         p if p.starts_with("/apple-touch-icon") => reply(s, 200, "image/png", pages::TILE_180, DAY, false),
@@ -345,7 +356,7 @@ fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
                     Keep::Minutes => "max-age=600",
                     Keep::Forever => "max-age=31536000, immutable",
                 };
-                reply(s, a.code, a.kind, &a.body, &format!("Cache-Control: {keep}\r\n"), false)
+                reply(s, a.code, a.kind, &a.body, &format!("{}Cache-Control: {keep}\r\n", q.readable()), false)
             }
             None => reply(s, 404, "text/plain", b"", "", false),
         },
@@ -366,10 +377,10 @@ mod tests {
     }
     #[test]
     fn host_names() {
-        for h in ["192.168.0.5", "192.168.0.5:2665", "cookimote.local", "Cookimote.local.:80", "desktop-abc", "localhost:2665"] {
+        for h in ["192.168.0.5", "192.168.0.5:2665", "cookimote.local", "Cookimote.local.:80", &crate::plat::pc_name(), "localhost:2665"] {
             assert!(host_ok(h), "{h}");
         }
-        for h in ["", "evil.com", "evil.com:80", "cookimote.local.evil.com"] {
+        for h in ["", "evil", "evil.com", "evil.com:80", "cookimote.local.evil.com"] {
             assert!(!host_ok(h), "{h}");
         }
         assert!(origin_ok("") && origin_ok("http://cookimote.local") && origin_ok("http://192.168.0.5:2665"));

@@ -3,7 +3,7 @@ takes the live screen. Every message in the code has to be on the page. And the 
 Needs aiortc and MINIFLARE (tests/hub.mjs)."""
 import io, re, sys
 from far import *
-from common import Check, OPEN
+from common import Check, OPEN, Server
 from PIL import Image
 import plain
 c = Check(); PAGE = open(os.path.join(ROOT, 'docs', 'protocol.md'), encoding='utf-8').read()
@@ -52,6 +52,12 @@ def main():
             try: plain.Afar(('127.0.0.1', 8787), place=place, v=v, least=least); r = None
             except PermissionError as e: r = e.args[0]
             c(f'from afar, version {v}: is told that the {who} has to be updated', r and r.get('no') == 'old' and r.get('who') == who, r)
+        # The letters and the conversation are two languages. Whoever brings screens of its own along says which conversation it speaks.
+        for v, least, who in ((1, 1, 'phone'), (9, 9, 'pc')):
+            try: plain.Afar(('127.0.0.1', 8787), place=place, speaks=dict(v=v, min=least)); r = None
+            except PermissionError as e: r = e.args[0]
+            c(f'from afar, a conversation of version {v}: the same', r and r.get('no') == 'old' and r.get('who') == who, r)
+        f = plain.Afar(('127.0.0.1', 8787), place=place, speaks=dict(v=9, min=2)); c('  … a newer one that still understands this one is in, and hears what the PC speaks', f.info['t'] == 'ok' and (f.info['v'], f.info['min']) == (3, 2), {k: f.info.get(k) for k in ('v', 'min')}); f.close()
         # The screens without a PC they came from, as an app would show them
         with sync_playwright() as pw:
             html = OPEN.open(s.base + '/').read(); import gzip; html = (gzip.decompress(html) if html[:2] == b'\x1f\x8b' else html).decode(); d = tempfile.mkdtemp(); ways = open(os.path.join(ROOT, 'door', 'seal.js')).read() + open(os.path.join(ROOT, 'door', 'way.js')).read()
@@ -62,5 +68,17 @@ def main():
             f = os.path.join(d, 'app.html'); open(f, 'w', encoding='utf-8').write(page.replace('</body>', '<script>' + js + '</script><script>' + go + '</script></body>'))
             g = Phone(pw, s, url='file://' + f); ok = s.until(lambda st: st['remote']['ask'], 15); s.win.send('{"t":"allow","v":true}'); c('the screens, opened from a file, find the PC', ok and g.until("document.getElementById('app').classList.contains('on')", 15000), g.errors); g.wait(500); g.ev('closeSheet()'); g.wait(500); s.clear(); g.tap((187, 330)); g.wait(250); c('  … and work', s.log('button') == ['l', 'l'] and not g.errors, (s.log(), g.errors)); g.close()
             c('  … which only a test can do: the page does not say so itself', 'come(' not in html and 'WAY' in html)
-    hub.stop(); c.end()
+    hub.stop(); at_home(); c.end()
+def at_home():
+    """The same with the way over the home network: all that is changed is what host.js says about the page."""
+    import gzip; at = '/* ---- the way to the PC over the home network ----'; d = tempfile.mkdtemp()
+    def screens(s, name, link):
+        h = OPEN.open(s.base + '/').read(); h = (gzip.decompress(h) if h[:2] == b'\x1f\x8b' else h).decode(); assert h.count(at) == 1; h = re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>', '', h)
+        f = os.path.join(d, name); open(f, 'w', encoding='utf-8').write(h.replace(at, f"Object.assign(host.page, {{ at: '127.0.0.1:{s.port}', own: false, link: {json.dumps(link)}, anew() {{ throw 'anew'; }}, go() {{ throw 'go'; }}, hold() {{}} }});\n" + at)); return 'file://' + f
+    with Server(2769, env={'COOKIMOTE_ORIGIN': 'null'}) as s, sync_playwright() as pw:
+        g = Phone(pw, s, url=screens(s, 'home.html', 't=' + s.link().split('#t=')[1])); c('at home: the screens, opened from a file, pair and come in', g.until("document.getElementById('app').classList.contains('on')", 9000), g.errors); g.wait(900); g.ev('closeSheet()'); g.wait(500); s.clear(); g.tap((187, 330)); g.wait(250); c('  … and work', s.log('button') == ['l', 'l'], s.log())
+        r = g.ev("async()=>{await way.post('/clip?k=t','from an app');const a=new TextDecoder().decode(await way.get('/clip'));return[a,await way.put(new File(['x'],'app.txt',{type:'text/plain'}),'app.txt',()=>{})]}"); c('  … requests too', r == ['tfrom an app', 'app.txt'], r); g.ev("ask({t:'skin',v:'oven'})"); c('  … and themes', g.until("SKIN==='oven'", 8000) and g.until("[...document.images].filter(i=>i.src.includes('/theme/')).every(i=>i.naturalWidth)", 8000)); c('  … nothing went wrong', not [e for e in g.errors if 'net::' not in e], g.errors[:3])
+        n = g.ev('info.me.id'); g.g.reload(); c('  … and the next time it is the same phone', g.until("typeof live!=='undefined'&&live", 9000) and g.ev('info.me.id') == n, g.errors[:3])
+    with Server(2769) as s, sync_playwright() as pw:
+        g = Phone(pw, s, url=screens(s, 'shut.html', 't=' + s.link().split('#t=')[1])); g.wait(3500); c('  … which only the tests allow: else a page from a file is not let in', not g.ev('live') and not any(d['on'] for d in s.state['devices']) and not s.state['phones'], s.state['phones'])
 if __name__ == '__main__': main()

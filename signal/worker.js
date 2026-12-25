@@ -54,7 +54,7 @@ export class Hub extends DurableObject {
         // The one thing that can be done to a PC from here: telling it that its version is no longer safe. It switches remote access off then.
         if (typeof v.ver !== 'string' || older(v.ver, this.env.OLDEST_SAFE)) { s.send(say({ t: 'unsafe' })); return s.close(1000); }
         s.serializeAttachment({ slots: (Array.isArray(v.slots) ? v.slots : []).filter(x => ID.test(x)).slice(0, SLOTS) }); s.send(say({ t: 'hello' }));
-      } else if (typeof v.to === 'string') for (const p of this.open(v.to)) if (v.t === 'letter') p.send(say({ t: 'letter', m: String(v.m) })); else if (v.t === 'bye') p.close(1000);
+      } else if (v.t === 'letter' && typeof v.to === 'string') for (const p of this.open(v.to)) p.send(say({ t: 'letter', m: String(v.m) }));
     } else if (v.t === 'letter') {
       if (--me.left < 0) return s.close(1008, 'too many');
       s.serializeAttachment(me); const [pc] = this.open('pc');

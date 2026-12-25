@@ -19,11 +19,13 @@ Whatever a folder does not have is taken from the page as it is without a theme,
 - `bar`: the colour around the page in a browser.
 - `frame`: the title bar of the window on the PC, the line around it, and the letters in it.
 - `letters`: name of a font → file under `fonts`.
+- `words`: what only this theme says, `{"name": {"en": "%1 baked", …}}`. In code: `say('name', …)`.
 - `phone`, `window`: the files for a page and their order, if there are more than the usual ones.
 
 Rules that keep every theme usable:
 
-- The name of the folder is a class of `<html>`. Every rule starts with `html.<name>`, so a theme that is not worn changes nothing.
+- The name of the folder is a class of `<html>`. Every rule starts with `html.<name>` or with something that only this theme puts on the page, so a theme that is not worn changes nothing
+  (`tests/test_code.py`).
 - A theme never adds, moves or resizes a button. The thumb finds every key without looking, in every theme.
 - The code runs in a scope of its own and returns what it wants to hear about: `on`, `off`, `size`, `marks` in both pages; `sheet`, `film`, `vol`, `time`, `fingers`, `tapped`, `held` on the phone; `state` in the window. All of them are optional.
 - `off` takes everything away again. With "Reduce Motion", and while nobody looks, nothing moves.

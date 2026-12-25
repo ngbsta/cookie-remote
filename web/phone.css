@@ -215,7 +215,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 .note.calm{background:var(--key);color:var(--moon)!important}.note+.eats,.note+.soon{margin-top:10px}
 .foot{color:var(--far);font-size:14px;line-height:1.5;margin-top:16px;overflow-wrap:anywhere}
 /* just above the keys, never on them; above an open sheet it moves to the top */
-#toast{grid-area:views;align-self:end;justify-self:center;position:relative;margin:0 0 30px;transform:translateY(12px);max-width:min(330px,calc(100% - 40px));padding:12px 18px;border-radius:18px;background:var(--milk-big);color:var(--ink);font-weight:600;font-size:15.5px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .18s,transform .22s;z-index:30;text-align:center}
+#toast{grid-area:views;text-wrap:pretty;align-self:end;justify-self:center;position:relative;margin:0 0 30px;transform:translateY(12px);max-width:min(330px,calc(100% - 40px));padding:12px 18px;border-radius:18px;background:var(--milk-big);color:var(--ink);font-weight:600;font-size:15.5px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .18s,transform .22s;z-index:30;text-align:center}
 #toast.on{opacity:1;transform:none}#app.v-scr #toast{grid-area:1/1/-1/-1;margin-bottom:calc(var(--sb) + 152px)}#app.sheet #toast,#app.v-scr.typing #toast{grid-area:1/1/-1/-1;align-self:start;margin:calc(var(--st) + 12px) 0 0}#toast.bad{background:#5d3568;color:#fbe3e8}
 /* with a way out of what it says */
 #toast.on.go{pointer-events:auto}#toast button{display:block;min-height:42px;margin:9px auto 1px;padding:0 20px;border-radius:14px;background:#ffffff26;color:inherit;font-weight:650;font-size:15.5px}
@@ -223,7 +223,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 
 .wide{display:grid;width:100%;height:54px;margin-top:20px;border-radius:18px;font-size:17px}
 .steps{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}.steps li{display:flex;align-items:center;gap:14px;font-weight:550}.steps span{flex:none;width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:var(--key)}
-#sheetb p{color:var(--moon);text-wrap:pretty}.note{margin-top:16px;padding:12px 14px;border-radius:15px;background:var(--warn-bg);color:#f6c9d1!important;font-size:15px}
+#sheetb>h2{text-wrap:balance}#sheetb p{color:var(--moon);text-wrap:pretty}.note{margin-top:16px;padding:12px 14px;border-radius:15px;background:var(--warn-bg);color:#f6c9d1!important;font-size:15px}
 
 /* ---- sideways: sky on the left, keys on the right ---- */
 @media (orientation:landscape) and (max-height:599.98px){
@@ -240,8 +240,8 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
   #app.typing:not(.v-scr) #bar{display:none}
   #type{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);padding:6px calc(10px + var(--sr)) 6px calc(10px + var(--sl));align-items:center}#strip .k{height:38px}
   #sheet{left:50%;right:auto;width:min(480px,calc(100% - var(--sl) - var(--sr)));transform:translate(-50%,103%)}#app.sheet #sheet{transform:translate(-50%,var(--dy,0))}
-  #lost{padding:4px 24px 12px}#app.pair #bar{padding-left:calc(14px + var(--sl))}#app.pair #lost{display:grid;grid-template:1fr auto auto 1.15fr/1fr 1fr;column-gap:40px;justify-items:center;padding:0 calc(20px + var(--sr)) 0 calc(20px + var(--sl))}#app.pair #lostc{align-self:end}#app.pair #lostb{align-self:start}#app.pair #codef{grid-area:1/2/-1/3;align-self:center;margin:0 0 30px}
-  #lostc{margin-bottom:10px}#lostc .ck{width:88px;height:88px}
+  #lost{padding:4px 24px 12px}#app:not(.pair) #lost h1{max-width:calc(100% - var(--sl)*2 + 40px)}#app.pair #bar{padding-left:calc(14px + var(--sl))}#app.pair #lost{display:grid;grid-template:1fr auto auto 1.15fr/1fr 1fr;column-gap:40px;justify-items:center;padding:0 calc(20px + var(--sr)) 0 calc(20px + var(--sl))}#app.pair #lostc{align-self:end}#app.pair #lostb{align-self:start}#app.pair #codef{grid-area:1/2/-1/3;align-self:center;margin:0 0 30px}
+  #lostc{margin-bottom:10px}#lostc .ck{width:88px;height:88px}#lostx{flex-flow:row wrap;max-width:400px;margin-top:14px}#lostx>*{flex:1 1 auto}#lostx>.tip{flex-basis:100%}
   /* --sn is the strip with the notch in its middle, --so the other one: that is where the tools go */
   #vbox{inset:0}#sbar{top:0;bottom:var(--sb);right:0;width:var(--so,58px);flex-direction:column;padding:6px 0}#app.nr #sbar{right:auto;left:0}
   #side{display:block;top:0;bottom:calc(max(var(--sb) - 6px,8px));left:0;width:var(--sn,72px);pointer-events:none}#app.nr #side{left:auto;right:0}#side .t,#side .vol{position:absolute;left:9px;right:9px;height:62px;pointer-events:auto;font-size:16px;background:var(--key);color:var(--moon);border-radius:18px}#side #xesc{top:14px}#side #xplay{bottom:6px}
@@ -294,7 +294,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 /* ---- a tablet, an unfolded phone, a large window: the player and the touchpad at once, and all their keys in one place that never changes ----
    Upright the player lies above the touchpad, sideways beside it. The first two tabs are one page here, so both are lit. */
 @media (min-width:600px) and (min-height:600px){
-  #app{--pad:max(16px,var(--sl));--r2:24px}
+  #app{--r2:24px}
   #bar{height:52px;padding:0 calc(8px + var(--sr)) 0 calc(16px + var(--sl))}
   #tabs{width:min(600px,100%);justify-self:center;height:46px}
   #app:is(.v-pad,.v-play) #tabs button:is([data-v=pad],[data-v=play]){color:var(--milk);font-weight:650}#app:is(.v-pad,.v-play) #mark{--i:0!important;width:calc((100% - 12px)/2)}#app:is(.v-pad,.v-play) #mark::before{width:50%;left:25%;margin:0}
@@ -326,6 +326,8 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
   #bar{height:56px}#tabs{grid-area:bar;width:min(470px,52%);align-self:center;z-index:3}#mark{bottom:2px}
   #app.on #bar:has(#pwc:not([hidden])) #ms{display:none}
 }
+/* there the words on the left need more room than the two buttons on the right */
+@media (min-width:820px) and (max-width:999.98px) and (min-height:600px){#tabs{width:47%;transform:translateX(22px)}}
 /* sideways: side by side */
 @media (min-width:600px) and (min-height:600px) and (orientation:landscape){
   #v-play{height:auto;bottom:0;right:50%}#v-pad{top:0;left:50%}#app.v-more #v-pad{visibility:inherit}#app.v-more #v-more{right:50%}

@@ -32,7 +32,7 @@ const bring = id => packs[id] || (packs[id] = (async () => {
    changes in one go and stays in use all the time: no field loses the keyboard, nothing that runs is stopped. */
 let pickedAt = null;      // the button that was pressed for it
 /* A page that dies while it is being filmed is loaded again by the browser, only to die again with the next change. So films that never came to their end are counted, and after two of them the theme changes without one. */
-const films = v => { try { if (v !== undefined) localStorage.films = v; return +localStorage.films || 0; } catch { return 0; } };
+const films = v => { if (v !== undefined) store.set('films', v); return +store.get('films', 0) || 0; };
 let wanted = FIRST;      // what the PC wears
 function change(n, then, plain, more = 5) {      // more: how often a theme that does not come through is asked for again. plain: at once, for a page that has only just found its PC again
   if (!aTheme(n)) n = FIRST;

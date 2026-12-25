@@ -1,5 +1,5 @@
 """The list of devices: every phone and tablet with a name and a key of its own, changed from either side, taken off one by one; and phones of an older version that move over without a QR code."""
-import random, urllib.parse
+import random, socket, threading, urllib.error, urllib.parse
 from common import *
 from client import Ws, join, mac
 c=Check(); OLD='abcdefghijkmnpqrstuvwxyz23'
@@ -98,6 +98,41 @@ def once(pw):
         P.ev("ask({t:'name',v:'Mutfak'})"); s.until(lambda w:'Mutfak' in [d['name'] for d in w['devices']]); P.ev("ask({t:'link',u:'https://example.org/x'});go('more')"); P.wait(200); P.ev("addFiles([new File(['x'],'a.txt')])"); P.until("ups.length===1&&ups[0].s==='ok'"); c('events and notes name the device',('link',['example.org','Mutfak']) in says(s) and ('file',['a.txt','Mutfak']) in says(s) and {'notify':'file','says':'From Mutfak: a.txt'} in s.log(),(says(s)[:3],s.log()[-3:])); c('so does the icon beside the clock','Mutfak' in s.get()['tip'],s.get()['tip'])
         g=window(b,s); g.click('#devb'); g.wait_for_timeout(200); g.click('#forget'); c('"Forget all" asks once more',g.inner_text('#forget')=='Are you sure?' and len(names(s))==2); g.click('#forget'); c('and then everybody is gone',until(lambda:all(p.ev("app.classList.contains('pair')") for p in (A,I,L,P)) and names(s)==[] and 'appears here' in g.inner_text('#devl'),6) is not None,(names(s),g.inner_text('#devl')[:80])); c('the keys are gone from the settings too',kept(s)['devices']==[]); b.close()
 
+class Pipe:
+    """Another address of the same PC, which can stop working."""
+    def __init__(s,port,to):
+        s.l=socket.create_server(('127.0.0.1',port)); s.open=[]; s.to=to; threading.Thread(target=s.run,daemon=True).start()
+    def run(s):
+        while True:
+            try: a,_=s.l.accept()
+            except OSError: return
+            b=socket.create_connection(('127.0.0.1',s.to)); s.open+=[a,b]; [threading.Thread(target=s.carry,args=x,daemon=True).start() for x in ((a,b),(b,a))]
+    def carry(s,a,b):
+        try:
+            while d:=a.recv(65536): b.sendall(d)
+        except OSError: pass
+        for x in (a,b):
+            try: x.shutdown(2)
+            except OSError: pass
+    def stop(s):
+        for x in (s.l,*s.open):
+            try: x.shutdown(2)
+            except OSError: pass
+def other(pw):
+    """The address a page came from stops working, and the PC still answers under another one: everything goes on there, not only the conversation."""
+    with Server(2855) as s:
+        b=pw.chromium.launch(args=ARGS); w,k=s.join('iPhone'); w.close(); way=Pipe(2856,2855); s.set(vol=[45,False,'TV']); p=page(pw,b,s,f'http://127.0.0.1:2856/#k={k}').on(); p.ev('closeSheet()'); c('a page from one address of the PC',p.ev("way.where().at")=='127.0.0.1:2856'); p.ev("window.same=1;0"); way.stop()
+        c('that one is gone: it finds the other',p.until("live&&way.where&&window.same===1",20000) and until(lambda:len(s.state['phones'])==1,8) is not None,p.ev("$('stt').textContent"))
+        r=p.ev("""async()=>{const o={};for(const[k,f]of Object.entries({clipboard:async()=>{await way.post('/clip?k=t','from the phone');return new TextDecoder().decode(await way.get('/clip'))},file:()=>way.put(new File(['x'.repeat(300000)],'other.txt',{type:'text/plain'}),'other.txt',()=>{}),picture:()=>way.put(new File([new Uint8Array(9)],'p.jpg',{type:'image/jpeg'}),'p.jpg',()=>{}),theme:async()=>(await(await fetch(await way.keep('/theme/oven/phone'))).json()).pics.length}))try{o[k]=await f()}catch(e){o[k]='failed: '+(e.why||e.message||e)}return o}""")
+        c('  … the clipboard goes both ways',r['clipboard']=='tfrom the phone',r); c('  … files arrive',r['file']=='other.txt' and r['picture']=='p.jpg',r); c('  … and themes come',isinstance(r['theme'],int) and r['theme']>20,r); p.ev("ask({t:'skin',v:'oven'})"); c('  … and are worn, with their pictures',p.until("SKIN==='oven'",8000) and p.until("[...document.images].filter(i=>i.src.includes('/theme/')).every(i=>i.naturalWidth)",8000),p.ev("SKIN")); c('no page errors',not [e for e in p.errors if 'net::' not in e and 'WebSocket' not in e],p.errors[:3])
+        # who may read an answer
+        head=lambda path,**h:urllib.request.Request(s.base+path,headers=h); get=lambda path,**h:OPEN.open(head(path,**h),timeout=5).headers.get('Access-Control-Allow-Origin')
+        c('only pages of this network can read what the PC answers',get('/id',Origin='http://192.168.1.5:2665')=='http://192.168.1.5:2665' and not any(get('/id',**h) for h in ({},{'Origin':'https://example.org'},{'Origin':'http://example.org'},{'Origin':'null'},{'Origin':'http://evil'})),None)
+        def opt(o):
+            try: return OPEN.open(urllib.request.Request(s.base+'/up',method='OPTIONS',headers={'Origin':o}),timeout=5).status
+            except urllib.error.HTTPError as e: return e.code
+        c('  … nor does any other page hear that it may ask',opt('http://cookimote.local')==204 and opt('https://example.org')==405,(opt('http://cookimote.local'),opt('https://example.org'))); b.close()
+
 def sealed(pw):
     """The keys stand in the settings only as Windows covers them, and what cannot be opened is thrown out."""
     with Server(2854) as s:
@@ -115,6 +150,6 @@ def storm(pw):
 if __name__=='__main__':
     only=sys.argv[1:]
     with sync_playwright() as pw:
-        for f in (four,tickets,moves,once,sealed,storm):
+        for f in (four,tickets,moves,once,other,sealed,storm):
             if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw)
     c.end()

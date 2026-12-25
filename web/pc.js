@@ -3,7 +3,6 @@ const who = n => n === 'Phone' ? t('phone') : n;      // a phone that did not sa
 const pc = $('pc');
 let st = null, ws = null, showQr = false, codeOn = false, asked = 0, at = 0, had = 0;
 const tell = o => ws && ws.readyState === 1 && ws.send(JSON.stringify(o));
-const span = ms => ms >= 90000 ? duration(Math.round(ms / 60000)) : t('secs', Math.max(0, Math.ceil(ms / 1000)));
 
 function qr(q) {
   if (!q) return '';
@@ -32,7 +31,8 @@ function render() {
   const code = q && q.qr || st.qr, key = JSON.stringify(code); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(code); }
   if (q && q.n) { $('dig').textContent = q.n; $('digt').textContent = ''; } else if (st.code) $('dig').textContent = st.code.d.slice(0, 3) + ' ' + st.code.d.slice(3);
   const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, out = st.net === 'no', a = $('alert');
-  a.hidden = !(pow || (!q && (wall || out || (!st.host && !on && st.seq > 0 && performance.now() > 4000))));      // one thing at a time, but what ends the session can always be stopped a.className = pow ? 'calm' : '';
+  a.hidden = !(pow || (!q && (wall || out || (!st.host && !on && st.seq > 0 && performance.now() > 4000))));      // one thing at a time, but what ends the session can always be stopped
+  a.className = pow ? 'calm' : '';
   $('alertb').hidden = !(pow || wall || out); $('alertb').textContent = t(pow ? 'cancel' : wall ? 'fix' : 'netYes');
   $('alertt').textContent = pow ? '' : t(wall ? 'wall' : out ? 'netNo' : 'ip');
   devices(); far();
@@ -112,8 +112,7 @@ function far() {
   const soon = f.on && !f.up && performance.now() - farAt < 12000;
   $('fart').textContent = f.old ? t('farOld') : off[0] === 'idle' ? t('farIdle') : off[0] === 'phone' ? t('farPhone', off[1]) : !f.on ? '' : t(f.up ? 'farOn' : soon ? 'farUp' : 'farDown'); $('fart').className = f.on && (f.up || soon) ? '' : 'bad';
   if (f.up) farAt = performance.now();
-  if (f.old) { const b = document.createElement('button'); b.className = 'lk'; b.textContent = t('farGet'); b.onclick = () => tell({ t: 'get' }); $('fart').append(' ', b); }
-  $('farn').hidden = !f.on; for (const k in farAll) if (!f.on || !l.some(d => d.id === k)) { farAll[k].remove(); delete farAll[k]; }
+  $('farn').hidden = !f.on && !f.old; $('farn').textContent = t(f.old ? 'farGet' : 'farNew'); for (const k in farAll) if (!f.on || !l.some(d => d.id === k)) { farAll[k].remove(); delete farAll[k]; }
   if (f.on) l.forEach((d, i) => {
     let e = farAll[d.id]; if (!e) {
       e = farAll[d.id] = document.createElement('div'); e.className = 'dev'; e.innerHTML = '<i class="dk"></i><div class="dn"><b></b><span></span></div><button class="lk"></button><button class="lk"></button>'; const [give, take] = $$('.lk', e);
@@ -127,7 +126,7 @@ function far() {
 let farAt = 0;
 const showFar = on => { if (on === farOpen) return; farOpen = on; render(); $(on ? 'farx' : 'farb').focus({ preventScroll: true }); };
 $('far').onclick = () => { const on = !st.remote.on; farAt = performance.now(); tell({ t: 'remote', v: on }); if (!on) return; showFar(true); if (!st.devices.length) tell({ t: 'invite', id: '' }); };      // with nobody on the list yet, a new one is what it is for
-$('farb').onclick = () => showFar(true); $('farx').onclick = () => showFar(false); $('farn').onclick = () => tell({ t: 'invite', id: '' });
+$('farb').onclick = () => showFar(true); $('farx').onclick = () => showFar(false); $('farn').onclick = () => tell(st.remote.old ? { t: 'get' } : { t: 'invite', id: '' });
 addEventListener('keydown', e => { if (e.key === 'Escape' && farOpen) showFar(false); });
 
 function tick() {

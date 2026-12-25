@@ -4,7 +4,7 @@ use super::ws::{Outbox, Reader};
 use super::Guard;
 use crate::app::{app, App};
 use crate::devices::{knows, Hello, Joined};
-use crate::link::{In, Msg, Out, OLDEST, SPOKEN};
+use crate::link::{too_old, In, Msg, Out, OLDEST, SPOKEN};
 use crate::log;
 use crate::nets::Verdict;
 use crate::session::{serve, Session};
@@ -80,7 +80,8 @@ fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> Result<Pass, &'static
     for _ in 0..6 {
         let Ok(Some(Msg::Text(t))) = r.next() else { return Err(why) };
         let v: Value = serde_json::from_str(&t).unwrap_or_default();
-        if let Some(who) = too_old(&v) {
+        // The page of version 2 did not say what it speaks.
+        if let Some(who) = too_old(v["v"].as_u64().unwrap_or(2), v["min"].as_u64().unwrap_or(0), (OLDEST, SPOKEN)) {
             out.json(&json!({"t": "no", "why": "old", "who": who}));
             return Err(if who == "pc" { "it is newer than this version understands" } else { "its page is too old" });
         }
@@ -113,12 +114,6 @@ fn greet(r: &mut Reader, out: &Arc<Outbox>, ip: IpAddr) -> Result<Pass, &'static
         }
     }
     Err(why)
-}
-
-/// Which of the two has to be updated before they understand each other.
-fn too_old(v: &Value) -> Option<&'static str> {
-    let speaks = v["v"].as_u64().unwrap_or(2);
-    if speaks < OLDEST { Some("phone") } else if v["min"].as_u64().unwrap_or(0) > SPOKEN { Some("pc") } else { None }
 }
 
 enum Answer {

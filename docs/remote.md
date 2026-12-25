@@ -57,6 +57,8 @@ it cannot send commands, and nothing is downloaded. At home everything goes on.
 ### What remains
 
 - Whoever unlocks a phone that has the permission can use the PC. That is true at home as well.
+- While the instructions for the icon on an iPhone are open, the address of the page carries an invitation nobody at the PC is asked about. Who photographs the whole address in that moment, and is faster
+  than the icon, is in. It would show: in the events of the window, and because the icon then asks for a new QR code.
 - The introduction service can be swamped from many addresses at once. Then nobody finds his PC until that is over, or until the next day if the free daily limit is used up. Everything at home goes on.
 - Two networks that both give every partner another address do not let each other through. Many mobile networks do that, but few routers at home.
 - The home network itself is plain HTTP. Anybody in the same Wi-Fi who records everything can see what is typed there. That is why the PC asks once in a new network whether it can be trusted.
@@ -76,8 +78,8 @@ If the network changes or the phone wakes up, a new connection is made in the sa
 
 ### The icon on an iPhone
 
-An iPhone keeps what a page knows apart for Safari and for the icon on the home screen. So while the page shows how to make an icon, its address carries an invitation for this same phone, good for one time and for seven days. The icon starts with
-it, gets a key of its own under the same entry on the PC's list, and never needs it again. In Safari it disappears from the address as soon as the instructions are closed.
+An iPhone keeps what a page knows apart for Safari and for the icon on the home screen. So while the page shows how to make an icon, its address carries an invitation for this same phone, good for one time and for one day. The icon starts with
+it, gets a key of its own under the same entry on the PC's list, and never needs it again. In Safari it disappears from the address as soon as the instructions are closed, and the window on the PC notes when it was used.
 
 ## How far the free plans reach
 

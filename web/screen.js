@@ -99,7 +99,7 @@ function measure() {
   const A = mon().w / mon().h; if (bw / bh > A) { ph = Math.floor(bh); pw = Math.round(ph * A); } else { pw = Math.floor(bw); ph = Math.round(pw / A); }   // whole pixels, or a seam shows when zoomed
   plane.style.width = pw + 'px'; plane.style.height = ph + 'px';
   // Sideways the notch sits in the middle of one of the free strips. The picture leans away from it, so that strip can hold the big buttons.
-  const free = (innerWidth - pw) / 2, land = lying(), right = window.orientation === -90 || (screen.orientation || {}).angle === 270, inset = parseFloat(getComputedStyle(app).getPropertyValue('--sl')) || 0;
+  const free = (innerWidth - pw) / 2, land = lying(), right = host.turned(), inset = parseFloat(getComputedStyle(app).getPropertyValue('--sl')) || 0;
   const thin = free < 58; lean = land && !thin && inset && free < 96 ? Math.min(24, free - 46) * (right ? -1 : 1) : 0;
   app.style.setProperty('--sn', Math.min(free + Math.abs(lean), 116) + 'px'); app.style.setProperty('--so', Math.min(free - Math.abs(lean), 96) + 'px'); app.classList.toggle('thin', land && thin); app.classList.toggle('nr', right);
   if (!first && Z.z > 1.02) aim(c);
@@ -176,7 +176,7 @@ $('vp').addEventListener('touchend', () => { lastMove = false; }, { passive: tru
   const say = (k, v) => k + v.slot + ',' + five(v.n[0]) + ',' + five(v.n[1]);
   const put = l => { if (l.length) act('T' + l.join(';')); };
   const drop = k => { const l = []; f.forEach(v => l.push(say(k, v))); f.clear(); put(l); };
-  const two = tt => { const a = at(tt[0]), b = at(tt[1]); return { c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+  const two = tt => between(at(tt[0]), at(tt[1]));
   e.addEventListener('touchstart', v => {
     v.preventDefault(); box = e.getBoundingClientRect(); touched = now();
     const tt = v.targetTouches;

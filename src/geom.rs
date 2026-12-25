@@ -18,7 +18,7 @@ impl Monitor {
     }
 }
 
-/// The pointer on a monitor, in ten-thousandths of its size. `shape` names a picture the phone asks for once.
+/// The pointer on a monitor, in ten-thousandths of its size. `shape` names a picture that is sent to the phone before it is needed for the first time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cursor {
     pub x: i32,

@@ -2,6 +2,7 @@
 import json, os, subprocess, sys, time, urllib.parse, urllib.request, shutil, tempfile
 from playwright.sync_api import sync_playwright
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
+THEMES=sorted((d for d in os.listdir(os.path.join(ROOT,'web','themes')) if os.path.isdir(os.path.join(ROOT,'web','themes',d))),key=lambda d:(json.load(open(os.path.join(ROOT,'web','themes',d,'theme.json'),encoding='utf-8')).get('place',1000),d))
 EXE=os.environ.get('COOKIMOTE_EXE','/tmp/cookimote-target/release/cookimote')
 for k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY'): os.environ.pop(k,None)
 OPEN=urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -14,10 +15,12 @@ class Server:
         # The window on the PC is always open during tests: half of the program only runs then.
         from client import Ws
         import threading
-        s.win=Ws('127.0.0.1',port,path='/pcws?t='+s.info['pc'],auth=False); s.win.s.settimeout(None); s.state={}
+        s.win=Ws('127.0.0.1',port,path='/pcws?t='+s.info['pc'],auth=False); s.win.s.settimeout(None); s.state={}; s.last={}      # what it shows, and the last message of any kind
         def drain():
             try:
-                while True: s.state=s.win.json()
+                while True:
+                    s.last=s.win.json()
+                    if s.last.get('t')=='state': s.state=s.last
             except Exception: pass
         threading.Thread(target=drain,daemon=True).start()
         if os.environ.get('COOKIMOTE_SKIN'): s.wear(os.environ['COOKIMOTE_SKIN'])      # the same test in another theme

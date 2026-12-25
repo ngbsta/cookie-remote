@@ -37,7 +37,8 @@ function bindFavs(b, short) {
   const f = b.querySelector('.fe'); if (f) f.onclick = () => { buzz(); editing = !editing; b.querySelector('.fv').innerHTML = favHtml(); bindFavs(b, short); };
 }
 function drawMore() { const e = $('more'), y = e.scrollTop; e.innerHTML = moreHtml(); bindMore(e); e.scrollTop = y; }
-on.favs2 = () => { const f = $('more').querySelector('.fv'); if (f) { f.innerHTML = favHtml(); bindFavs($('more')); } else drawMore(); };
+const showFavs = () => { const f = $('more').querySelector('.fv'); if (f) { f.innerHTML = favHtml(); bindFavs($('more')); } else drawMore(); };
+after('favs', showFavs);
 on.moreSheet = () => { editing = false; sheet(() => moreHtml(true), b => bindMore(b, true)); };
 on.language = () => { drawMore(); drawPower(); showMode(); };
 
@@ -75,9 +76,9 @@ function drawWins() {
   $$('[data-d]', e).forEach(x => { x.onclick = () => { buzz(); const d = x.dataset.d, i = x.closest('.win').dataset.n; ask({ t: 'win', i, do: d }); if (d === 'front') closeSheet(); }; });
 }
 on.win = v => { if (!v.ok) toast(t(v.do === 'front' ? 'winNoFront' : 'winNo'), true); };
-/* A window of an administrator: Windows drops whatever the phone sends there. */
 /* The lock screen and the question for an administrator's permission belong to Windows alone. */
 on.shut = v => { if (v.v) toast(t(v.v === 'lock' ? 'lockT' : 'uacT') + '. ' + t(v.v === 'lock' ? 'lockB' : 'uacB'), true, 9000); };
+/* A window of an administrator: Windows drops whatever the phone sends there. */
 on.barred = () => toast(t('barred'), true, 9000, [t('winOther'), askWins]);
 
 /* ---- photos and files, one after the other ---- */
@@ -102,7 +103,6 @@ function drawUps() {
 /* ---- sleep, restart and shut down ---- */
 let W = null, wAt = 0, wAll = 1, wMin = clamp(+store.get('min', 60) || 60, 1, 1439), wShown = false, eaten = 0;
 const wLeft = () => W ? Math.max(0, W.left - (now() - wAt)) : 0;
-const span = ms => ms > 90000 ? duration(Math.round(ms / 60000)) : t('secs', Math.ceil(ms / 1000));
 on.power = v => { const was = W; W = v.p; wAt = now(); if (W && (!was || W.left > was.left + 2000)) wAll = W.left; if (!W) wShown = false; drawPower(); const crumbs = eaten + 480 - now(); if (crumbs > 0) setTimeout(() => { if (pwOpen()) powerSheet(); }, crumbs); else if (pwOpen()) powerSheet(); };      // the crumbs get a moment before the sheet changes
 const pwOpen = () => app.classList.contains('sheet') && !!$('pwbox');     // the old content stays in the sheet after it closes
 function drawPower() {
@@ -122,7 +122,7 @@ setInterval(() => {
 const DAY = 1439;
 function ring(e, set) {
   const R = 74, C = 2 * Math.PI * R, arc = e.querySelector('.arc'), knob = e.querySelector('.ck'), less = $('pwless'), plus = $('pwplus'), dur = $('pwdur');
-  let id = null, raw = 0, last = 0, told = 0;
+  let raw = 0, last = 0, told = 0;
   const show = () => {
     const m = wMin % 60, h = Math.floor(wMin / 60);
     arc.style.strokeDasharray = `${C * m / 60} ${C}`; arc.style.opacity = m ? 1 : 0; e.classList.toggle('lap', h > 0); knob.style.setProperty('--a', m * 6 + 'deg');
@@ -136,14 +136,11 @@ function ring(e, set) {
     const p = turn(v); if (p.far < 50) return false;
     const d = near(p.m - wMin % 60); last = p.m; raw = wMin;
     if (Math.abs(d) > 3) { raw = Math.floor(wMin / 60) * 60 + p.m; to(Math.round(raw)); }      // beside the cookie: it comes to the finger, within the same hour
-    e.classList.add('on'); return true;
+    e.classList.add('on');
   };
   const move = v => { const p = turn(v); raw += near(p.m - last); last = p.m; if (Math.abs(raw - wMin) > .65) to(Math.round(raw)); };      // a little past the half, so that lifting the finger changes nothing
-  const up = () => { id = null; e.classList.remove('on'); store.set('min', wMin); };
-  e.addEventListener('touchstart', v => { v.preventDefault(); if (id === null && down(v.changedTouches[0])) id = v.changedTouches[0].identifier; }, { passive: false });
-  e.addEventListener('touchmove', v => { v.preventDefault(); const f = [...v.changedTouches].find(f => f.identifier === id); if (f) move(f); }, { passive: false });
-  for (const k of ['touchend', 'touchcancel']) e.addEventListener(k, v => { if ([...v.changedTouches].some(f => f.identifier === id)) up(); });
-  e.addEventListener('mousedown', v => { if (v.button || !down(v)) return; v.preventDefault(); const o = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', o); up(); }; addEventListener('mousemove', move); addEventListener('mouseup', o); });
+  const up = () => { e.classList.remove('on'); store.set('min', wMin); };
+  slide(e, down, move, up);
   e.addEventListener('keydown', v => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[v.key]; if (d) { v.preventDefault(); to(wMin + d); store.set('min', wMin); } });
   for (const [b, d] of [[less, -60], [plus, 60]]) b.onclick = () => { to(wMin + d); store.set('min', wMin); };
   show();
@@ -164,6 +161,6 @@ function powerSheet() {
     });
   });
 }
-const oldInfo = on.info; on.info = v => { if (oldInfo) oldInfo(v); on.power({ p: v.power }); };
+after('info', v => on.power({ p: v.power }));
 on.boot = v => { info.boot = v.v; if (pwOpen()) powerSheet(); };
-const oldBye = on.bye; on.bye = v => { if (v.why === 'failed') toast(t('pwFail'), true); oldBye(v); };
+after('bye', v => { if (v.why === 'failed') toast(t('pwFail'), true); });

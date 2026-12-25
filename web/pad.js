@@ -10,6 +10,21 @@ function press(e, down, up) {
   stops.push(() => { if (id !== null) { id = null; e.classList.remove('dn'); if (up) up(); } });
 }
 const stops = [];            // called when the phone looks away or the connection drops: nothing may stay pressed
+/* For what is slid: one finger from the moment it comes down until it lifts, whatever others do meanwhile. Works with a mouse too. down(at) may return false
+   if it is not meant. up(lifted) is false when the finger was taken away: by a call, or because the phone looks away. */
+function slide(e, down, move, up) {
+  let id = null;
+  const mine = v => [...v.changedTouches].find(c => c.identifier === id), end = lifted => v => { if (v.cancelable) v.preventDefault(); if (id === null || !mine(v)) return; id = null; up(lifted); };
+  e.addEventListener('touchstart', v => { v.preventDefault(); if (id === null && down(v.changedTouches[0]) !== false) id = v.changedTouches[0].identifier; }, { passive: false });
+  e.addEventListener('touchmove', v => { v.preventDefault(); const c = mine(v); if (c) move(c); }, { passive: false });
+  e.addEventListener('touchend', end(true), { passive: false }); e.addEventListener('touchcancel', end(false), { passive: false });
+  e.addEventListener('mousedown', v => { if (v.button || down(v) === false) return; v.preventDefault(); const o = () => { removeEventListener('mousemove', move); removeEventListener('mouseup', o); up(true); }; addEventListener('mousemove', move); addEventListener('mouseup', o); });
+  // What stood in a sheet is gone with it.
+  for (let i = stops.length; i--;) if (stops[i].of && !stops[i].of.isConnected) stops.splice(i, 1);
+  stops.push(Object.assign(() => { if (id !== null) { id = null; up(false); } }, { of: e }));
+}
+/* Between two points: the middle, and how far apart they are. */
+const between = (a, b) => ({ c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) });
 function repeat(e, fn, gap = 60) {
   let a = 0, b = 0;
   press(e, () => { buzz(); fn(); a = setTimeout(() => { b = setInterval(fn, gap); }, 380); }, () => { clearTimeout(a); clearInterval(b); });
@@ -77,7 +92,7 @@ function surface(el, h) {
   for (let i = 0; i < 3; i++) { const d = document.createElement('div'); d.className = 'fd'; el.appendChild(d); glows.push(d); }
   let g = null, box = null;
   const at = c => [c.clientX - box.left, c.clientY - box.top];
-  const pair = tt => { const a = at(tt[0]), b = at(tt[1]); return { c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+  const pair = tt => between(at(tt[0]), at(tt[1]));
   const showRing = (cls, q) => { ring.className = 'ring'; if (cls) { if (q) ring.style.transform = `translate(${q[0]}px,${q[1]}px)`; void ring.offsetWidth; ring.className = 'ring ' + cls; } if (h.ring) h.ring(cls, q); };
   function glow(tt) {
     glows.forEach((d, i) => { const on = i < tt.length && !(h.quiet && h.quiet()); if (on) { const q = at(tt[i]); d.style.transform = `translate(${q[0]}px,${q[1]}px)`; } d.style.opacity = on ? 1 : 0; });
@@ -173,5 +188,5 @@ surface(pad, {
   seen: l => { if (on.fingers) on.fingers(l); }, ring: (c, q) => { if (on.held) on.held(c, q); },
 });
 pad.addEventListener('touchstart', () => pad.classList.add('used'), { passive: true });
-on.gone = () => { stops.forEach(f => f()); stopGlide(); mods.clear(); showMods(); if (on.gone2) on.gone2(); };
+on.gone = () => { stops.forEach(f => f()); stopGlide(); mods.clear(); showMods(); };
 on.away = () => { stops.forEach(f => f()); stopGlide(); };
