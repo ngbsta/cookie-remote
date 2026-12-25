@@ -237,6 +237,18 @@ def room(pw,c):
             x=see(); p.ev("skinSay('size')"); p.wait(300); d=int((np.abs(x-see()).max(axis=2)>30).sum()); c(f'{n}: and when a cover comes back',d==0,d); p.close()
         gone=set(); p=Phone(pw,s,scale=1); p.g.route('**/theme/*/pics/*',lambda r: (gone.add(r.request.url.split('?')[0]),r.abort()) if r.request.url.split('?')[0] not in gone else r.continue_()); p.on(); s.set(now=FILM); s.wear('oven'); p.ev("go('play')"); p.wait(300); a=p.ev("[...document.querySelectorAll('.ov-door img')].filter(i=>i.complete&&!i.naturalWidth&&i.style.visibility!=='hidden').length"); t=until(lambda:p.ev("[...document.querySelectorAll('.ov-door img')].every(i=>i.complete&&i.naturalWidth&&i.style.visibility==='')"),6); c('a picture that did not come is asked for again, and no broken one is seen',a==0 and t is not None and len(gone)>8,(a,t,len(gone))); p.close()
 
+def weak(pw,c):
+    """A device that cannot keep up gets less of the scene, and every move of the finger still arrives. A good one gets all of it."""
+    with Server(2792) as s:
+        s.set(now=dict(FILM,art=''),vol=[45,False,'TV'])
+        for n in ('oven','pixel'):
+            s.wear(n); r=[]
+            for rate in (1,20) if n=='pixel' else (1,30):
+                p=Phone(pw,s).on(); p.wait(600); p.cdp.send('Emulation.setCPUThrottlingRate',{'rate':rate}); p.ev("go('play')"); p.wait(2500); p.ev("go('pad')"); s.clear(); p.wait(1500)
+                for _ in range(8): p.drag([(80,250,300,420)],steps=30,ms=12)
+                until(lambda:len(s.log('move'))>=232,8); r.append((p.ev('less'),len(s.log('move')),p.ev("document.documentElement.className"))); p.close()
+            c(f'{n}: a weak device gets less of the scene, a good one all of it',r[0][0]==0 and r[1][0]>0 and 'less' in r[1][2],r); c(f'{n}: and every move of the finger gets through',min(q[1] for q in r)>=232,r)
+
 def grid(pw,c):
     """Pixel on displays with odd densities, as most Android phones have: every line is as many whole dots thick as the next one, and nothing is blended."""
     UA='Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
@@ -299,6 +311,6 @@ def folders(pw,c):
 if __name__=='__main__':
     c=Check(); only=[a for a in sys.argv[1:] if a not in ONLY]
     with sync_playwright() as pw:
-        for f in (both_ways,goes_on,remembers,places,alike,turns,dies,code,rests,room,grid,folders):
+        for f in (both_ways,goes_on,remembers,places,alike,turns,dies,code,rests,room,weak,grid,folders):
             if not only or f.__name__ in only: print(f'-- {f.__name__}'); f(pw,c)
     c.end()

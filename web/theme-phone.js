@@ -10,8 +10,8 @@ const calmly = () => calm.matches || less > 1;
 const strain = (() => {
   const me = { cost: 0, drawings: 0, late: 0, moves: 0, under: false };
   function lessen() { if (less > 1) return; less++; me.cost = me.drawings = me.late = me.moves = 0; page.classList.add('less'); page.classList.toggle('least', less > 1); skinSay('size'); }
-  me.timed = (draw, ...a) => { const t = now(); draw(...a); me.cost += (now() - t - me.cost) * .08; if (++me.drawings > 30 && me.cost > 11) lessen(); };
-  document.addEventListener('touchmove', e => { me.late += (clamp(now() - e.timeStamp, 0, 250) - me.late) * .05; if (++me.moves > 60 && me.late > 45) lessen(); }, { passive: true, capture: true });
+  me.timed = (draw, ...a) => { const t = now(); draw(...a); me.cost += (now() - t - me.cost) * .08; if ((me.drawings = me.cost > 11 ? me.drawings + 1 : 0) > 40) lessen(); };      // over and over: a hiccup does not count
+  document.addEventListener('touchmove', e => { me.late += (clamp(now() - e.timeStamp, 0, 250) - me.late) * .05; if ((me.moves = me.late > 45 ? me.moves + 1 : 0) > 120) lessen(); }, { passive: true, capture: true });
   for (const k of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(k, e => { me.under = e.touches.length > 0; }, { passive: true, capture: true });
   function paces() {
     let last = 0, n = 0, long = 0;

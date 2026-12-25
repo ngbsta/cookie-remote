@@ -22,6 +22,7 @@ def nodes():
     """Everything on the glass, the keyboard too: (text, name, class, middle, edges)."""
     said = sh('uiautomator', 'dump', *([] if OLD else ['--windows']), '/sdcard/w.xml'); x = sh('cat', '/sdcard/w.xml'); o = []
     if '<node' not in x: print('dump:', said[:300], x[:200], flush=True)
+    if '<node' not in x: sh('uiautomator', 'dump', '/sdcard/w.xml'); x = sh('cat', '/sdcard/w.xml')
     for m in re.finditer(r'<node [^>]*>', x):
         g = dict(re.findall(r'([\w-]+)="([^"]*)"', m[0])); b = list(map(int, re.findall(r'-?\d+', g.get('bounds', '')))) or [0] * 4
         o.append((g.get('text', ''), g.get('content-desc', ''), g.get('class', ''), ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2), b, g.get('package', '')))
@@ -44,7 +45,7 @@ def path(points, ms=14):
     sh(' && '.join(c)); time.sleep(.5)
 class Page:
     """The page's own view of things, over Chrome's debugging port."""
-    def __init__(s): s.ws = None; s.n = 0
+    def __init__(s): s.ws = s.last = None; s.n = 0
     def attach(s):
         adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote')
         def f():
@@ -52,7 +53,7 @@ class Page:
                 if p.get('type') == 'page' and '10.0.2.2' in p.get('url', ''): return p
         p = until(f, 20)
         if not p: return False
-        s.ws = Ws('127.0.0.1', 9222, path='/devtools/page/' + p['id'], auth=False); return True
+        s.ws = Ws('127.0.0.1', 9222, path='/devtools/page/' + p['id'], auth=False); s.ws.s.settimeout(40); return True
     def ev(s, js):
         s.n += 1; s.ws.send(json.dumps({'id': s.n, 'method': 'Runtime.evaluate', 'params': {'expression': js, 'returnByValue': True, 'awaitPromise': True, 'includeCommandLineAPI': True}}))
         while True:
@@ -61,7 +62,7 @@ class Page:
     def on(s, js, sec=10): return until(lambda: s.ev(js), sec)
     def origin(s):
         """Where the page begins on the glass, and how many pixels one of its own has."""
-        w = until(lambda: next((n for n in nodes() if n[2] == 'android.webkit.WebView'), None), 10); return w[4][0], w[4][1], s.ev('devicePixelRatio')
+        w = until(lambda: next((n for n in nodes() if n[2] == 'android.webkit.WebView'), None), 10) or s.last; s.last = w; return w[4][0], w[4][1], s.ev('devicePixelRatio')
     def where(s, sel): return s.ev(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }})()")
     def at(s, sel, fx=.5, fy=.5): x, y, d = s.origin(); r = s.where(sel); return x + (r[0] + r[2] * fx) * d, y + (r[1] + r[3] * fy) * d
     def tap(s, sel): tap(*s.at(sel))
@@ -78,7 +79,7 @@ def fits(n):
 print(sh('getprop', 'ro.build.version.release'), sh('dumpsys package com.android.chrome | grep versionName'), sh('dumpsys package com.google.android.inputmethod.latin | grep versionName'), sh('settings', 'get', 'secure', 'default_input_method'), flush=True)
 sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=*' > /data/local/tmp/chrome-command-line"); sh('am', 'set-debug-app', '--persistent', 'com.android.chrome'); sh('settings', 'put', 'global', 'development_settings_enabled', '1')
 for a in ('window_animation_scale', 'transition_animation_scale'): sh('settings', 'put', 'global', a, '0')
-sh('pm', 'grant', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS'); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
+sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh('pm', 'grant', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS'); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 print(open_url(link()), flush=True); time.sleep(8); shot('0-first'); press('Use without an account', 'Accept & continue', 'No thanks', 'Got it', wait=5)
 check('the page opens', g.attach()); check('connects', g.on("document.querySelector('#app.on') !== null", 15)); print(g.ev("JSON.stringify([innerWidth, innerHeight, devicePixelRatio, screen.width, screen.height, navigator.userAgent, isSecureContext, host.menu, host.kind, host.droid, 'vibrate' in navigator, typeof navigator.wakeLock])"), flush=True)
 time.sleep(1.5); shot('1-name'); check('asked for a name, with one that fits', 'Android' in (g.ev("($('f1') || {}).value") or ''), g.ev("($('f1') || {}).value"))
@@ -120,6 +121,9 @@ for n, w, h, d in [('fold-closed', 904, 2316, 420), ('fold-open', 1812, 2176, 42
     print(n, g.ev('JSON.stringify([innerWidth, innerHeight, devicePixelRatio, app.className])'), flush=True); views(n)
     if n in ('fold-open', 'tablet'): turn(1); views(n + '-sideways'); turn(0)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(4); check('the connection was never lost', g.ev('typeof visits === "number" ? visits : -1') == visits, [visits, g.ev('visits')])
+
+# letters made larger in the settings of the phone
+sh('settings', 'put', 'system', 'font_scale', '1.5'); time.sleep(3); g.attach(); g.on("document.querySelector('#app.on') !== null", 15); print('LARGE', g.ev("JSON.stringify([innerWidth, devicePixelRatio, getComputedStyle(document.querySelector('#keys .k')).fontSize])")); views('large-letters'); sh('settings', 'put', 'system', 'font_scale', '1.0'); time.sleep(3); g.attach()
 
 # Back leaves only when it is pressed twice
 g.ev("go('pad')"); tap(*g.at('#pad')); time.sleep(.5); g.ev("settings()"); time.sleep(.8); sh('input', 'keyevent', '4'); time.sleep(.8); check('Back closes the settings', not g.ev("app.classList.contains('sheet')")); print('FULL', g.ev('!!document.fullscreenElement')); shot('8-after-back')
