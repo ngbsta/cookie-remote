@@ -108,7 +108,7 @@ def places(pw,c):
                 if now is not None: s.set(now=now or None)
                 p.ev(f"void(()=>{{{js}}})()"); p.wait(1300 if where=='screen' else 800); m=None
                 for k in SKINS:
-                    p.ev(f"dress('{k}')"); p.wait(260); p.ev("$('fps').textContent='24 fps'"); a=p.ev(BOX)
+                    p.ev(f"dress('{k}')"); p.wait(260); a=p.ev(f"($('fps').textContent='24 fps',{BOX})")
                     if k=='milk': m=a; n+=len(a); continue
                     if where in('settings','power'): continue      # these are lists of lines, and lines may be higher
                     for e in set(m)|set(a):

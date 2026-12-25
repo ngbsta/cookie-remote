@@ -167,7 +167,11 @@ def play(f, k, c, pad):
     if 'seek' in can and not has['seek']: h = next((w[0] for w in windows() if want.split(' (')[0].split()[0] in w[3]), 0); print('      in its window:', inside(h), flush=True)
     if has['seek']: is_('knows how long it takes', abs(n['dur'] - 180000) < 1500)
     is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); own = c.get('clock'); own and until(lambda: own() > 1500, 60); a = (pos(f), own and own()); time.sleep(2); b = (pos(f), own and own()); is_('its time runs', not has['seek'] or (b[0] > a[0] and abs(a[0] - a[1]) < 1500 and abs(b[0] - b[1]) < 1500 if own else 1200 < b[0] - a[0] < 3300), (a, b))
-    is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); a = pos(f); time.sleep(1.5); is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - a) < 700, (a, pos(f), now(f)))
+    is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); was = []
+    for _ in range(3):      # a window that shows whole seconds is read again a moment later, and on a slow machine that moment is long
+        was.append(pos(f)); time.sleep(1.5)
+        if abs(pos(f) - was[-1]) < 700: break
+    is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - was[-1]) < 700, (was, pos(f), now(f)))
     say('kplay' if False else 'k,play'); is_('the media key among the shortcuts plays it again', until(lambda: now(f).get('play'), 4))
     if own:
         for t, do, how in (('goes to a place', 'Pseek,60000', dict(to=61000)), ('ten seconds on', 'Pskip,10000', dict(by=1)), ('ten seconds back', 'Pskip,-10000', dict(by=-1))): is_(t, leaps(f, own, lambda: say(do), **how), (pos(f), own()))
