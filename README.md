@@ -1,8 +1,8 @@
 # Cookimote
 
-Turns your phone into the touchpad, keyboard, player remote and live touch screen of your Windows 11 PC, over the same Wi-Fi.
+Turns your phone or tablet into the touchpad, keyboard, player remote and live touch screen of your Windows 11 PC: over the Wi-Fi at home and, if you switch that on, from anywhere.
 
-There is no app to install on the phone, everything runs in the browser. It speaks Čeština, Deutsch, English, Español, Français, Polski, Slovenčina and Türkçe. The PC side is for Windows 11. So far it has been used with Safari on iOS; it should open in a browser on Android too, but that has not been tried yet.
+There is no app to install on the phone, everything runs in the browser. It speaks Čeština, Deutsch, English, Español, Français, Polski, Slovenčina and Türkçe.
 
 <p align="center">
   <img src="docs/touchpad.png" width="24%" alt="Touchpad tab with click buttons, keys and volume">
@@ -11,6 +11,7 @@ There is no app to install on the phone, everything runs in the browser. It spea
   <img src="docs/timer.png" width="24%" alt="Sleep, shut down and the shutdown timer">
 </p>
 <p align="center"><img src="docs/screen.png" width="80%" alt="The PC's screen live on the phone, held sideways"></p>
+<p align="center"><img src="docs/tablet.png" width="80%" alt="On a tablet the player and the touchpad stand side by side"></p>
 <p align="center"><img src="docs/themes.png" width="80%" alt="The player in the three themes: Milk, Oven and Pixel"></p>
 <p align="center"><img src="docs/window.png" width="60%" alt="The window on the PC"></p>
 
@@ -22,13 +23,24 @@ There is no app to install on the phone, everything runs in the browser. It spea
    | --- | --- | --- |
    | What it is | A setup wizard that compiles the source code on your own PC | The finished exe |
    | How | Open `Cookimote-Setup.exe`, choose a language and click through | Extract the zip into a folder, open `Cookimote.exe` there |
-   | Needs | About 250 MB of downloads, 3 GB of free space meanwhile, a few minutes | Nothing else |
+   | Needs | About 250 MB of downloads, 3 GB of free space meanwhile, some minutes | Nothing else |
    | Afterwards | In the Start menu and in Windows' list of installed apps | Runs from where you put it |
 
-   The setup downloads a C compiler and Rust into a temporary folder and deletes them when it is done. It does not need an administrator. You can cancel it at any moment: it deletes everything it brought, and a version that is already installed stays as it was. To update, open the newer setup or replace the exe; your phone stays paired.
+   The setup downloads a C compiler and Rust into a temporary folder and deletes them when it is done. It does not need an administrator. You can cancel it at any moment: it deletes everything it brought, and a version that is already installed stays as it was. To update, open the newer setup or replace the exe; your phones stay paired. That is also true if you come from Cookie Remote, as Cookimote was called until 2.0.
 2. If Windows asks about network access, allow it. Otherwise the phone cannot reach the PC.
-3. Scan the QR code in the window with your phone's camera.
-4. To put it on the home screen, in Safari tap **Share**, then **Add to Home Screen**. If you can't see Share, it is in the menu next to the address bar. The address bar goes away and it opens like an app.
+3. Scan the QR code in the window with the camera of your phone or tablet. For every further device press **Add a device**; each has a key of its own and can be taken off the list one by one.
+4. Put it on the home screen, so that it opens like an app and without an address bar. The page shows how to get there: on an iPhone or iPad **Share** → **Add to Home Screen**, on Android the menu of the browser.
+
+### What it runs on
+
+| | From | Tried so far |
+| --- | --- | --- |
+| PC | Windows 11 | Windows Server 2025, which has the same inside as Windows 11 |
+| iPhone, iPad | iOS and iPadOS 15.4, in Safari | Apple's simulator, with the real Safari |
+| Android phones and tablets | Chrome 108, Samsung Internet 21 | Google's emulator (Android 13, 14 and 16), with the real Chrome. Samsung Internet not at all |
+
+Version 3 has not been on many real devices yet, so please [tell me](https://github.com/ngbsta/cookimote/issues/new/choose) how it goes on yours. A browser that is too old says so. All sizes from a small phone to a 13-inch tablet, upright and
+sideways, folded and unfolded, are checked by tests.
 
 ### If Windows says "Windows protected your PC"
 
@@ -44,40 +56,81 @@ If it is blocked without a message, right-click the zip, open **Properties**, ti
 
 **Keyboard:** It is your phone's own one, with its autocorrect and suggestions. Turn autocorrect off with `Aa` when typing a password.
 
-**Player:** Drag the cookie to seek. Move your finger away from the bar for finer steps.
+**Player:** Drag the cookie to seek. Move your finger away from the bar for finer steps. If several players are open, tap the name of the one to choose another. See [Players](#players).
 
 **Screen:** Your finger touches the PC. Pinch to zoom, tap with two fingers to right-click. The light button in the middle (Touch / Pointer) switches to using the screen as a touchpad. The phone does not lock itself while this tab is open.
 
-**Shortcuts:** Favourites (change them with Edit; an address, a program or something like `steam://…` works), sending photos, files, text and links, window and browser shortcuts.
+**Shortcuts:** Favourites (change them with Edit; an address, a program or something like `steam://…` works), sending photos, files, text and links, the clipboard, window and browser shortcuts. **Switch window** lists what is open on the PC: bring it to the front, minimise it, close it or move it to the other monitor.
 
-**Sleep and shut down:** From the power button at the top. Hold until the cookie is gone. After that you have 8 seconds to cancel. To shut down later, turn the cookie round the ring, where one round is an hour, and hold the button above it; it can be cancelled until the time is up.
+**Clipboard:** **To the PC** and **To this phone** take text, links and pictures across. Only when you press one of them, never by itself. What a password manager has marked as secret is only sent if you say so.
 
-**Theme:** Milk, Oven or Pixel, in the window on the PC or in the phone's settings. The PC and every phone wear the same one and change together.
+**Sound:** Tap the name of the output on the Player tab to switch to another one, or to set the volume of single programs.
 
-**Language:** Choose it in the window on the PC. The phone takes the same one, unless you choose another one for it in its own settings.
+**Sleep, shut down, restart:** From the power button at the top. Hold until the cookie is gone. After that you have 8 seconds to cancel. To shut down later, turn the cookie round the ring, where one round is an hour, and hold the button above it; it can be cancelled until the time is up.
+
+**Tablets:** Player and touchpad stand side by side, and the keys of both are always there.
+
+**Theme and language:** In the window on the PC or in the phone's settings. The PC and every phone share both and change together. The themes are Milk, Oven and Pixel.
+
+**Networks:** The first time the PC is in a network it has not seen before, the window asks whether you trust it. Until you say yes, no phone in it gets in.
 
 Closing the window leaves the program running in the tray. To quit, right-click the cookie in the tray and choose **Quit**.
 
+## Remote access
+
+Reach your PC from mobile data or another Wi-Fi. It is off until you switch it on, and only the devices you choose can use it.
+
+1. In the window on the PC switch on **Remote access** and open it.
+2. Press **Give access** next to a phone. If it is connected at that moment, it shows a button that leads on. Otherwise press **New device**, scan the code and compare the four digits.
+3. On the phone, put the page that opens on the home screen. This one icon works everywhere: at home it goes straight to the PC, and not through the internet.
+
+The phone and the PC talk directly to each other, encrypted from end to end. There is no server in between that could read along. Two small free services help them find each other: a page on GitHub, and one on Cloudflare that passes on a few sealed letters. They see internet addresses, but no names, no keys and nothing of what you do. [How it works, and what it protects against](docs/remote.md).
+
+Good to know:
+
+- A PC that sleeps cannot be reached. Cookimote does not change Windows' power settings.
+- A few networks do not let two devices find each other directly. The phone says so then, and what you can try.
+- If a phone is lost, take its access away in the window on the PC, or on another phone with remote access under **Settings** → **Remote access**. That one can also switch it off altogether.
+- After 30 days without use it switches itself off.
+
+## Players
+
+| | |
+| --- | --- |
+| **Everything:** name, time, seeking, speed, subtitles, language, full screen | PotPlayer, BS.Player, MPC-HC, MPC-BE, SMPlayer, mpv, Kodi |
+| **All but the time:** they tell nobody where they are, so there is no bar | VLC, GOM Player |
+| **What the page allows** | Chrome, Edge |
+| **Play, pause, ten seconds back and on, volume** | Any other player Cookimote does not know but Windows' volume mixer does |
+| **Built in, but not tried yet** | Firefox, Spotify, iTunes, Apple Music, AIMP, Winamp, foobar2000, MusicBee, KMPlayer, Plex, Jellyfin, Stremio, Media Player |
+
+A key goes only to the player that the phone shows, never to another program. How to add one is in [docs/players.md](docs/players.md).
+
 ## If something does not work
 
-- **The phone can't reach the PC:** Are both on the same Wi-Fi? Guest networks keep devices apart. If the window shows a firewall warning, press **Fix**.
-- **The camera won't open the QR code:** Press **Use a code** in the window, open the address it shows in Safari and type the 6 digits.
+- **The phone can't reach the PC:** Are both on the same Wi-Fi? Guest networks keep devices apart. If the window shows a firewall warning, press **Fix**. If the phone says "Approve this network on the PC", answer the question in the window.
+- **The camera won't open the QR code:** Press **Use a code** in the window, open the address it shows in the phone's browser and type the 6 digits.
 - **The shortcut stops working one day:** If your network does not allow `cookimote.local`, the shortcut uses the PC's IP address and breaks when that changes. Remove it and add it again from the QR code. A fixed IP for the PC in your router solves it for good.
 - **A film is black on the phone:** Sites like Netflix protect their picture, so it can be black in the live view. It plays normally on the PC and the player buttons keep working.
-- **While the PC is locked or shows a permission prompt**, Windows lets no program see the screen or type. It also blocks clicks from outside in windows opened as administrator, such as Task Manager.
+- **While the PC is locked or shows a permission prompt**, Windows lets no program see the screen or type. It also blocks clicks from outside in windows opened as administrator, such as Task Manager. The phone says so and offers another window.
+- **Something else:** Right-click the cookie in the tray and choose **Show the log file**. It says why something did not work, and nothing you type, copy, open or watch gets into it. Attach it when you [report the problem](https://github.com/ngbsta/cookimote/issues/new/choose).
+
+New versions are announced on the [releases page](https://github.com/ngbsta/cookimote/releases); on GitHub, **Watch** → **Custom** → **Releases** sends you a mail. The program itself never looks for them.
 
 ## Security
 
-- A phone pairs only with the QR code or with a 6-digit code that lives for 3 minutes. The connection key never crosses the network in readable form; both sides prove that they know it.
-- Only connections from the home network are accepted. Wrong tries have to wait longer and longer.
-- The connection is not encrypted (HTTP). Do not use it on a Wi-Fi you don't trust.
-- **Forget all** unpairs every phone.
+- A device pairs only with the QR code or with a 6-digit code that lives for 3 minutes. Each gets a key of its own that never crosses the network in readable form; both sides prove that they know it.
+- At home the connection is not encrypted (HTTP), so that it needs no internet and no certificate. Whoever is in the same Wi-Fi and records everything can read what you type. Use it in networks you trust, or with remote access: then the phone takes the encrypted way at home as well.
+- The web server accepts only devices in the same network, and remote access opens no port to the internet. A stranger gets no answer that would tell him there is a PC.
+- Wrong tries have to wait longer and longer. In the window you can take off one device or forget all.
+- Keys are locked with Windows' own protection for your account. There are no statistics, no tracking and no ads.
+
+If you have found a hole, please do not write it into a public issue: use **Report a vulnerability** under the repository's Security tab.
 
 ## Where things are kept
 
 | What | Where |
 | --- | --- |
-| Settings, favourites and the key | `%APPDATA%\Cookimote\settings.json` |
+| Settings, favourites, devices and their keys, the log | `%APPDATA%\Cookimote` |
 | Browser files of the window | `%LOCALAPPDATA%\Cookimote` |
 | Files from the phone | `Cookimote` in your Downloads folder |
 
@@ -85,4 +138,6 @@ To remove it after using the setup, uninstall it in Windows' list of installed a
 
 ## Building from source
 
-On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The fonts are Gabarito for Milk, Corben, Jost and Caveat for Oven, and Jersey for Pixel, all under the SIL Open Font License (`web/GABARITO-OFL.txt` and `web/skins/fonts`).
+On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The fonts are Gabarito for Milk, Corben, Jost and Caveat for Oven, and Jersey for Pixel, all under the SIL Open Font License (the texts are beside them). The licences of everything that is built in are in `licences.txt`, which comes with both files.
+
+[docs/layers.md](docs/layers.md) says which part does what, [docs/protocol.md](docs/protocol.md) what phone and PC say to each other, [web/themes/README.md](web/themes/README.md) how to make a theme.
