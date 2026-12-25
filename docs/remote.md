@@ -85,8 +85,9 @@ it, gets a key of its own under the same entry on the PC's list, and never needs
 
 GitHub Pages: 100 GB a month. The page weighs about 80 KB once, and after that nothing unless it changes.
 
-Cloudflare Workers, free: 100,000 requests a day. A PC makes one when its line begins, a phone one for each connection; messages on a line count a twentieth. A PC that is on all day with a phone that connects 30 times needs about
-50 requests, so one day is enough for roughly 2,000 such PCs. If it is used up, new connections wait until midnight UTC. Nobody pays anything: there is no card on file.
+Cloudflare Workers, free: 100,000 requests a day. A PC makes one whenever its line begins, a phone one for each connection; a message on a line counts a twentieth. Counted (`tests/measure_service.py`): a connection
+takes one request and two messages, a few more if addresses are found late. A PC that is on all day with a phone that connects 30 times needs about 40 requests, so one day is enough for roughly 2,000 such PCs. If it is used
+up, new connections wait until midnight UTC. Nobody pays anything: there is no card on file.
 
 ## Setting it up
 

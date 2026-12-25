@@ -42,6 +42,8 @@ The page is put together into one file by `src/pages.rs`. It needs nothing else,
   Nothing outside these two folders calls Windows.
 - **`log.rs`** writes down why something did not work, without anything that belongs to a person.
 
+The cookie, the icons and the pictures of the setup are drawn by the scripts in `design/`; what they make lies in `assets/`, `setup/` and `web/icons.svg`.
+
 ## On the internet
 
 - **`door/`** is the little page that phones open. It finds the way to the PC and then puts the page from the PC in its own place, so the two may be of different versions.
