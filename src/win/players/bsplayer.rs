@@ -43,12 +43,10 @@ impl Drop for Low {
 struct BsPlayer {
     low: Option<Low>,
     motion: Motion,
-    /// The title of the window, and the name found for it.
-    name: (String, String),
 }
 impl BsPlayer {
     fn new() -> Self {
-        BsPlayer { low: Low::new(), motion: Motion::new(), name: Default::default() }
+        BsPlayer { low: Low::new(), motion: Motion::new() }
     }
     fn file(&self, h: HWND) -> Option<String> {
         let at = self.low.as_ref()?.0;
@@ -73,12 +71,10 @@ impl Talk for BsPlayer {
         if dur <= 0 && pos <= 0 {
             return Look::Nothing;
         }
-        if self.name.0 != w.title || self.name.1.is_empty() {
-            let from_title = Some(before_name(&w.title)).filter(|t| !t.to_lowercase().starts_with("bs.player"));
-            self.name = (w.title.clone(), self.file(h).as_deref().or(from_title).map(title::shown).unwrap_or_default());
-        }
+        // Its window is called the same whatever is on, only some skins put the name there.
+        let from_title = || Some(before_name(&w.title)).filter(|t| !t.to_lowercase().replace('.', "").starts_with("bsplayer")).map(String::from);
         Look::On(Show {
-            title: self.name.1.clone(), playing: self.motion.plays(pos, 100), pos: pos.max(0), dur, rate: 1.0, can_seek: dur > 0, can_next: true, can_prev: true,
+            title: self.file(h).or_else(from_title).map(|t| title::shown(&t)).unwrap_or_default(), playing: self.motion.plays(pos, 100), pos: pos.max(0), dur, rate: 1.0, can_seek: dur > 0, can_next: true, can_prev: true,
             subs: Tracks::Step { off: true }, langs: Tracks::Step { off: false }, full: true, ..Default::default()
         })
     }

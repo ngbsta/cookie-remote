@@ -4,6 +4,8 @@ from PIL import ImageGrab
 import pc
 from pc import check, until, out, U
 FILMS = os.path.join(os.environ.get('RUNNER_TEMP', out), 'films'); ONE, TWO, SONG = (os.path.join(FILMS, n) for n in ('Die.Hard.1988.1080p.BluRay.x264.mkv', 'Big.Buck.Bunny.2008.720p.WEB-DL.mkv', 'song.mp3'))
+# The same without any sound: some players refuse to play the others on a PC without a sound card.
+SILENT = [os.path.join(FILMS, 'silent', os.path.basename(f)) for f in (ONE, TWO)]
 SCREEN = (U.GetSystemMetrics(0), U.GetSystemMetrics(1))
 def sh(*a, sec=300):
     try: r = subprocess.run(a, capture_output=True, text=True, timeout=sec, errors='replace'); return r.returncode, r.stdout + r.stderr
@@ -18,6 +20,8 @@ def films():
     for f, c in ((ONE, 'testsrc2'), (TWO, 'smptebars')):
         r = sh('ffmpeg', '-y', '-f', 'lavfi', '-i', f'{c}=s=640x360:r=25:d=180', '-f', 'lavfi', '-i', 'sine=f=880:d=180', '-f', 'lavfi', '-i', 'sine=f=220:d=180', '-i', subs[0], '-i', subs[1], '-map', '0:v', '-map', '1:a', '-map', '2:a', '-map', '3', '-map', '4', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '25', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-c:s', 'srt',
                '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=tur', '-metadata:s:s:0', 'language=eng', '-metadata:s:s:1', 'language=tur', '-disposition:s:0', 'default', f); assert r[0] == 0, r[1][-800:]
+    os.makedirs(os.path.dirname(SILENT[0]), exist_ok=True)
+    for a, b in zip((ONE, TWO), SILENT): r = sh('ffmpeg', '-y', '-i', a, '-map', '0', '-map', '-0:a', '-c', 'copy', b); assert r[0] == 0, r[1][-800:]
     r = sh('ffmpeg', '-y', '-f', 'lavfi', '-i', 'sine=f=440:d=180', '-metadata', 'title=Night Train', '-metadata', 'artist=Shore', '-metadata', 'album=Lights', '-id3v2_version', '3', SONG); assert r[0] == 0, r[1][-800:]
 
 # ---- windows of others ----
@@ -70,12 +74,12 @@ V = 'seek next subs langs full'
 PLAYERS = dict(
     vlc=dict(name='VLC', pack='vlc', exe=['VideoLAN\\VLC\\vlc.exe'], a=['--no-qt-privacy-ask', '--no-qt-updates-notif', ONE, TWO], can='step next subs langs full', slow=45),
     mpchc=dict(name='MPC-HC', pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate', before=lambda: reg('HKCU\\Software\\MPC-HC\\MPC-HC\\Settings', 'UpdaterAutoCheck', 0)),
-    mpcbe=dict(name='MPC-BE', pack='mpc-be', calm=True, exe=['MPC-BE*\\mpc-be64.exe'], a=[ONE, TWO], can=V + ' rate'),
-    bsplayer=dict(name='BS.Player', pack='lavfilters', get=['http://download11.bsplayer.com/download/file/mirror1/bsplayer279.setup.exe'], md5='adcb3be5ad8998bc98ccd7782b960e84', quiet=['/S'], exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V),
+    mpcbe=dict(name='MPC-BE', pack='mpc-be', calm=True, exe=['MPC-BE*\\mpc-be64.exe'], a=SILENT, can='seek next subs full rate'),
+    bsplayer=dict(name='BS.Player', pack='lavfilters', get=['http://download11.bsplayer.com/download/file/mirror1/bsplayer279.setup.exe'], md5='adcb3be5ad8998bc98ccd7782b960e84', quiet=['/S'], exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V, raw=lambda: bsplayer()),
     gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
-    potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=[ONE, TWO], can=V + ' rate'),
+    potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=SILENT, can='seek next subs full rate'),
     smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can=V + ' step', late=1.5),
-    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[ONE], can=V + ' rate', slow=40, raw=lambda: kodi(), late=3),
+    kodi=dict(name='Kodi', pack='kodi', exe=['Kodi\\kodi.exe'], a=[], can=V + ' rate', slow=40, open=lambda: kodi('Player.Open', item=dict(file=ONE)), late=3),
     mpv=dict(name='mpv', pack='mpvio', exe=['**\\mpvio*\\tools\\mpv.exe', '**\\mpv.exe'], a=['--force-window=yes', ONE, TWO], can=V),
     winamp=dict(name='Winamp', pack='winamp', calm=True, exe=['Winamp\\winamp.exe'], a=[SONG], song=True, can='seek next'),
     aimp=dict(name='AIMP', get=[f'https://aimp.ru/files/windows/builds/aimp_5.40.{b}_w64.exe' for b in (2732, 2731, 2703, 2683)], quiet=['/SILENT', '/AUTO'], exe=['AIMP*\\AIMP.exe'], a=[SONG], song=True, can='seek next'),
@@ -87,7 +91,7 @@ PLAYERS = dict(
 def run(f, k):
     c = PLAYERS[k]; films(); exe = installed(c); check(f'{k}: is there', exe, c['exe'])
     if not exe: return
-    print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe); calm(name) if c.get('calm') else None
+    print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe)); name = os.path.basename(exe); calm(name) if c.get('calm') else None; c.get('open', lambda: 0)()
     try: play(f, k, c, pad)
     finally:
         shot(k + '-9'); print('     ', now(f)); print('     ', [w[1:4] for w in windows() if w[3]][:14]); sh('taskkill', '/F', '/T', '/IM', name); pad.end()
@@ -101,10 +105,22 @@ def calm(exe):
                 if w[2] == '#32770' and pc.stem(w[1]) == exe.lower(): print('      closes:', w[3], flush=True); U.PostMessageW(w[0], 0x10, 0, 0)
             time.sleep(.5)
     threading.Thread(target=go, daemon=True).start()
-def kodi():
-    import socket; s = socket.create_connection(('127.0.0.1', 9090), 3); s.settimeout(3)
-    for m, p in (('JSONRPC.Version', {}), ('Player.GetProperties', dict(playerid=1, properties=['subtitles', 'currentsubtitle', 'subtitleenabled', 'audiostreams', 'currentaudiostream', 'speed', 'time', 'live'])), ('Player.SetAudioStream', dict(playerid=1, stream=1)), ('GUI.GetProperties', dict(properties=['fullscreen']))):
-        s.sendall(pc.json.dumps(dict(jsonrpc='2.0', id=1, method=m, params=p)).encode()); time.sleep(.5); print('      says', s.recv(9999).decode()[:1500], flush=True)
+def bsplayer():
+    """Whether it writes the name of the file into our memory, as its bsp.h says, and when."""
+    K = ctypes.windll.kernel32; K.VirtualAlloc.restype = ctypes.c_void_p; K.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, W.DWORD, W.DWORD]; at = next(filter(None, (K.VirtualAlloc(i << 24, 4096, 0x3000, 4) for i in range(1, 127))))
+    class Data(ctypes.Structure): _fields_ = [('what', ctypes.c_size_t), ('n', W.DWORD), ('p', ctypes.c_void_p)]
+    U.SendMessageTimeoutW.argtypes = [W.HWND, W.UINT, ctypes.c_size_t, ctypes.c_void_p, W.UINT, W.UINT, ctypes.c_void_p]; adr = W.DWORD(at); d = Data(0x1010B, 4, ctypes.addressof(adr)); h = U.FindWindowW('BSPlayer', None); mine = U.FindWindowW('Notepad', None); us = W.HWND(ctypes.windll.kernel32.GetConsoleWindow() or 0)
+    own = U.CreateWindowExW(0, 'STATIC', 'me', 0, 0, 0, 9, 9, None, None, None, None)
+    for name, w in (('console', us.value or 0), ('own', own or 0)):
+        ctypes.memset(at, 0, 4096); r = ctypes.c_size_t(77); ok = U.SendMessageTimeoutW(h, 0x4A, w, ctypes.addressof(d), 2, 2000, ctypes.addressof(r)); a = ctypes.string_at(at, 120); time.sleep(1); print('      file name by', name, w, ok, r.value, a.rstrip(b'\0')[:120], ctypes.string_at(at, 120).rstrip(b'\0')[:120], flush=True)
+    for what in (0x10100, 0x10101, 0x10102, 0x10105, 0x10110, 0x10111, 0x10112): r = ctypes.c_size_t(77); U.SendMessageTimeoutW(h, 0x402, what, None, 2, 500, ctypes.addressof(r)); print('      asks', hex(what), r.value, flush=True)
+def kodi(m, **p):
+    """Tells Kodi something, as soon as it listens."""
+    import socket
+    for _ in range(60):
+        try: s = socket.create_connection(('127.0.0.1', 9090), 2); break
+        except OSError: time.sleep(1)
+    time.sleep(3); s.settimeout(5); s.sendall(pc.json.dumps(dict(jsonrpc='2.0', id=7, method=m, params=p)).encode()); print('      says', s.recv(9999).decode()[:300], flush=True)
 def play(f, k, c, pad):
     can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
     ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)
@@ -136,7 +152,7 @@ def play(f, k, c, pad):
     if has['full']: pad.up(); say('Pfull'); is_('fills the screen, or does not any more', until(lambda: whole() != was, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
     if has['full'] and has['seek']: say('Pseek,120000'); time.sleep(.6); is_('  … and can go to a place', near(f, 121500, 5000, 8), pos(f))
     if has['full']: say('Pfull'); is_('  … and back', until(lambda: whole() == was, 5), windows()[:5])
-    if has['next'] and len(c['a']) > 1 and not c.get('song') and TWO in c['a']: say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
+    if has['next'] and len(c['a']) > 1 and not c.get('song') and any(x.endswith(os.path.basename(TWO)) for x in c['a']): say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
     is_('nothing was ever typed into Notepad', pad.text().strip() == '', pad.text())
 
 def desk(f):

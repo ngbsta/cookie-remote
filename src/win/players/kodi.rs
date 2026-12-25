@@ -140,8 +140,19 @@ impl Talk for Kodi {
             Cmd::Subs(Pick::Next) => ("Player.SetSubtitle", sub(json!("next"), true)),
             Cmd::Subs(Pick::Off) => ("Player.SetSubtitle", json!({"playerid": id, "subtitle": "off"})),
             Cmd::Subs(Pick::At(i)) => ("Player.SetSubtitle", sub(json!(i), true)),
-            Cmd::Lang(Pick::At(i)) => ("Player.SetAudioStream", json!({"playerid": id, "stream": i})),
-            Cmd::Lang(_) => ("Player.SetAudioStream", json!({"playerid": id, "stream": "next"})),
+            Cmd::Lang(Pick::At(i)) => {
+                if self.ask("Player.SetAudioStream", json!({"playerid": id, "stream": i})).is_some_and(|r| r == "OK") {
+                    return true;
+                }
+                // For a film that was opened from outside it refuses that, but not to go on to the next one.
+                let Some(p) = self.ask("Player.GetProperties", json!({"playerid": id, "properties": ["audiostreams", "currentaudiostream"]})) else { return false };
+                let (n, at) = (p["audiostreams"].as_array().map_or(0, |l| l.len()), p["currentaudiostream"]["index"].as_u64().unwrap_or(0) as usize);
+                for _ in 0..(*i + n).saturating_sub(at) % n.max(1) {
+                    self.ask("Input.ExecuteAction", json!({"action": "audionextlanguage"}));
+                }
+                return n > 0;
+            }
+            Cmd::Lang(_) => ("Input.ExecuteAction", json!({"action": "audionextlanguage"})),
             Cmd::Full => {
                 // It has two kinds: its window fills the screen, and in the window the film instead of the menus. Both are meant here.
                 let film = self.ask("GUI.GetProperties", json!({"properties": ["fullscreen"]})).is_some_and(|p| p["fullscreen"] == true);

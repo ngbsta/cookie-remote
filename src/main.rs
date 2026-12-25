@@ -19,6 +19,7 @@ mod media;
 mod pages;
 mod pcui;
 mod power;
+mod remote;
 mod session;
 mod stream;
 mod themes;
@@ -28,7 +29,7 @@ mod touch;
 mod util;
 
 #[cfg(not(windows))]
-#[path = "mock.rs"]
+#[path = "mock/mod.rs"]
 mod plat;
 #[cfg(windows)]
 #[path = "win/mod.rs"]
