@@ -36,10 +36,21 @@ class Phone:
     def http(s, path, data=None):
         try: return urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{s.port}{path}{"&" if "?" in path else "?"}s={s.w.token}', data=data), timeout=30).read()
         except urllib.error.HTTPError as e: return e.code
+class lower:
+    """Starts a program with the trust that programs have for most people: medium, not high like everything here."""
+    def __init__(s, path):
+        K, A, P = ctypes.windll.kernel32, ctypes.windll.advapi32, ctypes.c_void_p; K.GetCurrentProcess.restype = P; own, new, sid = P(), P(), P(); B = ctypes.byref
+        A.OpenProcessToken(P(K.GetCurrentProcess()), 0xf01ff, B(own)); A.DuplicateTokenEx(own, 0xf01ff, None, 2, 1, B(new)); A.ConvertStringSidToSidW('S-1-16-8192', B(sid))
+        class Label(ctypes.Structure): _fields_ = [('sid', P), ('how', ctypes.c_ulong)]
+        class Start(ctypes.Structure): _fields_ = [('cb', ctypes.c_ulong), ('a', P * 3), ('n', ctypes.c_ulong * 8), ('w', ctypes.c_ushort * 2), ('b', P * 4)]
+        class Info(ctypes.Structure): _fields_ = [('process', P), ('thread', P), ('pid', ctypes.c_ulong), ('tid', ctypes.c_ulong)]
+        l = Label(sid, 0x20); assert A.SetTokenInformation(new, 25, B(l), ctypes.sizeof(l) + A.GetLengthSid(sid)), ctypes.GetLastError(); st, i = Start(), Info(); st.cb = ctypes.sizeof(st)
+        assert A.CreateProcessAsUserW(new, path, None, None, None, False, 0, None, None, B(st), B(i)), ctypes.GetLastError(); s.pid, s.h = i.pid, i.process
+    def kill(s): ctypes.windll.kernel32.TerminateProcess(ctypes.c_void_p(s.h), 1)
 def start(low=False):
     """`low`: without the rights of an administrator, which everything has here."""
     d = os.path.join(os.environ['APPDATA'], 'Cookimote'); os.makedirs(d, exist_ok=True); key = 'abcdefghijkmnpqrstuvwxyz23'
-    json.dump({'key': key, 'lang': 'en', 'skin': 'milk', 'favs': [], 'paired': True, 'tray_note': True}, open(os.path.join(d, 'settings.json'), 'w')); p = subprocess.Popen(['runas', '/trustlevel:0x20000', exe] if low else [exe]); time.sleep(6 if low else 4); pid = pid_of() if low else p.pid
+    json.dump({'key': key, 'lang': 'en', 'skin': 'milk', 'favs': [], 'paired': True, 'tray_note': True}, open(os.path.join(d, 'settings.json'), 'w')); p = lower(exe) if low else subprocess.Popen([exe]); time.sleep(5 if low else 4); pid = p.pid
     ports = [int(l.split()[1].rsplit(':', 1)[1]) for l in subprocess.run(['netstat', '-ano', '-p', 'TCP'], capture_output=True, text=True).stdout.split('\n') if 'LISTENING' in l and l.split()[-1] == str(pid)]; return p, Phone(ports[0], key)
 
 def clip(f):

@@ -90,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [web edge firefox, vlc, mpchc, mpcbe, smplayer, mpv, gom, potplayer, bsplayer, winamp, kodi]
+        what: [web edge, vlc, mpchc, mpcbe, smplayer, mpv, gom, potplayer, bsplayer, winamp, kodi]
     defaults:
       run:
         shell: bash
