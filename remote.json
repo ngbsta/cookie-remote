@@ -1,5 +1,5 @@
 {
-  "door": "https://ngbsta.github.io/cookimote/",
+  "door": "https://cookimote.github.io/",
   "signal": "cookimote-signal.pages.dev",
   "stun": [
     "stun.cloudflare.com:3478",

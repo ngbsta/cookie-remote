@@ -259,6 +259,16 @@ jobs:
       - run: |
           chmod +x exe/cookimote; pip -q install --break-system-packages playwright pillow && playwright install --with-deps chromium > /dev/null; (cd signal && npm ci --no-fund > /dev/null)
           sudo env "COOKIMOTE_EXE=$PWD/exe/cookimote" "PATH=$PATH" "PYTHONPATH=$(python3 -m site --user-site)" "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" bash hunt.sh
+  back:
+    if: contains(github.event.head_commit.message, 'wayback')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: powershell
+        run: |
+          tests\\windows\\back.ps1
+          exit $LASTEXITCODE
   realexe:
     if: contains(github.event.head_commit.message, 'real')
     runs-on: windows-latest
@@ -339,13 +349,3 @@ jobs:
           for f in sorted(glob.glob('pictures/*.png')):
               m = Image.open(f).convert('RGB'); m.thumbnail((1200, 1200)); o = io.BytesIO(); m.save(o, 'JPEG', quality=55); b = base64.b64encode(o.getvalue()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:phone-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
-  back:
-    if: contains(github.event.head_commit.message, 'wayback')
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - shell: powershell
-        run: |
-          tests\\windows\\back.ps1
-          exit $LASTEXITCODE
