@@ -11,7 +11,7 @@ def on(p, ms=15000):
     try: p.until(GO, ms); return True
     except TimeoutError: return False
 def says(p, t, ms=15000):
-    try: p.shows(t, ms); return True
+    try: return p.until(f'() => !!document.body && document.body.innerText.includes({json.dumps(t)})', ms)
     except TimeoutError: return False
 def letin(s, p):
     """The number on both sides, and yes in the window."""
@@ -168,7 +168,28 @@ def strangers(pw):
         return back
     p.ev('window.was = visits; 0'); back = within('ck-r-pc', storm); p.wait(1500); s.clear(); p.tap((187, 330)); p.wait(300); c('6000 packets of rubbish from the same network: the connection stands, and works', p.ev('live && visits === was') and s.log('button') == ['l', 'l'], (p.ev('[live, visits, was]'), s.log())); c('  … and nobody gets an answer', not back, back[:2]); c('no page errors', not errors(p), errors(p)[:3]); w.end()
 
-PARTS = dict(way=way, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers)
+def pages(pw):
+    """The little page and what it keeps: a phone that is connected at home, the icon on the home screen, a new version on the PC, two PCs, no internet."""
+    w = Place(pw); s = w.pc; w.net.go('home')
+    # a phone that uses it at home already, with settings of its own
+    p = Phone(pw, s, url=f'http://192.168.1.10:{s.port}/#k={s.key}', browser=w.b, standalone=False).on(); p.wait(2200); p.ev("closeSheet()"); p.wait(500); p.ev("S.speed = 3.1; S.natural = false; save(); 0"); me = p.ev('info.me'); n = len(s.state['devices']); s.win.send('{"t":"lang","v":"tr"}'); p.until("LANG === 'tr'")
+    c('connected at home, by the old way', [x['road'] for x in s.state['phones']] == ['home'] and me, s.state['phones']); s.win.send(json.dumps({'t': 'invite', 'id': me['id']})); c('one tap at the PC, and the phone shows the way', p.until("app.classList.contains('sheet') && !!document.querySelector('#sheetb a[href*=\"#i=\"]')", 5000), p.ev("$('sheetb').innerText")); a = p.g.locator('#sheetb a').first.get_attribute('href'); c('  … the invitation went over the home network covered', not any(a.split('#i=')[1].split('&')[0][20:60] in str(x) for x in s.log()))
+    p.g.locator('#sheetb a').first.click(); c('one tap on the phone, and it is in, without a question', on(p, 20000) and not s.state['remote']['ask'], state(p)); c('  … as the same phone', len(s.state['devices']) == n and next(d for d in s.state['devices'] if d['id'] == me['id'])['far'], s.state['devices']); c('  … with its settings and its language', p.ev('[S.speed, S.natural, LANG]') == [3.1, False, 'tr'], p.ev('[S.speed, S.natural, LANG]')); c('  … at home, and encrypted', p.until("info.road === 'near'", 4000)); c('  … it is not asked for its name again', not p.ev("app.classList.contains('sheet') && !!$('f1')"))
+    s.win.send('{"t":"lang","v":"en"}'); p.until("LANG === 'en'")
+    # the icon: another memory, the same phone
+    w.net.go('wifi'); p.wait(1500); p.ev("store.set('add', 1); settled = 'name'; addSheet(''); 0"); p.until("location.hash.startsWith('#m=')", 16000); icon = p.g.url; c('while the way to an icon is on the screen the address carries an invitation', '&s=' in icon, icon[:60]); p.ev('closeSheet()'); p.wait(700); c('  … and nothing afterwards', '#' not in p.g.url, p.g.url)
+    q = w.phone(icon, standalone=True); c('the icon opens: in, without a question', on(q) and not s.state['remote']['ask'], state(q)); c('  … as the same phone, with its settings', len(s.state['devices']) == n and q.ev('info.me.id') == me['id'] and q.ev('S.speed') == 3.1, (s.state['devices'], q.ev('S.speed'))); c('  … both may be there at once', len(far(s)) == 2, s.state['phones']); q.g.goto('about:blank'); q.g.goto(icon); c('  … an icon opens with its old address for ever: it goes on', on(q), state(q)); c('  … and there is still one phone on the list', len(s.state['devices']) == n)
+    r = w.phone(icon); c('the same address on another phone: worth nothing any more', says(r, 'no longer valid') or says(r, "Can't reach", 100), state(r)); r.close()
+    # the phone that has two PCs
+    t = w.net.pc(port=2771); u = invitation(t); q.g.goto('about:blank'); q.g.goto(u); letin(t, q); c('a second PC', on(q) and q.ev('info.pc') and far(t), state(q)); q.g.goto('about:blank'); q.g.goto(w.door.url); c('now it asks which one', says(q, 'Which PC') and q.g.locator('#x button').count() == 2, state(q)); q.g.locator('#x button').nth(1).click(); c('  … and goes there', on(q), state(q)); t.stop()
+    # a new version on the PC
+    q.g.goto('about:blank'); q.g.goto(w.door.url); says(q, 'Which PC'); import shutil; web = tempfile.mkdtemp() + '/web'; shutil.copytree(os.path.join(ROOT, 'web'), web); f = web + '/words.js'; open(f, 'a').write("\nwindow.NEWER = 1;\n"); s.p.kill(); s.p.wait(); s = w.pc = w.net.pc(on=False, home=s.home, env={'COOKIMOTE_WEB': web, 'COOKIMOTE_BUILD': '3.0.1-1'}, live=False); s.until(lambda st: st['remote']['up'], 10)
+    c('a new version on the PC while the page stays open: it takes the new page', p.until("window.NEWER === 1 && live", 40000), state(p)); q.close()
+    # no internet at all, and the page itself is not to be had
+    p.wait(1500); c('the page is kept on the phone', p.ev("caches.keys().then(l => l.some(k => k.startsWith('cookimote-door-')))")); w.door.stop(); w.net.go('none'); p.g.reload(); c('no internet: the page opens all the same, and leads home', p.until("!!document.getElementById('app')") and says(p, 'This phone has no internet', 25000) and p.g.locator('#lostx a[href^="http://"]').count() == 1, state(p)); w.net.go('home'); p.g.locator('#lostx a').first.click(); p.wait(1500); c('  … to the address of the PC there', on(p, 9000) and p.ev('way.home'), (p.g.url, state(p)))
+    c('no page errors', not errors(p), errors(p)[:3]); w.end()
+
+PARTS = dict(way=way, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS:

@@ -198,10 +198,10 @@ impl App {
         c.devices.push(Device { id: id.clone(), name, tablet, made: unix_ms(), seen: unix_ms(), ..Default::default() });
         id
     }
-    /// Where a phone that came from afar finds this PC at home, with a key for it: for when something on the internet is missing.
-    pub fn home_address(&self, id: &str) -> Option<String> {
+    /// A key with which a phone that came from afar gets in at home too: for when something on the internet is missing.
+    pub fn home_key(&self, id: &str) -> Option<String> {
         let k = Key { id: random_text::<8>(), key: Secret::new(new_key()), used: unix_ms() };
-        let a = format!("{}/#k={}.{}", self.addresses().first()?, k.id, k.key.get());
+        let a = format!("{}.{}", k.id, k.key.get());
         {
             let mut c = self.cfg.get();
             let d = c.devices.iter_mut().find(|d| d.id == id)?;

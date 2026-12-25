@@ -98,10 +98,16 @@ function call(p, keep, on) {
   return { ask, close: quit, send: m => { if (up && !done) talk.c.send(m); } };
 }
 
+/* The address of the PC at home, for when something on the internet is missing. Not every Android knows what to do with a name there, so it gets the number. */
+function atHome(p) {
+  const l = p.addr || [], a = /iPhone|iPad|Mac/.test(navigator.platform) ? l[0] : l.find(x => /^http:\/\/\d/.test(x)) || l[0];
+  return p.home && a ? a + '/#k=' + p.home : '';
+}
+
 /* The way itself, for the page that comes from the PC. `page(v)` sees to it that the one that belongs to the version on the PC is here, and says whether this one here
    can stay. The first attempt may be made before there is any: `lend` then hands the connection over, with everything that has been said meanwhile. */
 function wayTo(p, { keep, lose, ask: wait, page }) {
-  let link = null, tell = null, spare = false, said = [], hello = null, moved = null; const urls = [];
+  let link = null, tell = null, spare = false, said = [], hello = null, moved = null, shown = null; const urls = [];
   const url = r => { const u = URL.createObjectURL(new Blob([r.body], { type: r.kind })); urls.push(u); if (urls.length > 12) URL.revokeObjectURL(urls.shift()); return u; };
   const start = () => {
     let fresh = false, seen = false;
@@ -111,10 +117,10 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
       text(m) {
         if (!seen) {
           const v = JSON.parse(m); if (v.t !== 'ok') { if (v.t === 'no') { if (v.why === 'gone') lose(); end(v.why); } return; }
-          seen = true; p.name = v.pc; p.used = Date.now(); keep(); if (!p.home) mine.send('{"t":"home"}');
+          seen = true; p.name = v.pc; p.used = Date.now(); p.addr = v.addr; keep(); if (!p.home) mine.send('{"t":"home"}');
           page(v, path => mine.ask(path).then(r => r.body)).then(stays => { if (!stays || link !== mine) return; hello = { v, fresh }; if (tell) { const l = said; said = []; tell.ready(v, fresh); for (const x of l) if (tell) tell.text(x); else said.push(x); } }, () => end('away')); return;
         }
-        if (m[0] === '{') { const v = JSON.parse(m); if (v.t === 'home') { p.home = v.u; keep(); return; } if (v.t === 'move') { if (moved) moved(v.i); return; } if (v.t === 'no' && v.why === 'gone') lose(); }
+        if (m[0] === '{') { const v = JSON.parse(m); if (v.t === 'home') { p.home = v.k; keep(); return; } if (v.t === 'move') { if (moved) moved(v.i); return; } if (v.t === 'no' && v.why === 'gone') lose(); }
         if (tell && hello) tell.text(m); else said.push(m);
       },
       frame(b) { if (tell) tell.frame(b); },
@@ -140,14 +146,16 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
     post: (path, body) => link ? link.ask(path, new Blob([body])).then(() => {}) : Promise.reject({ why: 'failed' }),
     put: (file, name, how) => link ? link.ask('/up?n=' + encodeURIComponent(name), file, how).then(r => JSON.parse(new TextDecoder().decode(r.body)).name) : Promise.reject({ why: 'failed' }),
     settle: async () => 'name', where: () => location.host + location.pathname.replace(/\/$/, ''), carried: p.carried,
-    /* The address of the PC at home, for when something on the internet is missing. */
-    local: () => p.home || '',
+    local: () => atHome(p),
     /* An iPhone keeps what an icon on the home screen knows apart from Safari. So while the page shows how to make one, the address carries an invitation for
        it, good for one time. Nothing of it stays behind here. */
     async icon(on, kept) {
-      if (!on || !link) { if (location.hash) history.replaceState(history.state, '', location.pathname); return; }
-      const m = await Promise.race([new Promise(r => { moved = r; link.send('{"t":"move"}'); }), later(4000, '')]);
-      if (m) history.replaceState(history.state, '', `${location.pathname}#${m.replace(/^i=/, 'm=')}&s=${encodeURIComponent(JSON.stringify(kept))}`);
+      const mine = shown = on && {}; if (!on) { if (location.hash) history.replaceState(history.state, '', location.pathname); return; }
+      // The connection may break in between. An icon without an invitation would lead nowhere, so it asks until it has one.
+      for (let m = ''; !m && shown === mine;) {
+        m = await Promise.race([new Promise(r => { moved = r; if (link) link.send('{"t":"move"}'); }), later(3000, '')]);
+        if (m && shown === mine) history.replaceState(history.state, '', `${location.pathname}#${m.replace(/^i=/, 'm=')}&s=${encodeURIComponent(JSON.stringify(kept))}`);
+      }
     },
   };
 }

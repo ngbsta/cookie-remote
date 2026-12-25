@@ -53,7 +53,7 @@ fn build(html: String, css: &[String], js: &[String], start: &str, part: &str, t
             .replace("%SKIN%", &theme.id)
             .replace("%PART%", part)
             .replace("%VER%", crate::app::VERSION)
-            .replace("%BUILD%", crate::app::BUILD)
+            .replace("%BUILD%", &crate::app::build())
             .replace("%WAKE%", &crate::util::base64(include_bytes!("../web/wake.mp4"))),
     )
 }

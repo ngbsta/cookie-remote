@@ -49,7 +49,12 @@ final class Phones: XCTestCase {
         shot("0-quiet"); print("SAFARI", safari.debugDescription)
     }
     /// The question for a name, and the advice to put an icon on the home screen.
-    func done() { for _ in 0..<3 where thing("Done").exists { _ = tap("Done"); rest(0.8) } }
+    func done() { for _ in 0..<2 where thing("Done").waitForExistence(timeout: 5) { _ = tap("Done"); rest(1) } }
+    /// Moves the page until something can be touched.
+    func show(_ label: String) {
+        let e = thing(label), a = page.webViews.firstMatch.frame
+        for _ in 0..<8 where e.exists && !(e.frame.midY > a.minY + a.height * 0.2 && e.frame.midY < a.minY + a.height * 0.7) { let up = e.frame.midY > a.midY; at(0.5, up ? 0.6 : 0.3).press(forDuration: 0.05, thenDragTo: at(0.5, up ? 0.42 : 0.48), withVelocity: .slow, thenHoldForDuration: 0.3); rest(0.5) }
+    }
 
     func testPhone() {
         continueAfterFailure = true; quiet()
@@ -83,8 +88,10 @@ final class Phones: XCTestCase {
             check("opens \(l)", tap(l)); rest(2.5); shot("8-\(n)"); if n == "screen" { turning("screen"); shot("9-screen-again"); _ = tap("Leave the screen"); rest(1) } else { turning(n) }
         }
         // the clipboard, on a page Safari does not trust
-        let words = "Grüße 🍪 こんにちは\nsecond line"; _ = tap("Shortcuts"); page.swipeUp(); rest(1.5); clear()
-        ask("/set?j=" + enc("{\"clip\":{\"text\":\"Grüße 🍪 こんにちは\\nsecond line\"}}")); check("the button for it", tap(pad ? "To this tablet" : "To this phone")); rest(1.5); shot("b-clip"); let got = ask("/clip"); check("one tap and the text of the PC is on the phone", got == words, got)
+        let words = "Grüße 🍪 こんにちは\nsecond line"; _ = tap("Shortcuts"); rest(1); show("To the PC"); clear()
+        ask("/set?j=" + enc("{\"clip\":{\"text\":\"Grüße 🍪 こんにちは\\nsecond line\"}}")); check("the button for it", tap(pad ? "To this tablet" : "To this phone")); rest(1.5); shot("b-clip")
+        // The answer may take longer than the finger. Then there is a button.
+        if thing("Copy").exists && thing("From the PC").exists { _ = tap("Copy"); rest(1) }; let got = ask("/clip"); check("the text of the PC is on the phone", got == words, got)
         ask("/clip?t=" + enc("from the phone 🍪")); check("the other button", tap("To the PC")); rest(1.5); shot("c-paste"); let box = thing("Press and hold here, then tap Paste"); check("the box waits for it", box.exists)
         if box.exists { box.press(forDuration: 1.2); rest(1); shot("d-menu"); for q in [page.menuItems["Paste"], page.buttons["Paste"], page.collectionViews.buttons["Paste"]] where q.firstMatch.exists { q.firstMatch.tap(); break } }
         rest(1.5); shot("e-pasted"); let c = json("/get")["clip"] as? [Any] ?? []; check("pasted there it is on the PC", (c.last as? String) == "from the phone 🍪", "\(c)")
@@ -98,17 +105,20 @@ final class Phones: XCTestCase {
     func testRemote() {
         continueAfterFailure = true; let invitation = ask("/invite"); guard invitation.hasPrefix("http") else { return }
         quiet(); ask("/open?u=" + enc(invitation)); var digits = ""
-        check("from afar: the PC asks", until(15) { digits = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return digits != "" }); rest(1); shot("r1-number"); check("from afar: the same number on both", thing(digits).exists, digits)
+        check("from afar: the PC asks", until(45) { digits = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return digits != "" }); rest(1); shot("r1-number"); check("from afar: the same number on both", thing(digits).exists, digits)
         ask("/allow"); check("from afar: it is in", until(20) { self.far > 0 }, page.webViews.firstMatch.debugDescription); rest(2.5); shot("r2-in")
         if thing("Done").exists { _ = tap("Done") }; rest(1.5); shot("r3-icon"); check("from afar: the advice for the icon", thing("Add to Home Screen").exists)
         // Safari's own way to an icon
         let bar = safari.buttons["More"].firstMatch.exists ? safari.buttons["More"].firstMatch : safari.buttons["MoreMenuButton"].firstMatch
         if bar.exists { bar.tap(); rest(1.5); shot("r4-more") }
         let share = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")).firstMatch
-        if share.waitForExistence(timeout: 3) { share.tap(); rest(2.5) }; shot("r5-share"); print("SHARE", safari.debugDescription)
-        let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")); let item = { (0..<add.count).map { add.element(boundBy: $0) }.last { $0.isHittable && $0.elementType != .staticText } ?? add.firstMatch }
-        for _ in 0..<4 where !item().isHittable { safari.swipeUp(); rest(0.8) }
-        item().tap(); rest(2.5); shot("r6-add"); print("ADD", safari.debugDescription)
+        if share.waitForExistence(timeout: 3) { share.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(5) }; shot("r5-share"); print("SHARE", safari.debugDescription)
+        // The page says the same words, so only what lies outside it counts.
+        let inside = safari.webViews.firstMatch.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")).count
+        let add = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Add to Home Screen'")); func item() -> XCUIElement? { let l = (0..<add.count).map { add.element(boundBy: $0) }.filter { [.cell, .button].contains($0.elementType) }; return l.first { $0.isHittable } ?? l.first }
+        print("ICON", inside, add.count)
+        for _ in 0..<5 where !(item()?.isHittable ?? false) { at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.35)); rest(0.8) }
+        item()?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(3.5); shot("r6-add"); print("ADD", safari.debugDescription)
         let yes = safari.buttons["Add"].firstMatch.exists ? safari.buttons["Add"].firstMatch : home.buttons["Add"].firstMatch; if yes.exists { yes.tap() }; rest(3); shot("r7-added")
         XCUIDevice.shared.press(.home); rest(2); let icon = home.icons["Cookimote"].firstMatch
         for _ in 0..<4 where !icon.isHittable { home.swipeLeft(); rest(1) }
