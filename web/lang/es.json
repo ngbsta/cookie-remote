@@ -422,6 +422,7 @@
     "e:fault": "Una parte falló y se reinició (%1)"
   },
   "tray": {
+    "menu": "Enviar con Cookimote",
     "open": "Abrir Cookimote",
     "copy": "Copiar el enlace para el teléfono",
     "keep-on": "Cancelar el apagado",

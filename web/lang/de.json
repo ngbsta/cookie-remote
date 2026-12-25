@@ -422,6 +422,7 @@
     "e:fault": "Ein Teil ist ausgefallen und wurde neu gestartet (%1)"
   },
   "tray": {
+    "menu": "Mit Cookimote senden",
     "open": "Cookimote öffnen",
     "copy": "Link fürs Handy kopieren",
     "keep-on": "Herunterfahren abbrechen",

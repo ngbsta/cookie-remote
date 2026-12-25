@@ -422,6 +422,7 @@
     "e:fault": "Bir bölüm hata verdi ve yeniden başladı (%1)"
   },
   "tray": {
+    "menu": "Cookimote ile gönder",
     "open": "Cookimote'u aç",
     "copy": "Telefon bağlantısını kopyala",
     "keep-on": "Kapanmayı iptal et",

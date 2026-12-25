@@ -1,5 +1,5 @@
 //! The window, the tray icon and the rule that only one copy runs.
-use super::{sys, web::{Page, Web, MISSING}, wide};
+use super::{shell, sys, web::{Page, Web, MISSING}, wide};
 use crate::app::{app, NAME};
 use crate::before;
 use crate::util::Lock;
@@ -18,7 +18,7 @@ use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-const HOST: PCWSTR = w!("CookimoteHost");
+pub(super) const HOST: PCWSTR = w!("CookimoteHost");
 const MAIN: PCWSTR = w!("CookimoteWindow");
 /// Size of the page inside the window at 100% scale. Fits a 1080p TV at 150%.
 const SIZE: (i32, i32) = (720, 585);
@@ -81,6 +81,7 @@ pub fn status_changed(names: String) {
 }
 pub fn language_changed() {
     post(M_STATUS, 0, 0);
+    shell::refresh_row();
 }
 pub fn skin_changed() {
     post(M_SKIN, 0, 0);
@@ -132,6 +133,9 @@ pub fn main() {
         let _ = sys::allow_phones();
         return;
     }
+    if shell::helper(&args) {
+        return;
+    }
     let quiet = args.iter().any(|a| a == "--tray");
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -155,6 +159,7 @@ pub fn main() {
         after_update();
         sys::take_over();
         sys::refresh_autostart();
+        shell::refresh_row();
         dark_menus();
         tray(NIM_ADD, None);
         if !quiet {
@@ -261,7 +266,7 @@ unsafe fn create_host() {
                 HOST_WND.store(h.0 as isize, Relaxed);
             }
             // Also from a copy with fewer rights, or it could not ask one that runs as administrator to come up or to leave.
-            for m in [TASKBAR.load(Relaxed), M_BUILD, M_SHOW, M_QUIT] {
+            for m in [TASKBAR.load(Relaxed), M_BUILD, M_SHOW, M_QUIT, WM_COPYDATA] {
                 let _ = ChangeWindowMessageFilterEx(h, m, MSGFLT_ALLOW, None);
             }
         }
@@ -342,6 +347,7 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             M_BUILD => return LRESULT(BUILD),
             M_SHOW => show(),
             M_QUIT => PostQuitMessage(0),
+            WM_COPYDATA => return shell::received(l),
             _ if h != host() => return DefWindowProcW(h, m, w, l),      // the one with the old name hears nothing else
             M_STATUS => tray(NIM_MODIFY, None),
             M_SKIN => {

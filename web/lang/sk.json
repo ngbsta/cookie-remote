@@ -422,6 +422,7 @@
     "e:fault": "Jedna časť zlyhala a bola znova spustená (%1)"
   },
   "tray": {
+    "menu": "Odoslať cez Cookimote",
     "open": "Otvoriť Cookimote",
     "copy": "Kopírovať odkaz pre telefón",
     "keep-on": "Zrušiť vypnutie",

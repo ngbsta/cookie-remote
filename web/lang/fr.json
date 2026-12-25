@@ -422,6 +422,7 @@
     "e:fault": "Une partie a échoué et a été relancée (%1)"
   },
   "tray": {
+    "menu": "Envoyer avec Cookimote",
     "open": "Ouvrir Cookimote",
     "copy": "Copier le lien pour le téléphone",
     "keep-on": "Annuler l'extinction",

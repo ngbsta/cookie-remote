@@ -422,6 +422,7 @@
     "e:fault": "Jedna część zawiodła i uruchomiono ją ponownie (%1)"
   },
   "tray": {
+    "menu": "Wyślij przez Cookimote",
     "open": "Otwórz Cookimote",
     "copy": "Kopiuj link dla telefonu",
     "keep-on": "Anuluj wyłączenie",

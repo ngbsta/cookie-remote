@@ -422,6 +422,7 @@
     "e:fault": "A part failed and was started again (%1)"
   },
   "tray": {
+    "menu": "Send with Cookimote",
     "open": "Open Cookimote",
     "copy": "Copy the phone link",
     "keep-on": "Cancel the shutdown",

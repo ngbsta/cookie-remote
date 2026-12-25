@@ -422,6 +422,7 @@
     "e:fault": "Jedna část selhala a byla znovu spuštěna (%1)"
   },
   "tray": {
+    "menu": "Odeslat přes Cookimote",
     "open": "Otevřít Cookimote",
     "copy": "Kopírovat odkaz pro telefon",
     "keep-on": "Zrušit vypnutí",

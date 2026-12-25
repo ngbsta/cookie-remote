@@ -23,6 +23,7 @@ mod pages;
 mod pcui;
 mod power;
 mod remote;
+mod send;
 mod session;
 mod stream;
 mod themes;
