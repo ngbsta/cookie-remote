@@ -77,7 +77,7 @@ if __name__ == '__main__':
                 press('Allow'); t0 = time.time(); ok = q.until("!!document.getElementById('app') && app.classList.contains('on')", 25); check('it is in', ok, q.text()[:300]); print('      after', round(time.time() - t0, 2), 's', flush=True); shot('5-in')
                 if ok:
                     use(q); t0 = time.time(); q.g.reload(); check('opened again it is in at once', q.until("!!document.getElementById('app') && app.classList.contains('on')", 25)); print('      after', round(time.time() - t0, 2), 's', flush=True)
-                    press('Remote access') if [t for t in things() if t[0] == 'Button' and t[1] == 'Remote access'] else None; check('switched off: the phone hears it', q.until("document.body.innerText.includes('Remote access is switched off')", 12), q.text()[:300]); shot('6-off'); q.g.screenshot(path=os.path.join(out, 'phone-off.png')); time.sleep(3); check('  … and nothing goes out any more', not net(), net())
+                    press('Back'); press('Remote access'); check('switched off: the phone hears it', q.until("document.body.innerText.includes('Remote access is switched off')", 12), q.text()[:300]); shot('6-off'); q.g.screenshot(path=os.path.join(out, 'phone-off.png')); time.sleep(3); check('  … and nothing goes out any more', not net(), net())
                 q.b.close()
     finally:
         p.kill(); f = os.path.join(os.path.dirname(settings), 'cookimote.log'); print('--- the log'); print(open(f, encoding='utf-8').read()[-5000:] if os.path.exists(f) else 'there is none', flush=True)

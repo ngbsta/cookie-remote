@@ -161,7 +161,7 @@ The first letter says what it is; numbers are written as decimals.
 ### The first message
 
 `{"t":"ok", …}`: `pc` its name, `ver` and `build`, `id` of this run, `addr` its addresses, best first, `mons` its monitors `[{w,h,name,main}]`, `favs`, `lang`, `skin`, `power`, `boot` (after a restart Cookimote
-comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name,far}`, `new` (it was let in just now), `road` (from afar only).
+comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name,far}`, `new` (at home: it was let in just now; from afar the letter said so), `road` (from afar only).
 
 ### Messages from the PC
 
@@ -210,7 +210,7 @@ knows how much the way can carry. What stands still is sent once more in fine qu
 | `POST /clip?k=t` or `k=i` | puts text or a PNG picture there; with `&paste=1` it is pasted at once |
 | `GET /art?v=PATH` | the picture that `now.art` names |
 | `GET /theme/…` | files of the themes |
-| `GET /` | the page itself, packed with gzip; with `?plain=1` unpacked |
+| `GET /` | the page itself. From afar it is packed with gzip, or with `?plain=1` as it is. |
 
 At home these are HTTP requests to the same address, with the token of the connection as `s=TOKEN` in the query. Whoever has none gets 403.
 
