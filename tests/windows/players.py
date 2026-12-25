@@ -56,11 +56,11 @@ def inside(h, most=60):
     return pc.ps(f"Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $e = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]{h}); $l = $e.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition); \"$($l.Count) elements\"; $l | Select -First {most} | % {{ $_.Current.ControlType.ProgrammaticName + '|' + $_.Current.Name + '|' + $_.Current.ClassName + '|' + $_.Current.BoundingRectangle }}")
 def installed(c):
     """From chocolatey, or from the makers themselves if it has none that works."""
-    names, pack = c['exe'], c.get('pack'); e = find(*names); f = os.path.join(FILMS, 'setup.exe')
+    names, pack = c['exe'], c.get('pack'); e = find(*names); f = os.path.join(FILMS, 'setup.exe'); own = 'get' in c
     for u in c.get('get', []) if not e else []:
         r = sh('curl', '-sSLf', '-A', 'Mozilla/5.0', '-o', f, u); h = hashlib.md5(open(f, 'rb').read()).hexdigest() if r[0] == 0 else ''; print('     ', u, r[0], r[1][-120:].strip(), h, flush=True)
         if r[0] == 0 and c.get('md5', h) == h: print('      setup', sh(f, *c['quiet'], sec=120), flush=True); e = find(*names); break
-    if not e and pack:
+    if pack and (own or not e):
         for p in pack.split('+'): c, o = sh('choco', 'install', *p.split('='), '-y', '--no-progress', '--ignore-checksums') if '=' not in p else sh('choco', 'install', p.split('=')[0], '--version', p.split('=')[1], '-y', '--no-progress'); print('     ', p, c, [l.strip() for l in o.split('\n') if 'installed' in l.lower() or 'v' in l and 'approved' in l.lower() or 'too long' in l][-3:], flush=True)
         e = find(*names)
     return e
@@ -68,10 +68,10 @@ def installed(c):
 # pack: its name at chocolatey; exe: where it may be; a: what it is started with; can: what the phone has to offer for it (seek, step, next, rate, subs, langs, full)
 V = 'seek next subs langs full'
 PLAYERS = dict(
-    vlc=dict(name='VLC', pack='vlc', exe=['VideoLAN\\VLC\\vlc.exe'], a=['--no-qt-privacy-ask', '--no-qt-updates-notif', ONE, TWO], can=V + ' step', slow=45),
+    vlc=dict(name='VLC', pack='vlc', exe=['VideoLAN\\VLC\\vlc.exe'], a=['--no-qt-privacy-ask', '--no-qt-updates-notif', ONE, TWO], can='step next subs langs full', slow=45),
     mpchc=dict(name='MPC-HC', pack='mpc-hc-clsid2', exe=['MPC-HC*\\mpc-hc64.exe'], a=[ONE, TWO], can=V + ' rate', before=lambda: reg('HKCU\\Software\\MPC-HC\\MPC-HC\\Settings', 'UpdaterAutoCheck', 0)),
     mpcbe=dict(name='MPC-BE', pack='mpc-be', calm=True, exe=['MPC-BE*\\mpc-be64.exe'], a=[ONE, TWO], can=V + ' rate'),
-    bsplayer=dict(name='BS.Player', get=['http://download11.bsplayer.com/download/file/mirror1/bsplayer279.setup.exe'], md5='adcb3be5ad8998bc98ccd7782b960e84', quiet=['/S'], exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V),
+    bsplayer=dict(name='BS.Player', pack='lavfilters', get=['http://download11.bsplayer.com/download/file/mirror1/bsplayer279.setup.exe'], md5='adcb3be5ad8998bc98ccd7782b960e84', quiet=['/S'], exe=['Webteh\\BSPlayer*\\bsplayer.exe', 'BSPlayer*\\bsplayer.exe', '**\\bsplayer.exe'], a=[ONE], can=V),
     gom=dict(name='GOM Player', pack='gom-player', exe=['GOM*\\GOM.exe', '*\\GOM*\\GOM.exe', 'GOM\\**\\GOM*.exe'], a=[ONE], can='step next subs full'),
     potplayer=dict(name='PotPlayer', pack='potplayer', exe=['DAUM\\PotPlayer\\PotPlayerMini64.exe', '**\\PotPlayerMini64.exe'], a=[ONE, TWO], can=V + ' rate'),
     smplayer=dict(name='SMPlayer', pack='smplayer', exe=['SMPlayer\\smplayer.exe'], a=[ONE, TWO], can=V + ' step', late=1.5),
@@ -103,7 +103,7 @@ def calm(exe):
     threading.Thread(target=go, daemon=True).start()
 def kodi():
     import socket; s = socket.create_connection(('127.0.0.1', 9090), 3); s.settimeout(3)
-    for m, p in (('JSONRPC.Version', {}), ('Player.GetProperties', dict(playerid=1, properties=['subtitles', 'currentsubtitle', 'subtitleenabled', 'audiostreams', 'currentaudiostream', 'speed', 'time'])), ('Player.SetAudioStream', dict(playerid=1, stream=1)), ('GUI.GetProperties', dict(properties=['fullscreen']))):
+    for m, p in (('JSONRPC.Version', {}), ('Player.GetProperties', dict(playerid=1, properties=['subtitles', 'currentsubtitle', 'subtitleenabled', 'audiostreams', 'currentaudiostream', 'speed', 'time', 'live'])), ('Player.SetAudioStream', dict(playerid=1, stream=1)), ('GUI.GetProperties', dict(properties=['fullscreen']))):
         s.sendall(pc.json.dumps(dict(jsonrpc='2.0', id=1, method=m, params=p)).encode()); time.sleep(.5); print('      says', s.recv(9999).decode()[:1500], flush=True)
 def play(f, k, c, pad):
     can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
@@ -111,7 +111,6 @@ def play(f, k, c, pad):
     if not n.get('on'): return
     c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
     if 'seek' in can and not has['seek']: h = next((w[0] for w in windows() if want.split(' (')[0].split()[0] in w[3]), 0); print('      in its window:', inside(h), flush=True)
-    if 'raw' in c: c['raw']()
     if has['seek']: is_('knows how long it takes', abs(n['dur'] - 180000) < 1500)
     is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); a = pos(f); time.sleep(2); time_ok = not has['seek'] or 1200 < pos(f) - a < 3300; is_('its time runs', time_ok, (a, pos(f)))
     is_('Notepad is in front', pad.up()); say('Pplay'); r = until(lambda: now(f).get('play') is False, 4); time.sleep(1.8); a = pos(f); time.sleep(1.5); is_('pauses, and stays there', r and now(f).get('play') is False and abs(pos(f) - a) < 700, (a, pos(f), now(f)))
@@ -132,6 +131,7 @@ def play(f, k, c, pad):
         l = now(f).get('langs') or {}
         if l.get('l'): is_('languages by name', len(l['l']) == 2, l); say('Plang,1'); is_('the second one', until(lambda: now(f)['langs']['i'] == 1, 3))
         else: say('Plang,n'); time.sleep(1); shot(k + '-6lang')
+    if 'raw' in c: c['raw']()
     was = whole()
     if has['full']: pad.up(); say('Pfull'); is_('fills the screen, or does not any more', until(lambda: whole() != was, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
     if has['full'] and has['seek']: say('Pseek,120000'); time.sleep(.6); is_('  … and can go to a place', near(f, 121500, 5000, 8), pos(f))
@@ -145,3 +145,29 @@ def desk(f):
     me = l['Notepad']['i']; e = subprocess.Popen(['mspaint.exe']); until(lambda: U.FindWindowW('MSPaintApp', None)); time.sleep(2); f.say({'t': 'win', 'i': me, 'do': 'front'}); check('one comes to the front', until(lambda: U.GetForegroundWindow() == pad.h, 3), front()); f.say({'t': 'win', 'i': me, 'do': 'min'}); check('one goes down', until(lambda: U.IsIconic(pad.h), 3)); time.sleep(.5); check('  … and the list says so', next(w for w in f.last('wins')['l'] if w['i'] == me)['min'], f.last('wins'))
     f.say({'t': 'win', 'i': me, 'do': 'front'}); check('  … and up again', until(lambda: U.GetForegroundWindow() == pad.h and not U.IsIconic(pad.h), 3)); f.say('tunsaved'); time.sleep(.8); f.say({'t': 'win', 'i': me, 'do': 'close'}); time.sleep(1.5); shot('desk-close'); check('unsaved work: Notepad asks and stays', U.IsWindow(pad.h) and pad.p.poll() is None); pad.end(); e.kill()
     f.say({'t': 'power', 'do': 'restart'}); r = until(lambda: (f.last('power') or {}).get('p') and f.last('power')['p']['do'] == 'restart'); f.say({'t': 'power', 'do': 'cancel'}); check('restart can be taken back', r and until(lambda: f.last('power')['p'] is None), f.last('power')); check('knows what a restart would mean for the phone', f.info.get('boot') in ('ask', 'hand', ''), f.info.get('boot')); f.say('Pouts'); r = until(lambda: f.last('outs')); check('the mixer answers, even without a sound card', r and isinstance(r['apps'], list), r)
+
+def small(name, title, films):
+    """A little program with a window that writes down the keys it gets. With films it says to Windows that it opens them."""
+    d = os.path.join(FILMS, name); os.makedirs(d, exist_ok=True); e = os.path.join(d, name + '.exe'); log = os.path.join(d, 'keys.txt'); open(log, 'w').close()
+    code = 'using System; using System.IO; using System.Windows.Forms; using System.Reflection; [assembly: AssemblyTitle("' + name.title() + '")] public class P : Form { [STAThread] static void Main() { Application.Run(new P()); } public P() { Text = "' + title + '"; Width = 420; Height = 260; KeyDown += (s, a) => File.AppendAllText(@"' + log + '", a.KeyCode + " "); } }'
+    print('     ', pc.ps(f"Add-Type -TypeDefinition '{code}' -ReferencedAssemblies System.Windows.Forms -OutputAssembly '{e}' -OutputType WindowsApplication"), flush=True)
+    if films:
+        k = f'HKCU\\Software\\Classes\\Applications\\{name}.exe'; sh('reg', 'add', k + '\\SupportedTypes', '/v', '.mkv', '/d', '', '/f'); sh('reg', 'add', k + '\\shell\\open\\command', '/ve', '/d', f'"{e}" "%1"', '/f')
+    return e, log
+def unknown(f):
+    """A player that nobody knows, and something that is none."""
+    films(); e, log = small('smallplayer', 'holiday film.mkv - Small Player', True); g, glog = small('somegame', 'Level 3', False); pad = Pad(); a, b = subprocess.Popen([g]), subprocess.Popen([e]); ok = until(lambda: now(f).get('on'), 8); n = now(f); shot('unknown')
+    check('a player nobody knows is found, by what it calls itself', ok and n['app'] == 'Smallplayer' and n['title'] == 'holiday film.mkv', n); check('a game is none', len(n.get('list', [])) == 1, n.get('list')); check('it is offered what every player can do, and no more', n.get('skip') and not n.get('seek') and not n.get('full') and not n.get('subs'), n)
+    pad.up(); f.say('Pplay'); time.sleep(1); f.say('Pskip,10000'); time.sleep(.6); f.say('Pskip,-10000'); time.sleep(.6); k = open(log).read(); check('it gets the keys, in front', k.split() == ['Space', 'Right', 'Left'], (k, front())); check('  … and nobody else does', pad.text().strip() == '' and open(glog).read() == '', (pad.text(), open(glog).read())); b.kill(); check('closed, and gone', until(lambda: not now(f).get('on'), 2.5), now(f)); f.say('Pskip,10000'); f.say('Psub,t'); f.say('Pfull'); pad.up(); time.sleep(.6); check('with nobody there no key goes anywhere', pad.text().strip() == '' and open(glog).read() == '', pad.text()); a.kill(); pad.end()
+
+def web(f):
+    """A film in a browser, and one in a player beside it."""
+    films(); mp4, page = os.path.join(FILMS, 'web.mp4'), os.path.join(FILMS, 'page.html'); sh('ffmpeg', '-y', '-i', ONE, '-map', '0:v', '-map', '0:a:0', '-c', 'copy', mp4)
+    open(page, 'w', encoding='utf-8').write('<!doctype html><title>Web film</title><video src="web.mp4" autoplay controls width=500></video><script>let k="";onkeydown=e=>{k+=e.key+" ";document.title="Web film, keys "+k};navigator.mediaSession.metadata=new MediaMetadata({title:"Web film",artist:"Somebody"})</script>')
+    exe = find('Google\\Chrome\\Application\\chrome.exe'); pad = Pad(); c = subprocess.Popen([exe, '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--user-data-dir=' + os.path.join(FILMS, 'chrome'), '--window-size=700,600', '--window-position=300,60', 'file:///' + page.replace('\\', '/')]); title = lambda: next((w[3] for w in windows() if w[3].startswith('Web film')), '')
+    ok = until(lambda: now(f).get('on') and now(f)['app'] == 'Chrome', 25); shot('web-1'); n = now(f); check('a film in Chrome', ok and n['title'] == 'Web film' and n['play'], n)
+    if ok:
+        check('it can be put on and off, and seen in full', n['subs'] == {'off': True} and n['full'], n); f.say('Pplay'); check('pauses', until(lambda: now(f).get('play') is False, 5), now(f)); pad.up(); f.say('Psub,t'); time.sleep(1.2); f.say('Pfull'); time.sleep(1.2); check('C and F arrive there, and nowhere else', title().split('keys ')[-1].split(' - ')[0].split() == ['c', 'f'] and pad.text().strip() == '', (title(), pad.text())); shot('web-2')
+        v = installed(PLAYERS['vlc']); calmly = subprocess.Popen([v, '--no-qt-privacy-ask', '--no-qt-updates-notif', TWO]); ok = until(lambda: now(f).get('app') == 'VLC', 40); check('a player that is opened takes over from the paused page', ok and len(now(f)['list']) == 2, now(f)); time.sleep(2); f.say('Pplay'); time.sleep(1.5); f.say('Pplay'); time.sleep(1.5); f.say('Pnext'); time.sleep(1.5); shot('web-3')
+        f.say('Psrc,' + next(x[0] for x in now(f)['list'] if x[1] == 'Chrome')); check('the page did not start by itself', until(lambda: now(f).get('app') == 'Chrome', 4) and now(f)['play'] is False, now(f)); calmly.kill(); sh('taskkill', '/F', '/IM', 'vlc.exe')
+    c.kill(); sh('taskkill', '/F', '/IM', 'chrome.exe'); pad.end()
