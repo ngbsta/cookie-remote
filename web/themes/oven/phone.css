@@ -136,3 +136,5 @@ html.oven #app #strip .k{font-size:12.8px;letter-spacing:-.15px}
   html.oven #app:is(.v-pad,.v-play) #mark::before{left:25%}html.oven #app:is(.v-pad,.v-play) #mark::after{left:0;right:0;width:auto;margin:0;height:18px;top:-5px;background:url(pics/jewel.webp) calc(75% + 11px) 0/44px 18px no-repeat,radial-gradient(37px 14px at 25% 50%,#ffab4a66,#ffab4a00),radial-gradient(37px 14px at 75% 50%,#ffab4a66,#ffab4a00)}
 }
 @media (min-width:600px) and (min-height:600px) and (orientation:portrait){html.oven #app:not(.idle) #meta{min-height:104px;padding-right:138px;align-self:end}html.oven #app:not(.art) #art{display:flex}html.oven #app:not(.art) :is(#meta,#seek,#times,#chips){grid-column:2;width:auto;justify-self:auto}html.oven #app.idle #views{--share:47%}html.oven #none{justify-content:flex-end;padding-bottom:18px}}
+/* The advice needs all the room there is, so nothing shines through behind it. */
+html.oven #app #lost:has(.tip){background:linear-gradient(#11504b,#0d403d)}html.oven #app #lost:has(.tip) h1{font-size:20px;line-height:26px}

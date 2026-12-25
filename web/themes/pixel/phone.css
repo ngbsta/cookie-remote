@@ -97,3 +97,6 @@ html.pixel #type{background:linear-gradient(#0f0822 0 0) 0 0/100% var(--u) no-re
   html.pixel #pl{display:flex;flex-direction:column;align-items:stretch;gap:0;max-width:600px;margin:0 auto}html.pixel #art{position:relative;inset:auto;width:auto;flex:1 1 0;margin-bottom:14px}html.pixel #app:not(.art) #art{display:flex}html.pixel #app:not(.art) :is(#meta,#seek,#times,#chips){width:auto;align-self:auto;justify-self:auto}
 }
 @media (min-width:600px) and (min-height:600px) and (max-height:920px) and (orientation:portrait){html.pixel #views,html.pixel #app.idle #views{--share:63%}html.pixel #pl{bottom:6px}html.pixel #app:not(.art) #ttl{font:400 var(--f2)/27px "Jersey 15",system-ui,sans-serif}}
+/* The advice needs the room of the sky, so the town steps back behind it. */
+html.pixel #app #lost:has(.tip){background:#150c2ef0}html.pixel #road svg{width:15px;height:15px}
+@media (max-width:260px){html.pixel #app #tabs button{font:400 var(--f1)/20px "Jersey 10",system-ui,sans-serif;letter-spacing:-.6px}}

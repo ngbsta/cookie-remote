@@ -151,7 +151,8 @@ def afar():
     def letter():
         k=R.randrange(4); num=max(int(time.time()*1000),place['n']+1); place['n']=num
         o=dict(v=1,min=1,n=num,sdp=cut(SDP.encode()).decode('utf-8','ignore') if k else value())
-        if k==1: o={**o,R.choice(['v','min','n','sdp','also']):value()}
+        # (A number from the far future would lock this phone out by itself: whoever has its key may do that.)
+        if k==1: o={**o,**R.choice([{x:value()} for x in ('v','min','sdp','also')]+[{'n':R.choice([None,-1,0,'x',[],1.5])}])}
         if k==2: o=dict(n=num,also=[R.choice(['candidate:1 1 udp 1 127.0.0.1 9 typ host','candidate:'+odd()[:200],value()]) for _ in range(R.randrange(40))])
         kind='more' if k==2 else R.choice(['offer','offer','join']); return plain.b64((place['me'][1] if kind=='join' else b'')+plain.seal(place['me'],place['pc'],aad(kind),json.dumps(o).encode())) if R.random()<.8 else plain.b64(os.urandom(R.randrange(400)))
     def lie(x):
