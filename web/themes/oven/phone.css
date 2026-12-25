@@ -137,7 +137,7 @@ html.oven #app #strip .k{font-size:12.8px;letter-spacing:-.15px}
 }
 @media (min-width:600px) and (min-height:600px) and (orientation:portrait){html.oven #app:not(.idle) #meta{min-height:104px;padding-right:138px;align-self:end}html.oven #app:not(.art) #art{display:flex}html.oven #app:not(.art) :is(#meta,#seek,#times,#chips){grid-column:2;width:auto;justify-self:auto}html.oven #app.idle #views{--share:47%}html.oven #none{justify-content:flex-end;padding-bottom:18px}}
 /* a phone unfolded to a low square: no slip of paper, and all the room for the words */
-@media (min-width:600px) and (min-height:600px) and (max-height:760px) and (orientation:portrait){html.oven #app #ov-card{display:none!important}html.oven #app:not(.idle) #views{--share:52%}html.oven #app:not(.idle) #meta{min-height:0;padding-right:0}html.oven #app :is(#ttl,#ttl.lng){font-size:20px;line-height:24px;-webkit-line-clamp:2}}
+@media (min-width:600px) and (min-height:600px) and (max-height:760px) and (orientation:portrait){html.oven #app #ov-card{display:none!important}html.oven #app:not(.idle) #views{--share:54%}html.oven #app:not(.idle) #meta{min-height:0;padding-right:0}html.oven #app:not(.idle) #seek{margin-top:0;height:38px}html.oven #app:not(.idle) #chips{margin-top:3px}html.oven #app :is(#ttl,#ttl.lng){font-size:20px;line-height:24px;-webkit-line-clamp:2}}
 /* The advice needs all the room there is, so nothing shines through behind it. */
 html.oven #app #lost:has(.tip){background:linear-gradient(#11504b,#0d403d)}html.oven #app #lost:has(.tip) h1{font-size:20px;line-height:26px}
 /* very low, like a phone sideways with the bars of its browser: no room for the slip of paper */

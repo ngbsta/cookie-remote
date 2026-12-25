@@ -103,7 +103,7 @@ if k:
     if d: swipe(*d, *d, ms=5000); check('holding it deletes all', until(lambda: text() == '', 3), text())
     r = [k[c] for c in 'water']
     for _ in range(3):      # an emulator that stands still for a moment makes a long press out of it
-        pc.set(text=''); g.ev('forget()'); path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 6, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 6) for i in range(4) for j in range(6)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text()))
+        pc.set(text=''); g.ev('forget()'); path([(r[i][0] + (r[i + 1][0] - r[i][0]) * j / 3, r[i][1] + (r[i + 1][1] - r[i][1]) * j / 3) for i in range(4) for j in range(3)] + [r[4]]); time.sleep(1); print('SWIPED', repr(text()))
         if len(text().strip()) >= 3: break
     check('a swiped word arrives', len(text().strip()) >= 3, text()); word('ok'); time.sleep(.5); print('THEN', repr(text())); shot('5-typed')
     e = next((m for n, m in k.items() if 'emoji' in n), None)
