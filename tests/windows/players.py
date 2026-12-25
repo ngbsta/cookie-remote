@@ -102,7 +102,6 @@ def run(f, k):
     finally:
         if 'raw' in c and 'played' not in c: c['raw']()
         shot(k + '-9'); print('     ', now(f)); print('     ', [w[1:4] for w in windows() if w[3]][:14]); sh('taskkill', '/F', '/T', '/IM', name); pad.end()
-    import tempfile; q = os.path.join(tempfile.gettempdir(), 'clock.txt'); print('CLOCK', open(q).read() if os.path.exists(q) else None, flush=True)
     if 'played' in c: r = until(lambda: not now(f).get('on') or now(f).get('app') != c['name'], 2.5); check(f'{k}: closed, and gone from the phone at once', r, now(f))
 def calm(exe):
     """Closes the boxes a player shows at its first start, or because this PC has no sound."""

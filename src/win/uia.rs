@@ -46,14 +46,7 @@ impl Clock {
             self.looked = Some(Instant::now());
             // Going through a whole window takes longer than one question, above all on a slow PC.
             self.wait(1500);
-            let t0 = Instant::now();
             self.find(h);
-            {
-                use std::io::Write;
-                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(std::env::temp_dir().join("clock.txt")) {
-                    let _ = writeln!(f, "find took {} ms, {} texts, bar {}", t0.elapsed().as_millis(), self.texts.len(), self.bar.is_some());
-                }
-            }
             self.wait(QUICK);
             return self.times();
         }
