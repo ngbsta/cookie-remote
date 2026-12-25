@@ -62,7 +62,7 @@ if __name__ == '__main__' and how == 'phone':
 if __name__ == '__main__':
     p, settings = start()
     try:
-        shot('1-window'); check('the row is there, and off', 'Remote access' in text(), text()[:600]); net = lambda: [l for l in subprocess.run(['netstat', '-ano'], capture_output=True, text=True).stdout.split('\n') if l.split() and l.split()[-1] == str(p.pid) and 'LISTENING' not in l and '127.0.0.1' not in l and 'TCP' in l]; check('  … and nothing goes out', not net(), net())
+        there = until(lambda: 'Remote access' in text(), 30); shot('1-window'); check('the row is there, and off', there, text()[:600]); net = lambda: [l for l in subprocess.run(['netstat', '-ano'], capture_output=True, text=True).stdout.split('\n') if l.split() and l.split()[-1] == str(p.pid) and 'LISTENING' not in l and '127.0.0.1' not in l and 'TCP' in l]; check('  … and nothing goes out', not net(), net())
         press('Remote access'); ok = until(lambda: 'Ready.' in text(), 25); shot('2-on'); check('switched on: the line to the introduction service stands', ok, text()[:900]); print('      ', net(), flush=True)
         if 'New device' not in text(): press('Remote access', None)
         press('New device'); u = until(code, 15); shot('3-code'); check('the code can be read off the window', u, text()[:500])

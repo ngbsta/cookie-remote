@@ -33,9 +33,9 @@ function Near($a, $b, $d = 4) { $x = [Convert]::ToInt32($a, 16); $y = [Convert]:
 # the colour of the title bar next to its words, and of the page right below it
 function Colours($h) { $b = [T]::Shot($h); $o = [T]::Bar($h); $r = @((Hex $b.GetPixel([int]($b.Width * .55), [int]($o[1] * .5))), (Hex $b.GetPixel($o[0] + 4, $b.Height - $o[0] - 12))); $b.Dispose(); $r }
 function Open { $script:p = Start-Process $exe -PassThru; if (-not (Until { [T]::Window() -ne [IntPtr]::Zero } 40)) { throw 'no window' }; [T]::Window() }
-$bar = [ordered]@{ pixel = '0c0b26'; oven = '1f6d66'; milk = '152151' }; $at = @{ milk = 279; oven = 328; pixel = 377 }      # how far down in the list
+$bar = [ordered]@{ pixel = '0c0b26'; oven = '1f6d66'; milk = '152151' }; $at = @{ milk = 302; oven = 351; pixel = 400 }      # how far down in the list; test_window.py says so when they move
 # A theme is chosen in two clicks: the row that opens the list, and a line in it.
-function Choose($h, $n) { [T]::Point($h, 360, 428, $true); Start-Sleep -Milliseconds 400; [T]::Point($h, 293, $at[$n], $true) }
+function Choose($h, $n) { [T]::Point($h, 363, 451, $true); Start-Sleep -Milliseconds 400; [T]::Point($h, 293, $at[$n], $true) }
 
 $h = Open; Check 'the page is there' (Until { $c = Colours $h; -not (Near $c[1] $c[0] 1) } 90) ''; Start-Sleep 2; Check 'the window has its size' ([T]::Size($h) -eq '720x585') ([T]::Size($h)); $c = Colours $h; Check 'starts in Milk' (Near $c[0] $bar.milk) ($c -join ' '); $foot = @{ milk = $c[1] }
 $b = [T]::Shot($h); $b.Save("$out\window-first.png"); $b.Dispose()
