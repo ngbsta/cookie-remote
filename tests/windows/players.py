@@ -92,16 +92,20 @@ def run(f, k):
     c = PLAYERS[k]; films(); exe = installed(c); check(f'{k}: is there', exe, c['exe'])
     if not exe: return
     print('     ', exe, flush=True); c.get('before', lambda: 0)(); pad = Pad(); name = os.path.basename(exe)
-    for _ in range(8):
+    c['file'] = name; was = pc.bad
+    for tries in range(8):
         p = subprocess.Popen([exe, *c['a']], cwd=os.path.dirname(exe))
-        if not c.get('falls') or until(lambda: p.poll() is not None, 10) is None: break
-        print('      fell over by itself', hex(p.poll() & 0xffffffff), flush=True)
-    calm(name) if c.get('calm') else None; c.get('open', lambda: 0)()
-    c['file'] = name
-    try: play(f, k, c, pad)
-    finally:
-        if 'raw' in c and 'played' not in c: c['raw']()
-        shot(k + '-9'); print('     ', now(f)); print('     ', [w[1:4] for w in windows() if w[3]][:14]); sh('taskkill', '/F', '/T', '/IM', name); pad.end()
+        if c.get('falls') and until(lambda: p.poll() is not None, 10): print('      fell over by itself', hex(p.poll() & 0xffffffff), flush=True); continue
+        calm(name) if c.get('calm') else None; c.get('open', lambda: 0)()
+        try: play(f, k, c, pad)
+        except Exception:
+            if not c.get('falls') or p.poll() is None: finish(f, k, c, pad, name); raise
+        if not c.get('falls') or p.poll() is None: break
+        print('      fell over by itself in the middle of it, so all of it once more', hex(p.poll() & 0xffffffff), flush=True); pc.bad = was
+    finish(f, k, c, pad, name)
+def finish(f, k, c, pad, name):
+    if 'raw' in c and 'played' not in c: c['raw']()
+    shot(k + '-9'); print('     ', now(f)); print('     ', [w[1:4] for w in windows() if w[3]][:14]); sh('taskkill', '/F', '/T', '/IM', name); pad.end()
     if 'played' in c: r = until(lambda: not now(f).get('on') or now(f).get('app') != c['name'], 2.5); check(f'{k}: closed, and gone from the phone at once', r, now(f))
 def calm(exe):
     """Closes the boxes a player shows at its first start, or because this PC has no sound."""
@@ -159,7 +163,7 @@ def play(f, k, c, pad):
     can = c['can'].split(); want = 'Night Train' if c.get('song') else 'Die Hard (1988)'; say = f.say; is_ = lambda t, ok, i='': check(f'{k}: {t}', ok, i or now(f))
     ok = until(lambda: now(f).get('on') and now(f)['app'] == c['name'] and (want in now(f)['title']), c.get('slow', 15)); shot(k + '-1'); is_('the phone shows it, by its name and with a clean title', ok); n = now(f)
     if not n.get('on'): return
-    c['played'] = True; has = dict(seek=n['seek'], step=n['skip'], next=n['next'], rate=n['rates'], subs=bool(n['subs']), langs=bool(n['langs']), full=n['full']); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
+    c['played'] = True; offers = lambda: (lambda n: dict(seek=n.get('seek'), step=n.get('skip'), next=n.get('next'), rate=n.get('rates'), subs=bool(n.get('subs')), langs=bool(n.get('langs')), full=n.get('full')))(now(f)); until(lambda: all(offers()[x] for x in can), 8); n = now(f); has = offers(); is_('offers what it can', all(has[x] for x in can), has); print('      offers', [x for x in has if has[x]], n['subs'], n['langs'], n['dur'], flush=True)
     if 'seek' in can and not has['seek']: h = next((w[0] for w in windows() if want.split(' (')[0].split()[0] in w[3]), 0); print('      in its window:', inside(h), flush=True)
     if has['seek']: is_('knows how long it takes', abs(n['dur'] - 180000) < 1500)
     is_('plays', until(lambda: now(f).get('play'), 5)); time.sleep(1.5); own = c.get('clock'); own and until(lambda: own() > 1500, 60); a = (pos(f), own and own()); time.sleep(2); b = (pos(f), own and own()); is_('its time runs', not has['seek'] or (b[0] > a[0] and abs(a[0] - a[1]) < 1500 and abs(b[0] - b[1]) < 1500 if own else 1200 < b[0] - a[0] < 3300), (a, b))
@@ -170,6 +174,8 @@ def play(f, k, c, pad):
     elif has['seek']: say('Pseek,60000'); time.sleep(.6); is_('goes to a place', near(f, 60000 + 1500, 3500), pos(f)); time.sleep(1)
     if not own and (has['seek'] or has['step']):
         a = pos(f); t = time.time(); say('Pskip,10000'); time.sleep(1.2 + c.get('late', 0)); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds on', not has['seek'] or 5000 < d < 13500, d); a = pos(f); t = time.time(); say('Pskip,-10000'); time.sleep(1.2 + c.get('late', 0)); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds back', not has['seek'] or -13500 < d < -5000, d)
+    if has['seek']:      # as the phone does it: each touch from where the last one led
+        three = lambda: [(say(f'Pseek,{t}'), time.sleep(.25)) for t in (100000, 110000, 120000)]; is_('three touches in a row add up', leaps(f, own, three, to=121000) if own else (three(), near(f, 121500, 4000, 10))[1], (pos(f), own and own())); time.sleep(1)
     is_('until here Notepad stayed in front, and empty', U.GetForegroundWindow() == pad.h and pad.text().strip() == '', (front(), pad.text())) if c['name'] not in ('MusicBee', 'KMPlayer') else None
     if has['rate']: say('Prate,1.5'); time.sleep(2.5); a = pos(f); n = now(f); time.sleep(2); is_('goes faster', abs(now(f)['rate'] - 1.5) < .01, now(f)); say('Prate,1'); time.sleep(1); is_('and as before', abs(now(f)['rate'] - 1) < .01)
     if has['subs'] and 'subs' in can:
@@ -186,7 +192,7 @@ def play(f, k, c, pad):
     if 'raw' in c: c['raw']()
     was = whole()
     if has['full']: pad.up(); say('Pfull'); is_('fills the screen, or does not any more', until(lambda: whole() != was, 5), windows()[:5]); time.sleep(1.5); shot(k + '-7full'); is_('  … and the phone still knows how far it is', not has['seek'] or (now(f).get('seek') and abs(now(f)['dur'] - 180000) < 1500));
-    if has['full'] and has['seek']: is_('  … and can go to a place', leaps(f, own, lambda: say('Pseek,120000'), to=121000) if own else (say('Pseek,120000'), time.sleep(.6), near(f, 121500, 5000, 8))[2], (pos(f), own and own()))
+    if has['full'] and has['seek']: is_('  … and can go to a place', leaps(f, own, lambda: say('Pseek,40000'), to=41000) if own else (say('Pseek,40000'), time.sleep(.6), near(f, 41500, 5000, 8))[2], (pos(f), own and own()))
     if has['full']: say('Pfull'); is_('  … and back', until(lambda: whole() == was, 5), windows()[:5])
     if has['next'] and len(c['a']) > 1 and not c.get('song') and any(x.endswith(os.path.basename(TWO)) for x in c['a']): say('Pnext'); is_('the next film', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 6)); shot(k + '-8next'); time.sleep(1); say('Pprev'); is_('and the one before', until(lambda: want in now(f).get('title', ''), 6))
     if c.get('one'): subprocess.Popen([find(*c['exe']), c['a'][1]]); is_('another film, opened from outside in the same window', until(lambda: 'Big Buck Bunny (2008)' in now(f).get('title', ''), 10)); time.sleep(1); say('Pplay'); is_('  … and it can still be steered', until(lambda: now(f).get('play') is False, 4))

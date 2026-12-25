@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 
-pub static CARDS: &[Card] = &[Card { name: "Kodi", exes: &["kodi"], meet: Some(|| Box::new(Kodi { line: None, rest: Vec::new(), n: 0, id: 0, rate: 1.0, shut: false })), ..CARD }];
+pub static CARDS: &[Card] = &[Card { name: "Kodi", exes: &["kodi"], meet: Some(|| Box::new(Kodi { line: None, rest: Vec::new(), n: 0, id: 0, rate: 1.0, pos: 0, dur: 0, aim: None, shut: false })), ..CARD }];
 
 struct Kodi {
     line: Option<TcpStream>,
@@ -16,8 +16,18 @@ struct Kodi {
     /// The number of the player inside it that is busy: one for films, one for music.
     id: i64,
     rate: f64,
+    pos: i64,
+    dur: i64,
+    aim: Option<Aim>,
     /// It is open, but nobody answers at its port.
     shut: bool,
+}
+
+/// Where it was sent. While it is still busy with one jump it drops the next, so it is told again until it is there.
+struct Aim {
+    to: i64,
+    since: Instant,
+    told: Instant,
 }
 
 /// Cuts the first whole JSON value off a stream. Kodi puts one straight after the other, news in between.
@@ -66,6 +76,34 @@ impl Kodi {
         None
     }
 }
+impl Kodi {
+    fn jump(&mut self, to: i64) -> bool {
+        if self.dur <= 0 {
+            return false;
+        }
+        let to = to.clamp(0, self.dur);
+        self.aim = Some(Aim { to, since: Instant::now(), told: Instant::now() });
+        self.pos = to;
+        self.seek(to)
+    }
+    fn seek(&mut self, to: i64) -> bool {
+        self.ask("Player.Seek", json!({"playerid": self.id, "value": {"time": at(to)}})).is_some()
+    }
+    /// Looks after the last jump: is it there?
+    fn arrive(&mut self) {
+        let Some(a) = &mut self.aim else { return };
+        let (to, gone) = (a.to, a.since.elapsed());
+        if gone > Duration::from_secs(4) || (to - 2500..to + gone.as_millis() as i64 + 2500).contains(&self.pos) {
+            self.aim = None;
+            return;
+        }
+        self.pos = to;
+        if a.told.elapsed() > Duration::from_millis(500) {
+            a.told = Instant::now();
+            self.seek(to);
+        }
+    }
+}
 fn ms(v: &Value) -> i64 {
     let n = |k: &str| v[k].as_i64().unwrap_or(0);
     ((n("hours") * 60 + n("minutes")) * 60 + n("seconds")) * 1000 + n("milliseconds")
@@ -101,9 +139,11 @@ impl Talk for Kodi {
             _ => title::shown(&Some(s("file")).filter(|f| !f.is_empty()).unwrap_or(s("label"))),
         };
         let speed = p["speed"].as_f64().unwrap_or(0.0);
-        let dur = ms(&p["totaltime"]);
+        (self.pos, self.dur) = (ms(&p["time"]), ms(&p["totaltime"]));
+        self.arrive();
+        let dur = self.dur;
         Look::On(Show {
-            title, artist: i["artist"][0].as_str().unwrap_or("").into(), album: s("album"), playing: speed != 0.0, pos: ms(&p["time"]), dur, rate: if speed > 0.0 { self.rate } else { 1.0 },
+            title, artist: i["artist"][0].as_str().unwrap_or("").into(), album: s("album"), playing: speed != 0.0, pos: self.pos, dur, rate: if speed > 0.0 { self.rate } else { 1.0 },
             can_seek: p["canseek"] == true && dur > 0, can_next: true, can_prev: true, can_rate: film, shuffle: (!film).then(|| p["shuffled"] == true),
             repeat: (!film).then(|| match p["repeat"].as_str() { Some("one") => 1, Some("all") => 2, _ => 0 }),
             subs: tracks(&p["subtitles"], &p["currentsubtitle"], Some(p["subtitleenabled"] == true)), langs: tracks(&p["audiostreams"], &p["currentaudiostream"], None), full: film, ..Default::default()
@@ -116,8 +156,9 @@ impl Talk for Kodi {
             Cmd::Toggle => ("Player.PlayPause", json!({"playerid": id})),
             Cmd::Next => ("Player.GoTo", json!({"playerid": id, "to": "next"})),
             Cmd::Prev => ("Player.GoTo", json!({"playerid": id, "to": "previous"})),
-            Cmd::Seek(to) => ("Player.Seek", json!({"playerid": id, "value": {"time": at((*to).max(0))}})),
-            Cmd::Skip(d) => ("Player.Seek", json!({"playerid": id, "value": {"seconds": d / 1000}})),
+            Cmd::Seek(to) => return self.jump(*to),
+            // Several touches in a row add up, whether it has followed the first yet or not.
+            Cmd::Skip(d) => return self.jump(self.aim.as_ref().map_or(self.pos, |a| a.to) + d),
             Cmd::Rate(r) => {
                 // It knows two kinds of speed: this is the one with sound, in steps of a tenth.
                 let (from, to) = (self.rate, r.clamp(0.8, 1.5));

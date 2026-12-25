@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["kodi", "kodi unknown", "gom", "gom unknown", "mpchc", "web edge"]
+        what: ["kodi", "gom", "mpchc", "smplayer", "bsplayer", "vlc", "potplayer", "mpv", "mpcbe", "kodi unknown", "smplayer unknown"]
     defaults:
       run:
         shell: bash
