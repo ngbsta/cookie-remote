@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from serve import Pc
 from client import Ws
 from common import Check
+APP = os.environ.get('BROWSER', 'com.android.chrome')      # or another one that is built on the same engine
 OLD = '--old' in sys.argv; OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True); check = Check()
 def adb(*a, raw=False, t=60):
     try: r = subprocess.run(['adb', *a], capture_output=True, timeout=t)
@@ -72,7 +73,7 @@ class Page:
     def at(s, sel, fx=.5, fy=.5): x, y, d = s.origin(); r = s.where(sel); return x + (r[0] + r[2] * fx) * d, y + (r[1] + r[3] * fy) * d
     def tap(s, sel): tap(*s.at(sel))
 pc = Pc('10.0.2.2'); g = Page(); link = lambda: pc.ticket()
-def open_url(u): return sh(f"am start -a android.intent.action.VIEW -d '{u}' com.android.chrome")
+def open_url(u): return sh(f"am start -a android.intent.action.VIEW -d '{u}' {APP}")
 def text(): return pc.get()['text']
 def keys():
     """Where the keys of the keyboard on the glass are."""
@@ -83,15 +84,15 @@ def edge():
     s = [int(b) for b in re.findall(r'resource-id="[^"]*accessory[^"]*"[^>]*?bounds="\[-?\d+,(\d+)\]', sh('cat', '/sdcard/w.xml'))]; return min([int(m[1]) if m else 9999, *s])
 def above(n):
     """The page's own keys stand on the keyboard, and nothing covers them."""
-    shot(n); y, e = g.at('#strip', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.under(), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', e - 110 < y < e + 8, [y, e])
+    shot(n); y, e = g.at('#type', .5, 1)[1], edge(); print('EDGE', n, round(y), e, g.ev("JSON.stringify([innerHeight, visualViewport.height, host.under(), !!document.fullscreenElement, app.className])"), flush=True); check(f'{n}: the typing bar stands on the keyboard', e - 12 < y < e + 8, [y, e])
 def fits(n):
     """Nothing may stick out, and the picture shows it."""
     shot(n); bad = g.ev("[...document.querySelectorAll('button,h1,p,input')].filter(e => { const r = e.getBoundingClientRect(); return r.width && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.scroll,#sheetb') && (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.textContent).join(', ')"); check(f'{n}: nothing sticks out', not bad, bad)
 
-print(sh('getprop', 'ro.build.version.release'), sh('dumpsys package com.android.chrome | grep versionName'), sh('dumpsys package com.google.android.inputmethod.latin | grep versionName'), sh('settings', 'get', 'secure', 'default_input_method'), flush=True)
-sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=*' > /data/local/tmp/chrome-command-line"); sh('am', 'set-debug-app', '--persistent', 'com.android.chrome'); sh('settings', 'put', 'global', 'development_settings_enabled', '1')
+print(sh('getprop', 'ro.build.version.release'), sh(f'dumpsys package {APP} | grep versionName'), sh('dumpsys package com.google.android.inputmethod.latin | grep versionName'), sh('settings', 'get', 'secure', 'default_input_method'), flush=True)
+sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=*' > /data/local/tmp/chrome-command-line"); sh('am', 'set-debug-app', '--persistent', APP); sh('settings', 'put', 'global', 'development_settings_enabled', '1')
 for a in ('window_animation_scale', 'transition_animation_scale'): sh('settings', 'put', 'global', a, '0')
-sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh('pm', 'grant', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS'); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
+sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS'); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 print(open_url(link()), flush=True); time.sleep(8); shot('0-first'); press('Use without an account', 'Accept & continue', 'No thanks', 'Got it', wait=5)
 check('the page opens', g.attach()); check('connects', g.on("document.querySelector('#app.on') !== null", 15)); print(g.ev("JSON.stringify([innerWidth, innerHeight, devicePixelRatio, screen.width, screen.height, navigator.userAgent, isSecureContext, host.menu, host.kind, host.droid, 'vibrate' in navigator, typeof navigator.wakeLock])"), flush=True)
 time.sleep(1.5); shot('1-name'); check('asked for a name, with one that fits', 'Android' in (g.ev("($('f1') || {}).value") or ''), g.ev("($('f1') || {}).value"))
@@ -155,11 +156,11 @@ sh('settings', 'put', 'system', 'font_scale', '1.5'); time.sleep(3); g.attach();
 # Back leaves only when it is pressed twice
 g.ev("go('pad')"); tap(*g.at('#pad')); time.sleep(.5); g.ev("settings()"); time.sleep(.8); time.sleep(2); sh('input', 'keyevent', '4'); check('Back closes the settings', g.on("!app.classList.contains('sheet')", 6)); time.sleep(2); print('FULL', g.ev('!!document.fullscreenElement')); shot('8-after-back')
 for i in range(3):
-    f = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"); print('BACK', i, g.ev("JSON.stringify([!!document.fullscreenElement, $('toast').textContent, JSON.stringify(history.state)])") if 'chrome' in f else f, flush=True)
-    if 'chrome' not in f: break
+    f = sh("dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'"); print('BACK', i, g.ev("JSON.stringify([!!document.fullscreenElement, $('toast').textContent, JSON.stringify(history.state)])") if APP in f else f, flush=True)
+    if APP not in f: break
     sh('input', 'keyevent', '4'); time.sleep(2); shot(f'9-back-{i}')
 
 # three buttons at the bottom of the phone instead of a line for gestures
-sh('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.threebutton'); time.sleep(4); sh('am', 'force-stop', 'com.android.chrome'); time.sleep(1); open_url(link()); time.sleep(8); g.attach(); g.on("document.querySelector('#app.on') !== null", 20); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(4); g.ev('closeSheet()'); time.sleep(1)
+sh('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.threebutton'); time.sleep(4); sh('am', 'force-stop', APP); time.sleep(1); open_url(link()); time.sleep(8); g.attach(); g.on("document.querySelector('#app.on') !== null", 20); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(4); g.ev('closeSheet()'); time.sleep(1)
 print('BUTTONS', g.ev("JSON.stringify([innerHeight, screen.height, !!document.fullscreenElement])")); g.tap('#bkb'); until(lambda: 'q' in keys(), 15); time.sleep(1); above('a-three-buttons')
 pc.stop(); check.end()

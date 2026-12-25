@@ -106,13 +106,14 @@ const host = (() => {
       document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.hidden && size() === was) wish = close(); });
     },
     /* How much more a keyboard covers than Chrome on Android says while the page has the whole screen. It takes the phone's own bar at the bottom off the height of the keyboard,
-       although the page reaches below that bar, and it forgets the strip for passwords and cards that it lays over the keyboard for every field with a single line. */
+       although the page reaches below that bar (not always: sometimes it makes the page end above it instead). And before version 159 it says nothing of the strip for passwords
+       and cards that it lays over the keyboard for every field with a single line. Measured on Android 13 to 16, with gestures and with three buttons. */
     under() {
-      if (!droid || !document.fullscreenElement || !((/Chrome\/(\d+)/.exec(ua) || [])[1] > 119)) return 0;
+      const v = +(/Chrome\/(\d+)/.exec(ua) || [])[1]; if (!droid || !document.fullscreenElement || !(v > 119)) return 0;
       const notch = Math.max(24, px('paddingTop'), px('paddingLeft'), px('paddingRight')), bar = w => kept[w] && Math.min(56, Math.max(kept[w][1], kept[w][0] - (w ? 24 : notch))), w = wide(), other = bar(!w) ?? 24, a = document.activeElement;
       // Not seen this way round yet: when a phone is turned its three buttons go to the side, and only the line for the gestures stays at the bottom.
       const turned = Math.min(screen.width, screen.height) > 599 ? other : w ? other > 36 ? 0 : other : other < 12 ? 48 : other;
-      return Math.ceil(bar(w) ?? turned) + 1 + (a && a.tagName === 'INPUT' ? 48 : 0);
+      return Math.max(0, Math.ceil((bar(w) ?? turned) - Math.max(0, screen.height - innerHeight)) + 1) + (v < 159 && a && a.tagName === 'INPUT' ? 48 : 0);
     },
     /* The Back button of Android. close() closes what lies on top and says whether there was anything; if not, warn() is called and the next press
        leaves. The entry in the history that catches the press is made with a touch: Chrome passes over one that nobody asked for. */
