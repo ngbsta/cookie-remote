@@ -94,8 +94,8 @@ def lift(half):
     """The point of P-256 with this first coordinate, and of the two the one whose second coordinate is even. None if there is none."""
     try: return point(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b'\2' + half))
     except ValueError: return None
-def digits(service, d, wrong=None):
-    """What the six digits bring: the text of an invitation, and the name of the PC. `wrong`: other digits for the end of it, as somebody would try who only guesses."""
+def digits(service, d, wrong=None, begin=False):
+    """What the six digits bring: the text of an invitation, and the name of the PC. `wrong`: other digits for the end of it, as somebody would try who only guesses. `begin`: he only begins, and gets the line that he keeps."""
     sha = lambda s: hashlib.sha256(s.encode()).digest(); room = 'cookimote-code-' + d[:2]; w = Ws(*service, path=f"/1/{b64(sha(room)[:16])}/{b64(sha(room + '-slot')[:16])}", auth=False); w.s.settimeout(15)
     def say(**o): w.send(json.dumps({'t': 'letter', 'm': json.dumps(o)}))
     def hear():
@@ -106,8 +106,9 @@ def digits(service, d, wrong=None):
         return a
     try:
         start = next(p for i in range(99) if (p := lift(sha(f'cookimote code 1\n{wrong or d}\n{i}')))); me = pair()[0]; mine = meet(me, start); say(v=1, a=b64(mine)); theirs = un64(hear()['b'])
+        if begin: return w
         key = mac(meet(me, lift(theirs)), f'cookimote code 1\n{d[:2]}\n'.encode() + mine + theirs); say(p=b64(mac(key, b'phone'))); r = json.loads(AESGCM(mac(key, b'key')[:16]).decrypt(mac(key, b'iv')[:12], un64(hear()['i']), None)); return r['i'], r['pc']
-    finally: w.close()
+    finally: begin or w.close()
 def beg(service, place, asked=None, stop=False):
     """A phone that was taken off the list asks to be let in again. Gives the last answer."""
     p = place; n = p['n'] = max(int(time.time() * 1000), p.get('n', 0) + 1); aad = lambda what: f"{what}\n{p['hub']}\n{p['slot']}".encode(); l = seal(p['me'], p['pc'], aad('offer'), json.dumps(dict(v=1, min=1, n=n, beg=True)).encode()); w = Ws(*service, path=f"/1/{p['hub']}/{p['slot']}", auth=False); w.s.settimeout(30); w.send(json.dumps({'t': 'letter', 'm': b64(l)}))

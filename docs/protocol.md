@@ -93,8 +93,8 @@ They bring the phone an invitation, good for two minutes. For that the PC holds 
 5. Phone: `{"p":P}` with `P` = HMAC-SHA256(K, "phone"): it knows the digits.
 6. PC: `{"i":I}`, which nobody else can open: AES-128-GCM with the first 16 bytes of HMAC-SHA256(K, "key") as key and the first 12 of HMAC-SHA256(K, "iv") as nonce. In it stands `{"i":TEXT,"pc":NAME}`; `TEXT` is what would stand after `#i=`.
 
-Instead of 3 or 6 the PC may answer `{"no":"code"}` (wrong, too old, or somebody else has begun with it) or `{"no":"wait","s":SECONDS}`. `away` from the introduction service means that no window shows a code with these two digits. A code is used up
-by whoever begins with it, right or wrong; if he was wrong or does not go on within twelve seconds, the window shows another one.
+Instead of 3 or 6 the PC may answer `{"no":"code"}` (wrong or too old) or `{"no":"wait","s":SECONDS}`. `away` from the introduction service means that no window shows a code with these two digits. Several may be about it at the same
+time, each with numbers of its own, and who does not go on within twelve seconds is forgotten. The first right `P` uses the code up, and after the first wrong one the window shows another code, so that nobody has more than one guess at any of them.
 
 ### Letters
 

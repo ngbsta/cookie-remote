@@ -274,6 +274,7 @@ struct Caller {
 /// A phone that was taken off the list, and whose owner has asked for it to come back.
 struct Beg {
     who: Caller,
+    device: String,
     digits: String,
     name: String,
     tablet: bool,
@@ -761,11 +762,12 @@ impl Remote {
                 // It asks once more while the question is still there: its page was loaded anew. The time goes on as before.
                 (b.who, b.digits) = (who.clone(), digits);
                 false
-            } else if wait > 0 || s.begs.len() >= 3 {
+            } else if wait > 0 || s.begs.len() >= 3 || s.begs.iter().any(|b| !b.device.is_empty() && b.device == gone.device) {
+                // The window has enough to ask already, or it asks about another place on this same phone.
                 drop(s);
                 return self.say(&who, json!({"no": "late", "ms": if wait > 0 { wait } else { 60_000 }}));
             } else {
-                s.begs.push(Beg { who: who.clone(), digits, name: name.clone(), tablet: gone.tablet, until: Instant::now() + BEG });
+                s.begs.push(Beg { who: who.clone(), device: gone.device.clone(), digits, name: name.clone(), tablet: gone.tablet, until: Instant::now() + BEG });
                 true
             }
         };
