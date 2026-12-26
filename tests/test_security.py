@@ -1,5 +1,6 @@
 """Keys, limits, pairing by code, held input after a dead connection, files and links from strangers."""
-import socket, threading
+import http.client as http_client
+import os, socket, threading
 from common import *
 from client import Ws, x25519, join, mac
 c=Check()
@@ -72,4 +73,37 @@ with Server(2703) as s:
     c('one device cannot take every seat',r==b'',r[:20]); [y.close() for y in l+[x]]; time.sleep(.4)
     # a flood of connections
     l=[socket.create_connection(('127.0.0.1',P)) for _ in range(120)]; time.sleep(.3); [x.close() for x in l]; time.sleep(.5); c('works after a flood of connections',refused(P,s.key)['t']=='ok')
+# Taken off the list means out, at that moment and on every way, also for somebody who has taken care that he does not get to hear of it: his connection is full of answers that he does not read, and he goes on talking.
+class Deaf(Ws):
+    def __init__(s,*a,**k):
+        real=socket.create_connection
+        def small(to,timeout=None,source_address=None):
+            x=socket.socket(); x.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,4096); x.settimeout(timeout)
+            if source_address: x.bind(source_address)
+            x.connect(to); return x
+        socket.create_connection=small
+        try: super().__init__(*a,**k)
+        finally: socket.create_connection=real
+def ask(port,path,at,method='GET',body=None):
+    h=http_client.HTTPConnection('127.0.0.1',port,timeout=10,source_address=(at,0)); h.request(method,path,body=body); r=h.getresponse(); b=r.read(); h.close(); return r.status,b
+with Server(2703) as s:
+    P=s.port; w,key=s.join('Lost phone'); w.close(); s.until(lambda y:not y['phones'] and len(y['devices'])==2); id=next(d['id'] for d in s.state['devices'] if d['name']=='Lost phone'); z=Deaf('127.0.0.1',P,key,at='127.0.0.3'); z.s.settimeout(None); inbox=lambda:os.listdir(os.path.join(s.home,'Downloads','Cookimote')) if os.path.isdir(os.path.join(s.home,'Downloads','Cookimote')) else []
+    s.set(clip=dict(text='before')); c('the token of a phone is good at its address',ask(P,f'/clip?s={z.token}','127.0.0.3')[0]==200); r=[ask(P,f'/clip?s={z.token}','127.0.0.66')[0],ask(P,f'/up?n=x.txt&s={z.token}','127.0.0.66','POST',b'x')[0]]; c('  … and nowhere else, whoever has overheard it',r==[403,403],r)
+    for _ in range(3500): z.send('p1,1'+' '*9000)      # every one of them is answered
+    on=True; ended=[]
+    def talk():
+        while on:
+            try:
+                z.send('p1,1')
+                if not z.s.recv(8192): raise OSError      # it reads just enough to be there
+            except OSError: ended.append(time.time()); return
+            time.sleep(.2)
+    threading.Thread(target=talk,daemon=True).start()
+    u=socket.create_connection(('127.0.0.1',P),timeout=20,source_address=('127.0.0.3',0)); u.sendall(f'POST /up?n=half.bin&s={z.token} HTTP/1.1\r\nHost: cookimote.local\r\nContent-Length: 3000000\r\n\r\n'.encode()+bytes(100000)); time.sleep(.5)
+    t=time.time(); s.win.send(json.dumps(dict(t='remove',id=id))); s.until(lambda y:not any(d['id']==id for d in y['devices'])); s.set(clip=dict(text='a password',secret=True))
+    r=[ask(P,f'/clip?s={z.token}','127.0.0.3')[0],ask(P,f'/clip?sure=1&s={z.token}','127.0.0.3')[0],ask(P,f'/up?n=evil.txt&s={z.token}','127.0.0.3','POST',b'evil')[0],ask(P,f'/get?id=x&i=0&from=0&n=9&s={z.token}','127.0.0.3')[0]]; c('taken off the list: no clipboard, no file, at once',r==[403]*4,r)
+    try: u.sendall(bytes(200000)); u.settimeout(8); a=u.recv(4096)
+    except OSError: a=b''
+    c('  … what was still coming in from it ends, and nothing of it is kept',b' 200 ' not in a[:20] and not [f for f in inbox() if 'half' in f or 'evil' in f or f.endswith('.part')],(a[:60],inbox()))
+    c('  … and the connection ends, although it goes on talking',until(lambda:ended,12) is not None,round(time.time()-t,1)); on=False
 c.end()

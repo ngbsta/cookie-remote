@@ -6,10 +6,11 @@ use crate::link::{self, In, Msg, Out, Road};
 use crate::media::{Cmd, Pick};
 use crate::touch::touch;
 use crate::util::{clip, cover, hex, random, same, Lock};
-use crate::{keys, log, plat, power, stream};
+use crate::{keys, log, plat, power, send, stream};
 use serde_json::{json, Value};
 use std::io;
-use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering};
+use std::net::IpAddr;
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,10 @@ pub struct Session {
     /// Known to both ends and never sent: covers what nobody else on the network may read. Empty where everything is encrypted anyway.
     cover: String,
     road: AtomicU8,
+    /// Where it speaks from.
+    at: Mutex<Option<IpAddr>>,
+    /// When it did something on this PC last.
+    used: AtomicU64,
     /// It came with the invitation for an icon and has not said yet that it is one: the slot it came through. Until then nothing it says counts.
     icon: Mutex<Option<String>>,
     pub ms: AtomicU32,
@@ -36,8 +41,10 @@ pub struct Session {
     pub view: stream::View,
 }
 
-pub fn by_token(t: &str) -> Option<Arc<Session>> {
-    app().sessions.get().iter().find(|s| same(&s.token, t)).cloned()
+/// Whose request this is. Who has been put out is nobody any more, however long the end of the connection takes. And a token is only good at the
+/// address of the phone that got it: at home it goes over plain HTTP, and somebody else may have heard it.
+pub fn by_token(t: &str, ip: IpAddr) -> Option<Arc<Session>> {
+    app().sessions.get().iter().find(|s| same(&s.token, t)).filter(|s| !s.out.dead() && s.at() == Some(ip)).cloned()
 }
 
 struct Leave(Arc<Session>);
@@ -73,10 +80,16 @@ pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok:
     app().event(if ses.road() == Road::Far { "phone-far" } else { "phone-on" }, &[&ses.name()]);
     app().media.hello();
     ses.shut();
+    send::first(&ses.device);
     // The phone speaks every second. Silence means nothing may stay pressed.
     r.patience(Duration::from_millis(3000))?;
     let mut quiet = 0;
+    let mut out: Option<Instant> = None;
     loop {
+        // Who has been put out has a moment to hear why. It cannot stay by going on talking.
+        if ses.out.dead() && out.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(2) {
+            return Ok(());
+        }
         match r.next() {
             Ok(Some(Msg::Text(t))) => {
                 quiet = 0;
@@ -112,7 +125,7 @@ impl Session {
         self.out.close();
     }
     pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), icon: Mutex::default(), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), icon: Mutex::default(), at: Mutex::default(), used: AtomicU64::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
@@ -131,11 +144,36 @@ impl Session {
     pub fn set_road(&self, r: Road) -> bool {
         self.road.swap(r as u8, Ordering::Relaxed) != r as u8
     }
+    /// Taken off the list while something of it was still on its way.
+    pub fn removed(&self) -> bool {
+        self.out.dead() && app().device(&self.device).is_none()
+    }
+    pub fn at(&self) -> Option<IpAddr> {
+        *self.at.get()
+    }
+    pub fn set_at(&self, a: Option<IpAddr>) {
+        *self.at.get() = a;
+    }
+    /// Whether it came past the web server, with a page that is not from here.
+    pub fn apart(&self) -> bool {
+        self.cover.is_empty()
+    }
+    pub fn used(&self) -> u64 {
+        self.used.load(Ordering::Relaxed)
+    }
+    /// Something only this phone may read, and the number that belongs to it. Where everything is encrypted it goes as it is, without a number.
+    pub fn covered(&self, what: &str, about: &str) -> (String, String) {
+        if self.cover.is_empty() {
+            return (what.into(), String::new());
+        }
+        let n = hex(&random::<12>());
+        (cover(what.as_bytes(), &self.cover, &format!("{about}:{n}")), n)
+    }
     /// Hands this phone an invitation to the page that works everywhere: "https://…#i=" and what only it may read.
     pub fn invite(&self, address: &str) {
         let Some((page, text)) = address.split_once("#i=") else { return };
-        let n = hex(&random::<12>());
-        self.out.json(&json!({"t": "invite", "u": page, "n": n, "i": cover(text.as_bytes(), &self.cover, &format!("invite:{n}"))}));
+        let (i, n) = self.covered(text, "invite");
+        self.out.json(&json!({"t": "invite", "u": page, "n": n, "i": i}));
     }
     /// Number of the monitor this phone looks at and points on: the one it chose, or the main one if that is gone.
     pub fn screen(&self) -> usize {
@@ -174,6 +212,9 @@ impl Session {
             return;
         }
         let a = &t[op.len_utf8()..];
+        if !matches!(op, 'p' | 'f' | '{') {
+            self.used.store(crate::util::unix_ms(), Ordering::Relaxed);
+        }
         match op {
             'm' => {
                 if let Some([x, y]) = nums(a) {
@@ -391,6 +432,8 @@ impl Session {
                     log::line("phone", &format!("{}, {} s ago: {}", log::who(&self.device), x[0].as_u64().unwrap_or(0), log::harmless(x[1].as_str().unwrap_or(""))));
                 }
             }
+            // About something the PC has for it: "got", "back" (not now after all) or "no".
+            "file" => send::said(self, text("id"), text("do")),
             "power" => power::ask(text("do"), v["min"].as_u64().unwrap_or(60)),
             "wins" => self.windows(),
             "win" => {

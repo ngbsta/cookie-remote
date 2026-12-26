@@ -38,36 +38,40 @@ $('bplay').innerHTML = icon('play', 32);
 /* ---- tabs ---- */
 const VIEWS = ['pad', 'play', 'scr', 'more'];
 function go(v) {
-  const old = S.view; S.view = VIEWS.includes(v) ? v : 'pad'; save();
+  if (LAY) v = LAY.go(v); const old = S.view; S.view = VIEWS.includes(v) ? v : 'pad'; save();
   VIEWS.forEach(n => app.classList.toggle('v-' + n, n === S.view));
   $$('#tabs button').forEach((b, i) => { const s = b.dataset.v === S.view; b.setAttribute('aria-selected', s); if (s) $('mark').style.setProperty('--i', i); });
   if (typing() && old !== S.view) closeType();
   if (shows('play')) { fitCover(); drawTime(true); few(); }
   if (on.view) on.view(S.view, old);
+  if (LAY) LAY.went(old);
 }
 $$('#tabs button').forEach(b => b.addEventListener('click', () => { buzz(); go(b.dataset.v); }));
 
 /* ---- sheet: comes up from below, goes away with a tap outside or a pull down ---- */
-let sheetGone = null, sheetFill = null;
-function sheet(make, ready, gone) {      // make() gives what stands in it, ready(b) brings it to life
-  closeType(); sheetGone = null;
-  const b = $('sheetb'); sheetFill = () => { b.innerHTML = make(); draw(b); paint(b); if (ready) ready(b); };
-  sheetFill(); b.scrollTop = 0; sheetGone = gone || null; app.classList.add('sheet');
+let sheetGone = null, sheetFill = null, sheetId = '';
+function sheet(make, ready, gone, id) {      // make() gives what stands in it, ready(b) brings it to life. id: the same page again is no new one
+  closeType(); sheetGone = null; sheetId = id || '';
+  const b = LAY ? LAY.opens({ id, make, ready, gone }) : $('sheetb'); sheetFill = () => { b.innerHTML = make(); draw(b); paint(b); if (ready) ready(b); if (LAY) LAY.fills(b); };
+  sheetFill(); b.scrollTop = 0; sheetGone = gone || null; app.classList.add('sheet'); if (LAY) LAY.opened();
 }
+/* Something has been chosen in it. The sheet goes away, or `then` comes; a layout with pages behind one another goes one back. */
+const chosen = (then = closeSheet) => LAY ? LAY.back() : then();
 /* The open sheet once more, because the language has changed: at the place where it was, and with what has been typed into it. */
 function sheetAnew() {
   const b = $('sheetb'), y = b.scrollTop, typed = $$('input,textarea', b).map(e => [e.id, e.value]);
   sheetFill(); for (const [k, v] of typed) if ($(k)) $(k).value = v; b.scrollTop = y;
 }
-function closeSheet() { if (!app.classList.contains('sheet')) return; if ($('sheetb').contains(document.activeElement)) document.activeElement.blur(); app.classList.remove('sheet'); $('sheet').style.removeProperty('--dy'); const f = sheetGone; sheetGone = null; if (f) f(); }
+function closeSheet() { if (!app.classList.contains('sheet')) return; if ($('sheetb').contains(document.activeElement)) document.activeElement.blur(); app.classList.remove('sheet'); $('sheet').style.removeProperty('--dy'); const f = sheetGone; sheetGone = null; if (LAY) LAY.closed(); if (f) f(); }
 $('veil').addEventListener('click', closeSheet);
-(() => {
-  const g = $('grab'), s = $('sheet'); let y = 0, d = 0;
+function pulls(g) {      // whatever the sheet can be pulled down by
+  const s = $('sheet'); let y = 0, d = 0;
   g.addEventListener('touchstart', e => { y = e.touches[0].clientY; d = 0; s.classList.add('pull'); }, { passive: true });
   g.addEventListener('touchmove', e => { e.preventDefault(); d = Math.max(0, e.touches[0].clientY - y); s.style.setProperty('--dy', d + 'px'); }, { passive: false });
   const up = () => { s.classList.remove('pull'); if (d > 70) closeSheet(); else s.style.setProperty('--dy', '0px'); };
   g.addEventListener('touchend', up); g.addEventListener('touchcancel', up);
-})();
+}
+pulls($('grab'));
 let toastT = 0;
 /* `go` is a way out of it: what its button says, and what that does. */
 function toast(m, bad, ms = bad ? 3600 : 2200, go) {
@@ -92,23 +96,30 @@ function bindRows(b) {
     $$('button', e).forEach(y => y.classList.toggle('on', y === x)); if (on.setting) on.setting(k);
   })));
 }
+/* Every line of the settings by itself, so that a layout may put them elsewhere. */
+const SETS = {
+  lang: () => rowTo('lang', 'tongue', LANGS[LANG].name), skin: () => rowTo('skin', 'worn', themeName(NEXT)),
+  speed: () => `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div>`, scroll: () => `<div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>`,
+  natural: () => rowSw('natural', 'natural', 'naturalB'), glide: () => rowSw('glide', 'glide', 'glideB'), buzz: () => rowSw('buzz', 'buzz'),
+  name: () => info.me ? rowTo('nameL', 'called', info.me.name) : '', devs: () => info.me ? rowTo('devL', 'devs', '') : '', add: () => iconRow() ? rowTo('addT', 'addicon', '') : '',
+  about: () => `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(whereText())}</p>`,
+};
+const setRows = (...l) => l.map(k => SETS[k]()).join('');
+function bindSets(b) {
+  bindRows(b); for (const [id, f] of Object.entries({ tongue: tongues, worn: looks, called: () => nameSheet(), devs: () => ask({ t: 'devs' }), addicon: iconSheet })) if ($(id)) $(id).onclick = () => { buzz(); f(); };
+  if ($('s1')) slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
+  if ($('s2')) slider($('s2'), () => (S.scroll - 1) / 9, p => { S.scroll = Math.round((1 + p * 9) * 2) / 2; });
+}
 function settings() {
-  sheet(() => `<h2>${esc(t('settings'))}</h2>${rowTo('lang', 'tongue', LANGS[LANG].name)}${rowTo('skin', 'worn', themeName(NEXT))}` + (on.extraRows ? on.extraRows() : '') +
-    `<div class="row"><span>${esc(t('speed'))}</span><div class="sl" id="s1"></div></div><div class="row"><span>${esc(t('scroll'))}</span><div class="sl" id="s2"></div></div>` +
-    rowSw('natural', 'natural', 'naturalB') + rowSw('glide', 'glide', 'glideB') + rowSw('buzz', 'buzz') + (info.me ? rowTo('nameL', 'called', info.me.name) + rowTo('devL', 'devs', '') : '') + (iconRow() ? rowTo('addT', 'addicon', '') : '') +
-    `<p class="foot">${esc(t('about', info.pc || 'PC', info.ver || '%VER%'))}<br>${(info.mons || []).map(m => esc((m.name ? m.name + ', ' : '') + m.w + '×' + m.h)).join('<br>')}<br>${esc(whereText())}</p>`,
-  b => {
-    bindRows(b); $('tongue').onclick = () => { buzz(); tongues(); }; $('worn').onclick = () => { buzz(); looks(); }; if ($('called')) $('called').onclick = () => { buzz(); nameSheet(); }; if ($('devs')) $('devs').onclick = () => { buzz(); ask({ t: 'devs' }); }; if ($('addicon')) $('addicon').onclick = () => { buzz(); iconSheet(); };
-    slider($('s1'), () => (S.speed - .6) / 3, p => { S.speed = Math.round((.6 + p * 3) * 20) / 20; });
-    slider($('s2'), () => (S.scroll - 1) / 9, p => { S.scroll = Math.round((1 + p * 9) * 2) / 2; });
-  });
+  if (LAY) return LAY.settings();
+  sheet(() => `<h2>${esc(t('settings'))}</h2>` + setRows('lang', 'skin') + (on.extraRows ? on.extraRows() : '') + setRows('speed', 'scroll', 'natural', 'glide', 'buzz', 'name', 'devs', 'add', 'about'), bindSets, null, 'settings');
 }
 /* ---- what this device is called on the PC. Asked once, right after pairing, with a name that is free: one tap is enough ---- */
 function nameSheet(first) {
-  const keep = () => { const v = $('f1').value.trim(); if (v && v !== info.me.name) { wished = v; ask({ t: 'name', v }); } buzz(); if (first) closeSheet(); else settings(); };
+  const keep = () => { const v = $('f1').value.trim(); if (v && v !== info.me.name) { wished = v; ask({ t: 'name', v }); } buzz(); if (first) closeSheet(); else chosen(settings); };
   sheet(() => `<h2>${esc(t(first ? 'nameT' : 'nameL'))}</h2><p>${esc(t('nameB'))}</p><label class="fld"><input id="f1" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" data-a="nameL"></label><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => {
     const f = $('f1'); f.value = info.me.name; f.onfocus = () => setTimeout(() => f.setSelectionRange(0, 99), 0); f.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) keep(); }; $('ok').onclick = keep;
-  }, first && addHint);
+  }, first && addHint, 'name');
 }
 let wished = '';
 /* The icon comes first: whoever leaves for the home screen right away has all that is needed. */
@@ -124,10 +135,11 @@ $('st').addEventListener('click', settings);
 /* ---- the paired devices, also from here: one of them may be lost ---- */
 after('no', closeSheet);      // nothing may lie on top of what is said then
 on.devs = v => {
+  if (LAY && LAY.devs(v)) return;
   const twice = (e, go) => { let k = 0; const was = e.textContent; e.onclick = () => { buzz(); if (e.classList.contains('sure')) return go(); e.classList.add('sure'); e.textContent = t('devSure'); clearTimeout(k); k = setTimeout(() => { e.classList.remove('sure'); e.textContent = was; }, 3500); }; };
   sheet(() => `<h2>${esc(t('devL'))}</h2><p>${esc(t('devB'))}</p><div class="fars">${v.l.map((d, i) => `<div class="win"><span class="fd">${icon(d.tablet ? 'tablet' : 'phone', 22)}</span><span><b>${esc(d.name)}</b><small>${esc(d.id === v.me ? t('devMe') : d.on ? t('on') : when('at', new Date(d.seen)))}</small></span><button class="btn" data-n="${i}">${esc(t('devRm'))}</button></div>`).join('')}</div>`, b => {
     $$('[data-n]', b).forEach(e => twice(e, () => ask({ t: 'remove', id: v.l[e.dataset.n].id })));
-  });
+  }, null, 'devs');
 };
 
 /* ---- from the address at home to the page that works everywhere ----
@@ -140,14 +152,14 @@ on.invite = v => {
   const how = going; going = ''; if (!way.wider || !how) return;
   const to = way.wider(v, { ...S, add: store.get('add', 0) });
   if (how === 'go') { host.page.leave(to).then(() => store.set('moved', 1)).catch(() => {}); return; }
-  sheet(() => `<h2>${esc(t('inviteT'))}</h2><p>${esc(t('inviteB'))}</p>${host.ios ? `<p class="note calm">${esc(t('inviteS'))}</p>` : ''}<a class="btn main wide" id="ok" href="${esc(to)}">${esc(t('inviteGo'))}</a>`, () => {});
+  sheet(() => `<h2>${esc(t('inviteT'))}</h2><p>${esc(t('inviteB'))}</p>${host.ios ? `<p class="note calm">${esc(t('inviteS'))}</p>` : ''}<a class="btn main wide" id="ok" href="${esc(to)}">${esc(t('inviteGo'))}</a>`, () => {}, null, 'invite');
 };
 if (S.add !== undefined) { if (S.add) store.set('add', S.add); delete S.add; save(); }
 
 /* ---- language: like the theme there is one for everybody, chosen here, on another phone or in the window, and the PC keeps it. Until
    somebody chooses, every device speaks its own ---- */
 function tongues() {
-  sheet(() => `<h2>${esc(t('lang'))}</h2><div class="tongues">${Object.entries(LANGS).map(([k, l]) => `<button class="pick" lang="${k}" data-n="${k}">${esc(l.name)}${k === LANG ? icon('check', 22) : ''}</button>`).join('')}</div>`, b => $$('.pick', b).forEach(e => { e.onclick = () => { buzz(); ask({ t: 'lang', v: e.dataset.n }); on.lang({ v: e.dataset.n }); settings(); }; }));
+  sheet(() => `<h2>${esc(t('lang'))}</h2><div class="tongues">${Object.entries(LANGS).map(([k, l]) => `<button class="pick" lang="${k}" data-n="${k}">${esc(l.name)}${k === LANG ? icon('check', 22) : ''}</button>`).join('')}</div>`, b => $$('.pick', b).forEach(e => { e.onclick = () => { buzz(); ask({ t: 'lang', v: e.dataset.n }); on.lang({ v: e.dataset.n }); chosen(settings); }; }), null, 'tongues');
 }
 on.lang = v => { store.set('pclang', v.v); language(); };
 function language() {
@@ -165,7 +177,7 @@ const whereText = () => { const w = way.where(); return t('addr', w.at) + (w.las
 /* ---- add to home screen ---- */
 on.settled = how => {
   const seen = store.get('add', 0);
-  if (host.home) { if (how === 'icon' && seen < 3) { store.set('add', 3); sheet(() => `<h2>${esc(t('reT'))}</h2><p>${esc(t('reB'))}</p><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; }); } return; }
+  if (host.home) { if (how === 'icon' && seen < 3) { store.set('add', 3); sheet(() => `<h2>${esc(t('reT'))}</h2><p>${esc(t('reB'))}</p><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => { $('ok').onclick = closeSheet; }, null, 'anew'); } return; }
   addHint();
 };
 function addHint() {
@@ -175,8 +187,8 @@ function addHint() {
 /* How to get there: `menu` says where the way begins in this browser, see host.js. */
 function addSheet(menu, then) {
   const [mark, first, second] = { '': ['share', 'add1', 'add2'], c: ['share', 'add1_c', 'add2'], a: ['dots', 'add1_a', 'add2_a'], s: ['lines', 'add1_a', 'add2_s'] }[menu];
-  sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="${mark} 24"></span>${esc(t(first))}</li><li><span data-i="addbox 24"></span>${esc(t(second))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`,
-    () => { $('ok').onclick = closeSheet; carry(); }, then);
+  sheet(() => `<h2>${esc(t('addT'))}</h2><p>${esc(t('addB'))}</p><ol class="steps"><li><span data-i="${mark} 24"></span>${LAY ? LAY.step(t(first)) : esc(t(first))}</li><li><span data-i="addbox 24"></span>${esc(t(second))}</li></ol>${settled === 'ip' ? `<p class="note">${esc(t('addIp'))}</p>` : ''}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`,
+    () => { $('ok').onclick = () => chosen(); carry(); }, then, 'add');
 }
 /* Whether there is an icon to be made from here, and how: with the instructions, or, from an icon that only works at home, by the page that works everywhere. */
 const iconRow = () => host.kind && (!host.home || (way.home && host.ios && info.wide));
@@ -191,7 +203,7 @@ on.saved = () => { clearTimeout(noted); noted = setTimeout(inscribe, 400); };   
 on.iconed = carry; setInterval(carry, 36e5);
 on.live = v => { dress(v.skin, true); if (covOf !== covOn) covOf = '';      // a cover that was on its way when the connection broke is asked for again
   if (S.lang) { if (!v.lang) ask({ t: 'lang', v: v.lang = S.lang }); delete S.lang; save(); }      // until 3.0 every phone had a language of its own. It counts if nobody has chosen one on the PC
-  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); if (settled) addHint(); else settle(); on.wide({ v: v.wide }); carry(); };
+  if (v.lang !== store.get('pclang', '')) on.lang({ v: v.lang }); if (on.info) on.info(v); if (on.favs) on.favs(); on.files({ l: v.files || [] }); if (settled) addHint(); else settle(); on.wide({ v: v.wide }); carry(); };
 
 /* ---- the keyboard covers part of the page: fit into what is left ----
    The page itself stays as tall as it was: the line about the viewport in its head asks for that, as some browsers would make it lower instead. */
@@ -208,11 +220,11 @@ function fit() {
 if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); if (host.droid) document.addEventListener('focusin', fit); }      // there it also depends on the field
 addEventListener('resize', () => { reshape(); fitCover(); drawTime(true); few(); if (host.droid) fit(); else if (on.fit) on.fit(); });      // there the page itself may become shorter, a moment after its visible part
 document.addEventListener('touchstart', () => {}, { passive: true });   // without one, iOS shows no pressed buttons
-['gesturestart', 'dblclick', 'contextmenu'].forEach(n => document.addEventListener(n, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); }));
+['gesturestart', 'dblclick', 'contextmenu'].forEach(n => document.addEventListener(n, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName) && !e.target.closest('.pics')) e.preventDefault(); }));
 
 /* ---- Android: the Back button closes what lies on top, and leaves only when it is pressed twice ---- */
 function backOut() {
-  if (app.classList.contains('sheet')) closeSheet(); else if (typing()) closeType(); else if (S.view === 'scr' && live) go('pad'); else return false;
+  if (app.classList.contains('sheet')) chosen(); else if (typing()) closeType(); else if (S.view === 'scr' && live) go('pad'); else return false;
   return true;
 }
 host.back(backOut, () => toast(t('leave'))); host.full(backOut);

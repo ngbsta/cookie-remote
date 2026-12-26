@@ -94,6 +94,15 @@ html.oven .dial .btn{position:relative;isolation:isolate;border-radius:0;color:v
 /* a slip of paper says what happened */
 html.oven #toast{border-radius:4px;color:#3a1d0e;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 1px #00000066,3px 9px 16px #00000085}html.oven #toast.bad{color:#ffe6cf;background:linear-gradient(#a03015,#701c09)}html.oven #toast button{border-radius:8px;color:#3a1d0e;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 3px #00000080}
 html.oven #sheetb .note{border-radius:4px;color:#5d2a17!important;background:linear-gradient(172deg,#ecdcb8,#cdb78c);box-shadow:0 1px 1px #00000066,2px 5px 10px #00000059}
+/* a file from the PC is an order: a ticket under the steel rail, torn off at the bottom */
+html.oven #note{isolation:isolate;overflow:visible;border-radius:0;padding:17px 14px 15px;background:none;box-shadow:none;color:#3a1d0e;filter:drop-shadow(0 1px 1px #00000080) drop-shadow(0 9px 11px #00000085)}
+html.oven #note::before{content:"";position:absolute;z-index:-1;inset:0 0 -5px;background:linear-gradient(180deg,#00000038 0,#00000000 16px),linear-gradient(172deg,#f0e1c0,#d3be93);-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 0/14px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50% 0/14px 100%}
+html.oven #note::after{content:"";position:absolute;left:-6px;right:-6px;top:-4px;height:13px;border-radius:4px;background:radial-gradient(circle at 11px 50%,#4d463b 0 2px,#fff8 2.4px 3px,#0000 3.4px),radial-gradient(circle at calc(100% - 11px) 50%,#4d463b 0 2px,#fff8 2.4px 3px,#0000 3.4px),linear-gradient(#fdf8ec 0,#d9d1c1 22%,#a79f90 48%,#7d7566 54%,#b9b1a1 78%,#5a5347 100%)}
+html.oven #notes{color:#5d3a22}html.oven #note.bad #notes{color:#8c220c}
+html.oven .th{border-radius:5px;background:linear-gradient(#0f3b38,#08211f);box-shadow:inset 0 2px 4px #00000099,0 1px 0 #ffffff21;color:#d6e9e0}html.oven .th:has(img){box-shadow:0 0 0 3px #fbf1dc,0 2px 5px 3px #0000004d}
+html.oven #note .th{transform:rotate(-2deg)}html.oven #note .th:not(:has(img)){background:linear-gradient(#c9b27f4d,#b79f764d);box-shadow:inset 0 0 0 1.5px #6b45265c;color:#5d3a22}
+html.oven .busy>.pr{height:6px;border-radius:3px;background:linear-gradient(90deg,#b3300c,#ff6a1c 60%,#ffb347) 0 0/calc(var(--p,0)*100%) 100% no-repeat,linear-gradient(#061d1b,#0f3b38);box-shadow:inset 0 1px 2px #000000b3}html.oven #note.busy .pr{left:14px;right:14px;bottom:7px}html.oven #note.busy{padding-bottom:20px}html.oven .got1.busy .pr{height:5px}
+html.oven #tabs button[data-c]:not([data-c=""])::after{background:linear-gradient(#ffc277,#ee8330);color:#2b1007;text-shadow:none;box-shadow:inset 0 1px 0 #ffe9c9,0 1px 3px #00000099,0 0 9px #ff9a3c80}
 /* nobody there: the oven goes out and the kitchen with it */
 html.oven #app:not(.on) #deck::before{filter:brightness(.34) saturate(.7)}html.oven #app:not(.on) #deck>*:not(#hz){opacity:.26}
 @media (orientation:portrait),(min-height:600px){html.oven:has(#app:not(.on):not(.v-scr):not(.pair)){background:#231d14}}

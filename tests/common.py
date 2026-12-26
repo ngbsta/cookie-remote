@@ -3,6 +3,7 @@ import json, os, subprocess, sys, time, urllib.parse, urllib.request, shutil, te
 from playwright.sync_api import sync_playwright
 HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(HERE)
 THEMES=sorted((d for d in os.listdir(os.path.join(ROOT,'web','themes')) if os.path.isdir(os.path.join(ROOT,'web','themes',d))),key=lambda d:(json.load(open(os.path.join(ROOT,'web','themes',d,'theme.json'),encoding='utf-8')).get('place',1000),d))
+OWN=[t for t in THEMES if json.load(open(os.path.join(ROOT,'web','themes',t,'theme.json'),encoding='utf-8')).get('layout')]      # those with a layout of their own: in all the others every key is where it is in the first one
 EXE=os.environ.get('COOKIMOTE_EXE','/tmp/cookimote-target/release/cookimote')
 for k in ('http_proxy','https_proxy','HTTP_PROXY','HTTPS_PROXY','all_proxy','ALL_PROXY'): os.environ.pop(k,None)
 OPEN=urllib.request.build_opener(urllib.request.ProxyHandler({}))

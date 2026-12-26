@@ -1,4 +1,4 @@
-const BAD = /wrong|failed|late|full|no-name|no-webview|gdi|fault|far-(none|strict|unsafe)/;
+const BAD = /wrong|failed|^late|full|no-name|no-webview|gdi|fault|far-(none|strict|unsafe)|send-(bad|folder$|many)/;
 const who = n => n === 'Phone' ? t('phone') : n;      // a phone that did not say what it is
 const pc = $('pc');
 let st = null, ws = null, showQr = false, codeOn = false, asked = 0, at = 0, had = 0;
@@ -21,7 +21,7 @@ function render() {
   if (n > had) codeOn = showQr = false;       // someone just connected: that is what they came for
   had = n;
   const q = question(), old = !!(st.remote && st.remote.old); $('answer').hidden = !q; $('acts').hidden = !!q; if (q) [$('yes').textContent, $('no').textContent] = [q.yes || '', q.no]; $('yes').hidden = !(q && q.yes);
-  pc.className = (on ? 'on' : 'off') + (q ? ' asks' + (q.n ? ' code' : '') : (codeOn ? ' code' : '') + (showQr ? ' qr' : '')) + (devsOpen ? ' devs' : '');
+  pc.className = (on ? 'on' : 'off') + (q ? ' asks' + (q.n ? ' code' : q.qr ? ' qr' : '') : (codeOn ? ' code' : '') + (showQr ? ' qr' : '')) + (devsOpen ? ' devs' : '') + (q && q.to ? ' whom' : filesOpen ? ' files' : '');
   $('head').textContent = q ? q.head : on ? t('on') : t(st.paired ? 'idle' : 'first'); $('head').classList.toggle('long', !!q && q.head.length > 40);
   const where = (st.host || (st.addr.find(a => !/\.local/.test(a)) || '').replace('http://', '')) + (st.ports[0] === 80 || !st.host ? '' : ':' + st.ports[0]);
   $('sub').innerHTML = q ? esc(q.sub) : codeOn ? esc(t('codeB', '\u0001')).replace('\u0001', `<b>${esc(where)}</b>`)
@@ -35,7 +35,7 @@ function render() {
   a.className = pow ? 'calm' : old && !on && !wall && !out ? 'bare' : '';      // what is the matter stands right above it then
   $('alertb').hidden = !(pow || wall || out || old); $('alertb').textContent = t(pow ? 'cancel' : wall ? 'fix' : out ? 'netYes' : 'farGet');
   $('alertt').textContent = pow || a.className ? '' : t(wall ? 'wall' : out ? 'netNo' : old ? 'farOld' : 'ip');
-  devices();
+  $('send').hidden = !on || showQr || codeOn; devices(); files(); choices(q);
   $('langn').textContent = LANGS[LANG].name; $$('#langs button').forEach(b => b.setAttribute('aria-selected', b.dataset.l === LANG));
   $('auto').classList.toggle('on', st.auto); $('auto').setAttribute('aria-checked', st.auto);
   if (!$('forget').classList.contains('sure')) $('forget').textContent = t('forgetB');
@@ -96,13 +96,54 @@ setInterval(() => { if (devsOpen && st && !document.hidden) devices(); }, 20000)
 
 /* ---- questions ---- */
 /* What the upper half asks instead of saying who is connected: whether to let a phone in that is not in this house, or whether this network is one's own. */
+const inShort = (s, n) => { const l = [...s]; return l.length > n ? l.slice(0, n - 14).join('') + '…' + l.slice(-13).join('') : s; };      // the end of a name says what kind of file it is
 function question() {
   const f = st.remote || {};
   if (f.ask) return { head: t('farAsk', who(f.ask.name)), sub: t('farAskB'), n: f.ask.n, yes: t('allow'), no: t('deny'), go: v => tell({ t: 'allow', v, n: f.ask.n }) };
+  if (st.ask && !f.ask && st.net !== 'ask') { const a = st.ask, go = () => tell({ t: 'to', id: null }); return a.to.length ? { head: t('to'), sub: a.n > 1 ? t('more', inShort(a.name, 34), a.n - 1) : inShort(a.name, 60), to: a.to, no: t('unsend'), go } : { head: t('first'), sub: t('toNone'), qr: st.qr, no: t('unsend'), go }; }
   if (st.net === 'ask') return { head: t('netT'), sub: t('netB'), yes: t('yes'), no: t('no'), go: v => tell({ t: 'net', v }) };
   return null;
 }
 $('yes').onclick = () => { const q = question(); if (q) q.go(true); }; $('no').onclick = () => { const q = question(); if (q) q.go(false); };
+/* ---- files for a phone. In front there is a row, behind it what is on its way, and the switch for the right-click menu ---- */
+let filesOpen = false; const sent = {}, ALIVE = ['come', 'wait', 'go'];
+function files() {
+  const rank = x => x.s === 'go' ? 0 : ALIVE.includes(x.s) ? 1 : 2, l = [...st.sends || []].sort((a, b) => rank(a) - rank(b)), n = l.filter(x => ALIVE.includes(x.s)), g = n.find(x => x.s === 'go'), box = $('fill');
+  $('filb').firstChild.textContent = g ? pct(Math.floor(g.p * 100)) : n.length || ''; $('filb').setAttribute('aria-expanded', filesOpen);
+  $('menu').classList.toggle('on', st.row); $('menu').setAttribute('aria-checked', st.row); $('tip').textContent = t('tip-' + st.tip);
+  if (!l.length) { box.innerHTML = `<p id="filo">${esc(t('sendNone'))}</p>`; for (const k in sent) delete sent[k]; return; }
+  if ($('filo')) $('filo').remove();
+  for (const k in sent) if (!l.some(x => x.id === k)) { sent[k].remove(); delete sent[k]; }
+  l.forEach((x, i) => {
+    let e = sent[x.id]; if (!e) {
+      e = sent[x.id] = document.createElement('div'); e.className = 'dev'; e.innerHTML = `<i class="dk">${icon(/\.(jpe?g|png|gif|webp|hei[cf]|avif|bmp|tiff?)$/i.test(x.name) ? 'photo' : 'file', 21)}</i><div class="dn"><b></b><span></span></div><button class="lk sq">${icon('x', 17)}</button>`;
+      e.querySelector('button').onclick = () => tell({ t: 'unsend', id: x.id });
+    }
+    const live = ALIVE.includes(x.s), b = e.querySelector('button'), who = x.to || t('phone'), k = live ? 'unsend' : 'remove';
+    e.classList.toggle('on', x.s === 'go'); e.classList.toggle('live', live); e.classList.toggle('bad', !live && x.s !== 'there'); e.style.setProperty('--p', x.s === 'go' ? x.p : 0);
+    e.querySelector('b').textContent = x.n > 1 ? t('more', x.name, x.n - 1) : x.name; e.querySelector('.dn span').textContent = t('s-' + (x.s === 'wait' && !x.on ? 'later' : x.s), who, pct(Math.floor(x.p * 100)));
+    b.title = t(k); b.setAttribute('aria-label', t(k)); if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
+  });
+}
+const showFiles = on => { if (on === filesOpen) return; filesOpen = on; render(); $(on ? 'filx' : 'filb').focus({ preventScroll: true }); };
+$('filb').onclick = () => showFiles(true); $('filx').onclick = () => showFiles(false); $('pick').onclick = $('send').onclick = () => tell({ t: 'pick' }); $('menu').onclick = () => tell({ t: 'row', v: !st.row });
+/* Which device gets them: the one that was used last is on top and only waits for Enter. */
+let chosen = '';
+function choices(q) {
+  const is = q && q.to ? JSON.stringify([st.ask.name, st.ask.n, q.to.map(d => [d.id, d.name, d.on])]) : ''; if (is === chosen) return; chosen = is; if (!is) return;
+  $('tol').innerHTML = q.to.map(d => `<button class="dev${d.on ? ' on' : ''}" data-d="${esc(d.id)}"><i class="dk">${icon(d.tablet ? 'tablet' : 'phone', 22)}</i><span class="dn"><b>${esc(d.name)}</b><span>${esc(d.on ? t('on') : t('s-later', d.name))}</span></span></button>`).join('');
+  const l = $$('#tol button'); l.forEach((b, i) => { b.onclick = () => tell({ t: 'to', id: b.dataset.d }); b.onkeydown = e => { const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (n) { e.preventDefault(); (l[i + n] || b).focus(); } }; });
+  setTimeout(() => l[0].focus({ focusVisible: true }), 0);
+}
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (st && st.ask && question() && question().to) tell({ t: 'to', id: null }); else if (filesOpen) showFiles(false); });
+/* Files that are dropped here. A page never learns where they are, so it hands them on unseen to the program around it. */
+(() => {
+  const out = window.chrome && chrome.webview; let k = 0; if (!out || !out.postMessageWithAdditionalObjects) return;
+  const over = on => { $('dropz').hidden = !on; clearTimeout(k); if (on) k = setTimeout(() => over(false), 500); }, some = e => [...e.dataTransfer.types].includes('Files');
+  addEventListener('dragover', e => { if (!some(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; over(true); });
+  addEventListener('drop', e => { if (!some(e)) return; e.preventDefault(); over(false); if (e.dataTransfer.files.length) out.postMessageWithAdditionalObjects('files', e.dataTransfer.files); });
+})();
+
 function tick() {
   if (!st) return;
   const d = performance.now() - at;
@@ -118,6 +159,7 @@ function connect() {
   ws.onmessage = e => {
     ok = true; const v = JSON.parse(e.data);
     if (v.t === 'state') { st = v; at = performance.now(); render(); }
+    if (v.t === 'sends' && st) { st.sends = v.l; files(); }
     if (v.t === 'ms') { st.phones.forEach((p, i) => { if (v.l[i]) p.ms = v.l[i]; }); $$('#sub .ms').forEach((e, i) => { if (v.l[i]) e.textContent = `, ${v.l[i]} ms`; }); if (devsOpen) devices(); }
     if (v.t === 'copied') { $('copy').textContent = t(v.ok ? 'copied' : 'notcopied'); setTimeout(() => { $('copy').textContent = t('copy'); }, 1600); }
   };

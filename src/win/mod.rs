@@ -6,6 +6,7 @@ mod desk;
 mod input;
 mod media;
 mod players;
+mod shell;
 mod smtc;
 mod sound;
 mod sys;
@@ -22,9 +23,10 @@ pub use crypt::{lock, meet as p256_meet, pair as p256_pair, unlock};
 pub use input::{button, keys, move_by, move_to, text, touch, touch_ready, wheel};
 pub use desk::{barred, window, windows};
 pub use media::Desk;
-pub use sys::{addresses, autostart, boot, card_of, clock, copy, firewall, fix_firewall, free_space, inbox, monitors, networks, open, pc_name, restart, seal, set_autostart, shut_down, sleep, system, system_lang, unseal};
+pub use shell::{fetch, in_cloud, open_shared, row, row_tip, set_row, thumb};
+pub use sys::{addresses, autostart, boot, card_behind, card_of, clock, copy, firewall, fix_firewall, free_space, inbox, monitors, networks, open, pc_name, restart, seal, set_autostart, shut_down, sleep, system, system_lang, unseal};
 pub use wire::Wire;
-pub use ui::{language_changed, main, notify, skin_changed, status_changed};
+pub use ui::{language_changed, main, notify, pick_files, show_window, skin_changed, status_changed, window_seen};
 
 use windows::core::{HSTRING, PCWSTR};
 use windows::Win32::System::Registry::*;
@@ -73,6 +75,11 @@ impl Reg {
     }
     fn put(&self, name: &str, kind: REG_VALUE_TYPE, b: &[u8]) -> bool {
         unsafe { RegSetValueExW(self.0, &HSTRING::from(name), None, kind, Some(b)) }.is_ok()
+    }
+    /// Whether there is nothing in it, neither values nor other keys.
+    pub fn empty(&self) -> bool {
+        let (mut keys, mut values) = (0u32, 0u32);
+        unsafe { RegQueryInfoKeyW(self.0, None, None, None, Some(&mut keys), None, None, Some(&mut values), None, None, None, None) }.is_ok() && keys + values == 0
     }
     pub fn delete(&self, name: &str) -> bool {
         unsafe { RegDeleteValueW(self.0, &HSTRING::from(name)) }.is_ok()

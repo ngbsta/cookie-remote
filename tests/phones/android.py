@@ -1,8 +1,8 @@
 """A finger on an emulated Android device: Chrome, Google's own keyboard, turning, unfolding, the Back button and the home screen.
-android.py PICTURES; the emulator runs already and adb reaches it."""
-import json, os, re, subprocess, sys, time, urllib.request
+android.py PICTURES [--files]; the emulator runs already and adb reaches it. --files: only what the PC sends."""
+import hashlib, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from serve import Pc
+from serve import Pc, make
 from client import Ws
 from common import Check
 APP = os.environ.get('BROWSER', 'com.android.chrome')      # or another one that is built on the same engine
@@ -75,7 +75,11 @@ class Page:
         s.last = 0
         if s.ev('!!document.fullscreenElement'): return 0, 0, d
         s.ev("if (!window.ears) { ears = 1; for (const n of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) addEventListener(n, e => { if (!window.probing) return; if (n === 'pointerdown') probed = [e.clientX, e.clientY]; e.stopImmediatePropagation(); e.preventDefault(); }, { capture: true, passive: false }); } probing = true; probed = null; 0")
-        x, y = (int(v) // 2 for v in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]); tap(x, y); time.sleep(.5); p = s.ev('probed'); s.ev('probing = false; 0'); return (x - p[0] * d, y - p[1] * d, d) if p else (0, 0, d)
+        x, y = (int(v) // 2 for v in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]); p = None
+        for _ in range(4):      # a slow emulator loses a touch now and then
+            tap(x, y); p = until(lambda: s.ev('probed'), 3)
+            if p: break
+        time.sleep(.3); s.ev('probing = false; 0'); return (x - p[0] * d, y - p[1] * d, d) if p else (0, 0, d)
     def where(s, sel): return s.ev(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }})()")
     def at(s, sel, fx=.5, fy=.5): x, y, d = s.origin(); r = s.where(sel); return x + (r[0] + r[2] * fx) * d, y + (r[1] + r[3] * fy) * d
     def tap(s, sel): tap(*s.at(sel))
@@ -110,6 +114,59 @@ fits('3-pad')
 
 # the touchpad
 pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); check('a finger moves the pointer', until(lambda: sum(m[0] for m in pc.log('move')) > 100, 6), pc.log()[-4:]); pc.clear(); tap(*g.at('#pad')); check('a tap is a click', until(lambda: pc.log('button'), 6), pc.log())
+
+# files from the PC: among the downloads of the phone, whatever the browser asks in between
+DOWN = '/sdcard/Download'
+def there():
+    """What is among the downloads: names and what is in them."""
+    return {l[66:].rsplit('/', 1)[-1]: l[:64] for l in sh(f'sha256sum {DOWN}/*').split('\n') if re.match(r'[0-9a-f]{64}  ', l)}
+def front(): return APP in (re.search(r'(?:topResumed|mResumed)Activity[^\n]*', sh('dumpsys', 'activity', 'activities')) or [''])[0]
+def back(n):
+    """Whatever has come over the page goes away with the phone's own Back, and the page is there again. A browser may open a PDF by itself, for one."""
+    was = not front()
+    for i in range(4):      # one Back too many would take the whole screen away, as by hand
+        if until(lambda: front() and g.ev('document.visibilityState') == 'visible', 6 if i else .5): break
+        sh('input', 'keyevent', '4'); time.sleep(1)
+    if not g.on('live', 8): g.attach()
+    check('  … and the page is still there, and connected', g.on("live && document.visibilityState === 'visible' && document.querySelector('#app.on') !== null", 15), n); return was
+def take(n, name, files, sec=80):
+    l = [make(x) for x in files]; pc.get('/test/send?j=' + urllib.parse.quote(json.dumps(l))); want = {os.path.basename(x): hashlib.sha256(open(x, 'rb').read()).hexdigest() for x in l}
+    check(f'{name}: the notice', g.on("noteE.classList.contains('open')", 15)); time.sleep(1); shot(f'{TURN}{n}1-notice'); says = g.ev("$('notes').textContent"); g.tap('#noteg'); asked = []; e = time.time() + sec; time.sleep(1.5)
+    if g.ev("noteE.classList.contains('open') && notes[noteOf].at === 'new'") and front(): print('AGAIN', name, flush=True); g.tap('#noteg'); time.sleep(1.5)      # a slow emulator loses a touch now and then
+    shot(f'{TURN}{n}2-taken')
+    while time.time() < e and any(there().get(k) != v for k, v in want.items()):
+        for w in ('Keep', 'Allow', 'Download anyway', 'Download', 'Continue', 'OK'):
+            if front(): looks = g.ev('document.hasFocus()')
+            if press(w, wait=.1): asked.append((w, looks)); time.sleep(1); shot(f'{TURN}{n}3-{len(asked)}'); break
+        else:
+            if front() and g.ev("noteE.classList.contains('open') && notes[noteOf].at === 'here'"): asked.append(('(the next one)', g.ev("$('noteg').textContent"))); g.tap('#noteg'); time.sleep(1)
+        time.sleep(.5)
+    h = there(); ok = all(h.get(k) == v for k, v in want.items()); check(f'{name}: among the downloads, whole and under its own name', ok, (list(want), h)); print('      the notice said:', repr(says), ' the browser asked:', asked, flush=True)
+    if not ok: print('      ', g.ev('JSON.stringify([inbox, notes])'), sh('ls', '-la', DOWN), sh('content', 'query', '--uri', 'content://media/external/downloads', '--projection', '_display_name:_size:is_pending'), flush=True)
+    check('  … said beforehand if the browser is going to warn', not any(w in ('Keep', 'Download anyway') for w, _ in asked) or '. ' in says, says); shot(f'{TURN}{n}4-after')
+    print('      still with the PC:', g.ev('JSON.stringify(inbox.map(x => [x.f[0][0], x.s, notes[x.id].at]))'), flush=True)
+    if back(f'{TURN}{n}'): print('      the browser had opened something over the page', flush=True)
+TURN = 'fh'
+def files():
+    sh(f'rm -rf {DOWN}/*'); print('FILES on a page', 'with https' if g.ev('isSecureContext') else 'without https', flush=True)
+    take('a', 'a photo', ['Fotoğraf ığü 写真 🍪.png']); take('b', 'a document', ['-Vertrag & Anlage %20 (2).docx']); take('c', 'three at once', ['eins.docx', 'zwei.zip', 'drei.mp4'], 200); take('d', 'a PDF', ['Bilet.pdf'])
+    # more than a page may hold: the browser fetches it by itself
+    most = g.ev('host.keep.most'); g.ev("host.keep.most = 1e6; store.set('addr', []); 0"); take('e', 'a large one', ['40M Film.mkv'], 90); g.ev(f'host.keep.most = {most}; 0')
+    was = g.ev('inbox.length'); pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make('nicht jetzt.docx')]))); g.on("noteE.classList.contains('open')", 15); time.sleep(.5); g.tap('#notel'); time.sleep(.8)
+    if g.ev("noteE.classList.contains('on') && notes[noteOf].at === 'new'"): print('AGAIN Later', flush=True); g.tap('#notel'); time.sleep(.8)      # a slow emulator loses a touch now and then
+    check('"Later": it waits, and nothing was loaded', g.ev(f"!noteE.classList.contains('on') && inbox.length === {was + 1}") and 'nicht jetzt.docx' not in there(), g.ev('JSON.stringify([was, inbox, notes])'.replace('was', str(was)))); g.ev("over(inbox.find(x => x.f[0][0].startsWith('nicht')).id, 'no')")
+files()
+if '--files' in sys.argv:
+    # The same as if the page had come over https. Then the browser does not warn.
+    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=* --unsafely-treat-insecure-origin-as-secure=http://10.0.2.2:2700' > /data/local/tmp/chrome-command-line"); sh('am', 'force-stop', APP); time.sleep(1)
+    def there_again():
+        for _ in range(3):      # a slow emulator takes its time to start a browser
+            open_url(link()); time.sleep(8); press('Got it', 'No thanks', wait=2)
+            try:
+                if g.attach() and g.on("document.querySelector('#app.on') !== null", 30): return g.ev('isSecureContext')
+            except (EOFError, OSError): pass
+        return False
+    check('once more, as with https', there_again()); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(2); TURN = 'fs'; files(); pc.stop(); check.end()
 
 # the real keyboard
 pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and 'a' in k else None)(keys()), 15) or {}; shot('4-keyboard'); check('the keyboard comes up', bool(k), [n for n in nodes() if 'inputmethod' in n[5]][:12]); print('KEYS', sorted(k)[:70], flush=True); print('VIEW', g.ev('JSON.stringify([innerHeight, visualViewport.height, !!document.fullscreenElement])'))

@@ -36,7 +36,7 @@ const pulse = draw => {
 const milkSays = f => { const was = page.classList.contains('still'); page.classList.add('still'); page.classList.remove(SKIN); const v = f(); page.classList.add(SKIN); void page.offsetWidth; page.classList.toggle('still', was); return v; };
 function pin() {
   const box = id => $(id).getBoundingClientRect(), i = $('none').firstElementChild, x = $('xmode'); i.style.marginBottom = x.style.width = '';
-  if (!SKINS[SKIN]) return;
+  if (!SKINS[SKIN] || LAY) return;      // a layout of its own has its keys where it wants them
   if (S.view === 'scr') x.style.width = milkSays(() => box('xmode').width) + 'px';
   if (!shows('play') || !live) return;
   if (!P) i.style.marginBottom = 2 * (milkSays(() => box('nonef').top) - box('nonef').top) + 'px';
@@ -50,11 +50,11 @@ let keysAt = 0; after('typed', open => { const f = () => { pin(); skinSay('size'
 after('fingers', l => skinSay('fingers', l)); after('tapped', q => skinSay('tapped', q)); after('held', (c, q) => skinSay('held', c, q));
 document.addEventListener('visibilitychange', () => skinSay('size')); new MutationObserver(() => skinSay('sheet')).observe($('sheetb'), { childList: true });
 const themeFile = p => way.keep(p);
-const dress = (n, plain) => change(n, () => { pin(); drawVol(); fitCover(); drawTime(true); few(); skinSay('size'); }, plain);
+const dress = (n, plain) => change(n, () => { pin(); drawVol(); showBy(); fitCover(); drawTime(true); few(); skinSay('size'); }, plain);
 /* The list of themes. A choice shows at once, and the list stays for the next one. At home the others are fetched as soon as somebody looks at it,
    so they are there with the tap. */
 function looks() {
-  sheet(() => `<h2>${esc(t('skin'))}</h2><div class="looks" role="radiogroup" data-a="skin">${lookList(' pick')}</div>`, b => lookPick(b, v => { buzz(); ask({ t: 'skin', v }); dress(v); }));
+  sheet(() => `<h2>${esc(t('skin'))}</h2><div class="looks" role="radiogroup" data-a="skin">${lookList(' pick')}</div>`, b => lookPick(b, v => { buzz(); ask({ t: 'skin', v }); dress(v); }), null, 'looks');
   if (way.home) (async () => { for (const k of THEMES) if (app.classList.contains('sheet') && $('sheetb').querySelector('.looks')) try { await bring(k.id); } catch (e) {} })();
 }
 on.skin = v => dress(v.v); letters(() => { few(); pin(); skinSay('film'); });

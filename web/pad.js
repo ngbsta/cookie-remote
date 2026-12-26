@@ -1,13 +1,19 @@
 function buzz() { if (S.buzz) queueMicrotask(host.tick); }      // right after what the tap does, so it never holds up the key itself
 /* Fires on touch, not on release: a remote should feel instant. Works with a mouse too. */
 function press(e, down, up) {
-  let id = null, last = 0;
-  e.addEventListener('touchstart', v => { v.preventDefault(); last = now(); if (id !== null) return; id = v.changedTouches[0].identifier; e.classList.add('dn'); down(v); }, { passive: false });
-  const end = v => { if (id === null || ![...v.changedTouches].some(x => x.identifier === id)) return; v.preventDefault(); last = now(); id = null; e.classList.remove('dn'); if (up) up(v); };
+  let id = null, last = 0, due = 0, x0 = 0;
+  // In a row that is wider than the page the finger may only want to see the rest of it: there a key waits until the finger lifts, or stays.
+  const row = e.closest('#strip'), slips = () => row && row.scrollWidth > row.clientWidth + 2, early = v => { clearTimeout(due); due = 0; down(v); };
+  e.addEventListener('touchstart', v => {
+    const slow = slips(); if (!slow) v.preventDefault(); last = now(); if (id !== null) return; const c = v.changedTouches[0]; id = c.identifier; e.classList.add('dn');
+    if (slow) { x0 = c.clientX; due = setTimeout(early, 180, v); } else down(v);
+  }, { passive: false });
+  if (row) e.addEventListener('touchmove', v => { if (id === null) return; if (!due) v.preventDefault(); else if (Math.abs(v.touches[0].clientX - x0) > 8) { clearTimeout(due); due = 0; id = null; e.classList.remove('dn'); } }, { passive: false });
+  const end = v => { if (id === null || ![...v.changedTouches].some(x => x.identifier === id)) return; if (v.cancelable) v.preventDefault(); last = now(); id = null; e.classList.remove('dn'); if (due && v.type === 'touchcancel') { clearTimeout(due); due = 0; return; } if (due) early(v); if (up) up(v); };
   e.addEventListener('touchend', end, { passive: false }); e.addEventListener('touchcancel', end, { passive: false });
   e.addEventListener('mousedown', v => { if (now() - last < 800 || v.button) return; v.preventDefault(); e.classList.add('dn'); down(v); const o = () => { removeEventListener('mouseup', o); e.classList.remove('dn'); if (up) up(v); }; addEventListener('mouseup', o); });
   e.addEventListener('keydown', v => { if (v.key === 'Enter' || v.key === ' ') { v.preventDefault(); down(v); if (up) up(v); } });
-  stops.push(() => { if (id !== null) { id = null; e.classList.remove('dn'); if (up) up(); } });
+  stops.push(() => { if (id !== null) { id = null; e.classList.remove('dn'); if (due) { clearTimeout(due); due = 0; } else if (up) up(); } });
 }
 const stops = [];            // called when the phone looks away or the connection drops: nothing may stay pressed
 /* For what is slid: one finger from the moment it comes down until it lifts, whatever others do meanwhile. Works with a mouse too. down(at) may return false
@@ -74,7 +80,8 @@ function startGlide(vx, vy) {
 
 /* ---- crumbs ---- */
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
-function crumbs(box, x, y, n = 6) {
+function crumbs(box, x, y, n = 6, fingers = 1) {
+  if (LAY) return LAY.tapped(box, x, y, fingers);
   if (calm.matches || !box.animate) return;
   for (let i = 0; i < n; i++) {
     const c = document.createElement('i'), a = Math.random() * 6.28, d = 16 + Math.random() * 26, s = .5 + Math.random() * .7;
@@ -182,7 +189,7 @@ function surface(el, h) {
 const pad = $('pad');
 surface(pad, {
   move: (x, y, dt) => movePointer(x, y, dt),
-  tap: (n, q) => { act(n === 1 ? 'cl' : n === 2 ? 'cr' : 'cm'); crumbs(pad, q[0], q[1]); if (on.tapped) on.tapped(q); },
+  tap: (n, q) => { act(n === 1 ? 'cl' : n === 2 ? 'cr' : 'cm'); crumbs(pad, q[0], q[1], 6, n); if (on.tapped) on.tapped(q); },
   drag: d => act('bl' + (d ? 1 : 0)), dragTo: (x, y, dt) => movePointer(x, y, dt),
   scroll: (x, y) => wheel(x, y), scrollEnd: startGlide,
   seen: l => { if (on.fingers) on.fingers(l); }, ring: (c, q) => { if (on.held) on.held(c, q); },

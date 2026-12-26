@@ -67,6 +67,33 @@ def screen(pw):
     d = time.time() - t; b = p.ev('[N, B]'); c('a film runs', (b[0] - a[0]) / d > 12, (b[0] - a[0]) / d); c('  … within what mobile data can bear', (b[1] - a[1]) * 8 / d < 5e6, (b[1] - a[1]) * 8 / d); c('  … and the touchpad does not wait behind it', max(r) < 160, [round(x) for x in r])
     s.set(anim=0); p.wait(5000); c('it stands still, and is whole again', size() == 1760, size()); s.set(anim=1); p.wait(2500); c('something small moves: it stays whole', size() == 1760, size()); s.set(anim=0); c('no page errors', not errors(p), errors(p)[:3]); w.end()
 
+def files(pw):
+    """Files from the PC, for a phone that is somewhere else and for one that has come home: they arrive whole, whatever happens to the line, and nothing waits behind them."""
+    from test_files import MENU
+    w = Place(pw, ms=60, rate=24); s = w.pc; d = tempfile.mkdtemp(); p, _ = w.let(standalone=True); p.c.add_init_script(MENU); p.g.reload(); on(p); p.wait(600); shown = "noteE.classList.contains('on')"
+    p.ev("store.set('add', 1); store.set('hints', 9); closeSheet(); const get = way.get; window.BYTES = 0; way.get = q => get(q).then(b => { if (q.startsWith('/get')) BYTES += b.byteLength; return b; }); 0"); p.wait(600)
+    def make(n, size): f = os.path.join(d, n); open(f, 'wb').write(os.urandom(size)); return f
+    def send(*l): s.get('/test/send?j=' + urllib.parse.quote(json.dumps(l))); p.until(shown, 9000); p.wait(700)
+    whole = lambda f: p.ev('GIVEN.at(-1)')[0][3] == hashlib.sha256(open(f, 'rb').read()).hexdigest(); times = lambda n: [(p.wait(250), p.ev('rtt'))[1] for _ in range(n)]
+    base = times(8); f = make('Urlaub ığüşöç 写真 🍪.mp4', 12_000_000); s.clear(); send(f); t0 = time.time(); p.tap('#noteg'); r = []
+    while p.ev('GIVEN.length') < 1 and time.time() - t0 < 40: p.drag([(100, 400, 200, 430)], steps=8, ms=16); r += times(1)
+    c('from afar: it arrives whole, under its own name', whole(f) and p.ev('GIVEN[0][0][0]') == os.path.basename(f), p.ev('GIVEN')); print('      ', round(12 / (time.time() - t0) * 8, 1), 'million bits a second of 24'); c('  … the touchpad works meanwhile, and does not wait behind it', len(s.log('move')) > 20 and sorted(r)[len(r) * 9 // 10] < max(base) + 90, ([round(x) for x in base], [round(x) for x in r]))
+    # the line breaks in the middle, and the phone goes over to mobile data
+    for i, (name, do) in enumerate((('the line breaks for a while', lambda: (w.net.go('none'), p.wait(5000), w.net.go('wifi'))), ('from Wi-Fi to mobile data', lambda: w.net.go('cell')))):
+        f = make(f'break {i}.bin', 12_000_000); p.ev('BYTES = 0'); send(f); p.tap('#noteg'); p.until('notes[inbox[0].id].p > .25', 20000); do(); p.until(f'GIVEN.length === {i + 2} || !Object.keys(notes).length', 90000); c(f'{name}: it goes on where it was', whole(f) and p.ev('BYTES') < 14_500_000, p.ev('BYTES')); p.wait(500)
+    w.net.go('wifi'); p.until('live', 30000); p.wait(1500)
+    # beside the live screen
+    p.ev("window.N = 0; const f0 = on.frame; on.frame = b => { N++; f0(b); }; go('scr')"); s.set(anim=2); p.until('N > 5', 15000); p.wait(3000); rate = lambda sec: (n := p.ev('N'), p.wait(sec * 1000), (p.ev('N') - n) / sec)[2]; f = make('beside.bin', 12_000_000); send(f); p.tap('#noteg'); p.wait(700); beside = rate(3); r = times(6); p.until('GIVEN.length === 4', 60000); p.wait(500); alone = rate(3)
+    c('the live screen goes on beside it, as it does without', beside > alone * .8 and max(r) < max(base) + 60, (beside, alone, [round(x) for x in r])); print('       pictures a second:', round(beside, 1), 'beside a file,', round(alone, 1), 'without'); p.ev("go('pad')"); s.set(anim=0); p.wait(900)
+    # too large for a page, and not at home
+    p.ev('host.keep.most = 1e6; 0'); f = make('sehr gross.bin', 12_000_000); send(f); t = p.ev("$('note').innerText"); c('too large from afar: it says so at once, and does not begin', 'Too big to get from afar' in t and 'Get' not in p.ev("[...noteE.querySelectorAll('.btn')].filter(e => !e.hidden).map(e => e.textContent)"), t); p.tap('#noteg') if 'Done' in t else None; p.wait(500)
+    s.set(anim=0); w.net.go('home'); p.until("live && info.road === 'near'", 40000); c('the phone comes home: now it can be had', p.until("inbox.length && waysIn(inbox[0]) === 'open'", 4000)); p.ev("go('more')"); p.wait(900)
+    with p.c.expect_page() as q: p.g.locator('#inbox .got1 .btn').click()
+    q = q.value; q.wait_for_load_state(); c('  … by the address of the PC at home, in a window of its own', q.url.startswith('http://192.168.1.10:') and q.evaluate('document.body.className') == 'in', q.url[:60])
+    with q.expect_download(timeout=20000) as k: q.evaluate("document.getElementById('go').click()")
+    c('  … whole as well', hashlib.sha256(open(k.value.path(), 'rb').read()).hexdigest() == hashlib.sha256(open(f, 'rb').read()).hexdigest()); q.close(); c('  … the page behind it is still connected', p.ev('live')); c('  … and the PC says that it has arrived', s.until(lambda y: y['sends'][0]['s'] == 'there', 5), s.state['sends'][0])
+    p.ev("host.keep.most = 2e8; go('pad')"); p.wait(800); f = make('Film.mkv', 100_000_000); send(f); t0 = time.time(); p.tap('#noteg'); p.until("GIVEN.length === 5 || $('noteg').textContent === 'Save'", 90000); print('      100 MB at home in', round(time.time() - t0, 1), 's'); p.tap('#noteg') if p.ev('GIVEN.length') < 5 else None; p.until('GIVEN.length === 5', 5000); c('100 MB at home', whole(f)); c('no page errors', not errors(p), errors(p)[:3]); w.end()
+
 def breaks(pw):
     """The line breaks, the phone changes its network, is locked, and comes home."""
     w = Place(pw); s = w.pc; p, _ = w.let(standalone=True); p.wait(400); p.ev('closeSheet()'); p.wait(500); p.ev("window.same = 1; 0"); back = lambda ms=25000: (time.time(), p.until("live", ms), time.time())
@@ -239,7 +266,8 @@ def more(pw):
     for _ in range(6):      # the page of the last time is shown at once, the new one counts from the next time on
         p.wait(1500)
         if ':8091' in p.g.url: break
-        p.g.reload()
+        try: p.g.reload()
+        except Exception: pass      # it was on its way to the new address already
     c('the page has moved: its phones go along, without a question', p.until("location.port === '8091' && !!document.getElementById('app') && app.classList.contains('on')", 30000) and not s.state['remote']['ask'] and p.ev('info.me.id') == me and len(s.state['devices']) == n, (p.g.url, s.state['remote'], state(p))); p.g.reload(); c('  … and stay there', on(p, 20000) and ':8091' in p.g.url, p.g.url); there.stop()
     c('no page errors', not errors(p), errors(p)[:3]); w.end()
     # no UDP, as in some companies
@@ -279,7 +307,7 @@ def older(pw):
         put(real, env={'COOKIMOTE_BUILD': 'this'}); c('this one once more: all are in', all(has(p, THIS) for p in (f, i, h, n, l)), told(f, i, h, n, l)); c('no page errors', not any(errors(p) for p in (f, i, h, n, l)), [errors(p)[:2] for p in (f, i, h, n, l)]); w.end(); common.EXE = real
     if not there: print('      (no older version here, so that is not tried)')
 
-PARTS = dict(way=way, house=house, more=more, six=six, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages, older=older)
+PARTS = dict(way=way, house=house, more=more, six=six, everything=everything, screen=screen, files=files, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages, older=older)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS:

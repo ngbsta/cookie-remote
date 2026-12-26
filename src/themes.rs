@@ -4,6 +4,9 @@ use serde_json::{json, Value};
 use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
+/// Makes a rule count for more than one with four names (#a) in it, and says nothing else.
+const ABOVE: &str = ":not(#a#a#a#a#a)";
+
 type Files = &'static [(&'static str, &'static [u8])];
 static BUILT: &[(&str, Files)] = include!(concat!(env!("OUT_DIR"), "/themes.rs"));
 
@@ -83,7 +86,10 @@ impl Theme {
             let b = self.file(&format!("fonts/{}", f.as_str()?))?;
             Some(format!("@font-face{{font-family:\"{n}\";src:url(data:font/woff2;base64,{}) format('woff2')}}", crate::util::base64(b)))
         });
-        letters.collect::<String>() + &self.text(part, ".css")
+        let text = self.text(part, ".css");
+        // A theme with a layout of its own stands above the rules of the page, whatever those say: so its name counts for more than anything in them.
+        let own = self.about["layout"] == true;
+        letters.collect::<String>() + &if own { text.replace(&format!("html.{}", self.id), &format!("html.{}{ABOVE}", self.id)) } else { text }
     }
     /// A theme's code has a scope of its own, so its names cannot get in the way of the page's. `picture("x")` is the address of pics/x.webp, `say("x")`
     /// one of its own words in the language of the page.

@@ -47,6 +47,7 @@ pub fn state() -> Value {
         "phones": a.phones().iter().map(|s| json!({"id": s.device, "name": s.name(), "road": s.road().name(), "ms": s.ms.load(Ordering::Relaxed), "live": s.view.live()})).collect::<Vec<_>>(), "devices": a.device_list(), "late": a.late_ones(),
         "paired": a.cfg.get().paired, "host": *a.host.get(), "ports": *a.ports.get(), "addr": a.addresses(), "qr": if l.is_empty() { Value::Null } else { qr(&l) }, "local": local, "code": code, "power": a.power.json(),
         "auto": plat::autostart(), "wall": plat::firewall(), "remote": a.remote.state(), "net": a.nets.state(),
+        "sends": crate::send::window(), "ask": crate::send::question(), "row": plat::row(), "tip": plat::row_tip(),
     })
 }
 
@@ -112,6 +113,19 @@ fn command(v: &Value, out: &Outbox) {
             let d = plat::inbox();
             let _ = std::fs::create_dir_all(&d);
             plat::open(&d.to_string_lossy());
+        }
+        // Files for a phone: choose some, say for which device, take one back.
+        "pick" => return plat::pick_files(),
+        "to" => return crate::send::choose(v["id"].as_str()),
+        "unsend" => return crate::send::cancel(v["id"].as_str().unwrap_or_default()),
+        "row" => {
+            let on = v["v"] == true;
+            if plat::set_row(on, a.lang()) {
+                a.cfg.get().no_menu = !on;
+                a.save();
+            } else {
+                a.events.add("row-failed", &[]);
+            }
         }
         "cancel" => a.power.cancel(),
         "wall" => plat::fix_firewall(),

@@ -12,7 +12,8 @@ let o=1,off=false;for(let x=e;x&&x.nodeType===1;x=x.parentElement){const c=getCo
 const c=getComputedStyle(e);if(o<.06||c.visibility==='hidden'||c.fontSize==='0px')continue;const m=(e.ownerSVGElement?c.fill:c.color).match(/[\\d.]+/g).map(Number);
 let f=[0,0,W,H];for(let x=e;x&&x.nodeType===1;x=x.parentElement)if(getComputedStyle(x).overflow!=='visible'){const r=x.getBoundingClientRect();f=[Math.max(f[0],r.left),Math.max(f[1],r.top),Math.min(f[2],r.right),Math.min(f[3],r.bottom)]}
 const g=document.createRange();g.selectNodeContents(n);for(const q of g.getClientRects()){const b=[Math.max(f[0],q.left),Math.max(f[1],q.top),Math.min(f[2],q.right),Math.min(f[3],q.bottom)];if(b[2]-b[0]<3||b[3]-b[1]<3||u&&e!==bub&&b[0]<u.right&&b[2]>u.left&&b[1]<u.bottom&&b[3]>u.top)continue;
-const t=document.elementFromPoint((b[0]+b[2])/2,(b[1]+b[3])/2);if(t&&t!==e&&!e.contains(t)&&!t.contains(e)&&!(t.closest('button')&&t.closest('button')===e.closest('button')))continue;
+if([(b[1]+b[3])/2,b[1]+2,b[3]-2].some(y=>{const t=document.elementFromPoint((b[0]+b[2])/2,y);return t&&t!==e&&!e.contains(t)&&!t.contains(e)&&!(t.closest('button')&&t.closest('button')===e.closest('button'))}))continue;      // half of a word that has slid under something is no word
+
 const deck=e.closest('#deck'),dim=!!(deck&&!app.classList.contains('on'));out.push({s:n.data.trim().slice(0,30),i:(e.id||(e.ownerSVGElement?e.tagName:e.className)||e.tagName)+'',b,c:m.slice(0,3),a:(m[3]===undefined?1:m[3])*o,z:parseFloat(c.fontSize),w:+c.fontWeight,off:off||dim,dial:!!e.closest('#pwring')})}}
 return out})()"""
 HIDE="(()=>{let e=document.getElementById('nowords');if(!e){e=document.createElement('style');e.id='nowords';e.textContent='*,*::before,*::after{-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:transparent!important}svg text{fill:transparent!important}input::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important}';document.head.appendChild(e)}e.disabled=%s})()"
@@ -48,14 +49,14 @@ def main():
                     for wide in (False,True):
                         for lang in langs:
                             W,H=side(z,wide); s.set(now=None); p=Phone(pw,s,size=dict(width=W,height=H),safe=dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if wide else dict(top=z[3],left=0,bottom=z[4],right=0),lang=lang,scale=2,browser=b).on(); p.ev(STILL)
-                            for name,js,now,ms in states((209 if W<700 else 219) if wide else (253 if H<700 else 336)):
+                            for name,js,now,ms in states((209 if W<700 else 219) if wide else (253 if H<700 else 336),skin):
                                 if now is not None: s.set(now=None if now=='empty' else now)
-                                if name.startswith('screen') or name=='typing on screen': p.ev(f"void(()=>{{{js}}})()"); p.wait(120+ms); continue      # words on the picture of the PC have a sign of their own
+                                if name.startswith('screen') or name in('typing on screen','the screen again'): p.ev(f"void(()=>{{{js}}})()"); p.wait(120+ms); continue      # words on the picture of the PC have a sign of their own
                                 for _ in range(5):      # the PC may say something while we look, and the sheet is drawn anew
                                     p.ev(f"void(()=>{{{js}}})()"); p.wait(120+ms); l=measure(p,2)
                                     if l is not None: break
                                 if any(poor(*w) for w in l or []): p.wait(700); l=measure(p,2) or l      # a slow machine may still show what was there before
-                                for r,worst,x in l or [(0,0,dict(z=0,w=0,i='?',s='it never stood still'))]:
+                                for r,worst,x in [(0,0,dict(z=0,w=0,i='?',s='it never stood still'))] if l is None else l:
                                     c.ok+=1
                                     if poor(r,worst,x):
                                         k=(skin,x['i'],x['s']); o=seen.get(k)

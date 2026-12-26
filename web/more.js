@@ -10,40 +10,48 @@ const KEYS = [['Home', 'home'], ['End', 'end'], ['PgUp', 'pgup'], ['PgDn', 'pgdn
 let editing = false;
 /* Well known places get a drawing of what they are for, the rest their first letter. An emoji of one's own beats both. */
 const KINDS = [['note', /spotify|music\.|soundcloud|deezer|tidal\.|radio/], ['tv', /youtu\.?be|twitch|kick\.com|exxen|blutv|gain\.tv|tabii|trtizle|puhutv/], ['film', /netflix|primevideo|disneyplus|hbomax|\bmax\.com|mubi|skyshowtime|plex\.|jellyfin|stremio|imdb|tv\.apple|hulu/], ['game', /^steam:|steampowered|epicgames|gog\.com|xbox|playstation|battle\.net|riotgames/]];
-const badge = f => { const k = !f.icon && KINDS.find(x => x[1].test(f.url.toLowerCase())); return k ? icon(k[0], 35) : `<b>${esc(f.icon || [...f.name][0].toLocaleUpperCase(LANG))}</b>`; };
+const badge = (f, s = 35) => { const k = !f.icon && KINDS.find(x => x[1].test(f.url.toLowerCase())); return k ? icon(k[0], s) : `<b>${esc(f.icon || [...f.name][0].toLocaleUpperCase(LANG))}</b>`; };
 function favHtml() {
   const l = info.favs || [];
-  return `<div class="hd"><h2>${esc(t('favs'))}</h2><span>${l.length && l.length < 12 ? `<button class="fa">${esc(t('add'))}</button>` : ''}${l.length ? `<button class="fe">${esc(t(editing ? 'editDone' : 'edit'))}</button>` : ''}</span></div><div class="favs">${l.map((f, i) => `<button class="fav" data-n="${i}">${badge(f)}<span>${esc(f.name)}</span>${editing ? `<i class="pn">${icon('pen', 16)}</i>` : ''}</button>`).join('')}${l.length ? '' : `<button class="fav add">${icon('plus', 28)}<span>${esc(t('add'))}</span></button>`}</div>`;
+  return `<div class="hd"><h2>${esc(t('favs'))}</h2><span>${l.length && l.length < 12 ? `<button class="fa">${esc(t('add'))}</button>` : ''}${l.length ? `<button class="fe">${esc(t(editing ? 'editDone' : 'edit'))}</button>` : ''}</span></div><div class="favs">${tiles(!l.length)}</div>`;
 }
+const tiles = (add, s) => (info.favs || []).map((f, i) => `<button class="fav" data-n="${i}">${badge(f, s)}<span>${esc(f.name)}</span>${editing ? `<i class="pn">${icon('pen', 16)}</i>` : ''}</button>`).join('') + (add ? `<button class="fav add">${icon('plus', s || 28)}<span>${esc(t('add'))}</span></button>` : '');
+const sendHtml = () => `<div class="two"><button class="btn" data-f="p">${icon('photo', 23)}${esc(t('photo'))}</button><button class="btn" data-f="f">${icon('file', 22)}${esc(t('file'))}</button></div>
+    ${boxHtml()}<div id="ups"></div>`;
+const cutHtml = (k, l, c = '') => `<div class="hd"><h2>${esc(t(k))}</h2></div><div class="cut${c}">${l.map(([n, x]) => `<button data-x="${x}">${esc(t(n))}</button>`).join('')}</div>`;
+const keyHtml = () => `<div class="hd"><h2>${esc(t('gKeys'))}</h2></div><div class="cut six">${[...Array(12)].map((_, i) => `<button data-x=",f${i + 1}">F${i + 1}</button>`).join('')}</div><div class="cut four">${KEYS.map(([n, x]) => `<button data-x=",${x}">${esc(n || t(x))}</button>`).join('')}</div>`;
 function moreHtml(short) {
-  const cut = (k, l, c = '') => `<div class="hd"><h2>${esc(t(k))}</h2></div><div class="cut${c}">${l.map(([n, x]) => `<button data-x="${x}">${esc(t(n))}</button>`).join('')}</div>`;
   const two = short ? [CUTS[3], CUTS[0], CUTS[2], CUTS[1]] : CUTS;      // sideways the page has two columns of about the same length
-  return `<div class="col"><div class="fv">${favHtml()}</div>` + (short ? '' : `<div class="hd"><h2>${esc(t('sendT'))}</h2></div><div class="two"><button class="btn" data-f="p">${icon('photo', 23)}${esc(t('photo'))}</button><button class="btn" data-f="f">${icon('file', 22)}${esc(t('file'))}</button></div>
-    ${boxHtml()}<div id="ups"></div><div class="hd"><h2>${esc(t('clip'))}</h2></div>${clipHtml()}`)
-    + two.map(([k, l], i) => cut(k, l) + (i === 1 ? '</div><div class="col">' : '')).join('') + `<div class="hd"><h2>${esc(t('gKeys'))}</h2></div><div class="cut six">${[...Array(12)].map((_, i) => `<button data-x=",f${i + 1}">F${i + 1}</button>`).join('')}</div><div class="cut four">${KEYS.map(([n, x]) => `<button data-x=",${x}">${esc(n || t(x))}</button>`).join('')}</div></div>`;
+  return `<div class="col"><div class="fv">${favHtml()}</div>` + (short ? '' : `<div id="inbox"></div><div class="hd"><h2>${esc(t('sendT'))}</h2></div>${sendHtml()}<div class="hd"><h2>${esc(t('clip'))}</h2></div>${clipHtml()}`)
+    + two.map(([k, l], i) => cutHtml(k, l) + (i === 1 ? '</div><div class="col">' : '')).join('') + keyHtml() + '</div>';
 }
 /* In a list that scrolls, a button answers when the finger lifts: otherwise every scroll would press something. */
 function bindMore(b, short) {
-  bindFavs(b, short);
+  bindFavs(b, short); bindCuts(b);
+  if (short) return;
+  bindSend(b); drawInbox();
+}
+function bindCuts(b) {
   const lists = { '@outs': askOuts, '@wins': askWins };
   $$('[data-x]', b).forEach(e => { e.onclick = () => { const l = lists[e.dataset.x]; if (l) return l(); buzz(); act('k' + e.dataset.x); }; });
-  if (short) return;
+}
+function bindSend(b) {
   $$('[data-f]', b).forEach(e => { e.onclick = () => { buzz(); pick(e.dataset.f === 'p'); }; });
   bindBox(b); drawUps();
 }
 function bindFavs(b, short) {
   $$('.fav', b).forEach(e => { e.onclick = () => { buzz(); if (e.classList.contains('add')) editFav(-1); else if (editing) editFav(+e.dataset.n); else { ask({ t: 'open', i: +e.dataset.n }); if (short) closeSheet(); } }; });
   const a = b.querySelector('.fa'); if (a) a.onclick = () => { buzz(); editFav(-1); };
-  const f = b.querySelector('.fe'); if (f) f.onclick = () => { buzz(); editing = !editing; b.querySelector('.fv').innerHTML = favHtml(); bindFavs(b, short); };
+  const f = b.querySelector('.fe'); if (f) f.onclick = () => { buzz(); editing = !editing; if (LAY) return showFavs(); b.querySelector('.fv').innerHTML = favHtml(); bindFavs(b, short); };
 }
-function drawMore() { const e = $('more'), y = e.scrollTop; e.innerHTML = moreHtml(); bindMore(e); e.scrollTop = y; }
-const showFavs = () => { const f = $('more').querySelector('.fv'); if (f) { f.innerHTML = favHtml(); bindFavs($('more')); } else drawMore(); };
+function drawMore() { if (LAY) return; const e = $('more'), y = e.scrollTop; e.innerHTML = moreHtml(); bindMore(e); e.scrollTop = y; }
+const showFavs = () => { if (LAY) return LAY.favs(); const f = $('more').querySelector('.fv'); if (f) { f.innerHTML = favHtml(); bindFavs($('more')); } else drawMore(); };
 after('favs', showFavs);
-on.moreSheet = () => { editing = false; sheet(() => moreHtml(true), b => bindMore(b, true)); };
+on.moreSheet = () => { editing = false; sheet(() => moreHtml(true), b => bindMore(b, true), null, 'cuts'); };
 on.language = () => { drawMore(); drawPower(); showMode(); };
 
 function editFav(i) {
-  const l = [...(info.favs || [])], f = i < 0 ? { name: '', url: '', icon: '' } : l[i], put = v => { info.favs = v; ask({ t: 'favs', l: v }); on.favs(); closeSheet(); };
+  const l = [...(info.favs || [])], f = i < 0 ? { name: '', url: '', icon: '' } : l[i], put = v => { info.favs = v; ask({ t: 'favs', l: v }); on.favs(); chosen(); };
   sheet(() => `<h2>${esc(t(i < 0 ? 'favNew' : 'favEdit'))}</h2><div class="fld2"><label class="fld"><span>${esc(t('fName'))}</span><input id="f1" maxlength="24" autocomplete="off"></label><label class="fld"><span>${esc(t('fIcon'))}</span><input id="f3" maxlength="8" autocomplete="off" autocorrect="off"></label></div><label class="fld"><span>${esc(t('fUrl'))}</span><input id="f2" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${esc(t('fUrlP'))}"></label>
     <div class="acts">${i < 0 ? '' : `<button class="btn bad" id="fd">${esc(t('del'))}</button><button class="btn sq" id="fl" data-a="earlier"${i ? '' : ' disabled'}>${icon('left', 22)}</button><button class="btn sq" id="fr" data-a="later"${i < l.length - 1 ? '' : ' disabled'}>${icon('right', 22)}</button>`}<button class="btn main" id="fs">${esc(t('saveF'))}</button></div>`, () => {
     $('f1').value = f.name; $('f2').value = f.url; $('f3').value = f.icon || '';
@@ -53,7 +61,7 @@ function editFav(i) {
     $('fd').onclick = () => { buzz(); l.splice(i, 1); if (!l.length) editing = false; put(l); };
     const mv = d => { buzz(); l[i] = get(); [l[i], l[i + d]] = [l[i + d], l[i]]; info.favs = l; ask({ t: 'favs', l }); on.favs(); editFav(i + d); };
     $('fl').onclick = () => mv(-1); $('fr').onclick = () => mv(1);
-  });
+  }, null, 'fav');
 }
 
 /* ---- the open windows: to the front, down, to the other monitor, closed. The PC answers with a new list every time ---- */
@@ -65,7 +73,7 @@ on.wins = v => {
   winsNow = v.l;
   if (winsOpen()) return drawWins();
   if (now() - winsAt > 4000) return; winsAt = 0;
-  sheet(() => `<h2>${esc(t('winT'))}</h2><div id="winbox"></div>`, () => { winWas = ''; drawWins(); });
+  sheet(() => `<h2>${esc(t('winT'))}</h2><div id="winbox"></div>`, () => { winWas = ''; drawWins(); }, null, 'wins');
 };
 const winTitle = w => { const n = w.title.length - w.app.length; return (w.app && n > 3 && w.title.endsWith(w.app) && / [-–—|] $/.test(w.title.slice(0, n)) ? w.title.slice(0, n - 3) : w.title) || w.app; };
 function drawWins() {
@@ -109,6 +117,7 @@ function drawPower() {
   const e = $('pwc'), l = wLeft(), show = !!(W && W.timer); e.hidden = !show;
   if (show) { e.querySelector('span').innerHTML = cookie('ch' + clamp(Math.floor((1 - l / wAll) * 4), 0, 3), 26); e.querySelector('b').textContent = span(l); }
   const b = $('pwleft'); if (b && W) b.textContent = t({ sleep: 'willSleep', restart: 'willAgain' }[W.do] || 'willShut', span(l));
+  if (LAY) LAY.timer();
 }
 const drawEnd = () => { const e = $('pwend'); if (e) e.textContent = when('shutAt', new Date(Date.now() + wMin * 60000)); };      // the time the ring leads to
 setInterval(() => {
@@ -145,20 +154,26 @@ function ring(e, set) {
   for (const [b, d] of [[less, -60], [plus, 60]]) b.onclick = () => { to(wMin + d); store.set('min', wMin); };
   show();
 }
+const soonHtml = () => W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(when('at', new Date(Date.now() + wLeft())))}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : '';
+const eatHtml = (what, name, more) => `<button class="eat" data-do="${what}">${cookie('ch0', 54)}<span><b${name ? '' : ' id="pwend"'}>${name && esc(t(name))}</b>${more ? `<small>${esc(t(more))}</small>` : ''}</span></button>`;
+const againHtml = more => eatHtml('restart', 'again', info.boot ? (info.boot === 'hand' ? 'bootHand' : 'bootAsk') : more);
+const dialHtml = () => `<div class="dial"><button class="btn" id="pwless">−${esc(t('hours', 1))}</button><div id="pwring" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${DAY}" data-a="pick"><svg viewBox="-88 -88 176 176"><circle class="way" r="74"/>${[...Array(12)].map((_, i) => `<circle class="dot" r="1.7" cy="-74" transform="rotate(${i * 30})"/>`).join('')}<circle class="arc" r="74" transform="rotate(-90)"/></svg>${cookie('ckb', 34)}<span id="pwdur"></span></div><button class="btn" id="pwplus">+${esc(t('hours', 1))}</button></div>`;
+const pwFar = () => info.road === 'far' ? `<p class="note">${esc(t('pwFar'))}</p>` : '';
 function powerSheet() {
-  const hold = () => `<small>${esc(t('hold'))}</small>`;
-  sheet(() => `<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${info.road === 'far' ? `<p class="note">${esc(t('pwFar'))}</p>` : ''}${W ? `<div class="soon">${cookie('ch' + clamp(Math.floor((1 - wLeft() / wAll) * 4), 0, 3), 54)}<div><b id="pwleft"></b>${W.timer ? `<small>${esc(when('at', new Date(Date.now() + wLeft())))}</small>` : ''}</div><button class="btn main" id="pwno">${esc(t('keep'))}</button></div>` : ''}
-    <div class="eats"><button class="eat" data-do="sleep">${cookie('ch0', 54)}<span><b>${esc(t('sleep'))}</b>${hold()}</span></button><button class="eat" data-do="off">${cookie('ch0', 54)}<span><b>${esc(t('shut'))}</b>${hold()}</span></button>
-    <button class="eat" data-do="restart">${cookie('ch0', 54)}<span><b>${esc(t('again'))}</b>${info.boot ? `<small>${esc(t(info.boot === 'hand' ? 'bootHand' : 'bootAsk'))}</small>` : hold()}</span></button>
-    <div class="timer"><button class="eat" data-do="timer">${cookie('ch0', 54)}<span><b id="pwend"></b>${hold()}</span></button><div class="dial"><button class="btn" id="pwless">−${esc(t('hours', 1))}</button><div id="pwring" role="slider" tabindex="0" aria-valuemin="1" aria-valuemax="${DAY}" data-a="pick"><svg viewBox="-88 -88 176 176"><circle class="way" r="74"/>${[...Array(12)].map((_, i) => `<circle class="dot" r="1.7" cy="-74" transform="rotate(${i * 30})"/>`).join('')}<circle class="arc" r="74" transform="rotate(-90)"/></svg>${cookie('ckb', 34)}<span id="pwdur"></span></div><button class="btn" id="pwplus">+${esc(t('hours', 1))}</button></div></div></div><p class="foot">${esc(t('unsaved'))}</p>`, b => {
-    ring($('pwring'), drawEnd);
-    drawEnd(); drawPower();
-    if (W) $('pwno').onclick = () => { buzz(); ask({ t: 'power', do: 'cancel' }); toast(t('kept')); };
-    $$('.eat', b).forEach(e => {
-      let n = 0, k = 0; const use = e.querySelector('use'), face = i => use.setAttribute('href', '#ch' + i);
-      const stop = () => { clearInterval(k); k = 0; n = 0; e.classList.remove('go'); face(0); };
-      press(e, () => { if (!live) return; buzz(); e.classList.add('go'); n = 0; k = setInterval(() => { n++; if (n < 5) { face(n); buzz(); } if (n === 4) { stop(); face(4); eaten = now(); setTimeout(() => face(0), 500); ask({ t: 'power', do: e.dataset.do, min: wMin }); } }, 280); }, () => { if (k) stop(); });
-    });
+  if (LAY) return LAY.power();
+  sheet(() => `<div id="pwbox"></div><h2>${esc(t('pwT'))}</h2>${pwFar()}${soonHtml()}
+    <div class="eats">${eatHtml('sleep', 'sleep', 'hold')}${eatHtml('off', 'shut', 'hold')}
+    ${againHtml('hold')}
+    <div class="timer">${eatHtml('timer', '', 'hold')}${dialHtml()}</div></div><p class="foot">${esc(t('unsaved'))}</p>`, bindPower, null, 'power');
+}
+function bindPower(b) {
+  if ($('pwring')) ring($('pwring'), drawEnd);
+  drawEnd(); drawPower();
+  if ($('pwno')) $('pwno').onclick = () => { buzz(); ask({ t: 'power', do: 'cancel' }); toast(t('kept')); };
+  $$('.eat', b).forEach(e => {
+    let n = 0, k = 0; const use = e.querySelector('use'), face = i => use.setAttribute('href', '#ch' + i);
+    const stop = () => { clearInterval(k); k = 0; n = 0; e.classList.remove('go'); face(0); };
+    press(e, () => { if (!live) return; buzz(); e.classList.add('go'); n = 0; k = setInterval(() => { n++; if (n < 5) { face(n); buzz(); } if (n === 4) { stop(); face(4); eaten = now(); setTimeout(() => face(0), 500); ask({ t: 'power', do: e.dataset.do, min: wMin }); } }, 280); }, () => { if (k) stop(); });
   });
 }
 after('info', v => on.power({ p: v.power }));

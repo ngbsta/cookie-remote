@@ -221,6 +221,20 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 #toast.on{opacity:1;transform:none}#app.v-scr #toast{grid-area:1/1/-1/-1;margin-bottom:calc(var(--sb) + 152px)}#app.sheet #toast,#app.v-scr.typing #toast{grid-area:1/1/-1/-1;align-self:start;margin:calc(var(--st) + 12px) 0 0}#toast.bad{background:#5d3568;color:#fbe3e8}
 /* with a way out of what it says */
 #toast.on.go{pointer-events:auto}#toast button{display:block;min-height:42px;margin:9px auto 1px;padding:0 20px;border-radius:14px;background:#ffffff26;color:inherit;font-weight:650;font-size:15.5px}
+/* a file from the PC knocks: on top of everything, below the tabs, never on the keys */
+#note{grid-area:views;align-self:start;position:relative;z-index:31;display:grid;grid-template-columns:48px minmax(0,1fr);gap:11px 12px;align-items:center;margin:4px 10px 0;padding:12px;border-radius:24px;overflow:hidden;background:var(--big);box-shadow:0 14px 40px #040819cc,0 0 0 1px #ffffff12;opacity:0;visibility:hidden;pointer-events:none;touch-action:none;transform:translateY(-14px);transition:opacity .18s,transform .24s cubic-bezier(.25,.9,.3,1),visibility 0s .2s}
+#note.on{opacity:1;visibility:visible;transform:translateY(var(--dy,0));transition:opacity .18s,transform .24s cubic-bezier(.25,.9,.3,1)}#note.on.open{pointer-events:auto}#note.pull{transition:none!important}
+#app.v-scr #note,#app.sheet #note{grid-area:1/1/-1/-1;margin-top:calc(var(--st) + 8px)}#app.sheet.knock #toast{margin-top:calc(var(--st) + 150px)}
+.th{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;overflow:hidden;background:var(--key);color:var(--moon)}.th img{display:block;width:100%;height:100%;object-fit:cover}
+#note div{min-width:0}#notet{display:block;font-size:16.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#notes{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#c3cfee;font-size:14.5px;line-height:1.35}
+#note p{grid-column:1/-1;display:flex;gap:8px}#note .btn{flex:1;min-width:0;padding:4px 8px;border-radius:15px;font-size:16px;line-height:1.15;white-space:normal}#note .btn:not(.main){background:#41569b}#note .btn:not(.main):active{background:#5870b8}#note.bad #notes{color:var(--warn)}
+.pr{display:none}.busy>.pr{display:block;position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--milk-big) calc(var(--p,0)*100%),#ffffff26 0)}
+/* how many are waiting */
+#tabs button{position:relative}#tabs button[data-c]:not([data-c=""])::after{content:attr(data-c);position:absolute;top:-9px;right:1px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--milk-big);color:var(--ink);font-size:12.5px;font-weight:700;line-height:19px;text-align:center}
+.got1{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:64px}.gotb{flex:1 1 150px;min-width:0;display:flex;align-items:center;gap:12px;min-height:60px;text-align:left}.gotb .th{flex:none}.gotb span{min-width:0}.gotb b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600;line-height:1.35}.gotb small{display:block;color:var(--moon);font-size:14px;line-height:1.3}
+.got1 .btn{flex:none;margin-left:auto;padding:0 17px;font-size:15.5px}.got1 .btn.sq{width:44px;padding:0;color:var(--moon);background:var(--key)}.got1.bad small{color:var(--warn)}.got1.busy .pr{left:60px;right:54px;bottom:3px;height:3px;border-radius:2px}
+#sheetb>.fname{font-size:19px;margin-bottom:4px;overflow-wrap:anywhere}.names{list-style:none;padding:0;margin:14px 0 0}.names li{display:flex;gap:14px;justify-content:space-between;padding:9px 0;border-top:1px solid #202f66;font-size:15.5px}.names li:first-child{border:0}.names span{min-width:0;overflow-wrap:anywhere}.names small{flex:none;color:var(--far);font-size:14px;line-height:1.55}
+.pics.n{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.pics.n .got{margin:0;height:168px;max-height:none;object-fit:cover}
 #hapt{position:fixed;left:-200px;top:0;opacity:0;pointer-events:none}
 
 .wide{display:grid;width:100%;height:54px;margin-top:20px;border-radius:18px;font-size:17px}
@@ -252,6 +266,9 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
   #app.v-scr #deck{display:none!important}#shint{bottom:26px}#sbar .ib{width:46px;height:50px}#sbar #xmode{width:44px;height:44px;padding:0}#xmode span{display:none}
   #app.v-scr.typing #sbar,#app.v-scr.typing #side{display:none}#app.v-scr.typing #type{grid-area:1/1/-1/-1;position:absolute;left:0;right:0;bottom:0;padding-bottom:6px}#app.zoomed #sbar{opacity:1}#app.zoomed #sbar .ib:not(#xmode){width:48px;height:48px;border-radius:16px;background:#1c2958e6;color:var(--milk)}#app.zoomed #fps{display:none}#app.zoomed #side .t{background:#1c2958e6;color:var(--milk)}#app.v-scr.typing #vbox{bottom:60px}#app.typing #zoomx{display:none}
   #toast{margin-bottom:14px}#app.v-scr #toast{margin-bottom:calc(var(--sb) + 14px)}
+  #tabs button[data-c]:not([data-c=""])::after{top:0;right:-9px}
+  /* sideways it is one line, as long as its name has room there */
+  #note{display:flex;flex-wrap:wrap;gap:8px 12px;justify-self:center;width:min(500px,calc(100% - 20px - var(--sl)));margin:4px 10px 0 calc(10px + var(--sl));padding:9px 10px;border-radius:21px}#note .th{width:44px;height:44px}#note div{flex:999 1 150px}#note p{flex:1 1 auto}#note .btn{flex:1 0 auto;padding:0 clamp(9px,3vw - 5px,17px)}#notes{-webkit-line-clamp:2;font-size:14px}#app.v-scr #note,#app.sheet #note{margin:8px auto 0}
   #pl{inset:12px 0 calc(var(--sb) + 2px) var(--sl);padding:0 22px 0 12px;display:grid;grid-template:minmax(0,1fr) auto auto auto/auto minmax(0,1fr);gap:0 20px;max-width:none;margin:0}
   #art{grid-row:1;grid-column:1;margin:0;max-width:min(25vw,210px);justify-content:flex-start}#app:not(.art) #art{display:none}#meta{align-self:center;min-width:0;grid-column:2}#app:not(.art) #meta{grid-column:1/-1}#ttl{font-size:22px;-webkit-line-clamp:3}#app:not(.art) #ttl{font-size:31px;-webkit-line-clamp:3}#app:not(.art) #pl::after{display:none}
   #seek,#times,#chips{grid-column:1/-1}#chips{margin-top:6px}
@@ -320,6 +337,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
   #sheet{left:50%;right:auto;width:min(540px,calc(100% - 32px));transform:translate(-50%,103%)}#app.sheet #sheet{transform:translate(-50%,var(--dy,0))}
   #type{padding:8px 16px 10px;grid-template-columns:minmax(0,1fr);gap:8px}
   #sbar{max-width:640px;margin:0 auto}
+  #note{justify-self:center;width:min(480px,calc(100% - 32px));margin-top:8px}
   /* the keyboard has taken the room of the keys */
   #app.kb:not(.typing):not(.v-scr) #deck,#app.typing #none :is(.ck,p){display:none!important}
 }
@@ -335,6 +353,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 @media (min-width:600px) and (min-height:600px) and (orientation:landscape){
   #v-play{height:auto;bottom:0;right:50%}#v-pad{top:0;left:50%}#app.v-more #v-pad{visibility:inherit}#app.v-more #v-more{right:50%}
   #pad{inset:4px 16px 16px 13px}
+  #app:not(.v-scr):not(.sheet) #note{justify-self:start;width:min(480px,calc(50% - 29px - var(--sl)));margin-left:calc(16px + var(--sl))}
   #pl{inset:8px 13px 18px calc(16px + var(--sl));display:flex;gap:0;align-items:stretch;max-width:560px;margin:0 auto}
   #art{position:static;width:auto;margin-bottom:16px}#app:not(.art) #art{display:flex}#app:not(.art) :is(#meta,#seek,#times,#chips){width:auto;justify-self:auto}#app:not(.art) #pl::after{display:block}
   #none .ck{display:block}#none h1{margin-top:14px}

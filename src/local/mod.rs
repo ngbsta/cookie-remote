@@ -1,4 +1,5 @@
 //! The way over the home network: the web server the phone talks to. Nobody from outside is let in, and no key is ever sent over it.
+mod give;
 mod greet;
 pub mod mdns;
 pub mod ws;
@@ -210,6 +211,7 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
                 return if q.path == "/ws" { greet::run(s, buf, ip, q.h("user-agent")) } else { pcui::run(s, buf) };
             }
             ("POST", _) => return take(s, buf, &q),
+            ("GET" | "HEAD", p) if p.starts_with("/get/") => return give::give(&mut s, &q),
             ("GET", _) => route(&mut s, &q)?,
             ("HEAD", _) => {
                 let mut v = Vec::new();
@@ -254,7 +256,7 @@ fn take(mut s: TcpStream, first: Vec<u8>, q: &Request) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(30)))?;
     let size = q.h("content-length").parse::<u64>().ok();
     let mut body = Body { first, s: s.try_clone()?, left: size.unwrap_or(0) };
-    let a = asks::answer(Ask { from: session::by_token(q.q("s")), post: true, size, body: &mut body, path: &q.path, query: &q.query }).unwrap_or_else(|| Answer::no(404, ""));
+    let a = asks::answer(Ask { from: session::by_token(q.q("s"), q.ip), post: true, size, body: &mut body, path: &q.path, query: &q.query }).unwrap_or_else(|| Answer::no(404, ""));
     reply(&mut s, a.code, a.kind, &a.body, &q.readable(), true)?;
     if body.left > 0 {
         // It was not wanted, but the phone may still be sending it, and closing the connection right away would take the answer along: so the
@@ -306,8 +308,12 @@ pub fn reply(s: &mut impl Write, code: u16, kind: &str, body: &[u8], extra: &str
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        409 => "Conflict",
+        410 => "Gone",
         411 => "Length Required",
         413 => "Content Too Large",
+        416 => "Range Not Satisfiable",
+        423 => "Locked",
         431 => "Header Too Large",
         507 => "Insufficient Storage",
         _ => "Error",
@@ -349,7 +355,7 @@ fn route(s: &mut impl Write, q: &Request) -> io::Result<()> {
             let r = crate::plat::test(p, q);
             reply(s, 200, "application/json", r.as_bytes(), "", false)
         }
-        p => match asks::answer(Ask { from: session::by_token(q.q("s")), post: false, size: None, body: &mut io::empty(), path: p, query: &q.query }) {
+        p => match asks::answer(Ask { from: session::by_token(q.q("s"), q.ip), post: false, size: None, body: &mut io::empty(), path: p, query: &q.query }) {
             Some(a) => {
                 let keep = match a.keep {
                     Keep::Never => "no-store",

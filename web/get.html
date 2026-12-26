@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="%LANG%">
+<head>
+<meta charset="utf-8">
+<title>Cookimote</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1230">
+<style nonce="%N%">
+/* A page between the one with the touchpad and a file, for browsers that would put the file in the place of the page. It stands in a window of its own, see local/give.rs. */
+*{box-sizing:border-box;margin:0}
+html{height:100%;background:#0b1230;-webkit-text-size-adjust:100%}
+body{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 28px) calc(env(safe-area-inset-right,0px) + 28px) calc(env(safe-area-inset-bottom,0px) + 40px) calc(env(safe-area-inset-left,0px) + 28px);background:linear-gradient(#16224f,#0b1230 62%) no-repeat;color:#e9eef9;font:500 17px/1.42 -apple-system,system-ui,Roboto,sans-serif;text-align:center}
+main{width:100%;max-width:400px}
+img{width:92px;height:92px;border-radius:22px}
+h1,p,li span{text-wrap:balance}
+h1{font-size:21px;line-height:1.3;font-weight:700;margin-top:18px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.w{color:#a9b7de;margin-top:4px}
+ol{list-style:none;padding:0;margin:28px 0 0;text-align:left;display:grid;gap:10px}
+li{display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:center;background:#1a2759;border-radius:16px;padding:12px 14px}
+svg{width:40px;height:40px;padding:8px;border-radius:12px;background:#26376f;fill:none;stroke:#e9eef9;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+p.t{margin-top:22px;color:#c9d4f2}
+a{display:block;margin-top:26px;padding:15px;border-radius:16px;background:#dbe4fb;color:#0b1230;font-weight:700;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.in a{background:none;color:#c9d4f2;font-weight:500;text-decoration:underline;text-underline-offset:3px;margin-top:12px;padding:13px}
+.b{margin-top:16px;color:#a9b7de;font-size:15px}
+@media (max-height:420px){img{width:52px;height:52px;border-radius:13px}h1{margin-top:10px;-webkit-line-clamp:2}ol{margin-top:14px}li{padding:8px 12px}p.t{margin-top:12px}a,.in a{margin-top:12px;padding:10px}.b{margin-top:8px}}
+body:not(.in) .in1,.in .out1,body:not(.saf) .saf1,body:not(.oth) .oth1,.big.in a{display:none}
+</style>
+</head>
+<body>
+<main>
+<img src="/apple-touch-icon.png" alt="">
+<h1>%NAME%</h1>
+<div class="w" id="w"></div>
+<ol class="in1">
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z"/></svg><span>%compass%</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.500-4.500M5 19.500h14"/></svg><span>%load%</span></li>
+</ol>
+<p class="t saf1">%files%</p>
+<p class="t oth1">%among%</p>
+<a id="go" href="%FILE%"><span class="in1">%here%</span><span class="out1">%again%</span></a>
+<p class="b">%back%</p>
+</main>
+<script nonce="%N%">
+(() => {
+  const ua = navigator.userAgent, apple = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), SIZE = %SIZE%;
+  // From an icon on an iPhone this stands in a view that lies over the page with the touchpad. It cannot keep a file by itself, but Safari can.
+  const inside = apple && navigator.standalone === true, l = document.documentElement.lang; let n = SIZE, i = 0;
+  document.body.className = (inside ? 'in' : apple ? 'saf' : 'oth') + (SIZE > 200 * 1048576 ? ' big' : '');
+  for (; n >= 1000 && i < 3; i++) n /= 1024;
+  const d = i > 1 && n < 100 ? 1 : 0; document.getElementById('w').textContent = n.toLocaleString(l, { minimumFractionDigits: d, maximumFractionDigits: d }) + '\u00a0' + (l === 'fr' ? ['o', 'Ko', 'Mo', 'Go'] : ['B', 'KB', 'MB', 'GB'])[i];
+  const go = document.getElementById('go'); if (apple && !inside) go.href += '?keep=1';      // or Safari would show a PDF instead of asking
+  if (!inside) setTimeout(() => { location.href = go.href; }, 350);
+})();
+</script>
+</body>
+</html>
