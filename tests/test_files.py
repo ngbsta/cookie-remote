@@ -1,5 +1,6 @@
 """Files from the PC to a phone: who gets them, under which address, whole and in parts, what happens to a file in between, and what a stranger gets (nothing).
-test_files.py [part …]   parts: list twins fetch parts several wrong gone cloud choice clip zip huge page"""
+test_files.py [part …]   parts: list twins fetch parts several wrong gone cloud choice clip zip huge come page
+`come` is the other way: what the PC says about files that a phone has sent."""
 import glob, hashlib, http.client, io, re, socket, struct, threading, zipfile
 from common import *
 from client import Ws, join
@@ -174,6 +175,21 @@ IPHONE,DROID=None,'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (
 # The phone's own menu, as far as a page sees it. SAY: what it answers next, and nothing means that somebody has saved them.
 MENU="""window.SAY=[];window.GIVEN=[];navigator.canShare=d=>!d.files.some(f=>/\\.never$/.test(f.name));navigator.share=async d=>{const no=SAY.shift();if(no==='hang')await new Promise(()=>{});if(no)throw new DOMException('what it says',no);const l=[];for(const f of d.files)l.push([f.name,f.size,f.type,[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('')]);GIVEN.push(l)};"""
 PLAIN="Object.defineProperty(window,'isSecureContext',{value:false});"      # as at an address without https
+def come(s,f):
+    """However many a phone sends one after the other, the PC tells about them once."""
+    a=Phone_(s,'Phone A',at='127.0.0.3'); b=Phone_(s,'Phone B',at='127.0.0.4')
+    def put(p,name,size=2000,cut=None):
+        k=socket.create_connection(('127.0.0.1',s.port),timeout=20,source_address=(p.at,0)); k.sendall(f'POST /up?n={urllib.parse.quote(name)}&s={p.w.token} HTTP/1.1\r\nHost: cookimote.local\r\nContent-Length: {size}\r\n\r\n'.encode()+bytes(cut or size))
+        if cut: k.close(); return
+        k.settimeout(20); d=k.recv(4000); k.close(); return json.loads(d.split(b'\r\n\r\n')[1])['name']
+    def notes(): return [m for m in s.log() if isinstance(m,dict) and m.get('notify')=='files']
+    s.clear(); one=put(a,'one & only.txt'); until(notes,4); c('one file: one notification, with its name',[(m['says'],m['files']) for m in notes()]==[(f'From Phone A: {one}',[one])],notes())
+    s.clear(); l=[]
+    for i in range(5): l.append(put(a,'photo.jpg')); time.sleep(.5 if i==2 else .05)
+    c('  … and none while more are coming',not notes(),notes()); until(notes,4); time.sleep(1.6); c('five files: one notification for all of them, each under its own name',[(m['says'],m['files']) for m in notes()]==[('From Phone A: 5 files',l)] and len(set(l))==5,(notes(),l))
+    s.clear(); x,y=put(a,'a.txt'),put(b,'b.txt'); z=put(b,'c.txt'); until(lambda:len(notes())==2,4); c('two phones at once: each has its own',sorted((m['says'],m['files']) for m in notes())==[(f'From Phone A: {x}',[x]),('From Phone B: 2 files',[y,z])],notes())
+    s.clear(); put(a,'half.bin',900_000,cut=1000); time.sleep(.2); w=put(a,'whole.bin'); until(notes,4); c('one that did not arrive is not counted',[m['files'] for m in notes()]==[[w]],notes())
+    s.clear(); put(a,'half.bin',900_000,cut=1000); time.sleep(2.2); c('  … and nothing is said if none did',not notes(),notes()); a.close(); b.close(); s.until(lambda x:not x['phones'])
 def page(s,f):
     """What somebody sees and presses: the notice, the list among the shortcuts, and the ways into the phone's own places."""
     shown="noteE.classList.contains('on')"; says="($('notet').textContent+' | '+$('notes').textContent+' | '+[$('notel'),$('noteg')].filter(e=>!e.hidden).map(e=>e.textContent)).replace(/\u00a0/g,' ')"
@@ -281,7 +297,7 @@ def page(s,f):
         p.ev('leave()'); p.wait(300); touch(); c('  … and who leaves it by hand has left it',p.ev('FS')==6,p.ev('FS')); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- the clipboard ----
         p=phone(); x=f.make('kopiert.pdf',4000); s.set(clip={'files':[x]}); p.ev("go('more')"); p.wait(700); p.g.locator('#more [data-clip=out]').scroll_into_view_if_needed(); p.g.locator('#more [data-clip=out]').click(); p.until('GIVEN.length===1',5000); c('copied in the Explorer, "To this phone": no further question',got(p)==[what([x])],got(p)); p.c.close(); b.close()
-ALL=dict(list=list_,twins=twins,fetch=fetch,parts=parts,several=several,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,page=page)
+ALL=dict(list=list_,twins=twins,fetch=fetch,parts=parts,several=several,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,come=come,page=page)
 if __name__=='__main__':
     for n,g in ALL.items():
         if len(sys.argv)>1 and n not in sys.argv[1:]: continue

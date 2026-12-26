@@ -485,6 +485,7 @@
     "quit": "Zakończ",
     "tray": "Cookimote dalej tu działa. Aby je zamknąć, kliknij prawym przyciskiem myszy i wybierz Zakończ.",
     "file": "Od %2: %1",
+    "files": "Od %2, liczba plików: %1",
     "send-later": "%2 pójdzie, gdy %1 się połączy",
     "send-folder": "Folderów nie można wysłać. Wybierz pliki w środku.",
     "send-folders": "Foldery pominięto, pójdą tylko pliki",

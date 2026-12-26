@@ -3,7 +3,7 @@
 #   check-setup    somebody clicks through the setup
 #   check-moving   from older versions to this one, and from 3.0 and 3.1 back again
 #   check-pages    every test of the pages, with the pretend PC on Linux; the way over the internet in simulated networks
-#   check-window   clipboard, windows, players in general, the right-click menu on a real Windows; the way over the internet with its real parts
+#   check-window   clipboard, windows, players in general, the right-click menu and notifications on a real Windows; the way over the internet with its real parts
 #   check-players  the real players, one after the other
 #   check-phones   Safari on simulated iPhones and iPads, Chrome on Android, and the oldest browsers
 #   check-all      everything
@@ -123,6 +123,9 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: files, path: out }
       - run: python -c "import zipfile; zipfile.ZipFile('out/Cookimote.zip').extractall('out')"; pip -q install pillow; python -u tests/windows/menu.py out/Cookimote/Cookimote.exe pictures
+      # What Windows says when files have come from a phone, and where a click on that leads.
+      - run: python -u tests/windows/note.py out/Cookimote/Cookimote.exe pictures
+        if: "!cancelled()"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "pictures-menu-${{ matrix.os }}", path: pictures, retention-days: 3 }

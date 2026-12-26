@@ -485,6 +485,7 @@
     "quit": "Quitter",
     "tray": "Cookimote continue de tourner ici. Pour le fermer, faites un clic droit et choisissez Quitter.",
     "file": "De %2 : %1",
+    "files": "De %2 : %1 fichiers",
     "send-later": "%2 partira quand %1 se connectera",
     "send-folder": "Les dossiers ne peuvent pas être envoyés. Choisissez les fichiers à l'intérieur.",
     "send-folders": "Les dossiers sont laissés de côté, seuls les fichiers partent",

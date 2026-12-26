@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn notes_fit_into_windows() {
         for l in ALL {
-            for k in ["tray", "timer-soon", "open", "copy", "keep-on", "quit", "off", "port", "file"] {
+            for k in ["tray", "timer-soon", "open", "copy", "keep-on", "quit", "off", "port", "file", "files"] {
                 let s = tray(l.0, k, &["a", "b"]);
                 assert!(!s.is_empty() && !s.contains('%') && s.encode_utf16().count() < 255, "{} {k}", l.0);
             }

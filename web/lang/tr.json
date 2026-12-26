@@ -485,6 +485,7 @@
     "quit": "Çıkış",
     "tray": "Cookimote burada çalışmaya devam ediyor. Kapatmak için sağ tıkla, Çıkış'ı seç.",
     "file": "%2 gönderdi: %1",
+    "files": "%2 cihazından %1 dosya alındı",
     "send-later": "%2, %1 bağlanınca gidecek",
     "send-folder": "Klasör gönderilemiyor. İçindeki dosyaları seç.",
     "send-folders": "Klasörler gönderilmedi, sadece dosyalar gidiyor",

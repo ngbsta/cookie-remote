@@ -485,6 +485,7 @@
     "quit": "Ukončit",
     "tray": "Cookimote tu běží dál. Zavřete ho pravým tlačítkem myši a volbou Ukončit.",
     "file": "Od %2: %1",
+    "files": "Od %2, počet souborů: %1",
     "send-later": "%2 se pošle, až se %1 připojí",
     "send-folder": "Složky poslat nejde. Vyberte soubory uvnitř.",
     "send-folders": "Složky se vynechaly, pošlou se jen soubory",

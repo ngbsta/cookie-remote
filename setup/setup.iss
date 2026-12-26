@@ -1,4 +1,4 @@
-﻿; The setup wizard, for Inno Setup 6.7 or newer. It brings the source code, not a finished exe: the compilers are downloaded,
+﻿﻿; The setup wizard, for Inno Setup 6.7 or newer. It brings the source code, not a finished exe: the compilers are downloaded,
 ; Cookimote is compiled on this PC and installed for the current user, and the compilers are deleted again.
 ; An administrator is not needed. "cookimote-source.zip" has to be next to this file, see .github/workflows/release.yml.
 ; Cancel works at every moment: it stops the compilers, deletes everything and leaves an older installation as it was.
@@ -895,6 +895,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Line: String;
+  Code: Integer;
 begin
   if CurUninstallStep = usUninstall then begin
     QuitRunning;
@@ -907,6 +908,8 @@ begin
       RegDeleteKeyIfEmpty(HKCU64, 'Software\Classes\*\shell');
       RegDeleteKeyIfEmpty(HKCU64, 'Software\Classes\*');
     end;
+    // By what Windows knows the notifications of this program. It takes that away itself, unless it belongs to a portable copy somewhere else.
+    Exec(ExpandConstant('{app}\Cookimote.exe'), '--notes-off', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
   if (CurUninstallStep = usPostUninstall) and (SuppressibleMsgBox(CustomMessage('DeleteSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then begin
     DelTree(ExpandConstant('{userappdata}\Cookimote'), True, True, True);
