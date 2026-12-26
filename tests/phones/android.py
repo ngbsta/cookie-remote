@@ -117,11 +117,21 @@ fits('3-pad')
 EARS = '''(() => { if (window.heard) return; window.heard = []; const h = n => heard.push([Math.round(performance.now()), n, Math.min(screen.width, screen.height), innerHeight, document.fullscreenElement ? 'whole' : '', document.hidden ? 'hidden' : '', document.hasFocus() ? '' : 'no focus'].join(' ').trim());
     for (const n of ['fullscreenchange', 'fullscreenerror', 'visibilitychange', 'touchend']) document.addEventListener(n, () => h(n), true); for (const n of ['resize', 'focus', 'blur']) addEventListener(n, () => h(n), true); })()'''
 g.ev(EARS)
+N = [0]
+def why(n):
+    N[0] += 1; shot(f'f-why{N[0]}'); print('WHY', n, 'ears', g.ev('typeof window.heard'), 'page is', g.ev('Math.round(performance.now() / 1000)'), 's old, visits', g.ev('visits'), g.ev("[document.visibilityState, document.hasFocus(), innerWidth, innerHeight, screen.width, screen.height, visualViewport.height, app.className].join(' ')"), 'pad at', g.at('#pad'), 'origin', g.origin(), flush=True)
+    print('   nodes', [(x[2], x[4]) for x in nodes() if 'WebView' in x[2]][:4], sh('dumpsys', 'window').split('mCurrentFocus')[-1][:120], flush=True)
+    g.ev("window.all = []; for (const n of ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'touchcancel', 'mousedown', 'mouseup', 'click', 'contextmenu']) addEventListener(n, e => all.push(n + '@' + Math.round(e.clientX ?? (e.changedTouches[0] || {}).clientX) + ',' + Math.round(e.clientY ?? (e.changedTouches[0] || {}).clientY)), true); 0")
+    tap(*g.at('#pad')); time.sleep(1.5); print('   a tap gives', g.ev("all.splice(0).join(' ')"), 'whole', g.ev('!!document.fullscreenElement'), flush=True)
+    pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); time.sleep(1); print('   a swipe gives', g.ev("all.splice(0).join(' ')")[:400], 'moves', sum(m[0] for m in pc.log('move')), 'whole', g.ev('!!document.fullscreenElement'), flush=True)
+    g.tap('#bkb'); time.sleep(2); print('   the keyboard button gives', g.ev("all.splice(0).join(' ')")[:400], g.ev('app.className'), 'whole', g.ev('!!document.fullscreenElement'), flush=True); sh('input', 'keyevent', '4'); time.sleep(1.5); g.ev("app.classList.contains('typing') && $('bkbx').click()"); time.sleep(1)
+    print('   asked by hand', g.ev("document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => 'granted', e => '' + e)"), flush=True); time.sleep(1.5); print('   whole', g.ev('!!document.fullscreenElement'), 'then a swipe', (pc.clear(), swipe(*g.at('#pad', .3, .4), *g.at('#pad', .7, .6)), time.sleep(1), sum(m[0] for m in pc.log('move')))[-1], g.ev("all.splice(0).join(' ')")[:300], flush=True)
 def whole(n):
     """Whatever has ended the whole screen: the next touch gives it back."""
     is_ = lambda: g.ev('!!document.fullscreenElement')
     if not is_(): tap(*g.at('#pad'))
-    check(f'{n}: the whole screen, at the latest after a touch', until(is_, 5), g.ev("(window.heard || []).slice(-40).join(' | ')")); g.ev('window.heard && (heard.length = 0)')
+    ok = until(is_, 5); check(f'{n}: the whole screen, at the latest after a touch', ok, g.ev("(window.heard || []).slice(-40).join(' | ')")); g.ev('window.heard && (heard.length = 0)')
+    if not ok: why(n)
 
 # the touchpad
 pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); check('a finger moves the pointer', until(lambda: sum(m[0] for m in pc.log('move')) > 100, 6), pc.log()[-4:]); pc.clear(); tap(*g.at('#pad')); check('a tap is a click', until(lambda: pc.log('button'), 6), pc.log())
@@ -165,6 +175,7 @@ def files():
     most = g.ev('host.keep.most'); g.ev("host.keep.most = 1e6; store.set('addr', []); 0"); take('e', 'a large one', ['40M Film.mkv'], 90); g.ev(f'host.keep.most = {most}; 0')
     was = g.ev('inbox.length'); pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make('nicht jetzt.docx')]))); g.on("noteE.classList.contains('open')", 15); time.sleep(.5); g.tap('#notel'); time.sleep(.8)
     if g.ev("noteE.classList.contains('on') && notes[noteOf].at === 'new'"): print('AGAIN Later', flush=True); g.tap('#notel'); time.sleep(.8)      # a slow emulator loses a touch now and then
+    print('MOVES', (pc.clear(), swipe(*g.at('#pad', .3, .4), *g.at('#pad', .7, .6)), time.sleep(1), sum(m[0] for m in pc.log('move')))[-1], flush=True)
     check('"Later": it waits, and nothing was loaded', g.ev(f"!noteE.classList.contains('on') && inbox.length === {was + 1}") and 'nicht jetzt.docx' not in there(), g.ev('JSON.stringify([was, inbox, notes])'.replace('was', str(was)))); g.ev("over(inbox.find(x => x.f[0][0].startsWith('nicht')).id, 'no')"); whole('"Later"')
 files()
 if '--files' in sys.argv:
