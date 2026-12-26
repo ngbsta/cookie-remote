@@ -50,7 +50,7 @@ let keysAt = 0; after('typed', open => { const f = () => { pin(); skinSay('size'
 after('fingers', l => skinSay('fingers', l)); after('tapped', q => skinSay('tapped', q)); after('held', (c, q) => skinSay('held', c, q));
 document.addEventListener('visibilitychange', () => skinSay('size')); new MutationObserver(() => skinSay('sheet')).observe($('sheetb'), { childList: true });
 const themeFile = p => way.keep(p);
-const dress = (n, plain) => change(n, () => { pin(); drawVol(); fitCover(); drawTime(true); few(); skinSay('size'); }, plain);
+const dress = (n, plain) => change(n, () => { pin(); drawVol(); showBy(); fitCover(); drawTime(true); few(); skinSay('size'); }, plain);
 /* The list of themes. A choice shows at once, and the list stays for the next one. At home the others are fetched as soon as somebody looks at it,
    so they are there with the tap. */
 function looks() {

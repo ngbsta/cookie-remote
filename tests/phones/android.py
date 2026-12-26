@@ -125,7 +125,7 @@ def back(n):
         sh('input', 'keyevent', '4'); time.sleep(1.5)
     if not g.on('live', 8): g.attach()
     check('  … and the page is still there, and connected', g.on("live && document.visibilityState === 'visible' && document.querySelector('#app.on') !== null", 15), n); return was
-def take(n, name, files, sec=75):
+def take(n, name, files, sec=80):
     l = [make(x) for x in files]; pc.get('/test/send?j=' + urllib.parse.quote(json.dumps(l))); want = {os.path.basename(x): hashlib.sha256(open(x, 'rb').read()).hexdigest() for x in l}
     check(f'{name}: the notice', g.on("noteE.classList.contains('open')", 15)); time.sleep(1); shot(f'{TURN}{n}1-notice'); says = g.ev("$('notes').textContent"); g.tap('#noteg'); asked = []; e = time.time() + sec; time.sleep(1.5)
     if g.ev("noteE.classList.contains('open') && notes[noteOf].at === 'new'") and front(): print('AGAIN', name, flush=True); g.tap('#noteg'); time.sleep(1.5)      # a slow emulator loses a touch now and then
@@ -134,6 +134,8 @@ def take(n, name, files, sec=75):
         for w in ('Keep', 'Allow', 'Download anyway', 'Download', 'Continue', 'OK'):
             if front(): looks = g.ev('document.hasFocus()')
             if press(w, wait=.1): asked.append((w, looks)); time.sleep(1); shot(f'{TURN}{n}3-{len(asked)}'); break
+        else:
+            if front() and g.ev("noteE.classList.contains('open') && notes[noteOf].at === 'here'"): asked.append(('(the next one)', g.ev("$('noteg').textContent"))); g.tap('#noteg'); time.sleep(1)
         time.sleep(.5)
     h = there(); ok = all(h.get(k) == v for k, v in want.items()); check(f'{name}: among the downloads, whole and under its own name', ok, (list(want), h)); print('      the notice said:', repr(says), ' the browser asked:', asked, flush=True)
     if not ok: print('      ', g.ev('JSON.stringify([inbox, notes])'), sh('ls', '-la', DOWN), sh('content', 'query', '--uri', 'content://media/external/downloads', '--projection', '_display_name:_size:is_pending'), flush=True)
@@ -143,7 +145,7 @@ def take(n, name, files, sec=75):
 TURN = 'fh'
 def files():
     sh(f'rm -rf {DOWN}/*'); print('FILES on a page', 'with https' if g.ev('isSecureContext') else 'without https', flush=True)
-    take('a', 'a photo', ['Fotoğraf ığü 写真 🍪.png']); take('b', 'a document', ['-Vertrag & Anlage %20 (2).docx']); take('c', 'three at once', ['eins.docx', 'zwei.zip', 'drei.mp4']); take('d', 'a PDF', ['Bilet.pdf'])
+    take('a', 'a photo', ['Fotoğraf ığü 写真 🍪.png']); take('b', 'a document', ['-Vertrag & Anlage %20 (2).docx']); take('c', 'three at once', ['eins.docx', 'zwei.zip', 'drei.mp4'], 200); take('d', 'a PDF', ['Bilet.pdf'])
     # more than a page may hold: the browser fetches it by itself
     most = g.ev('host.keep.most'); g.ev("host.keep.most = 1e6; store.set('addr', []); 0"); take('e', 'a large one', ['40M Film.mkv'], 90); g.ev(f'host.keep.most = {most}; 0')
     was = g.ev('inbox.length'); pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make('nicht jetzt.docx')]))); g.on("noteE.classList.contains('open')", 15); time.sleep(.5); g.tap('#notel'); time.sleep(.8)

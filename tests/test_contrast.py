@@ -49,14 +49,14 @@ def main():
                     for wide in (False,True):
                         for lang in langs:
                             W,H=side(z,wide); s.set(now=None); p=Phone(pw,s,size=dict(width=W,height=H),safe=dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if wide else dict(top=z[3],left=0,bottom=z[4],right=0),lang=lang,scale=2,browser=b).on(); p.ev(STILL)
-                            for name,js,now,ms in states((209 if W<700 else 219) if wide else (253 if H<700 else 336)):
+                            for name,js,now,ms in states((209 if W<700 else 219) if wide else (253 if H<700 else 336),skin):
                                 if now is not None: s.set(now=None if now=='empty' else now)
-                                if name.startswith('screen') or name=='typing on screen': p.ev(f"void(()=>{{{js}}})()"); p.wait(120+ms); continue      # words on the picture of the PC have a sign of their own
+                                if name.startswith('screen') or name in('typing on screen','the screen again'): p.ev(f"void(()=>{{{js}}})()"); p.wait(120+ms); continue      # words on the picture of the PC have a sign of their own
                                 for _ in range(5):      # the PC may say something while we look, and the sheet is drawn anew
                                     p.ev(f"void(()=>{{{js}}})()"); p.wait(120+ms); l=measure(p,2)
                                     if l is not None: break
                                 if any(poor(*w) for w in l or []): p.wait(700); l=measure(p,2) or l      # a slow machine may still show what was there before
-                                for r,worst,x in l or [(0,0,dict(z=0,w=0,i='?',s='it never stood still'))]:
+                                for r,worst,x in [(0,0,dict(z=0,w=0,i='?',s='it never stood still'))] if l is None else l:
                                     c.ok+=1
                                     if poor(r,worst,x):
                                         k=(skin,x['i'],x['s']); o=seen.get(k)

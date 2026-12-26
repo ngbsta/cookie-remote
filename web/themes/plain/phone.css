@@ -141,7 +141,7 @@ html.plain #vbox,html.plain #app.v-scr.typing #vbox{inset:0}html.plain #app.v-sc
 html.plain #app.v-scr:not(.sheet) #deck{display:none}html.plain #app.v-scr.sheet #deck{display:grid!important}html.plain #app.v-scr:not(.on) #deck{display:grid}
 html.plain #p-float{position:absolute;z-index:1;left:16px;bottom:calc(var(--sb) + 8px);width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#262626cc;transition:opacity .2s}html.plain #p-float.over{opacity:.55}html.plain #p-float:active{opacity:1}html.plain #app:is(.sheet,.typing) #p-float{visibility:hidden}
 html.plain #zoomx{left:auto;right:16px;top:calc(var(--st) + 12px);transform:none;height:44px;padding:0 12px 0 16px;gap:8px;border-radius:22px;background:#262626cc;font-size:15px;font-weight:600}html.plain #app:is(.sheet,.typing) #zoomx{display:none}
-html.plain #smsg,html.plain #app.v-scr.typing #smsg{inset:var(--st) 30px max(0px,calc(var(--ph,0px) - 32px))}html.plain #smsg b{font-size:22px;font-weight:700}html.plain #smsg p{color:var(--dim)}
+html.plain #smsg,html.plain #app.v-scr.typing #smsg{inset:var(--st) 30px max(0px,calc(var(--ph,0px) - 32px))}html.plain #smsg b{font-size:22px;font-weight:700;text-wrap:balance}html.plain #smsg p{color:var(--dim)}
 html.plain #shint{bottom:calc(var(--sb) + 80px)}html.plain #shint span{border-radius:16px;background:var(--milk);color:#1b1b1b;font-weight:600}
 
 /* ---- what is said in passing, and a file from the PC ---- */

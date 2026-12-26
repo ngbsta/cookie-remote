@@ -33,7 +33,7 @@ function Near($a, $b, $d = 4) { $x = [Convert]::ToInt32($a, 16); $y = [Convert]:
 # the colour of the title bar next to its words, and of the page right below it
 function Colours($h) { $b = [T]::Shot($h); $o = [T]::Bar($h); $r = @((Hex $b.GetPixel([int]($b.Width * .55), [int]($o[1] * .5))), (Hex $b.GetPixel($o[0] + 4, $b.Height - $o[0] - 12))); $b.Dispose(); $r }
 function Open { $script:p = Start-Process $exe -PassThru; if (-not (Until { [T]::Window() -ne [IntPtr]::Zero } 40)) { throw 'no window' }; [T]::Window() }
-$bar = [ordered]@{ pixel = '0c0b26'; oven = '1f6d66'; milk = '152151' }; $at = @{ milk = 279; oven = 328; pixel = 377 }      # how far down in the list; test_window.py says so when they move
+$bar = [ordered]@{ pixel = '0c0b26'; plain = '262626'; oven = '1f6d66'; milk = '152151' }; $at = @{ milk = 230; oven = 279; pixel = 328; plain = 377 }      # how far down in the list; test_window.py says so when they move
 # A theme is chosen in two clicks: the row that opens the list, and a line in it.
 function Choose($h, $n) { [T]::Point($h, 363, 428, $true); Start-Sleep -Milliseconds 400; [T]::Point($h, 293, $at[$n], $true) }
 
@@ -44,8 +44,8 @@ foreach ($n in $bar.Keys) {
   Check "${n}: kept after a click" (Until { (Kept) -eq $n } 5) (Kept); [T]::Point($h, 600, 520, $false); Start-Sleep 2
   $c = Colours $h; $foot[$n] = $c[1]; Check "${n}: the title bar wears it" (Near $c[0] $bar[$n]) ($c -join ' '); $b = [T]::Shot($h); $b.Save("$out\window-$n.png"); $b.Dispose()
 }
-Check 'the page looks different in each' (@($foot.Values | Sort-Object -Unique).Count -eq 3) ($foot.Values -join ' ')
-foreach ($n in 'oven', 'pixel') {
+Check 'the page looks different in each' (@($foot.Values | Sort-Object -Unique).Count -eq 4) ($foot.Values -join ' ')
+foreach ($n in 'oven', 'pixel', 'plain') {
   $h = [T]::Window(); Choose $h $n; Until { (Kept) -eq $n } 5 | Out-Null; Stop-Process $script:p; $script:p.WaitForExit()
   $h = Open; $seen = @(); $e = (Get-Date).AddSeconds(5); while ((Get-Date) -lt $e) { $seen += , (Colours $h); Start-Sleep -Milliseconds 25 }
   $milk = @($seen | Where-Object { (Near $_[0] $bar.milk) -or (Near $_[1] $foot.milk 6) }); Check "${n}: opens in it after a restart, not one of $($seen.Count) pictures in Milk" ($milk.Count -eq 0 -and (Near $seen[-1][0] $bar[$n])) (($milk + , $seen[-1] | Select-Object -First 3 | ForEach-Object { $_ -join ' ' }) -join ', ')
@@ -54,7 +54,7 @@ foreach ($n in 'oven', 'pixel') {
 # Two of them were paired with a version that had one key for all, and move over now.
 Stop-Process $script:p; $script:p.WaitForExit(); $j = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json; $j | Add-Member key 'abcdefghijkmnpqrstuvwxyz23' -Force; $j.PSObject.Properties.Remove('shared'); [IO.File]::WriteAllText($settings, ($j | ConvertTo-Json -Depth 9)); $h = Open; Start-Sleep 3
 $key = 'abcdefghijkmnpqrstuvwxyz23'; $port = (Get-NetTCPConnection -State Listen -OwningProcess $script:p.Id | Select-Object -First 1).LocalPort; $was = Kept
-foreach ($n in 'milk', 'oven', 'pixel') {
+foreach ($n in 'milk', 'oven', 'pixel', 'plain') {
   $said = python "$PSScriptRoot\phones.py" ask $port $key $n 2>&1 | Out-String; $h = [T]::Window(); $ok = Until { Near (Colours $h)[0] $bar[$n] } 5; $b = [T]::Shot($h); $b.Save("$out\window-$n-by-phone.png"); $b.Dispose()
   Check "${n}: chosen on one phone, worn by the other one and by the title bar" ($ok -and $said.Trim() -eq "$n $n $was" -and (Kept) -eq $n) "$($said.Trim()) / $((Colours $h) -join ' ') / $(Kept)"; $was = $n
 }

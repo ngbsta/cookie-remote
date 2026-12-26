@@ -4,6 +4,11 @@ let P = null, web = true, pAt = 0, scrub = null, showTotal = store.get('total', 
 const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 const playPos = () => !P ? 0 : clamp(P.pos + (P.play ? (now() - pAt) * P.rate : 0), 0, P.dur || 0);
 
+/* Who it is by. The program is named here where no button beside it says so. */
+function showBy() {
+  if (!P) return; const same = (P.album || '').toLowerCase() === (P.title || '').toLowerCase();
+  $('by').textContent = [P.by, same ? '' : P.album, P.list.length > 1 && !LAY ? '' : P.app].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+}
 on.now = v => {
   P = v.on ? v : null; web = !!v.web; pAt = now();
   app.classList.toggle('idle', !P);
@@ -12,8 +17,7 @@ on.now = v => {
   $('bb10').disabled = $('bf10').disabled = !(P ? P.seek || P.skip : web);
   if (!P) { cover(''); ['bmix', 'bloop', 'brate'].forEach(k => { $(k).hidden = true; }); few(); trackSheet(true); $('bprev').disabled = $('bnext').disabled = false; return; }
   $('ttl').textContent = P.title || P.app || t('unknown');
-  const same = (P.album || '').toLowerCase() === (P.title || '').toLowerCase();
-  $('by').textContent = [P.by, same ? '' : P.album, P.list.length > 1 && !LAY ? '' : P.app].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+  showBy();
   $('srcb').hidden = P.list.length < 2; $('srcb').innerHTML = icon('keys', 18) + `<span>${esc(P.app)}</span>`;
   $('pl').classList.toggle('live', !P.dur); $('pl').classList.toggle('fixed', !P.seek); $('pl').classList.toggle('run', P.play);
   $('bprev').disabled = !P.prev; $('bnext').disabled = !P.next;
