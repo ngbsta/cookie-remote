@@ -9,6 +9,8 @@
 #define Dist "https://static.rust-lang.org/dist/"
 #define Before "Cookie Remote"
 #define Run "Software\Microsoft\Windows\CurrentVersion\Run"
+#define Row "Software\Classes\*\shell\Cookimote"
+#define RowClass "Software\Classes\CLSID\{4C1D8F57-2B0E-4E0A-9A3D-7D5B1F6E2C90}"
 #define Approved "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 
 [Setup]
@@ -48,6 +50,7 @@ ShowLanguageDialog=no
 [Tasks]
 Name: desktop; Description: {cm:CreateDesktopIcon}; Flags: unchecked
 Name: autostart; Description: {cm:AutoStart}; Flags: unchecked
+Name: menu; Description: {cm:MenuRow}
 
 [Files]
 Source: cookimote-source.zip; Flags: dontcopy
@@ -82,7 +85,7 @@ var
   Names, Shas, EnvNames, EnvValues: TArrayOfString;
   Unpacked: array[0..4] of Boolean;
   Work, Report, RunLine, Older: String;
-  Busy, Fetching, Asking, Stopped, Done, Installing, Installed, Ran: Boolean;
+  Busy, Fetching, Asking, Stopped, Done, Installing, Installed, Ran, RowSeen: Boolean;
   Part, Place, Room, Beat: Integer;
   Job, StopTime: Longword;
 
@@ -219,9 +222,31 @@ begin
   SetArrayLength(EnvValues, 0);
 end;
 
+// Somebody has switched off the row in the right-click menu, in the window of Cookimote. An update leaves it like that.
+function RowOff: Boolean;
+var
+  Raw: AnsiString;
+begin
+  Result := not RegKeyExists(HKCU64, '{#Row}') and LoadStringFromFile(ExpandConstant('{userappdata}\Cookimote\settings.json'), Raw) and (Pos('"no_menu": true', Raw) > 0);
+end;
+
+// Its box is ticked for whoever has not said anything about it yet, and otherwise says how things are now.
+procedure ShowRow;
+var
+  I: Integer;
+begin
+  if RowSeen then Exit;
+  RowSeen := True;
+  for I := 0 to WizardForm.TasksList.Items.Count - 1 do
+    if WizardForm.TasksList.ItemCaption[I] = CustomMessage('MenuRow') then
+      if RegKeyExists(HKCU64, '{#Row}') then WizardForm.TasksList.Checked[I] := True
+      else if RowOff then WizardForm.TasksList.Checked[I] := False;
+end;
+
 // The pages that show the progress come without a Cancel button.
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  if CurPageID = wpSelectTasks then ShowRow;
   if not Busy then Exit;
   WizardForm.CancelButton.Visible := True;
   WizardForm.CancelButton.Enabled := not Stopped;
@@ -732,6 +757,17 @@ begin
   SaveStringToFile(Name, UTF8Encode(S), False);
 end;
 
+// Only the program knows what belongs to the row, so it writes it and takes it away. It does that in the language it will speak.
+procedure MakeRow;
+var
+  Code: Integer;
+  Line: String;
+begin
+  Line := '--menu-off';
+  if WizardIsTaskSelected('menu') and not (WizardSilent and (ExpandConstant('{param:TASKS|}') = '') and RowOff) then Line := '--menu-on';
+  Exec(ExpandConstant('{app}\Cookimote.exe'), Line, '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
@@ -745,6 +781,7 @@ begin
     Installed := True;
     TakeOver;
     FirstLanguage;
+    MakeRow;
   end;
 end;
 
@@ -863,6 +900,13 @@ begin
     QuitRunning;
     if RegQueryStringValue(HKCU, '{#Run}', 'Cookimote', Line) and (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(Line)) > 0) then
       RegDeleteValue(HKCU, '{#Run}', 'Cookimote');
+    // A portable copy somewhere else may have a row of its own.
+    if RegQueryStringValue(HKCU64, '{#RowClass}\LocalServer32', '', Line) and (Pos(Lowercase(ExpandConstant('{app}\')), Lowercase(Line)) > 0) then begin
+      RegDeleteKeyIncludingSubkeys(HKCU64, '{#Row}');
+      RegDeleteKeyIncludingSubkeys(HKCU64, '{#RowClass}');
+      RegDeleteKeyIfEmpty(HKCU64, 'Software\Classes\*\shell');
+      RegDeleteKeyIfEmpty(HKCU64, 'Software\Classes\*');
+    end;
   end;
   if (CurUninstallStep = usPostUninstall) and (SuppressibleMsgBox(CustomMessage('DeleteSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then begin
     DelTree(ExpandConstant('{userappdata}\Cookimote'), True, True, True);

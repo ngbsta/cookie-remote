@@ -2,17 +2,21 @@
 updating.py <Cookimote.exe> <folder for pictures> <older version> [Cookimote-Setup.exe]
 The older version is the file people have, from the releases. One phone comes from the page on the internet, one by the address at home, and both stay open the whole time. With a setup both are installed, otherwise
 the exe is replaced. Needs what remote.py needs."""
-import io, subprocess, sys, zipfile, urllib.request
+import io, subprocess, sys, winreg, zipfile, urllib.request
 from remote import *
 version = sys.argv[3]; setup = os.path.abspath(sys.argv[4]) if len(sys.argv) > 4 else ''; SITE = f'https://github.com/ngbsta/cookimote/releases/download/v{version}/'; FAVS = [{'name': 'Müzik 音楽', 'icon': '', 'url': 'example.org'}]
 place = os.path.join(os.environ['LOCALAPPDATA'], 'Programs', 'Cookimote') if setup else 'C:\\portable'; here = os.path.join(place, 'Cookimote.exe'); d = os.path.join(os.environ['APPDATA'], 'Cookimote'); settings = os.path.join(d, 'settings.json'); IN = "!!document.getElementById('app') && app.classList.contains('on')"
 def kept(): return json.load(open(settings, encoding='utf-8'))
 def runs(): return [int(x.split('","')[1]) for x in subprocess.run(['tasklist', '/FI', 'IMAGENAME eq Cookimote.exe', '/FO', 'CSV', '/NH'], capture_output=True, text=True).stdout.split('\n') if x.lower().startswith('"cookimote.exe"')]
 def stop(): subprocess.run(['taskkill', '/F', '/IM', 'Cookimote.exe'], capture_output=True); until(lambda: not runs(), 10); time.sleep(1)
-def silent(exe): return subprocess.run([exe, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en', '/TASKS=autostart']).returncode
+def silent(exe, more=()): return subprocess.run([exe, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en', *more]).returncode
+def row():
+    """What the right-click menu says for files, if it has something from this program."""
+    try: return winreg.QueryValueEx(winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Classes\*\shell\Cookimote'), 'MUIVerb')[0]
+    except OSError: return None
 def put(new):
     """This version or the older one, in the place of whatever is there. As people do it: while that one runs."""
-    if setup: check(f'the setup of {"this version" if new else version} installs it', silent(setup if new else older) == 0 and os.path.exists(here))
+    if setup: check(f'the setup of {"this version" if new else version} installs it', silent(setup if new else older, () if new else ('/TASKS=autostart',)) == 0 and os.path.exists(here))
     else: stop(); os.makedirs(place, exist_ok=True); open(here, 'wb').write(open(exe, 'rb').read() if new else older)
     if not runs(): subprocess.Popen([here])
     until(lambda: 'Connected' in text() or 'Waiting' in text() or 'Connect your phone' in text(), 40)
@@ -37,7 +41,7 @@ if __name__ == '__main__':
             press('New device'); v = until(code, 15); f = Phone(pw); f.g.goto(v); n = f.until("(document.querySelector('.n') || {}).textContent", 25); until(lambda: n and n in text(), 15); press('Allow'); ok = f.until(IN, 40); check(f'{version}: a phone from the page on the internet', ok, f.text()[:300]); shot('1-older'); f.g.wait_for_timeout(2500); f.ev('closeSheet()')
             was = kept(); names = sorted(x['name'] for x in was['devices']); print('      ', names, flush=True); check('two phones are on the list', len(names) >= 2, names)
             # this version
-            put(True); shot('2-this'); back(f, 'the phone from the internet', this); back(h, 'the phone at home', this); check('nobody was asked anything', 'Allow' not in text() and '#i=' not in f.g.url, text()[:300])
+            put(True); shot('2-this'); back(f, 'the phone from the internet', this); back(h, 'the phone at home', this); check('the right-click menu has its row' if setup else 'without a setup nobody has a row in the right-click menu', row() == ('Send with Cookimote' if setup else None), row()); check('nobody was asked anything', 'Allow' not in text() and '#i=' not in f.g.url, text()[:300])
             check('  … and the one from the address at home goes to the page that works everywhere', until(lambda: h.g.wait_for_timeout(100) or h.g.url.startswith('https://'), 60), h.g.url); check('  … where it is in', h.until(f"{IN} && live && info.road !== 'home'", 40), h.text()[:300]); shot('3-both'); h.g.wait_for_timeout(1500)
             now = kept(); check('the same phones, no more and no fewer', sorted(x['name'] for x in now['devices']) == names, [x['name'] for x in now['devices']]); check('language, theme and favourites as before', all(now[k] == was[k] for k in ('lang', 'skin', 'favs')), {k: now.get(k) for k in ('lang', 'skin', 'favs')})
             check('one copy runs', len(runs()) == 1, runs())
