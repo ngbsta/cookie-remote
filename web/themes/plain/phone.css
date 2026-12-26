@@ -65,7 +65,7 @@ html.plain .row .to{position:static;font-size:1em;flex:0 1 auto;max-width:55%;mi
 html.plain .pick .i{color:var(--yel);margin-left:0}
 html.plain .menu{padding:0}
 /* headings: the one on top stays when the list under it is scrolled */
-html.plain :is(#sheetb,#p-list)>h2{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;flex:none;margin:0;padding:4px 12px 12px;background:var(--bg);font-size:1.294em;font-weight:700;line-height:1.3;text-wrap:wrap}
+html.plain :is(#sheetb,#p-list)>h2{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;flex:none;margin:0;padding:4px 12px 12px;background:var(--bg);font-size:1.294em;font-weight:700;line-height:1.3;text-wrap:wrap;overflow-wrap:anywhere;hyphens:auto}
 html.plain h2.b{justify-content:flex-start!important;gap:2px;padding-left:2px!important}html.plain h2 .bk{flex:none;padding:9px;margin:-9px 0;color:var(--milk)}html.plain h2 .fe{font-weight:500;font-size:15px;color:var(--dim);padding:12px 0 12px 20px;margin:-12px 0}
 html.plain .hd{margin:14px 12px 6px;min-height:0}html.plain .hd h2{font-size:.882em;font-weight:600;color:var(--dim)}
 html.plain #sheetb>p:not(.note,.foot){color:var(--dim);font-size:.882em;line-height:1.3;padding:0 12px 12px;margin:0;text-wrap:wrap}html.plain #sheetb>h2:has(+p:not(.note,.foot)){padding-bottom:6px}html.plain .eats{margin-top:0}
@@ -87,9 +87,9 @@ html.plain #app #art{position:static;display:flex;justify-content:center;flex:0 
 html.plain #cov{border-radius:16px;box-shadow:none}
 html.plain #p-bare{display:none;place-items:center;height:100%;max-width:100%;aspect-ratio:16/9;border-radius:16px;background:var(--key);color:var(--dim)}html.plain #app.song #p-bare{aspect-ratio:1}html.plain #app:not(.art) #p-bare{display:grid}html.plain #app:not(.art) #cov{display:none}
 html.plain #app :is(#meta,#seek,#times){width:auto;justify-self:auto}html.plain #app #meta{flex:none;margin:0;padding:0 12px}html.plain #app #ttl{font-size:23px;font-weight:700;line-height:1.2;letter-spacing:0;padding:0;margin:0;-webkit-line-clamp:2}html.plain #app #by{font-size:15px;color:var(--dim);margin-top:4px}
-html.plain #seek{height:44px;margin:8px 12px 0}html.plain #seek i{top:20px;height:4px;border-radius:2px}html.plain #seek .tr{background:var(--line)}html.plain #seek .fi{background:var(--yel)}html.plain #seek .kn{top:8px}
+html.plain #seek{height:42px;margin:8px 12px 0}html.plain #seek i{top:20px;height:4px;border-radius:2px}html.plain #seek .tr{background:var(--line)}html.plain #seek .fi{background:var(--yel)}html.plain #seek .kn{top:8px}
 html.plain #bub{border-radius:12px;background:var(--down);color:var(--milk);font-weight:600}
-html.plain #times{padding:0 12px;margin-top:-2px;font-size:14px;font-weight:400;color:var(--dim)}html.plain #tleft{height:auto;font-weight:400;color:var(--dim);padding:0 0 14px 24px;margin:0 0 -14px}
+html.plain #times{padding:0 12px;margin-top:0;font-size:14px;font-weight:400;color:var(--dim)}html.plain #tleft{height:auto;font-weight:400;color:var(--dim);padding:0 0 14px 24px;margin:0 0 -14px}
 html.plain #none{position:static;padding:20px 24px 36px;gap:8px}html.plain #none .ck{display:block;width:84px;height:84px}html.plain #none h1{font-size:22px;font-weight:700;margin:8px 0 0}html.plain #none p{margin:0;max-width:none;text-wrap:wrap;color:var(--dim);font-size:17px}html.plain #nonef{display:none}
 html.plain #p-acts{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--g);height:var(--h);margin:16px 0 0}
 html.plain #p-acts>button{position:relative;display:grid;place-items:center;height:100%;border-radius:var(--r);background:var(--key);color:var(--milk);font-size:16px;font-weight:600}html.plain #p-acts>button:is(.dn,:active,.on){background:var(--down)}html.plain #p-acts>button.on::after{display:none}
@@ -148,7 +148,7 @@ html.plain #shint{bottom:calc(var(--sb) + 80px)}html.plain #shint span{border-ra
 html.plain #toast,html.plain #app.v-scr #toast{position:absolute;left:0;right:0;top:auto;bottom:calc(var(--dk) + 16px);width:fit-content;max-width:min(340px,calc(100% - 32px));margin:0 auto;border-radius:16px;background:var(--milk);color:#1b1b1b;font-size:15.5px;font-weight:600}html.plain #app.v-scr #toast{bottom:calc(var(--sb) + 80px)}html.plain #app.typing #toast{bottom:calc(120px + 16px)}
 html.plain #app.sheet #toast,html.plain #app.v-scr.typing #toast{top:calc(var(--st) + 36px);bottom:auto;margin:0 auto}html.plain #app.sheet.knock #toast{top:calc(var(--st) + 150px)}html.plain #toast.bad{background:var(--warn-bg);color:#ffd9d2}html.plain #toast button{background:var(--down);color:var(--milk)}
 html.plain #app #note{position:absolute;left:var(--m);right:var(--m);top:calc(var(--st) + 4px);max-width:420px;margin:0 auto;padding:12px;border-radius:24px;gap:12px;background:var(--key);box-shadow:0 10px 30px #0006;font-size:17px}
-html.plain #note div{align-self:start}html.plain #note .th{width:48px;height:48px;border-radius:12px;background:var(--down);color:var(--milk)}html.plain #notet{font-size:16px;font-weight:600}html.plain #notes{color:var(--dim);font-size:14px}html.plain #note.bad #notes{color:var(--warn)}html.plain #note p{gap:8px}html.plain #note .btn:not(.main),html.plain #note .btn:not(.main):active{background:var(--down)}html.plain #note .btn{min-height:44px;border-radius:14px;font-size:16px}
+html.plain #note div{align-self:start}html.plain #note .th{width:48px;height:48px;border-radius:12px;background:var(--down);color:var(--milk)}html.plain #notet{font-size:16px;font-weight:600}html.plain #notes{color:var(--dim);font-size:14px}html.plain #note.bad #notes{color:var(--warn)}html.plain #note p{gap:8px}html.plain #note .btn:not(.main),html.plain #note .btn:not(.main):active{background:var(--down)}html.plain #note .btn{min-height:44px;padding:4px 8px;border-radius:14px;font-size:16px}
 
 /* ---- nobody is there, and the first time ---- */
 html.plain #lost{inset:0 0 max(120px,var(--dk));padding:0 32px;gap:0;justify-content:flex-start}html.plain #app.slow #lost{display:none}html.plain #app.slow #lost:not(:has(#lostb:empty)){display:flex}
@@ -163,7 +163,7 @@ html.plain #app.kb:not(.typing) #deck{display:none}html.plain #app.kb:not(.typin
   html.plain #deck{grid-template-columns:52px 52px minmax(0,1fr) 60px}html.plain #vol .end{width:36px}html.plain .fav{height:72px}html.plain .eat{min-height:58px}html.plain #app #art{flex-basis:160px}html.plain #app.song #art{flex-basis:160px}html.plain #app #ttl{font-size:20px}html.plain #bar{top:calc(var(--st) + 2px)}
 }
 @media (max-width:299.98px){
-  html.plain{--m:8px;--g:5px}html.plain #deck{grid-template-columns:44px 44px minmax(0,1fr) 48px}html.plain #vol .end{width:24px}html.plain #vol b{font-size:14px}html.plain #vol .end .i{width:18px;height:18px}html.plain #p-key>.ck{width:36px;height:36px}html.plain .favs,html.plain .cut{grid-template-columns:repeat(2,1fr)}html.plain .dial{grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;padding-left:0;padding-right:0}html.plain .dial .btn{width:44px}html.plain #pwring{--d:138px}
+  html.plain{--m:8px;--g:5px}html.plain #deck{grid-template-columns:44px 44px minmax(0,1fr) 48px}html.plain #vol .end{width:24px}html.plain #vol b{font-size:14px}html.plain #vol .end .i{width:18px;height:18px}html.plain #p-key>.ck{width:36px;height:36px}html.plain .favs,html.plain .cut{grid-template-columns:repeat(2,1fr)}html.plain .row:has(.sl){flex-wrap:wrap;gap:0 14px}html.plain .row:has(.sl)>span:first-child{flex:1 0 100%}html.plain .row .sl{flex:1 1 0;width:auto}html.plain #app:not(.song) #art{max-height:calc((100vw - 40px)*.5625)}html.plain .dial{grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;padding-left:0;padding-right:0}html.plain .dial .btn{width:44px}html.plain #pwring{--d:138px}
 }
 
 /* ---- sideways, and on a tablet: one row of keys, and cards above them ---- */
@@ -185,11 +185,19 @@ html.plain #app.kb:not(.typing) #deck{display:none}html.plain #app.kb:not(.typin
   html.plain #app.sheet #sheet[data-in=play]{transform:translateY(var(--dy,0));transition:transform .24s var(--ease)}html.plain #sheet[data-in=play]::after{display:block}
   html.plain #app:not(.idle) #sheet[data-in=play] #v-play{display:grid;grid-template:1fr auto auto auto auto 1fr/minmax(0,1fr) minmax(0,1fr);gap:0 16px}html.plain #app:not(.idle) #pl{display:contents}
   html.plain #app:not(.idle) :is(#art,#v-play.listed #p-list){grid-area:1/1/-1/2;margin:8px 12px 18px;align-self:center}html.plain #app #art{height:186px;max-height:none}
-  html.plain #app:not(.idle) #v-play :is(#meta,#seek,#times,#p-acts){grid-column:2}html.plain #app:not(.idle) #v-play.listed #meta{display:block}html.plain #meta{grid-row:2}html.plain #seek{grid-row:3}html.plain #times{grid-row:4}html.plain #p-acts{grid-row:5;margin:10px 0 0;height:56px}
+  html.plain #app:not(.idle) #v-play :is(#meta,#seek,#times,#p-acts){grid-column:2}html.plain #app:not(.idle) #v-play.listed #meta{display:block}html.plain #meta{grid-row:2}html.plain #seek{grid-row:3}html.plain #times{grid-row:4}html.plain #p-acts{grid-row:5;margin:10px 0 0;height:56px}html.plain #tleft{padding-bottom:10px;margin-bottom:-10px}
   html.plain #app:not(.idle) #v-play.listed #p-list{margin:0;align-self:stretch;height:210px}
   html.plain #app.idle.web #sheet[data-in=play] #v-play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:0 16px}html.plain #app.idle.web #none{padding:8px 12px 18px}html.plain #app.idle.web #sheet #p-acts{grid-area:1/2;margin:0}html.plain #app.idle.web #v-play.listed #pl{height:210px}
   html.plain #lost{padding:0 60px}html.plain #app #lost::before{min-height:32px}html.plain #lostc{margin-bottom:8px}html.plain #lostc .ck{width:72px;height:72px}
 }
+/* … and one that is very low, or not much wider than high: smaller keys, one line for the name, no time beside it */
+@media (orientation:landscape) and (max-height:339.98px){
+  html.plain{--h:50px;--row:44px;--m:8px;--r:16px}html.plain #deck{grid-template-columns:52px 52px minmax(0,1fr) minmax(120px,240px) 60px;padding-top:8px;padding-bottom:max(var(--sb),8px)}html.plain #app,html.plain #app.line:not(.v-play):not(.v-scr){--foot:max(var(--sb),8px);--dk:calc(8px + var(--h) + var(--foot))}
+  html.plain #sheet{bottom:calc(var(--foot) + var(--h) + 16px);max-height:calc(100% - var(--foot) - var(--h) - 22px)}html.plain #sheet[data-in=play]{max-height:calc(100% - 4px);padding-top:6px}html.plain #p-key>.ck{width:36px;height:36px}html.plain #p-key.time>.ck{width:28px;height:28px}
+  html.plain #app #ttl{font-size:18px;-webkit-line-clamp:1}html.plain #app #by{margin-top:1px;font-size:14px}html.plain #seek{height:32px;margin-top:2px}html.plain #seek i{top:14px}html.plain #seek .kn{top:2px}html.plain #p-acts{height:42px}
+  html.plain #app:not(.idle) :is(#art,#v-play.listed #p-list){margin:2px 12px 6px}html.plain #app #art{height:min(150px,calc(100vh - 110px))}html.plain #app:not(.idle) #v-play.listed #p-list,html.plain #app.idle.web #v-play.listed #pl{height:calc(100vh - 88px)}html.plain #none .ck,html.plain #app.idle.web #none p{display:none}
+}
+@media (orientation:landscape) and (max-height:599.98px) and (max-width:599.98px){html.plain #deck{grid-template-columns:52px 52px minmax(0,1fr) minmax(110px,240px) 60px}html.plain #p-line small{display:none}html.plain #vol .end{width:36px}}
 /* a tablet: the player stands on the right and may stay there, the touchpad works beside it */
 @media (min-width:600px) and (min-height:600px){
   html.plain #sheet[data-in=play]{left:auto;right:max(var(--m),var(--sr));width:400px;padding:12px}html.plain #app.v-play #veil{pointer-events:none}

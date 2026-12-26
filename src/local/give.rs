@@ -5,6 +5,7 @@ use crate::app::app;
 use crate::send::{self, Sending};
 use crate::util::percent_encode;
 use crate::zip::Part;
+use std::cell::Cell;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{Shutdown, TcpStream};
 use std::sync::Arc;
@@ -71,15 +72,20 @@ pub fn give(s: &mut TcpStream, q: &Request) -> io::Result<()> {
     if show {
         return pour(s, &x, &parts, from, to, |_, _| {});
     }
-    x.begins();
-    let r = pour(s, &x, &parts, from, to, |a, b| x.got(one, a, b)).and_then(|_| {
+    x.begins(one, from);
+    let at = Cell::new(from);
+    let r = pour(s, &x, &parts, from, to, |a, b| {
+        x.got(one, a, b);
+        at.set(b);
+    })
+    .and_then(|_| {
         // What was written may still be on its way. It has arrived once the other end, which knows how much there is, closes the connection.
         s.shutdown(Shutdown::Write)?;
         s.set_read_timeout(Some(PATIENCE))?;
         while s.read(&mut [0u8; 512])? > 0 {}
         Ok(())
     });
-    x.ends(one, r.is_ok());
+    x.ends(one, from, at.get(), r.is_ok());
     r
 }
 

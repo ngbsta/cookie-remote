@@ -87,7 +87,10 @@ async function take(id) {
       if (!l) { if (notes[id] === n) { n.at = 'later'; n.fell = now(); if (n.why) toast(t(n.why), true, 5000); putOff(id); } return; }
       n.files = l;
     }
-    if (kind === 'put') { for (const f of n.files) { const next = host.keep.put(f); if (f !== n.files.at(-1) || to < x.f.length) await next; } }
+    if (kind === 'put') {      // whoever taps once more meanwhile does not get everything twice
+      if (n.at !== 'take') { n.at = 'take'; n.p = 1; knock(); drawInbox(); }
+      for (const f of n.files) { const next = host.keep.put(f); if (f === n.files.at(-1) && to >= x.f.length) break; await next; if (notes[id] !== n || n.at !== 'take') return; }
+    }
     else {
       // The menu only opens with a tap. The one that asked for it still counts for a few seconds, and if that was too long ago another one is needed.
       const no = await host.keep.hand(n.files); if (no && notes[id] !== n) return;
