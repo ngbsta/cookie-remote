@@ -73,6 +73,11 @@ $script:work = "$env:TEMP\cookimote-setup"; $app = "$env:LOCALAPPDATA\Programs\C
 $menu = "$([Environment]::GetFolderPath('Programs'))\Cookimote.lnk"; $desk = "$([Environment]::GetFolderPath('Desktop'))\Cookimote.lnk"; $runkey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $settings = "$env:APPDATA\Cookimote\settings.json"
 function Tools { Get-Process | Where-Object { $_.Name -in 'cargo', 'rustc', 'gcc', 'cc1', 'ld', 'as', 'nasm', 'windres', 'tar', 'x86_64-w64-mingw32-gcc', 'build-script-build', 'icacls' } }
 function Running { Get-Process 'Cookimote' -ErrorAction SilentlyContinue }
+# The row in the right-click menu: what it says, where it leads, and that nothing of it is there.
+$rowkey = 'HKCU:\Software\Classes\*\shell\Cookimote'; $rowclass = 'HKCU:\Software\Classes\CLSID\{4C1D8F57-2B0E-4E0A-9A3D-7D5B1F6E2C90}'; $star = Test-Path -LiteralPath 'HKCU:\Software\Classes\*'
+function Row($l, $exe) { $t = (Get-Content "$PSScriptRoot\..\..\web\lang\$l.json" -Raw -Encoding UTF8 | ConvertFrom-Json).tray.menu; (Test-Path -LiteralPath $rowkey) -and (Get-ItemProperty -LiteralPath $rowkey).MUIVerb -eq $t -and (Get-ItemProperty -LiteralPath "$rowclass\LocalServer32").'(default)' -eq "`"$exe`" --send" }
+function NoRow { -not (Test-Path -LiteralPath $rowkey) -and -not (Test-Path -LiteralPath $rowclass) -and (Test-Path -LiteralPath 'HKCU:\Software\Classes\*') -eq $star }
+function RowIs { if (Test-Path -LiteralPath $rowkey) { "$((Get-ItemProperty -LiteralPath $rowkey).MUIVerb) $((Get-ItemProperty -LiteralPath "$rowclass\LocalServer32").'(default)')" } else { 'no row' } }
 function Uninstaller { Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object DisplayName -like 'Cookimote*' }
 function RunLine { (Get-ItemProperty $runkey -ErrorAction SilentlyContinue).'Cookimote' }
 function Clean($when) {      # nothing of the setup itself is left; the uninstaller of Inno Setup leaves is-*-uninstall.tmp by design
@@ -80,7 +85,7 @@ function Clean($when) {      # nothing of the setup itself is left; the uninstal
   $x = @($script:work, $odd, "$env:TEMP\cookimote-setup.txt" | Where-Object { Test-Path -LiteralPath $_ }) + @(Get-ChildItem -LiteralPath $env:TEMP -Filter 'is-*' | Where-Object Name -notlike '*-uninstall.tmp' | ForEach-Object FullName) + @(Get-ChildItem -LiteralPath $env:TEMP -Filter 'Setup Log*' | ForEach-Object FullName)
   Check "${when}: no folder and no file is left" (-not $x) ($x -join ' ')
 }
-function Untouched($when) { Check "${when}: nothing is installed or registered" (-not (Test-Path $app) -and -not (Uninstaller) -and -not (Test-Path $menu) -and -not (Test-Path $desk) -and -not (RunLine) -and -not (Test-Path "$env:APPDATA\Cookimote")) '' }
+function Untouched($when) { Check "${when}: nothing is installed or registered" (-not (Test-Path $app) -and -not (Uninstaller) -and -not (Test-Path $menu) -and -not (Test-Path $desk) -and -not (RunLine) -and -not (Test-Path "$env:APPDATA\Cookimote") -and (NoRow)) (RowIs) }
 
 # ---- steps ----
 function Begin($l, $extra = '') { $script:w = Words $l; $script:logs++; $p = Start-Process $exe "/LANG=$l /LOG=`"$out\$what-$($script:logs).log`" $extra" -PassThru; if (-not (Until { Wizard } 40)) { Say 'the wizard did not come' }; Start-Sleep 1; $p }
@@ -114,7 +119,7 @@ function Silent($more = '') { $script:logs++; $s = Start-Process $exe "/VERYSILE
 function Finished { Buttons (Wizard) | Where-Object { (Plain $_.T) -eq (Plain $script:w.ButtonFinish) } }
 # A copy that is installed already, and runs. Afterwards "Same" tells whether it is as it was.
 function Old {
-  Check 'installed' ((Silent '/LANG=sk /TASKS=desktop,autostart') -eq 0); Clean 'after a silent setup'; $j = Get-Content $settings -Raw | ConvertFrom-Json; Check 'a silent setup sets the language too' ($j.lang -eq 'sk') $j.lang
+  Check 'installed' ((Silent '/LANG=sk /TASKS=desktop,autostart') -eq 0); Clean 'after a silent setup'; $j = Get-Content $settings -Raw | ConvertFrom-Json; Check 'a silent setup sets the language too' ($j.lang -eq 'sk') $j.lang; Check 'without its box there is no row in the right-click menu' (NoRow) (RowIs)
   Start-Process $cr '--tray'; Start-Sleep 6; $script:id = (Running).Id; $script:set = Get-Content $settings -Raw; Remember
 }
 function Remember { $script:hash = (Get-FileHash $cr).Hash; $script:time = (Get-Item $cr).LastWriteTime; $script:line = RunLine }
@@ -136,7 +141,7 @@ switch -Wildcard ($what) {
     Check 'every stage was seen' ($seen.Count -ge 4) ($seen.Keys -join ' '); Check 'only one button while it works, Cancel' ($script:none -eq 0 -and $script:all -gt 50) "$($script:none) of $($script:all)"; Say "the longest time without an answer: $($script:wait) ms at $($script:where)"; Check 'it never stops answering, as Windows calls it after five seconds' ($script:wait -lt 5000) "$($script:wait) ms"; Check 'finished' (Finished); ShotOf 'finished' { Wizard }; $x = Texts (Wizard); Check 'last page in the right words' ($x.Contains($w.FinishedHeadingLabel.Replace('[name]', 'Cookimote'))) $x
     Press { Wizard } $w.ButtonFinish | Out-Null; Until { -not (Setups) } 20 | Out-Null; Check 'the app starts' (Until { Running } 15); Start-Sleep 12; Clean 'after installing'
     $c = Running; Check 'one copy, from the right folder' (@($c).Count -eq 1 -and $c.Path -eq $cr) ($c | Out-String); $e = [W]::Env($c.Handle); $temp = if ($e -match '(?m)^TEMP=(.*)$') { $matches[1] }; Check 'it does not inherit the environment of the compilers' ($e.Length -gt 200 -and $e -notmatch 'cookimote-setup|CARGO_|RUSTFLAGS' -and (Test-Path $temp)) "$($e.Length) TEMP=$temp"
-    $j = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json; Check 'the app goes on in the language of the setup' ($j.lang -eq $what.Substring(5) -and $null -ne $j.devices -and $j.favs.Count -eq 3) $j.lang; ShotOf 'app' { Find 'CookimoteWindow' }
+    $j = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json; Check 'the app goes on in the language of the setup' ($j.lang -eq $what.Substring(5) -and $null -ne $j.devices -and $j.favs.Count -eq 3) $j.lang; ShotOf 'app' { Find 'CookimoteWindow' }; Check 'the right-click menu has its row, in the same language' (Row $what.Substring(5) $cr) (RowIs)
     Start-Process "$app\unins000.exe"; Until { Question } 20 | Out-Null; $x = (Texts (Question)) -replace '\s+', ' '; Check 'removing asks in the same language' ($x.Contains(($w.ConfirmUninstall.Replace('%1', 'Cookimote') -replace '\s+', ' '))) $x; ShotOf 'remove' { Question }; Press { Question } $w.ButtonYes | Out-Null
     Check 'it asks about the settings' (Until { (Texts (Question)).Contains($w.DeleteSettings) } 40) (Texts (Question)); ShotOf 'remove-settings' { Question }; Press { Question } $w.ButtonYes | Out-Null; Until { (Buttons (Question) | ForEach-Object { Plain $_.T }) -contains (Plain $w.ButtonOK) } 20 | Out-Null; ShotOf 'removed' { Question }; Press { Question } $w.ButtonOK | Out-Null; Until { -not (Setups) } 20 | Out-Null; Start-Sleep 3
     Clean 'after removing'; Untouched 'after removing'
@@ -190,10 +195,13 @@ switch -Wildcard ($what) {
   }
   'update' {      # over a running copy; a language chosen before stays
     Old; $was = $script:set | ConvertFrom-Json; Running | Stop-Process -Force; Start-Sleep 1; [IO.File]::WriteAllText($settings, ($script:set -replace '"lang":\s*"sk"', '"lang": "fr"')); (Get-Item $cr).LastWriteTime = '2020-01-01'; Start-Process $cr '--tray'; Start-Sleep 6
-    Check 'update' ((Silent '/LANG=pl') -eq 0); Clean 'update'; Check 'update: the exe is new' ((Get-Item $cr).LastWriteTime.Year -gt 2020); Check 'update: the old copy was closed' (-not (Running)); $j = Get-Content $settings -Raw | ConvertFrom-Json; Check 'update: the language chosen before stays, the phones too' ($j.lang -eq 'fr' -and ($j.devices | ConvertTo-Json -Depth 5) -eq ($was.devices | ConvertTo-Json -Depth 5)) $j.lang; Check 'update: shortcuts and start entry stay' ((Test-Path $menu) -and (Test-Path $desk) -and (RunLine) -eq $script:line)
+    Check 'update' ((Silent '/LANG=pl /TASKS=desktop,autostart,menu') -eq 0); Check 'update: the row in the right-click menu, in the language of the program' (Row 'fr' $cr) (RowIs); Clean 'update'; Check 'update: the exe is new' ((Get-Item $cr).LastWriteTime.Year -gt 2020); Check 'update: the old copy was closed' (-not (Running)); $j = Get-Content $settings -Raw | ConvertFrom-Json; Check 'update: the language chosen before stays, the phones too' ($j.lang -eq 'fr' -and ($j.devices | ConvertTo-Json -Depth 5) -eq ($was.devices | ConvertTo-Json -Depth 5)) $j.lang; Check 'update: shortcuts and start entry stay' ((Test-Path $menu) -and (Test-Path $desk) -and (RunLine) -eq $script:line)
     $name = "M$([char]0xFC)zik $([char]0x97F3)$([char]0x697D) $([char]0x11F)$([char]0x10D)$([char]0x142)"; $set = $script:set -replace '"lang":\s*"sk"', '"lang": ""' -replace '"name":\s*"YouTube"', ('"name": "' + $name + '"')
+    # Switched off in the window of the program. The next update leaves it like that.
+    Start-Process $cr '--menu-off' -Wait; Check 'the row can be taken away' (NoRow) (RowIs); $set = $set -replace '"no_menu":\s*false', '"no_menu": true'
     [IO.File]::WriteAllText($settings, $set); $p = Begin 'pl'; Start-It; Check 'update with the wizard' (Until { Finished } 500) (Texts (Wizard)); ShotOf 'finished' { Wizard }; Press { Wizard } $script:w.ButtonFinish | Out-Null; Check 'update: it is started again' (Until { Running } 20); Start-Sleep 5; $j = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json; Check 'update: without a choice it takes the one of the setup' ($j.lang -eq 'pl' -and ($j.devices | ConvertTo-Json -Depth 5) -eq ($was.devices | ConvertTo-Json -Depth 5)) $j.lang; Check 'update: names in any script stay as they were' ($set.Contains($name) -and ($j.favs | ForEach-Object name) -contains $name) (($j.favs | ForEach-Object name) -join ', '); Clean 'update again'
-    Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 5; Check 'removed while running, settings kept' (-not (Test-Path $app) -and -not (Running) -and (Test-Path $settings) -and -not (Test-Path $menu) -and -not (Test-Path $desk) -and -not (RunLine) -and -not (Uninstaller))
+    Check 'update: the row that was switched off stays off' (NoRow) (RowIs); Start-Process $cr '--menu-on' -Wait; Check 'and comes back if it is wanted' (Row 'pl' $cr) (RowIs)
+    Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 5; Check 'removed while running, settings kept' ((NoRow) -and -not (Test-Path $app) -and -not (Running) -and (Test-Path $settings) -and -not (Test-Path $menu) -and -not (Test-Path $desk) -and -not (RunLine) -and -not (Uninstaller))
   }
   'net-*' {
     $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"; $old = Get-Content $hosts -Raw; Say ((Get-NetFirewallProfile | ForEach-Object { "$($_.Name) $($_.Enabled)" }) -join ', ')

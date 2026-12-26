@@ -256,6 +256,7 @@ impl App {
         }
         let old = c.devices.remove(from);
         c.remote.hand_on(&old.id, into);
+        crate::send::merge(&old.id, into);
         if let Some(d) = c.devices.iter_mut().find(|d| d.id == into) {
             d.keys.extend(old.keys);
             d.far.extend(old.far);
@@ -284,6 +285,7 @@ impl App {
             self.cut_off(|s| !on.contains(&s.device));
             d.name
         };
+        crate::send::forget(|d| d == id);
         self.save();
         self.event("gone", &[&name]);
     }
@@ -302,6 +304,7 @@ impl App {
             self.remote.shut(None);
             self.cut_off(|_| true);
         }
+        crate::send::forget(|_| true);
         self.save();
         self.event("new-key", &[]);
     }

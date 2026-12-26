@@ -1,7 +1,7 @@
 """docs/protocol.md against the program: a client that was written from that page alone (plain.py) comes in from home and from afar, says everything there is to say, sends a file and
 takes the live screen. Every message in the code has to be on the page. And the screens work without having come from the PC: opened from a file, as an app would show them.
 Needs aiortc and MINIFLARE (tests/hub.mjs)."""
-import io, re, sys
+import io, re, sys, urllib.parse, urllib.request
 from far import *
 from common import Check, OPEN, Server
 from PIL import Image
@@ -9,8 +9,8 @@ import plain
 c = Check(); PAGE = open(os.path.join(ROOT, 'docs', 'protocol.md'), encoding='utf-8').read()
 def written():
     """What the code says and understands, against what is written down."""
-    src = {n: open(os.path.join(ROOT, 'src', n), encoding='utf-8').read() for n in ('session.rs', 'local/greet.rs', 'media.rs', 'power.rs', 'app.rs', 'devices.rs', 'stream.rs', 'remote/mod.rs', 'remote/peer.rs', 'clip.rs', 'asks.rs')}; code = '\n'.join(src.values())
-    said = set(re.findall(r'"t": "([a-z]+)"', code)) - {'letter', 'hello'}; c('every message of the PC is on the page', not (m := [t for t in said if f'"t":"{t}"' not in PAGE]), m)
+    src = {n: open(os.path.join(ROOT, 'src', n), encoding='utf-8').read() for n in ('session.rs', 'local/greet.rs', 'media.rs', 'power.rs', 'app.rs', 'devices.rs', 'stream.rs', 'remote/mod.rs', 'remote/peer.rs', 'clip.rs', 'asks.rs', 'send.rs')}; code = '\n'.join(src.values())
+    said = set(re.findall(r'"t": "([a-z]+)"', code)) - {'letter', 'hello', 'sends'}; c('every message of the PC is on the page', not (m := [t for t in said if f'"t":"{t}"' not in PAGE]), m)
     b = src['session.rs']; b = b[b.index('fn command'):]; heard = set(re.findall(r'^            "([a-z]+)"', b, re.M)) | {x for l in re.findall(r'^            ("[a-z"| ]+)', b, re.M) for x in re.findall(r'"([a-z]+)"', l)}; c('every JSON message of the phone too', len(heard) > 12 and not (m := [t for t in heard if f'"t":"{t}"' not in PAGE]), m)
     short = re.findall(r"^            '(\w)' =>", src['session.rs'], re.M); c('every short one', len(short) > 12 and not (m := [k for k in short if not re.search(rf'^\| (.*, )?`{k}[A-Z0-9a-z]', PAGE, re.M)]), m); player = re.findall(r'^                    "([a-z]+)" => Cmd', src['session.rs'], re.M) + ['sub', 'lang', 'app']; c('every command for the player', len(player) > 10 and not (m := [k for k in player if f'`P{k}' not in PAGE]), m)
     now = re.findall(r'"(\w+)": ', src['media.rs'][src['media.rs'].index('"t": "now", "on": true'):][:700]); c('every field of what is playing', not (m := [k for k in now if f'`{k}`' not in PAGE and f'"{k}"' not in PAGE]), m)
@@ -35,6 +35,15 @@ def everything(p, s, road):
     # requests
     data = os.urandom(2_500_000); code, kind, b = p.ask('/up?n=plain%20' + road + '.bin', data); name = json.loads(b)['name']; c(n('a file arrives, whole'), code == 200 and open(f'{s.home}/Downloads/Cookimote/{name}', 'rb').read() == data, (code, b)); c(n('the clipboard, in and out'), p.ask('/clip?k=t', 'für dich'.encode())[0] == 200 and p.ask('/clip')[2] == b't' + 'für dich'.encode(), p.ask('/clip')[2][:40]); s.set(clip={'text': 'hunter2', 'secret': True}); c(n('  … a secret has to be asked for twice'), p.ask('/clip')[2] == b's' and p.ask('/clip?sure=1')[2] == b'thunter2'); z = p.ask('/'); import gzip; c(n('the page itself'), z[0] == 200 and b'<title>Cookimote' in (gzip.decompress(z[2]) if z[2][:2] == b'\x1f\x8b' else z[2]), z[:2]); c(n('what is not there'), p.ask('/nothing')[0] == 404)
     r = p.ask('/?plain=1') if road != 'home' else None; c(n('  … also unpacked'), r is None or b'<title>Cookimote' in r[2])
+    # files for this phone
+    made = [os.path.join(s.home, n) for n in ('Fotoğraf 写真 🍪.jpg', 'large.bin')]; body = [os.urandom(300_000), os.urandom(2_300_001)]; [open(f, 'wb').write(b) for f, b in zip(made, body)]; OPEN.open(s.base + '/test/send?j=' + urllib.parse.quote(json.dumps(made))).read()
+    x = p.wait(lambda m: isinstance(m, dict) and m.get('t') == 'files' and m['l'])['l'][0]; c(n('files from the PC: their names, and nothing of where they are'), [f[:2] for f in x['f']] == [[os.path.basename(f), len(b)] for f, b in zip(made, body)] and s.home not in json.dumps(x) and x['s'] == 'wait', x)
+    c(n('  … in advance, which takes nothing'), p.fetch(x, more='&look=1') == body and s.state['sends'][0]['s'] == 'wait'); c(n('  … piece by piece'), p.fetch(x) == body and p.wait('sent')['p'] > 0); p.tell(t='file', id=x['id'], do='got'); c(n('  … and the PC knows that they are there'), s.until(lambda y: y['sends'][0]['s'] == 'there'), s.state['sends'][0])
+    if road != 'far':
+        s.set(card='0a0b0c0d0e0f')      # a phone that came past the web server is known by its network card there
+        u = p.address(x, 1); r = OPEN.open(u); c(n('  … by the browser, from the address at home'), r.read() == body[1] and 'attachment' in r.headers['Content-Disposition'], u); r = OPEN.open(urllib.request.Request(u, headers={'Range': 'bytes=2300000-'})); c(n('  … in parts'), r.status == 206 and r.read() == body[1][-1:]); r = OPEN.open(p.address(x, 'all')).read(); c(n('  … all in one'), r[:2] == b'PK' and len(r) > sum(map(len, body)))
+        t = OPEN.open(p.address(x, 0, '?page=1')).read().decode(); c(n('  … and the small page before it'), 'Fotoğraf 写真 🍪.jpg' in t and p.address(x, 0).split('/get/')[1].split('/')[0] in t, t[:200])
+    s.set(card=None); p.tell(t='file', id=x['id'], do='no'); s.until(lambda y: not y['sends'])
 def main():
     written(); hub = Hub(door='http://localhost:8090 null'); door = Door()      # what is opened from a file calls itself "null"
     with pc(2768) as s:

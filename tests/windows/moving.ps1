@@ -14,6 +14,11 @@ $mine = "C:\portable\$old\$old.exe"; $next = "C:\portable\$new\$new.exe"; $there
 function All { @(Get-Process | Where-Object { $_.Name -in $old, $new }) }
 function Entry($n) { (Get-ItemProperty $run -ErrorAction SilentlyContinue).$n }
 function Switch-Of($n) { $b = (Get-ItemProperty $task -ErrorAction SilentlyContinue).$n; if ($b) { ($b | ForEach-Object { $_.ToString('x2') }) -join '' } }
+# The row in the right-click menu: what it says, where it leads, and that nothing of it is there.
+$rowkey = 'HKCU:\Software\Classes\*\shell\Cookimote'; $rowclass = 'HKCU:\Software\Classes\CLSID\{4C1D8F57-2B0E-4E0A-9A3D-7D5B1F6E2C90}'; $star = Test-Path -LiteralPath 'HKCU:\Software\Classes\*'
+function Row($l, $exe) { $t = (Get-Content "$PSScriptRoot\..\..\web\lang\$l.json" -Raw -Encoding UTF8 | ConvertFrom-Json).tray.menu; (Test-Path -LiteralPath $rowkey) -and (Get-ItemProperty -LiteralPath $rowkey).MUIVerb -eq $t -and (Get-ItemProperty -LiteralPath "$rowclass\LocalServer32").'(default)' -eq "`"$exe`" --send" }
+function NoRow { -not (Test-Path -LiteralPath $rowkey) -and -not (Test-Path -LiteralPath $rowclass) -and (Test-Path -LiteralPath 'HKCU:\Software\Classes\*') -eq $star }
+function RowIs { if (Test-Path -LiteralPath $rowkey) { "$((Get-ItemProperty -LiteralPath $rowkey).MUIVerb) $((Get-ItemProperty -LiteralPath "$rowclass\LocalServer32").'(default)')" } else { 'no row' } }
 function Listed { @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DisplayName -like "$old*" -or $_.DisplayName -like "$new*" }) }
 function Kept($n) { $f = "$env:APPDATA\$n\settings.json"; if (Test-Path $f) { Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json } }
 function Phone { python "$PSScriptRoot\phones.py" @args 2>&1 | Out-String | ForEach-Object Trim }
@@ -65,6 +70,7 @@ if ($what -eq 'cancelled') {
 } else { $here = $next; Start-Process $here '--tray'; Start-Sleep 9 }
 
 # ---- how it is now ----
+Check $(if ($to -eq 'setup') { 'the right-click menu has its row' } else { 'nobody has a row in the right-click menu without asking for it' }) $(if ($to -eq 'setup') { Row 'cs' $here } else { NoRow }) (RowIs)
 $c = All; Check 'only the new one runs' ($c.Count -eq 1 -and $c[0].Path -eq $here) ($c | ForEach-Object Path | Out-String)
 $port = Port; $x = Phone key $port $was.key; Check 'the phone gets in without pairing again' ($x -eq 'ok') $x
 $own = Phone move $port $was.key 'Living room'; Check 'and gets a key of its own' ($own -match '^\w+\.\w{20,}$') $own; $two = Phone move $port $was.key 'Kitchen'; Start-Sleep 1
@@ -89,7 +95,7 @@ $x = (Phone key (Port) $own), (Phone key (Port) $two) -join ' '; Check 'the keys
 # ---- the end ----
 if ($to -eq 'setup') {
   Setup "$programs\$new\unins000.exe" '' | Out-Null; Until { -not (Test-Path $here) } 30 | Out-Null; Start-Sleep 3
-  Check 'removed: neither name is left' (-not (All) -and -not (Listed) -and -not (Entry $old) -and -not (Entry $new) -and -not (Test-Path "$programs\$new") -and -not (Test-Path "$menu\$new.lnk") -and -not (Test-Path "$desk\$new.lnk")) "$(Entry $old) $(Entry $new) $(Listed | Out-String)"
+  Check 'removed: neither name is left' ((NoRow) -and -not (All) -and -not (Listed) -and -not (Entry $old) -and -not (Entry $new) -and -not (Test-Path "$programs\$new") -and -not (Test-Path "$menu\$new.lnk") -and -not (Test-Path "$desk\$new.lnk")) "$(Entry $old) $(Entry $new) $(Listed | Out-String)"
   Check 'without a question the settings stay' ((Test-Path "$env:APPDATA\$new\settings.json") -and (Test-Path "$env:APPDATA\$old\settings.json")) ''
 }
 All | Stop-Process -Force -ErrorAction SilentlyContinue; Say "$($script:bad) failed"; exit $script:bad

@@ -31,6 +31,8 @@ pub struct Config {
     pub favs: Vec<Fav>,
     /// The "still running in the tray" note is shown only once.
     pub tray_note: bool,
+    /// Somebody has switched off the row in the right-click menu. Setup looks here, and leaves it like that.
+    pub no_menu: bool,
     /// A phone has connected at least once, so the window can open calmer.
     pub paired: bool,
     /// Version that ran last, to refresh the icon cache after an update.
@@ -50,6 +52,7 @@ impl Default for Config {
             skin: String::new(),
             favs: vec![f("YouTube", "https://www.youtube.com"), f("Netflix", "https://www.netflix.com"), f("Steam", "steam://open/main")],
             tray_note: false,
+            no_menu: false,
             paired: false,
             version: String::new(),
         }

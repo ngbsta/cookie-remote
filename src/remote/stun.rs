@@ -55,7 +55,7 @@ pub fn check(id: &Id, names: &str, password: &str) -> Vec<u8> {
     for (kind, size) in [(0x0008, 20), (0x8028, 4)] {
         let n = (b.len() - 20 + 4 + size) as u16;
         b[2..4].copy_from_slice(&n.to_be_bytes());
-        let sum = if kind == 0x0008 { hmac_sha1(password.as_bytes(), &b).to_vec() } else { (crate::util::crc(&b) ^ 0x5354_554e).to_be_bytes().to_vec() };
+        let sum = if kind == 0x0008 { hmac_sha1(password.as_bytes(), &b).to_vec() } else { (crate::zip::crc(0, &b) ^ 0x5354_554e).to_be_bytes().to_vec() };
         put(&mut b, kind, &sum);
     }
     b

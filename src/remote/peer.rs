@@ -75,11 +75,13 @@ impl Handle {
 struct Queue {
     small: VecDeque<String>,
     answers: VecDeque<Vec<u8>>,
+    /// Those that carry a file. They take what the others leave over.
+    files: VecDeque<Vec<u8>>,
     /// Pictures, and how much of the first one is gone already.
     pictures: VecDeque<Vec<u8>>,
     gone: usize,
-    /// Whose turn it is of the two that can wait.
-    turn: bool,
+    /// So many pieces of pictures have gone since something else had its turn.
+    turn: u8,
     /// Since when it is to end, once the last words have arrived.
     closing: Option<Instant>,
     dead: bool,
@@ -107,6 +109,9 @@ impl Line {
     }
     fn answer(&self, id: u32, kind: u8, b: &[u8]) {
         self.put(|q| q.answers.push_back([&id.to_be_bytes()[..], &[kind], b].concat()));
+    }
+    fn file(&self, id: u32, kind: u8, b: &[u8]) {
+        self.put(|q| q.files.push_back([&id.to_be_bytes()[..], &[kind], b].concat()));
     }
 }
 impl Out for Line {
@@ -579,6 +584,7 @@ impl Peer {
     }
     fn moved(&self) {
         let Some(s) = &self.session else { return };
+        s.set_at(self.from.map(|a| a.ip()));
         let r = self.road();
         if s.set_road(r) {
             s.out.json(&json!({"t": "road", "v": r.name()}));
@@ -615,6 +621,7 @@ impl Peer {
         let (tx, heard) = mpsc::channel();
         let ses = Session::new(self.line.clone(), &self.job.device, hex(&random::<16>()), String::new());
         ses.set_road(self.road());
+        ses.set_at(self.from.map(|a| a.ip()));
         ses.untried(app().remote.untried(&self.job.slot).then(|| self.job.slot.clone()));
         (self.session, self.heard) = (Some(ses.clone()), Some(tx));
         let new = app().device(&self.job.device).is_some_and(|d| d.made + 60_000 > unix_ms() && d.keys.is_empty() && d.far.len() < 2);
@@ -639,9 +646,11 @@ impl Peer {
                 let line = self.line.clone();
                 let _ = std::thread::Builder::new().name("ask".into()).stack_size(512 << 10).spawn(move || {
                     let mut body = Body { id, line: line.clone(), parts, now: Vec::new(), at: 0, left: size.unwrap_or(0), taken: 0, told: 0 };
-                    let a = reply(&ses, v["p"].as_str().unwrap_or_default(), size, &mut body);
-                    line.answer(id, 0, json!({"code": a.code, "kind": a.kind, "size": a.body.len()}).to_string().as_bytes());
-                    a.body.chunks(PIECE).for_each(|c| line.answer(id, 1, c));
+                    let path = v["p"].as_str().unwrap_or_default();
+                    let a = reply(&ses, path, size, &mut body);
+                    let say = |kind, b: &[u8]| if path.starts_with("/get?") { line.file(id, kind, b) } else { line.answer(id, kind, b) };
+                    say(0, json!({"code": a.code, "kind": a.kind, "size": a.body.len()}).to_string().as_bytes());
+                    a.body.chunks(PIECE).for_each(|c| say(1, c));
                 });
             }
             1 => {
@@ -683,15 +692,17 @@ impl Peer {
             } else if q.closing.is_some() {
                 // The last words have arrived, then it is over.
                 return if waiting == 0 { None } else { Some(did) };
-            } else if waiting > self.flow.room() || (q.answers.is_empty() && q.pictures.is_empty()) {
+            } else if waiting > self.flow.room() || (q.answers.is_empty() && q.files.is_empty() && q.pictures.is_empty()) {
                 return Some(did);
-            } else if q.pictures.is_empty() || (q.turn && !q.answers.is_empty()) {
-                let n = q.answers[0].len();
-                if !put(asks, true, &q.answers[0]) {
+            } else if q.pictures.is_empty() || (q.turn > 0 && !q.answers.is_empty()) || (q.turn > 3 && !q.files.is_empty()) {
+                // A small picture that somebody waits for goes before a file, and the live screen before both, but never so that nothing else moves on.
+                let l = if q.answers.is_empty() { &mut q.files } else { &mut q.answers };
+                let n = l[0].len();
+                if !put(asks, true, &l[0]) {
                     return Some(did);
                 }
-                q.answers.pop_front();
-                q.turn = false;
+                l.pop_front();
+                q.turn = 0;
                 n
             } else {
                 let (p, at) = (&q.pictures[0], q.gone);
@@ -704,7 +715,7 @@ impl Peer {
                 if last {
                     q.pictures.pop_front();
                 }
-                q.turn = true;
+                q.turn = q.turn.saturating_add(1);
                 end - at
             };
             self.flow.sent += n as u64;

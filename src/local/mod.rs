@@ -1,4 +1,5 @@
 //! The way over the home network: the web server the phone talks to. Nobody from outside is let in, and no key is ever sent over it.
+mod give;
 mod greet;
 pub mod mdns;
 pub mod ws;
@@ -210,6 +211,7 @@ fn serve(mut s: TcpStream, ip: IpAddr) -> io::Result<()> {
                 return if q.path == "/ws" { greet::run(s, buf, ip, q.h("user-agent")) } else { pcui::run(s, buf) };
             }
             ("POST", _) => return take(s, buf, &q),
+            ("GET" | "HEAD", p) if p.starts_with("/get/") => return give::give(&mut s, &q),
             ("GET", _) => route(&mut s, &q)?,
             ("HEAD", _) => {
                 let mut v = Vec::new();
@@ -306,8 +308,12 @@ pub fn reply(s: &mut impl Write, code: u16, kind: &str, body: &[u8], extra: &str
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        409 => "Conflict",
+        410 => "Gone",
         411 => "Length Required",
         413 => "Content Too Large",
+        416 => "Range Not Satisfiable",
+        423 => "Locked",
         431 => "Header Too Large",
         507 => "Insufficient Storage",
         _ => "Error",

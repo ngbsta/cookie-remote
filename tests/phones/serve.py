@@ -1,6 +1,6 @@
 """The pretend PC for simulated iPhones and Android phones. A test inside the phone asks this second server what the PC noticed, and
 hands it its pictures: serve.py ADDRESS PICTURES [command for the simulator, "xcrun simctl", and its id]"""
-import http.server, json, os, subprocess, sys, threading, time, urllib.parse
+import glob, http.server, json, os, re, subprocess, sys, tempfile, threading, time, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common import Server
 from far import Hub, Door
@@ -21,6 +21,27 @@ class Pc(Server):
 def dark(n, more=''): return f'<!doctype html><html><head><title>{n}</title><meta name="viewport" content="width=device-width"><meta name="apple-mobile-web-app-capable" content="yes"></head><body style="background:#0b1230;color:#fff"><h1>{n}</h1>{more}</body></html>'
 NEW = json.dumps(dark('NAME', '<p>the new one</p>')); ODD = dict(plain=dark('Plain'), written=dark('Written', "<script>setTimeout(() => { document.open(); document.write(%s); document.close(); }, 2500)</script>" % NEW.replace('NAME', 'Written').replace('</', '<\\/')), early=dark('Early', "<script>document.open(); document.write(%s); document.close()</script>" % NEW.replace('NAME', 'Early').replace('</', '<\\/')),
     swapped=dark('Swapped', "<script>const d = new DOMParser().parseFromString(%s, 'text/html'); document.head.replaceChildren(...d.head.childNodes); document.body.replaceWith(d.body)</script>" % NEW.replace('NAME', 'Swapped').replace('</', '<\\/')))
+# ---- files from the PC, and what the simulated phone keeps of them ----
+FILES = tempfile.mkdtemp(); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); PDF = b'%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
+def make(name):
+    """A file of that name. What is in it depends on the ending, and "210M film.mp4" is as large as it says."""
+    p = os.path.join(FILES, name); big = re.match(r'(\d+)M ', name)
+    with open(p, 'wb') as f:
+        if big: f.write(os.urandom(1 << 20)); f.truncate(int(big[1]) << 20)
+        else: f.write(PDF if name.endswith('.pdf') else open(os.path.join(ROOT, *(('web', 'wake.mp4') if name.endswith('.mp4') else ('assets', 'icons', 'phone-512.png'))), 'rb').read() if name.endswith(('.png', '.mp4')) else name.encode() * 500)
+    return p
+def kept(phone):
+    """What is in the photos and in the folders of the phone, as its Mac sees it."""
+    d = os.path.expanduser(f'~/Library/Developer/CoreSimulator/Devices/{phone}/data'); l = []
+    for pat in ('Media/DCIM/*/*', 'Containers/Shared/AppGroup/*/File Provider Storage/**/*'): l += [[os.path.basename(f), os.path.getsize(f)] for f in glob.glob(os.path.join(d, pat), recursive=True) if os.path.isfile(f)]
+    return l
+def memory():
+    """The largest process of each kind that shows a page, in MB."""
+    t = {}
+    for x in subprocess.run(['ps', '-axo', 'rss,comm'], capture_output=True, text=True).stdout.split('\n'):
+        m = x.strip().split(None, 1)
+        if len(m) == 2 and re.search('WebKit|MobileSafari|/Web$', m[1]): n = os.path.basename(m[1]); t[n] = max(t.get(n, 0), int(m[0]) // 1024)
+    return t
 if __name__ == '__main__':
     address, pictures, tool, phone = (sys.argv + ['true', ''])[1:5]; sim = lambda *a, **k: subprocess.run([*tool.split(), a[0], phone, *a[1:]], capture_output=True, **k); os.makedirs(pictures, exist_ok=True); pc = Pc(address); bad = []
     class Ask(http.server.BaseHTTPRequestHandler):
@@ -37,6 +58,8 @@ if __name__ == '__main__':
             elif u.path[1:] in ODD: b = ODD[u.path[1:]].encode(); s.send_response(200); s.send_header('Content-Type', 'text/html'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
             elif u.path == '/invite': pc.wide(True); s.say(next((x for x in (pc.get('/test/code')['u'] for _ in range(40)) if '#i=' in x or time.sleep(.2)), '') if os.environ.get('MINIFLARE') else '')
             elif u.path == '/wide': pc.wide(True); s.say('')
+            elif u.path == '/send': pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make(n) for n in q['l'].split('|')]))); s.say('')
+            elif u.path == '/kept': s.say(dict(l=kept(phone), mem=memory()))
             elif u.path == '/iconlink': pc.wide(True); s.say(pc.get('/test/icon?h=' + q.get('h', '0'))['u'])
             elif u.path == '/door': s.say(pc.door.url)
             elif u.path == '/trust': pc.set(nets=[[address, 'aabbccddee01']] if q['v'] == '1' else [[address, 'aabbccddee02']]); s.say('')

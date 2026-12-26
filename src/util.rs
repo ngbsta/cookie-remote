@@ -112,6 +112,10 @@ pub fn same(a: &str, b: &str) -> bool {
 pub fn pairs(query: &str) -> std::collections::HashMap<String, String> {
     query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), percent_decode(v))).collect()
 }
+/// For a name that stands in an address or in a header.
+pub fn percent_encode(s: &str) -> String {
+    s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut o = Vec::with_capacity(b.len());
@@ -155,13 +159,10 @@ pub fn clip(s: &str, n: usize) -> &str {
     s.char_indices().nth(n).map(|(i, _)| &s[..i]).unwrap_or(s)
 }
 
-pub fn crc(data: &[u8]) -> u32 {
-    !data.iter().fold(!0u32, |c, x| (0..8).fold(c ^ *x as u32, |c, _| if c & 1 != 0 { c >> 1 ^ 0xedb8_8320 } else { c >> 1 }))
-}
 pub fn gzip(data: &[u8]) -> Vec<u8> {
     let mut o = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
     o.extend(miniz_oxide::deflate::compress_to_vec(data, 8));
-    o.extend(crc(data).to_le_bytes());
+    o.extend(crate::zip::crc(0, data).to_le_bytes());
     o.extend((data.len() as u32).to_le_bytes());
     o
 }
@@ -219,6 +220,7 @@ mod tests {
         }
         assert_eq!((base64url(&[251, 255]), unbase64url("a"), unbase64url("a b!")), ("-_8".into(), None, None));
         assert_eq!(percent_decode("a%20b%C3%A9+c%"), "a bé c%");
+        assert_eq!((percent_encode("ç 1&%.jpg").as_str(), percent_decode(&percent_encode("写真 🍪+%20")).as_str()), ("%C3%A7%201%26%25.jpg", "写真 🍪+%20"));
         assert_eq!(clip("éüö", 2), "éü");
         assert_eq!(hmac("key", "The quick brown fox jumps over the lazy dog"), "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8");
         assert!(same("ab", "ab") && !same("ab", "ac") && !same("a", "ab"));
