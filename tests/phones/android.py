@@ -124,9 +124,9 @@ def front(): return APP in (re.search(r'(?:topResumed|mResumed)Activity[^\n]*', 
 def back(n):
     """Whatever has come over the page goes away with the phone's own Back, and the page is there again. A browser may open a PDF by itself, for one."""
     was = not front()
-    for _ in range(4):
-        if front() and g.ev('document.visibilityState') == 'visible': break
-        sh('input', 'keyevent', '4'); time.sleep(1.5)
+    for i in range(4):      # one Back too many would take the whole screen away, as by hand
+        if until(lambda: front() and g.ev('document.visibilityState') == 'visible', 6 if i else .5): break
+        sh('input', 'keyevent', '4'); time.sleep(1)
     if not g.on('live', 8): g.attach()
     check('  … and the page is still there, and connected', g.on("live && document.visibilityState === 'visible' && document.querySelector('#app.on') !== null", 15), n); return was
 def take(n, name, files, sec=80):
