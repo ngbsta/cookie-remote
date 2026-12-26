@@ -119,9 +119,9 @@ const host = (() => {
           try { await navigator.share({ files }); return ''; } catch (e) { return { AbortError: 'no', NotAllowedError: 'late' }[e.name] || 'failed'; }
         }),
         put: !apple && (async file => {
-          // The page loses the focus while a question is up, and one question may follow the other: whether there may be several at once, then whether this one is to be kept.
+          // The page loses the focus while a question is up, and one question may follow the other: whether there may be several at once, then whether this one is to be kept. That second one is only asked without https.
           const u = URL.createObjectURL(file), had = document.hasFocus(), t = Date.now(); let away = 0; press(u, { download: file.name }); setTimeout(() => URL.revokeObjectURL(u), 120000);
-          do { await new Promise(r => setTimeout(r, 350)); if (had && !document.hasFocus()) away = Date.now(); } while (away && Date.now() - away < 1500 && Date.now() - t < 90000);
+          do { await new Promise(r => setTimeout(r, 350)); if (had && !document.hasFocus()) away = Date.now(); } while (away && Date.now() - away < (safe ? 1500 : 3000) && Date.now() - t < 90000);
         }),
         open(at) { press(at + (aside ? '?page=1' : ''), aside ? { target: '_blank', rel: 'noopener' } : {}); },
       };

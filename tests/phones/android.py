@@ -75,7 +75,11 @@ class Page:
         s.last = 0
         if s.ev('!!document.fullscreenElement'): return 0, 0, d
         s.ev("if (!window.ears) { ears = 1; for (const n of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) addEventListener(n, e => { if (!window.probing) return; if (n === 'pointerdown') probed = [e.clientX, e.clientY]; e.stopImmediatePropagation(); e.preventDefault(); }, { capture: true, passive: false }); } probing = true; probed = null; 0")
-        x, y = (int(v) // 2 for v in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]); tap(x, y); time.sleep(.5); p = s.ev('probed'); s.ev('probing = false; 0'); return (x - p[0] * d, y - p[1] * d, d) if p else (0, 0, d)
+        x, y = (int(v) // 2 for v in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]); p = None
+        for _ in range(4):      # a slow emulator loses a touch now and then
+            tap(x, y); p = until(lambda: s.ev('probed'), 3)
+            if p: break
+        time.sleep(.3); s.ev('probing = false; 0'); return (x - p[0] * d, y - p[1] * d, d) if p else (0, 0, d)
     def where(s, sel): return s.ev(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }})()")
     def at(s, sel, fx=.5, fy=.5): x, y, d = s.origin(); r = s.where(sel); return x + (r[0] + r[2] * fx) * d, y + (r[1] + r[3] * fy) * d
     def tap(s, sel): tap(*s.at(sel))

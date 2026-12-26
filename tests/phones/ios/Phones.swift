@@ -242,11 +242,11 @@ final class Phones: XCTestCase {
             if n % 2 == 0, let b { b.tap() } else { at(0.93, 0.33).tap() }; rest(2)
         }
     }
-    /// The Files app asks where to. "Save" is at the top there, and the first touch may come too early.
+    /// The Files app asks where to. "Save" is at the top there, and the first touch may come too early. The first time a slow machine takes long to get there at all.
     func save() {
-        for n in 0..<7 {
-            let s = page.buttons.matching(NSPredicate(format: "label == 'Save'")).allElementsBoundByIndex.first { $0.exists && $0.isHittable && $0.frame.midY < 150 }
-            guard let s else { if n > 1 { return }; rest(2); continue }
+        let keep = { self.page.buttons.matching(NSPredicate(format: "label == 'Save'")).allElementsBoundByIndex.first { $0.exists && $0.isHittable && $0.frame.midY < 150 } }; _ = until(45) { keep() != nil }; rest(1)
+        for _ in 0..<7 {
+            guard let s = keep() else { return }
             if !s.isEnabled, let i = page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'On My'")).allElementsBoundByIndex.first(where: { $0.isHittable }) { i.tap(); rest(2) }
             s.tap(); rest(2.5)
         }
@@ -265,7 +265,9 @@ final class Phones: XCTestCase {
         take("fa", "a photo, in Safari", ["Fotoğraf ığü 写真.png"], ["Save Image"], 1)
         // The menu is closed without saving.
         let n = kept.count; give("Nicht jetzt.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); _ = until(12) { self.menu }; shot("fb1-menu"); shut(); rest(1); shot("fb2-after")
-        check("closed without saving: nothing is kept", !menu && kept.count == n); alive("closed without saving"); check("  … and it waits among the shortcuts", thing("Shortcuts, 1 file waiting").waitForExistence(timeout: 5), words()); _ = tap("Shortcuts, 1 file waiting"); rest(1.5); check("  …   with its name", words().contains("Nicht jetzt.pdf"), words()); shot("fb3-list")
+        check("closed without saving: nothing is kept", !menu && kept.count == n); alive("closed without saving")
+        // An iPad says "called off" when its bubble has closed before the photo is kept. Then that one goes on waiting too: the page does not know better.
+        let wait = page.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Shortcuts, '")).firstMatch; check("  … and it waits among the shortcuts", wait.waitForExistence(timeout: 5) && (pad || wait.label == "Shortcuts, 1 file waiting"), words()); _ = tap(wait.label); rest(1.5); check("  …   with its name", words().contains("Nicht jetzt.pdf"), words()); shot("fb3-list")
         _ = tap("Touchpad"); rest(1); let i = icon("Cookimote", "f"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); _ = until(30) { self.far == 0 }; open(i, "fc"); check("the icon is in", until(40) { self.far > 0 }, words(web)); page = web; rest(3); done()
         _ = tap("Later"); rest(1)
         take("fd", "a photo, from the icon", ["IMG_0001.png"], ["Save Image"], 1)
@@ -279,7 +281,7 @@ final class Phones: XCTestCase {
         while -t0.timeIntervalSinceNow < 150 && !menu { look(); if thing("Save").exists && taps < 4 { taps += 1; note("ready after \(Int(-t0.timeIntervalSinceNow)) s"); _ = tap("Save"); _ = until(20) { self.menu } }; rest(0.6) }
         shot("fi1-large"); check("190 MB: the menu opens", menu, words(page)); check("  … after one more tap at most", taps < 2, "\(taps)"); let w = pick(["Save to Files"]); check("  … and can save it", w != "", words(page)); look(); rest(3); save(); check("  … and the phone has kept it", until(60) { look(); return self.kept.contains { $0.0.contains("gross") && $0.1 == 190 << 20 } }, "\(kept.suffix(3))"); note("memory at most: \(top), \(Int(-t0.timeIntervalSinceNow)) s"); alive("190 MB")
         // The browser of the phone fetches it by itself, however large it is.
-        give("210M Urlaub.mp4"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("fj1-page"); let b = web.buttons["Open in Safari"].firstMatch; check("210 MB: a small page says how it goes on", words(web).contains("compass"), words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
+        give("210M Urlaub.mp4"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("fj1-page"); let b = web.buttons["Open in Safari"].firstMatch; check("210 MB: a small page says how it goes on", until(12) { self.words(self.web).contains("compass") }, words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
         let back = { for b in ["Done", "Close"] where self.web.buttons[b].firstMatch.exists { self.web.buttons[b].firstMatch.tap(); self.rest(2); return } }
         if b.exists { b.tap(); rest(6); shot("fj2-safari"); page = safari; let d = until(15) { self.safari.buttons["Download"].firstMatch.exists }; check("  … Safari asks whether it may download it", d, words(safari)); if d { safari.buttons["Download"].firstMatch.tap() }; check("  … and has it, all of it", until(180) { self.kept.contains { $0.0.contains("Urlaub") && $0.1 == 210 << 20 } }, "\(kept.suffix(3))"); shot("fj3-there"); web.activate(); rest(3); page = web }
         shot("fj4-back"); back(); alive("back from there"); _ = tap("Later"); rest(1)
@@ -290,14 +292,14 @@ final class Phones: XCTestCase {
     func testHome() {
         continueAfterFailure = true; quiet(); let photo = { (n: String, w: String) in
             self.give(n); self.check("\(w), a photo: the notice", self.thing("Get").waitForExistence(timeout: 15), self.words()); self.rest(1.5); _ = self.tap("Get"); self.check("  … it is shown, with what to do", self.thing(n).waitForExistence(timeout: 8) && self.words().contains("hold a photo"), self.words()); self.rest(1); self.shot("h\(w.prefix(1))1-shown"); let was = self.kept.count
-            self.thing(n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.6); self.rest(2); self.shot("h\(w.prefix(1))2-held"); let b = self.page.buttons.matching(NSPredicate(format: "label IN {'Save to Photos', 'Add to Photos', 'Save Image'}")).firstMatch; self.check("  … a long press offers to keep it", b.waitForExistence(timeout: 5), self.words(self.page)); if b.exists { b.tap(); self.rest(3) }
+            self.page.webViews.images[n].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.6); self.rest(2); self.shot("h\(w.prefix(1))2-held"); let b = self.page.buttons.matching(NSPredicate(format: "label IN {'Save to Photos', 'Add to Photos', 'Save Image'}")).firstMatch; self.check("  … a long press offers to keep it", b.waitForExistence(timeout: 5), self.words(self.page)); if b.exists { b.tap(); self.rest(3) }
             for b in ["Allow", "Allow Full Access", "OK"] where self.home.alerts.buttons[b].firstMatch.exists { self.home.alerts.buttons[b].firstMatch.tap(); self.rest(2) }
             self.check("  … and it is among the photos", self.until(15) { self.kept.count > was }, "\(self.kept.count) \(was)"); _ = self.tap("Done"); self.alive("\(w), a photo")
         }
         ask("/open?u=" + enc(ask("/link"))); check("by the address of the PC", until(40) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(3); done(); rest(1); photo("IMG_0007.png", "Safari")
         give("Vertrag ü.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(3); shot("hS3-asks"); let d = safari.buttons["Download"].firstMatch; check("Safari, a document: it asks whether it may download it", d.waitForExistence(timeout: 10), words(safari)); if d.exists { d.tap() }; check("  … and has it", until(30) { self.kept.contains { $0.0.hasPrefix("Vertrag") && $0.1 == 192 } }, "\(kept.suffix(3))"); alive("Safari, a document")
         let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(40) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1); photo("IMG_0008.png", "Icon")
-        give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("hI3-page"); let b = web.buttons["Open in Safari"].firstMatch; check("from the icon, a document: a small page says how it goes on", words(web).contains("compass"), words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
+        give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("hI3-page"); let b = web.buttons["Open in Safari"].firstMatch; check("from the icon, a document: a small page says how it goes on", until(12) { self.words(self.web).contains("compass") }, words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
         if b.exists { b.tap(); rest(6); shot("hI4-safari"); let d = safari.buttons["Download"].firstMatch; check("  … Safari asks whether it may download it", d.waitForExistence(timeout: 15), words(safari)); if d.exists { d.tap() }; check("  … and has it", until(30) { self.kept.contains { $0.0.hasPrefix("Anlage") && $0.1 == 192 } }, "\(kept.suffix(3))"); web.activate(); rest(3) }
         shot("hI5-back"); for b in ["Done", "Close"] where web.buttons[b].firstMatch.exists { web.buttons[b].firstMatch.tap(); rest(2); break }; alive("back from there"); shot("hI6-app")
     }
