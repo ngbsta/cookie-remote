@@ -61,6 +61,7 @@ if __name__ == '__main__':
             elif u.path == '/send': pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make(n) for n in q['l'].split('|')]))); s.say('')
             elif u.path == '/note': print('     ', q['s'], flush=True); s.say('')
             elif u.path == '/kept': s.say(dict(l=kept(phone), mem=memory()))
+            elif u.path == '/find': d = os.path.expanduser(f'~/Library/Developer/CoreSimulator/Devices/{phone}/data'); s.say('; '.join(f'{os.path.relpath(os.path.join(w, x), d)[-150:]} {os.lstat(os.path.join(w, x)).st_size}' for w, a, b in os.walk(d) for x in a + b if q['n'] in x)[:1500])      # where something is that is not where it should be
             elif u.path == '/iconlink': pc.wide(True); s.say(pc.get('/test/icon?h=' + q.get('h', '0'))['u'])
             elif u.path == '/door': s.say(pc.door.url)
             elif u.path == '/trust': pc.set(nets=[[address, 'aabbccddee01']] if q['v'] == '1' else [[address, 'aabbccddee02']]); s.say('')
