@@ -204,6 +204,18 @@ impl App {
         c.devices.push(Device { id: id.clone(), name, tablet, made: unix_ms(), seen: unix_ms(), mac, ip, ..Default::default() });
         (id, true)
     }
+    /// A phone that was taken off the list is on it again, with this place on it: under its old name, if nobody else has taken that. Gives the name.
+    pub fn restore(&self, id: &str, name: &str, tablet: bool, far: Far) -> String {
+        let (mut c, now) = (self.cfg.get(), unix_ms());
+        if let Some(d) = c.devices.iter_mut().find(|d| !id.is_empty() && d.id == id) {
+            d.far.push(far);
+            d.seen = now;
+            return d.name.clone();
+        }
+        let (id, name) = (if id.is_empty() { random_text::<8>() } else { id.into() }, free_name(&c.devices, name, ""));
+        c.devices.push(Device { id, name: name.clone(), tablet, made: now, seen: now, far: vec![far], ..Default::default() });
+        name
+    }
     /// A key with which a phone that came from afar gets in at home too: for when something on the internet is missing.
     pub fn home_key(&self, id: &str) -> Option<String> {
         let k = Key { id: random_text::<8>(), key: Secret::new(new_key()), used: unix_ms() };
@@ -275,7 +287,7 @@ impl App {
             let mut c = self.cfg.get();
             let Some(i) = c.devices.iter().position(|d| d.id == id) else { return };
             let d = c.devices.remove(i);
-            c.remote.bury(&d.far);
+            c.remote.bury(Some(&d), &d.far);
             c.remote.uninvite(Some(id));
             c.shared = None;
             // A connection may still go by a name that this phone had before, see `merge`.
@@ -294,8 +306,9 @@ impl App {
         {
             let _turn = self.turn();
             let mut c = self.cfg.get();
-            let far: Vec<Far> = c.devices.drain(..).flat_map(|d| d.far).collect();
-            c.remote.bury(&far);
+            for d in std::mem::take(&mut c.devices) {
+                c.remote.bury(Some(&d), &d.far);
+            }
             c.remote.uninvite(None);
             c.shared = None;
             drop(c);

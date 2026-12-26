@@ -57,6 +57,8 @@ fn round() -> End {
     let (t0, mut stood) = (Instant::now(), false);
     let mut net = plat::addresses();
     let (mut asked, mut due): (Option<Instant>, Instant) = (Some(t0), t0 + PING);
+    // How often the slots were told and how often the service has said that it knows them, and who waits for that.
+    let (mut said, mut known, mut waiting) = (1u64, 0u64, Vec::new());
     let end = loop {
         let now = Instant::now();
         if asked.is_some_and(|t| now > t + ANSWER) {
@@ -81,6 +83,14 @@ fn round() -> End {
                 let text = |k: &str| v[k].as_str().unwrap_or("");
                 match text("t") {
                     "hello" => {
+                        known += 1;
+                        waiting.retain(|(n, w): &(u64, mpsc::Sender<()>)| {
+                            let wait = *n > known;
+                            if !wait {
+                                let _ = w.send(());
+                            }
+                            wait
+                        });
                         if !std::mem::replace(&mut stood, true) {
                             log::line("remote", "the line to the introduction service stands");
                             r.line(true);
@@ -95,8 +105,10 @@ fn round() -> End {
                 }
             }
             Ok(Tell::Heard(None)) => break if r.is_on() { End::Lost(stood) } else { End::Off },
-            Ok(Tell::Slots) => {
+            Ok(Tell::Slots(w)) => {
                 hello();
+                said += 1;
+                waiting.extend(w.map(|w| (said, w)));
             }
             Ok(Tell::Say(s)) => {
                 wire.send(&s);

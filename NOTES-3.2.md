@@ -110,6 +110,26 @@ What the owner found (26 December, his iPhone with iOS 27.2.1):
 - What it costs (`tests/measure.py themes`; milk, oven, pixel, plain): page 226/292/280/242 KB, connected after 231/257/257/166 ms, memory 93/105/103/87 MB, processor at rest 10/12/8/2.4 %, with a film 96/38/11/11 %, memory with the live screen 125/160/133/118 MB.
 - A wide font of the phone: GitHub's machines have one, `FONTCONFIG_FILE` with DejaVu Sans in the place of system-ui shows the same here.
 
+## 5. The screen while there is no connection (asked for on 26 December, 14:26, belongs to 3.2, before the approval)
+What is wanted: the owner's third text ("TELEFONUN BAĞLANTI EKRANI", nine sections) and his draft `telefon-ekrani.html`. Order if time runs out: the fault with the records, the screen and the list, the code, asking for access, disconnecting.
+What was published of 3.2.0 before it: `v3.2` = 9573f9e, the owner has both files.
+
+Decided:
+- One screen, one piece of code: `web/off.js` and `web/off.css`. The page from the PC and the little page (`door/build.py` packs them in) both draw with it, each in its own colours. Records, pairing and asking stay in `door/`; the page from the PC reaches them through its way (`way.pcs`, `way.look`, `way.to`, `way.meet`, `way.beg`). A door that does not have these yet, as the one online until the approval, leaves the list and those buttons out.
+- A record with a slot is never given up by the phone. An invitation for the same PC is put aside and only used if the PC says that the pairing was removed.
+- Several PCs: the one that was used last is opened at once, the others stand in the list and in the menu under "Connected".
+- "Online" in the list: one call to the service for each PC when the screen opens. It answers "away" at once if the PC is not there, so nobody has to be woken and `signal/` stays as it is.
+- The six digits from anywhere: the first two say where to meet (one of 100 rooms at the introduction service: hub = hash of "cookimote code NN", which anybody can take, so it proves nothing). The four others, with the first two, are the secret of a CPace exchange (P-256, x only): whoever listens, runs the service or sits in the room as a false PC or phone gets one guess in 10,000 for each try, and none afterwards. What comes out is sealed: an ordinary invitation, as in the QR code. From there on everything is as with the QR code: in this house no question, elsewhere the four digits.
+- One try for each code: if it fails the window shows a new one, which is what the phone tells people anyway. After five in a row it has to wait, longer each time.
+- Two PCs in the same room: the later one takes it, the other shows a new code from another room.
+- Asking for access: a letter through the old slot with `beg`. The PC keeps the name and the kind of a removed device for as long as its key (90 days). A no ends it for good (`shut` in `Gone`).
+- An empty room says "wrong or expired" the first time and "computer not found" the second time in a row.
+- An invitation out of a link that nobody answers is called expired after about six seconds, as it only lives for minutes anyway. That of an icon lives for a day, so there the PC is offline.
+
+State (26 December, 16:40): all five pieces work from one end to the other (`tests/test_offline.py`: records, gone, code, cut). Still to do: adapt the older tests to the new words, a test for every
+state and size, older PCs with the new page and the new PC with the older page, the iPhone simulator, docs, the look of a separate agent at the code and at "ask for access", then check-all,
+`v3.2`, both zips, the report.
+
 ## How to run things
 - `cargo build --release --locked`, then `COOKIMOTE_EXE=<the exe> python3 tests/test_X.py`. Pages are read from `web/` as they are, the program is not: build after every change in `src/`. The Linux jobs in check.yml show what has to be installed.
 - `test_remote.py [part …]` needs root (networks of its own), iptables, Chromium from Playwright and miniflare (`npm ci` in `signal/`, or `MINIFLARE`). Never two at once: they take each other's networks away.

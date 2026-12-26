@@ -23,9 +23,12 @@ class Hub:
                 try: socket.create_connection(('127.0.0.1', s.port), .2).close(); time.sleep(.05)
                 except OSError: break
 class Door:
-    """The little page, as it would stand on the internet."""
-    def __init__(s, port=8090, signal='ws://127.0.0.1:8787', stun=(), moved=''):
-        s.dir = tempfile.mkdtemp(prefix='cookimote-door-'); s.port = port; build(s.dir, signal, list(stun), moved); s.srv = http.server.ThreadingHTTPServer(('0.0.0.0', port), functools.partial(Quiet, directory=s.dir)); s.srv.daemon_threads = True
+    """The little page, as it would stand on the internet. `of`: the folder "door" of another version."""
+    def __init__(s, port=8090, signal='ws://127.0.0.1:8787', stun=(), moved='', of=None):
+        s.dir = tempfile.mkdtemp(prefix='cookimote-door-'); s.port = port
+        if of: subprocess.run([sys.executable, os.path.join(of, 'build.py'), s.dir, '--signal', signal, '--stun', ','.join(stun)], check=True, stdout=subprocess.DEVNULL)
+        else: build(s.dir, signal, list(stun), moved)
+        s.srv = http.server.ThreadingHTTPServer(('0.0.0.0', port), functools.partial(Quiet, directory=s.dir)); s.srv.daemon_threads = True
         threading.Thread(target=s.srv.serve_forever, daemon=True).start(); s.url = f'http://localhost:{port}/'
     def stop(s): s.srv.shutdown(); s.srv.server_close()
 def pc(port=2760, door='http://localhost:8090/', signal='127.0.0.1:8787', stun=(), on=True, env=None, **k):

@@ -81,7 +81,7 @@ if __name__ == '__main__':
                 if ok:
                     use(q); t0 = time.time(); q.g.reload(); check('opened again it is in at once', q.until(IN, 25)); print('      after', round(time.time() - t0, 2), 's', flush=True)
                     check('its address carries an invitation for an icon', q.until("location.hash.startsWith('#m=')", 12), q.g.url[:80])
-                    q.ev("ask({ t: 'remove', id: info.me.id })"); check('taken off the list: out at once', q.until("document.body.innerText.includes('no longer paired')", 12), q.text()[:300]); shot('6-off'); q.g.screenshot(path=os.path.join(out, 'phone-off.png'))
+                    q.ev("ask({ t: 'remove', id: info.me.id })"); check('taken off the list: out at once', q.until("document.body.innerText.includes('Pairing removed')", 12), q.text()[:300]); shot('6-off'); q.g.screenshot(path=os.path.join(out, 'phone-off.png'))
                 q.b.close()
     finally:
         p.kill(); f = os.path.join(os.path.dirname(settings), 'cookimote.log'); print('--- the log'); print(open(f, encoding='utf-8').read()[-5000:] if os.path.exists(f) else 'there is none', flush=True)

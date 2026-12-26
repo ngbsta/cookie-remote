@@ -6,6 +6,35 @@ const SIGNAL = '%SIGNAL%', STUN = /*STUN*/[], SPEAKS_DOOR = 1, PIECE = 16000;
 const b64 = b => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const later = (ms, v) => new Promise(r => setTimeout(r, ms, v));
+/* What a letter is about: it only opens for that. And the four digits that the window on the PC and this phone both show for a letter in which somebody asks to be let in. */
+const aboutOf = (p, slot) => what => ({ info: letters.raw('cookimote remote 1'), aad: letters.raw([what, p.hub, slot].join('\n')) });
+const digitsOf = async l => String(new DataView(await crypto.subtle.digest('SHA-256', l)).getUint32(0) % 10000).padStart(4, '0');
+const lineTo = (hub, slot) => new WebSocket(`${SIGNAL}/1/${hub}/${slot}`), slotOf = p => p.slot || p.ticket.slot;
+
+/* Whether it is this phone that has no internet, or the introduction service that does not answer. */
+const missing = async () => navigator.onLine && await Promise.race([fetch('manifest.webmanifest?' + Date.now(), { cache: 'no-store' }).then(r => r.ok, () => false), later(4000, false)]) ? 'hub' : 'net';
+/* Whether a PC is there. If it is not, the introduction service says so at once, and otherwise nothing. Nobody is woken for this, but it costs a call. */
+const there = p => new Promise(ok => {
+  const w = lineTo(p.hub, slotOf(p)), end = v => { w.onopen = w.onmessage = w.onerror = w.onclose = null; clearTimeout(k); w.close(); ok(v); }; let k = setTimeout(end, 6000, null);
+  w.onopen = () => { clearTimeout(k); k = setTimeout(end, 900, true); }; w.onmessage = e => end(JSON.parse(e.data).t === 'away' ? false : null); w.onerror = w.onclose = () => end(null);
+});
+/* Asks a PC that has taken this phone off its list to let it in again. Only the letter with the key it knows us by can do that. on: wait(digits) while the window there asks, yes(), and
+   no(why, ms): refused, late if nobody answered or it is too soon to ask again (in ms), old if it does not know of this, or what is in the way. What comes back takes the question back. */
+function plead(p, keep, on) {
+  let line = null, n = 0, over = false, limit = 0; const slot = p.slot, about = aboutOf(p, slot), quit = () => { over = true; clearTimeout(limit); if (line) { line.onclose = line.onerror = line.onmessage = null; line.close(); } };
+  const end = (k, ...a) => { if (!over) { quit(); on[k](...a); } }, soon = ms => { clearTimeout(limit); limit = setTimeout(end, ms, 'no', 'away'); }, seal = async (what, o) => JSON.stringify({ t: 'letter', m: b64(await letters.seal(p.me, p.pc, about(what), letters.raw(JSON.stringify(o)))) });
+  (async () => {
+    const open = new Promise((ok, no) => { line = lineTo(p.hub, slot); line.onopen = ok; line.onerror = line.onclose = no; }); soon(12000); try { await open; } catch (e) { return end('no', await missing()); }
+    n = p.n = Math.max(Date.now(), (p.n || 0) + 1); await keep(); const m = await seal('offer', { v: SPEAKS_DOOR, min: 1, n, beg: true }), digits = await digitsOf(unb64(JSON.parse(m).m)); if (over) return;
+    line.onmessage = async e => {
+      const v = JSON.parse(e.data); if (v.t !== 'letter') return end('no', { away: 'away', busy: 'busy' }[v.t] || 'hub');
+      let a; try { a = JSON.parse(new TextDecoder().decode(await letters.open(p.me, p.pc, about('answer ' + n), unb64(v.m)))); } catch (x) { return; } if (over) return;
+      if (a.yes) end('yes'); else if (a.no) end('no', { gone: 'old', used: 'late' }[a.no] || a.no, a.ms); else if (a.wait) { soon(330000); on.wait(digits); }      // the window on the PC does not wait for a phone that sleeps
+    };
+    line.onclose = async () => end('no', await missing()); line.onerror = null; soon(9000); line.send(m);
+  })().catch(() => end('no', 'hub'));
+  return async () => { if (over) return; over = true; try { line.send(await seal('more', { n, stop: true })); } catch (e) {} setTimeout(quit, 300); };
+}
 
 /* One attempt to reach a PC. `p` is what is kept about it, see door.js. `on` hears: wait(digits) while the window on the PC asks, up(answer) once the
    channels stand, text(string), frame(buffer), hint(key) if the browser may be asking something, and over(why, more) exactly once, when it failed or came to its end. */
@@ -13,16 +42,11 @@ function call(p, keep, on) {
   let done = false, up = false, line = null, rtc = null, half = [], long = '', digits = '', limit = 0; const asks = new Map(); let number = 0;
   /* How long something may take. Only the time counts in which the page was awake: a phone that is locked, or lays a menu of its own over the page, lets it stand still. */
   const soon = (ms, why) => { clearTimeout(limit); const step = () => { if (ms <= 0) return over(why); const d = Math.min(ms, 500); ms -= d; limit = setTimeout(step, d); }; step(); };
-  const talk = {}, joining = !p.slot, slot = joining ? p.ticket.slot : p.slot, about = what => ({ info: letters.raw('cookimote remote 1'), aad: letters.raw([what, p.hub, slot].join('\n')) });
+  const talk = {}, joining = !p.slot, slot = joining ? p.ticket.slot : p.slot, about = aboutOf(p, slot);
   const seal = async (what, o, more) => { const l = await letters.seal(p.me, p.pc, { ...about(what), ...more }, letters.raw(JSON.stringify(o))); return joining ? letters.join(p.me.p, l) : l; };
   const post = l => { if (line && line.readyState === 1) line.send(JSON.stringify({ t: 'letter', m: b64(l) })); };
 
-  /* Whether it is this phone that has no internet, or the introduction service that does not answer. */
-  async function dead() {
-    if (done) return;
-    const net = navigator.onLine && await Promise.race([fetch('manifest.webmanifest?' + Date.now(), { cache: 'no-store' }).then(r => r.ok, () => false), later(4000, false)]);
-    over(net ? 'hub' : 'net');
-  }
+  const dead = async () => { if (!done) over(await missing()); };
   function heard(a) {
     if (a.no) return over(a.no, a.who);
     if (a.wait) { clearTimeout(limit); limit = setTimeout(() => over('used'), 330000); return on.wait(digits); }      // the window on the PC does not wait for a phone that sleeps
@@ -48,7 +72,7 @@ function call(p, keep, on) {
       if (c && sent && !up) post(await seal('more', { n, also: [c] }));
     }; });
     await rtc.setLocalDescription(await rtc.createOffer());
-    const there = new Promise((ok, no) => { line = new WebSocket(`${SIGNAL}/1/${p.hub}/${slot}`); line.onopen = ok; line.onerror = line.onclose = no; });
+    const there = new Promise((ok, no) => { line = lineTo(p.hub, slot); line.onopen = ok; line.onerror = line.onclose = no; });
     soon(12000, 'hub'); try { await there; } catch (e) { return dead(); }
     let read = Promise.resolve();
     line.onmessage = e => { const v = JSON.parse(e.data); if (v.t !== 'letter') return over({ away: 'away', busy: 'busy' }[v.t] || 'hub');
@@ -58,7 +82,7 @@ function call(p, keep, on) {
     await Promise.race([gathered, later(1100)]); if (done) return;
     n = p.n = Math.max(Date.now(), (p.n || 0) + 1); await keep();
     const o = { v: SPEAKS_DOOR, min: 1, n, sdp: rtc.localDescription.sdp, ...(joining ? p.says : {}) }, l = await seal(joining ? 'join' : 'offer', o, joining ? { psk: p.ticket.psk, id: letters.raw('invitation') } : {});
-    digits = joining ? String(new DataView(await crypto.subtle.digest('SHA-256', l)).getUint32(0) % 10000).padStart(4, '0') : ''; if (done) return;
+    digits = joining ? await digitsOf(l) : ''; if (done) return;
     // A PC that does not know us says nothing at all. So silence means the same as "nobody there".
     soon(9000, 'away'); post(l); sent = true;
   }
@@ -107,18 +131,18 @@ function atHome(p) {
 
 /* The way itself, for the page that comes from the PC. `page(v)` sees to it that the one that belongs to the version on the PC is here, and says whether this one here
    can stay. The first attempt may be made before there is any: `lend` then hands the connection over, with everything that has been said meanwhile. */
-function wayTo(p, { keep, lose, ask: wait, page }) {
+function wayTo(p, { keep, lose, ask: wait, page, ...more }) {
   let link = null, tell = null, spare = false, said = [], hello = null, moved = null, shown = null; const urls = [];
   const url = r => { const u = URL.createObjectURL(new Blob([r.body], { type: r.kind })); urls.push(u); if (urls.length > 12) URL.revokeObjectURL(urls.shift()); return u; };
   const start = () => {
     let fresh = false, seen = false;
     const mine = link = call(p, keep, {
       wait, hint(k) { if (tell && tell.hint) tell.hint(k); },
-      up(a) { if (a.slot) { p.slot = a.slot; delete p.ticket; delete p.says; fresh = !!a.new; keep(); } },
+      up(a) { if (a.slot) { p.slot = a.slot; if (p.ticket) p.by = p.ticket.slot; delete p.ticket; delete p.made; delete p.says; fresh = !!a.new; keep(); } },
       text(m) {
         if (!seen) {
           const v = JSON.parse(m); if (v.t !== 'ok') { if (v.t === 'no') { if (v.why === 'gone') lose(); end(v.why); } return; }
-          seen = true; p.name = v.pc; p.used = Date.now(); p.addr = v.addr;
+          seen = true; p.name = v.pc; p.used = Date.now(); p.addr = v.addr; delete p.gone;
           // What went wrong before there was a page that could say it.
           if (p.trouble) mine.send(JSON.stringify({ t: 'oops', l: p.trouble.map(([at, why]) => [Math.round((Date.now() - at) / 1000), 'the first page: ' + why]) })); delete p.trouble; keep(); if (!p.home) mine.send('{"t":"home"}');
           page(v, path => mine.ask(path).then(r => r.body)).then(stays => { if (!stays || link !== mine) return; hello = { v, fresh }; if (tell) { const l = said; said = []; tell.ready(v, fresh); for (const x of l) if (tell) tell.text(x); else said.push(x); } }, () => end('away')); return;
@@ -130,12 +154,13 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
       over(why, more) { if (why === 'gone') lose(); end(why, more); },
     });
   };
-  const end = (why, more) => { const s = tell; if (link) link.close(); link = hello = null; said = []; spare = false; if (s) { if (why === 'lost') s.lost(); else s.refused(why, more); } };
+  const end = (why, more) => { const s = tell; been(); if (link) link.close(); link = hello = null; said = []; spare = false; if (s) { if (why === 'lost') s.lost(); else s.refused(why, more); } };
+  const been = () => { if (hello) { p.used = Date.now(); keep(); } };      // the last time it was there
   const far = path => link ? link.ask(path) : Promise.reject({ why: 'failed' });
   return {
     home: false, lend() { spare = true; tell = null; },
     open(t) { if (spare && link) { spare = false; tell = t; if (hello) { const { v, fresh } = hello, l = said; said = []; queueMicrotask(() => { t.ready(v, fresh); l.forEach(m => t.text(m)); }); } return; } this.close(); tell = t; start(); },
-    close() { if (spare) return; tell = null; if (link) link.close(); link = hello = null; said = []; },
+    close() { if (spare) return; tell = null; been(); if (link) link.close(); link = hello = null; said = []; },
     send(m) { if (link) link.send(m); },
     paired: () => true, code() {},
     src: path => far(path).then(url),
@@ -149,7 +174,7 @@ function wayTo(p, { keep, lose, ask: wait, page }) {
     post: (path, body) => link ? link.ask(path, new Blob([body])).then(() => {}) : Promise.reject({ why: 'failed' }),
     put: (file, name, how) => link ? link.ask('/up?n=' + encodeURIComponent(name), file, how).then(r => JSON.parse(new TextDecoder().decode(r.body)).name) : Promise.reject({ why: 'failed' }),
     settle: async () => 'name', where: () => ({ at: location.host + location.pathname.replace(/\/$/, '') }), carried: p.carried,
-    local: () => atHome(p),
+    local: () => atHome(p), get name() { return p.name || ''; }, ...more,
     /* An iPhone keeps what an icon on the home screen knows apart from Safari. So while the page shows how to make one, the address carries an invitation for
        it, good for one time. Nothing of it stays behind here. */
     async icon(on, kept) {

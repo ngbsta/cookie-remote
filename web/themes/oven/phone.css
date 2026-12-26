@@ -32,7 +32,7 @@ html.oven #none p{color:var(--moon)}html.oven #none>span:first-child{visibility:
 /* ---- the control panel: cream enamel, lit from the window above it ---- */
 html.oven #deck::before{inset:-11px 0 0;background:linear-gradient(#fff3dc 0 0) 0 0/100% 1px no-repeat,linear-gradient(180deg,#8c8478 0,#efe6d6 14%,#a99b88 34%,#2c2723 52%,#5d5146 66%,#d9a86c 86%,#5a3a20 100%) 0 0/100% 10px no-repeat,linear-gradient(180deg,#1d0c05b3 0,#1d0c0500 100%) 0 10px/100% 15px no-repeat,radial-gradient(130% 100% at 50% -10%,#e4d5b4 0,#cfbe99 38%,#ad9c79 72%,#8b7b5d 100%)}
 html.oven #deck::after{content:"";position:absolute;inset:-1px 0 0;pointer-events:none;background:linear-gradient(180deg,#24120700 30%,#2412073e 100%),radial-gradient(80% 95% at 50% 25%,#24120700 58%,#24120714 100%)}
-@media (orientation:portrait),(min-height:600px){html.oven:has(#app:not(.v-scr):not(.pair)){background:#695b42}}
+@media (orientation:portrait),(min-height:600px){html.oven:has(#app:not(.v-scr):not(.out)){background:#695b42}}
 html.oven :is(.k,#clicks button){color:var(--ink);font-weight:600;border-radius:12px;background:none;border:0 solid;border-image:url(pics/key.webp) 81 fill/27px/9px stretch}
 html.oven #clicks button{border-image-width:27px;border-image-outset:5px;font-weight:600}html.oven #clicks i{background:none}
 html.oven :is(.k,#clicks button).dn{border-image-source:url(pics/key-dn.webp);color:var(--ink);background:none}html.oven :is(.k,#clicks button,.t).dn>*{transform:translateY(1px)}
@@ -105,8 +105,8 @@ html.oven .busy>.pr{height:6px;border-radius:3px;background:linear-gradient(90de
 html.oven #tabs button[data-c]:not([data-c=""])::after{background:linear-gradient(#ffc277,#ee8330);color:#2b1007;text-shadow:none;box-shadow:inset 0 1px 0 #ffe9c9,0 1px 3px #00000099,0 0 9px #ff9a3c80}
 /* nobody there: the oven goes out and the kitchen with it */
 html.oven #app:not(.on) #deck::before{filter:brightness(.34) saturate(.7)}html.oven #app:not(.on) #deck>*:not(#hz){opacity:.26}
-@media (orientation:portrait),(min-height:600px){html.oven:has(#app:not(.on):not(.v-scr):not(.pair)){background:#231d14}}
-html.oven #app:not(.on) .sky{filter:brightness(.62) saturate(.8)}html.oven #lostc{visibility:hidden}html.oven #app:not(.on) #mark::before{filter:saturate(.15) brightness(.5)}html.oven #app:not(.on) #mark::after{content:none}
+@media (orientation:portrait),(min-height:600px){html.oven:has(#app:not(.on):not(.v-scr):not(.out)){background:#231d14}}
+html.oven #app:not(.on) .sky{filter:brightness(.62) saturate(.8)}html.oven #app:not(.ov-bare) #lostc{visibility:hidden}html.oven #app #lost h1{font-size:20px;line-height:26px}html.oven #app.out #lost::after{flex-grow:.4}html.oven #app:not(.on) #mark::before{filter:saturate(.15) brightness(.5)}html.oven #app:not(.on) #mark::after{content:none}
 .ov-try .ov-cold{animation:ovtry 2.6s linear infinite}@keyframes ovtry{0%,58%,64%,70%,100%{opacity:1}61%{opacity:.55}67%{opacity:.25}69%{opacity:.8}}
 /* the live screen: only the keys around the picture are part of the kitchen */
 html.oven #scr{background:#070504}@media (orientation:portrait),(min-height:600px){html.oven:has(#app.v-scr.on){background:#070504}}
@@ -148,9 +148,9 @@ html.oven #app #strip .k{font-size:12.8px;letter-spacing:-.15px}
 /* a phone unfolded to a low square: no slip of paper, and all the room for the words */
 @media (min-width:600px) and (min-height:600px) and (max-height:760px) and (orientation:portrait){html.oven #app #ov-card{display:none!important}html.oven #app:not(.idle) #views{--share:54%}html.oven #app:not(.idle) #meta{min-height:0;padding-right:0}html.oven #app:not(.idle) #seek{margin-top:0;height:38px}html.oven #app:not(.idle) #chips{margin-top:3px}html.oven #app :is(#ttl,#ttl.lng){font-size:20px;line-height:24px;-webkit-line-clamp:2}}
 /* The advice needs all the room there is, so nothing shines through behind it. */
-html.oven #app #lost:has(.tip){background:linear-gradient(#11504b,#0d403d)}html.oven #app #lost:has(.tip) h1{font-size:20px;line-height:26px}
+
 /* very low, like a phone sideways with the bars of its browser: no room for the slip of paper */
-@media (orientation:landscape) and (max-height:300px){html.oven #app:not(.pair) #lost h1{font-size:17px;line-height:22px;hyphens:auto;overflow-wrap:anywhere}html.oven #app #ov-card{display:none!important}html.oven #app #clicks button{font-size:13px;line-height:15px}html.oven #app #ttl,html.oven #app #ttl.lng,html.oven #app:not(.art) #ttl,html.oven #app:not(.art) #ttl.lng{-webkit-line-clamp:2}}
+@media (orientation:landscape) and (max-height:300px){html.oven #app #lost h1{font-size:17px;line-height:22px;hyphens:auto;overflow-wrap:anywhere}html.oven #app #ov-card{display:none!important}html.oven #app #clicks button{font-size:13px;line-height:15px}html.oven #app #ttl,html.oven #app #ttl.lng,html.oven #app:not(.art) #ttl,html.oven #app:not(.art) #ttl.lng{-webkit-line-clamp:2}}
 @media (orientation:landscape) and (min-height:300.02px) and (max-height:339px){html.oven #app.art #ttl.lng{-webkit-line-clamp:2}}
 @media (max-width:300px){html.oven #app #sheetb>h2{font-size:20px}html.oven #app #lost h1{hyphens:auto;overflow-wrap:anywhere}}
 /* its letters are a little wider, and in a sheet there is a little less room */

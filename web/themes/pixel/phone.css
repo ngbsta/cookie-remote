@@ -3,7 +3,7 @@ html.pixel :is(.fd,.crumb,#pad>.ring){display:none}html.pixel #app #opts .k{font
 /* ---- the cabinet below ---- */
 html.pixel #deck::before{inset:0;background:linear-gradient(#0f0822 0 0) 0 0/100% var(--u) no-repeat,linear-gradient(#4a3390 0 0) 0 var(--u)/100% var(--u) no-repeat,var(--land)}
 html.pixel #app.v-play #deck::before{inset:-9px 0 0}
-@media (orientation:portrait),(min-height:600px){html.pixel:has(#app:not(.v-scr):not(.pair)){background:var(--land)}}
+@media (orientation:portrait),(min-height:600px){html.pixel:has(#app:not(.v-scr):not(.out)){background:var(--land)}}
 /* ---- top ---- */
 html.pixel #st{gap:9px}html.pixel #moon{width:32px;height:32px}html.pixel #ms{color:var(--moon)}html.pixel .ib{color:var(--milk);border-radius:0}html.pixel .ib:is(:active,.dn){background:none;color:var(--milk-big)}
 html.pixel :is(#stt,#ms,#tabs button,#hint span){text-shadow:1px 1px 0 #120a28,0 1px 0 #120a28}
@@ -33,15 +33,15 @@ html.pixel #vol .end .i,html.pixel #vol b{position:relative;top:calc(var(--u)*-6
 /* ---- touchpad ---- */
 html.pixel #hint{gap:6px;color:var(--moon)}html.pixel #app #hint span+span{color:#c3b4f0}html.pixel #app #hint.px-short span:last-child{display:none}html.pixel #app #hint span:first-child{font:400 var(--f2)/28px "Jersey 15",system-ui,sans-serif;color:var(--milk);margin-bottom:4px}
 /* ---- frames: fields, lists and signs, all with stepped corners ---- */
-html.pixel body #app :where(.fld input,.note2,.drop,textarea.got,#typef,#code,.seg,.eat,.timer,.soon,#pwc,#toast,.note,.tip,.steps span,#shint span,#zoomx,.fav.add){--fc:#120a28;--ol:#4a3390;border-radius:0;box-shadow:none;background:linear-gradient(var(--fc) 0 0) var(--u) var(--u)/calc(100% - var(--u2)) calc(100% - var(--u2)) no-repeat,linear-gradient(var(--ol) 0 0) var(--u) 0/calc(100% - var(--u2)) 100% no-repeat,linear-gradient(var(--ol) 0 0) 0 var(--u)/100% calc(100% - var(--u2)) no-repeat}
+html.pixel body #app :where(.fld input,.note2,.drop,textarea.got,#typef,#code,.seg,.eat,.timer,.soon,#pwc,#toast,.note,.tip,#lost .dev,#conn,.steps span,#shint span,#zoomx,.fav.add){--fc:#120a28;--ol:#4a3390;border-radius:0;box-shadow:none;background:linear-gradient(var(--fc) 0 0) var(--u) var(--u)/calc(100% - var(--u2)) calc(100% - var(--u2)) no-repeat,linear-gradient(var(--ol) 0 0) var(--u) 0/calc(100% - var(--u2)) 100% no-repeat,linear-gradient(var(--ol) 0 0) 0 var(--u)/100% calc(100% - var(--u2)) no-repeat}
 html.pixel body #app .drop{--fc:#2a1a50;--ol:#ffc35f;inset:0}html.pixel #app img.got{border-radius:0}html.pixel body #app :is(.fld input:focus,.note2:focus-within,#typef:focus-within,#code:focus){--ol:#ffc35f}
-html.pixel body #app :is(.eat,.timer,.soon,.steps span){--fc:#2a1a50}html.pixel body #app .timer .eat{background:none}html.pixel #app #typef :is(input,textarea):focus-visible{outline:0}
+html.pixel body #app :is(.eat,.timer,.soon,.steps span){--fc:#2a1a50}html.pixel body #app #conn{--fc:#33215f;--ol:#7d60d4}html.pixel #app #conn button{border-radius:0}html.pixel body #app .timer .eat{background:none}html.pixel #app #typef :is(input,textarea):focus-visible{outline:0}
 html.pixel body #app #toast{--fc:#ffc35f;--ol:#120a28;color:var(--ink)}html.pixel body #app #toast.bad{--fc:#cb4460;--ol:#3a0f26;color:#fff}html.pixel #toast button{border-radius:0;color:var(--ink);background:linear-gradient(#ffeab8 0 0) 0 0/100% var(--u) no-repeat,linear-gradient(#c9793a 0 0) 0 100%/100% var(--u) no-repeat,#ffc35f}html.pixel body #app .note{--fc:#5a1c3c;--ol:#e2566f;color:#ffe3e8!important}html.pixel body #app .note.calm{--fc:#241650;--ol:#4a3390;color:#cfc2f2!important}
 html.pixel body #app :is(#shint span,#zoomx){--fc:#1a0f36;--ol:#7d60d4;color:var(--milk)}html.pixel body #app #pwc{--fc:#2a1a50;padding-left:9px}html.pixel #pwc .ck{display:none}html.pixel #pwc span{width:calc(var(--u)*11);height:calc(var(--u)*11);image-rendering:pixelated}
 /* a file from the PC: "You got something!" */
 html.pixel body #app #note{--fc:#2a1a50;--ol:#ffc35f;border-radius:0;padding:14px 12px 12px;box-shadow:none;filter:drop-shadow(0 var(--u2) 0 #0b0519);background:linear-gradient(#120a28 0 0) var(--u3) var(--u2)/calc(100% - var(--u6)) var(--u) no-repeat,linear-gradient(var(--fc) 0 0) var(--u2) var(--u2)/calc(100% - var(--u4)) calc(100% - var(--u4)) no-repeat,linear-gradient(var(--ol) 0 0) var(--u) var(--u)/calc(100% - var(--u2)) calc(100% - var(--u2)) no-repeat,linear-gradient(var(--ol) 0 0) var(--u2) 0/calc(100% - var(--u4)) 100% no-repeat,linear-gradient(var(--ol) 0 0) 0 var(--u2)/100% calc(100% - var(--u4)) no-repeat;transition:none}
 html.pixel body #app #notet{color:#ffe08a}html.pixel body #app #notes{color:var(--moon)}html.pixel body #app #note.bad{--ol:#e2566f}html.pixel body #app #note.bad #notes{color:var(--warn)}
-html.pixel body #app #note .btn.main{--fc:#ffc35f;--hi:#ffeab8;--lo:#c9793a;color:var(--ink)}html.pixel body #app #note .btn.main:active{--fc:#f0a848;--hi:#c9793a;--lo:#ffd68c}
+html.pixel body #app :is(#note,#losto) .btn.main{--fc:#ffc35f;--hi:#ffeab8;--lo:#c9793a;color:var(--ink)}html.pixel body #app :is(#note,#losto) .btn.main:active{--fc:#f0a848;--hi:#c9793a;--lo:#ffd68c}
 html.pixel body #app .th{border-radius:0;background:#120a28;box-shadow:inset 0 0 0 var(--u) #4a3390;color:var(--moon)}html.pixel body #app .th:has(img){box-shadow:0 0 0 var(--u) #fff4dc}html.pixel #app .th img{image-rendering:pixelated}
 html.pixel body #app .busy>.pr{height:var(--u4);border-radius:0;background:repeating-linear-gradient(90deg,#0000 0 calc(var(--u)*5),#120a28 0 var(--u6)),linear-gradient(90deg,#4fc894 calc(var(--p,0)*100%),#120a28 0)}html.pixel body #app #note.busy .pr{left:12px;right:12px;bottom:var(--u4)}html.pixel body #app #note.busy{padding-bottom:20px}html.pixel body #app .got1.busy .pr{height:var(--u3)}
 html.pixel #tabs button[data-c]:not([data-c=""])::after{border-radius:0;top:-8px;height:18px;min-width:18px;font-weight:400;line-height:18px;font-size:var(--f1);text-shadow:none;color:#fff;background:linear-gradient(#c93a58 0 0) var(--u) 0/calc(100% - var(--u2)) 100% no-repeat,linear-gradient(#c93a58 0 0) 0 var(--u)/100% calc(100% - var(--u2)) no-repeat}
@@ -50,7 +50,7 @@ html.pixel #app :is(#sheetb>h2,.hd h2){font:400 var(--f2)/30px "Jersey 15","Jers
 html.pixel #app .hd button{border-radius:0}html.pixel #app .cut button{line-height:18px}html.pixel #app #fps{line-height:17.25px}html.pixel #app .fav b{font-size:var(--f3);line-height:34px;font-family:"Jersey 20",system-ui,sans-serif}html.pixel #app .fav .i{filter:none}
 html.pixel .seg button{border-radius:0;color:var(--moon)}html.pixel .seg{padding:var(--u2)}html.pixel .seg button.on{color:var(--ink);background:linear-gradient(#ffeab8 0 0) 0 0/100% var(--u) no-repeat,linear-gradient(#c9793a 0 0) 0 100%/100% var(--u) no-repeat,#ffc35f}
 html.pixel #bcorr{color:var(--far)}html.pixel #bcorr span{border-radius:0;border:var(--u) dashed #4a3390}html.pixel #app.corr #bcorr span{border:0;height:36px;color:var(--ink);background:linear-gradient(#ffeab8 0 0) 0 0/100% var(--u) no-repeat,linear-gradient(#c9793a 0 0) 0 100%/100% var(--u) no-repeat,#ffc35f}
-html.pixel #code{font:400 var(--f3)/34px "Jersey 20",system-ui,sans-serif!important;letter-spacing:8px;color:#ffe08a}html.pixel #code::placeholder{color:#4a3390}
+html.pixel #code{font:400 var(--f3)/34px "Jersey 20",system-ui,sans-serif!important;letter-spacing:8px;color:#ffe08a}html.pixel #code::placeholder{color:var(--far)}
 /* sliders: the same bar as the film's */
 html.pixel .sl::before{top:14px;height:calc(var(--u)*8);border-radius:0;background:linear-gradient(#120a28 0 0) var(--u) var(--u)/calc(100% - var(--u2)) calc(100% - var(--u2)) no-repeat,linear-gradient(#cfc2f2 0 0) left var(--u) top 0/calc(100% - var(--u2)) 100% no-repeat,linear-gradient(#cfc2f2 0 0) left 0 top var(--u)/100% calc(100% - var(--u2)) no-repeat}
 html.pixel .sl i{top:calc(14px + var(--u));left:var(--u);height:var(--u6);border-radius:0;width:calc(var(--p)*(100% - var(--u2)));background:linear-gradient(#b6f7d4 0 0) 0 0/100% var(--u) no-repeat,linear-gradient(#26856b 0 0) 0 100%/100% var(--u) no-repeat,#4fc894}html.pixel .sl .ck{transform:rotate(round(down,calc(var(--p)*360deg),90deg))}
@@ -64,7 +64,7 @@ html.pixel #app .eat::before{background:#c03a56;inset:var(--u)}html.pixel #app .
 html.pixel #pwring svg:first-child{visibility:hidden}html.pixel #pwring .ck{transform:rotate(var(--a)) translateY(calc(var(--d)*-.4205)) rotate(calc(var(--a)*-1))}#px-ring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;pointer-events:none}
 html.pixel #app #pwdur{gap:6px;color:var(--moon)}html.pixel #app #pwdur b{font:400 var(--f3)/34px "Jersey 20",system-ui,sans-serif;color:#ffe08a}html.pixel body #app .dial .btn{border-radius:0}
 /* nobody there: the town is dark and the cookie sleeps */
-html.pixel #lostc{visibility:hidden}html.pixel #app #lost h1{color:#ffe08a}
+html.pixel #app:not(.px-bare) #lostc{visibility:hidden}html.pixel #app.px-bare #lost{background:#150c2e}html.pixel #app #lostn b{font:400 calc(var(--f)*34)/1 "Jersey 20",system-ui,sans-serif;color:#ffe08a}html.pixel #app #losto .btn.ghost{margin-top:2px}html.pixel #app.out #lost::after{flex-grow:.4}html.pixel #app #lost h1{color:#ffe08a}
 /* the live screen */
 html.pixel #scr{background:#05020c}@media (orientation:portrait),(min-height:600px){html.pixel:has(#app.v-scr.on){background:#05020c}}
 html.pixel #sbar #xmode{border-radius:0;color:var(--ink);background:linear-gradient(#ffeab8 0 0) var(--u) 0/calc(100% - var(--u2)) var(--u) no-repeat,linear-gradient(#c9793a 0 0) var(--u) 100%/calc(100% - var(--u2)) var(--u) no-repeat,linear-gradient(#ffc35f 0 0) 0 var(--u)/100% calc(100% - var(--u2)) no-repeat}
@@ -82,7 +82,7 @@ html.pixel #type{background:linear-gradient(#0f0822 0 0) 0 0/100% var(--u) no-re
   html.pixel #app #pwdur b{font:400 var(--f2)/27px "Jersey 15",system-ui,sans-serif}html.pixel #app :is(.eat,.soon) b{font:400 var(--f1)/18px "Jersey 10",system-ui,sans-serif}html.pixel #app :is(.eat,.soon) small{line-height:16px}
   html.pixel #app.v-play #deck::after{content:"";position:absolute;left:50%;top:34px;width:calc(var(--u)*47);height:calc(var(--u)*17);margin-left:calc(var(--u)*-23);background:conic-gradient(from 270deg at var(--u2) var(--u2),#372467 25%,#0000 0) 0 0/calc(var(--u)*5) calc(var(--u)*5)}      /* the cabinet's speaker */
   html.pixel #app.v-more #deck::after{background:linear-gradient(#0a061900,#0b0a22 45%)}
-  html.pixel #app.pair #lostb{color:var(--milk)}html.pixel #app #codee:not(:empty){--warn:#ffc4ce;background:#3d0f2c;box-shadow:0 0 0 calc(var(--u)*3) #3d0f2c,0 0 0 var(--u4) #c83c57}      /* it stands in front of the town */
+  html.pixel #app #codee:not(:empty){--warn:#ffc4ce;background:#3d0f2c;box-shadow:0 0 0 calc(var(--u)*3) #3d0f2c,0 0 0 var(--u4) #c83c57}      /* it stands in front of the town */
 }
 /* a low page: no room for the hoarding above the town, so title and artist share one line on a sign */
 @media (orientation:landscape) and (max-height:339px){
@@ -106,5 +106,5 @@ html.pixel #type{background:linear-gradient(#0f0822 0 0) 0 0/100% var(--u) no-re
 }
 @media (min-width:600px) and (min-height:600px) and (max-height:920px) and (orientation:portrait){html.pixel #views,html.pixel #app.idle #views{--share:63%}html.pixel #pl{bottom:6px}html.pixel #app:not(.art) #ttl{font:400 var(--f2)/27px "Jersey 15",system-ui,sans-serif}}
 /* The advice needs the room of the sky, so the town steps back behind it. */
-html.pixel #app #lost:has(.tip){background:#150c2ef0}html.pixel #road svg{width:15px;height:15px}
+html.pixel #road svg{width:15px;height:15px}
 @media (max-width:260px){html.pixel #app #tabs button{font:400 var(--f1)/20px "Jersey 10",system-ui,sans-serif;letter-spacing:-.6px}}
