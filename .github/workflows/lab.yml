@@ -155,7 +155,7 @@ jobs:
             curl -fsSL -o app.apk https://github.com/brave/brave-browser/releases/download/v1.101.68/BraveMonox64.apk
             echo 'ec376578de4af94e9339bd557d91d3e766a6437d8000a1f16308448e695051ce  app.apk' | sha256sum -c; timeout 300 adb install -g app.apk
           fi
-          BROWSER=${{ matrix.app }} timeout 1700 python3 -u tests/phones/android.py pictures --files
+          BROWSER=${{ matrix.app }} timeout 1700 python3 -u tests/phones/android.py pictures ${{ contains(github.event.head_commit.message, 'whole') && ' ' || '--files' }}
       - name: Pictures
         if: always()
         shell: python

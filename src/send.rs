@@ -541,7 +541,7 @@ pub fn question() -> Value {
 pub fn said(from: &Session, id: &str, what: &str) {
     let Some(s) = find(id).filter(|s| s.device() == from.device) else { return };
     match what {
-        "got" if s.waits() => {
+        "got" if s.alive() => {
             s.set(State::There);
             // The phone has it for certain, so no browser is going to ask once more: the address ends here.
             s.now.get().end = None;

@@ -38,11 +38,19 @@ def everything(p, s, road):
     # files for this phone
     made = [os.path.join(s.home, n) for n in ('Fotoğraf 写真 🍪.jpg', 'large.bin')]; body = [os.urandom(300_000), os.urandom(2_300_001)]; [open(f, 'wb').write(b) for f, b in zip(made, body)]; OPEN.open(s.base + '/test/send?j=' + urllib.parse.quote(json.dumps(made))).read()
     x = p.wait(lambda m: isinstance(m, dict) and m.get('t') == 'files' and m['l'])['l'][0]; c(n('files from the PC: their names, and nothing of where they are'), [f[:2] for f in x['f']] == [[os.path.basename(f), len(b)] for f, b in zip(made, body)] and s.home not in json.dumps(x) and x['s'] == 'wait', x)
-    c(n('  … in advance, which takes nothing'), p.fetch(x, more='&look=1') == body and s.state['sends'][0]['s'] == 'wait'); c(n('  … piece by piece'), p.fetch(x) == body and p.wait('sent')['p'] > 0); p.tell(t='file', id=x['id'], do='got'); c(n('  … and the PC knows that they are there'), s.until(lambda y: y['sends'][0]['s'] == 'there'), s.state['sends'][0])
+    c(n('  … in advance, which takes nothing'), p.fetch(x, more='&look=1') == body and s.state['sends'][0]['s'] == 'wait'); c(n('  … piece by piece'), p.fetch(x) == body and p.wait('sent')['p'] > 0)
     if road != 'far':
         s.set(card='0a0b0c0d0e0f')      # a phone that came past the web server is known by its network card there
         u = p.address(x, 1); r = OPEN.open(u); c(n('  … by the browser, from the address at home'), r.read() == body[1] and 'attachment' in r.headers['Content-Disposition'], u); r = OPEN.open(urllib.request.Request(u, headers={'Range': 'bytes=2300000-'})); c(n('  … in parts'), r.status == 206 and r.read() == body[1][-1:]); r = OPEN.open(p.address(x, 'all')).read(); c(n('  … all in one'), r[:2] == b'PK' and len(r) > sum(map(len, body)))
         t = OPEN.open(p.address(x, 0, '?page=1')).read().decode(); c(n('  … and the small page before it'), 'Fotoğraf 写真 🍪.jpg' in t and p.address(x, 0).split('/get/')[1].split('/')[0] in t, t[:200])
+    p.tell(t='file', id=x['id'], do='got'); c(n('  … and the PC knows that they are there'), s.until(lambda y: y['sends'][0]['s'] == 'there'), s.state['sends'][0])
+    if road != 'far':
+        for _ in range(20):
+            try: r = OPEN.open(p.address(x, 1)).status
+            except urllib.error.HTTPError as e: r = e.code
+            if r != 200: break
+            time.sleep(.1)
+        c(n('  … and its address leads nowhere any more'), r in (404, 410), r)
     s.set(card=None); p.tell(t='file', id=x['id'], do='no'); s.until(lambda y: not y['sends'])
 def main():
     written(); hub = Hub(door='http://localhost:8090 null'); door = Door()      # what is opened from a file calls itself "null"

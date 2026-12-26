@@ -45,6 +45,7 @@ class Files:
     def __init__(s): s.d=tempfile.mkdtemp(prefix='cookimote-f-')
     def make(s,name,size=1000,seed=1):
         p=os.path.join(s.d,name); os.makedirs(os.path.dirname(p),exist_ok=True); b=(hashlib.sha256(f'{name}{seed}'.encode()).digest()*(size//32+1))[:size]; open(p,'wb').write(b); return p
+    def photo(s,name): from PIL import Image; p=os.path.join(s.d,name); Image.effect_noise((160,120),60).convert('RGB').save(p,'JPEG'); return p
     def close(s): shutil.rmtree(s.d,ignore_errors=True)
 def send(srv,*l): return srv.get('/test/send?j='+urllib.parse.quote(json.dumps(list(l))))
 def state(srv,id): return next((x['s'] for x in srv.state['sends'] if x['id']==id),None)
@@ -52,12 +53,12 @@ c=Check()
 
 def list_(s,f):
     a=Phone_(s,'Phone A'); b=Phone_(s,'Phone B',at='127.0.0.7'); c('nobody has anything at first',a.l==[] and 'files' in a.info,a.l)
-    p=f.make(NAMES[0],5000); b.close(); s.until(lambda x:len(x['phones'])==1,20); send(s,p); a.until(lambda l:l,20); x=a.l[0]; c('the only phone that is there gets it, without a question',len(a.l)==1 and x['s']=='wait' and s.state['ask'] is None,a.l); c('  … with its name, how large it is and what it is',x['f']==[[NAMES[0],5000,'image/jpeg']] and x['size']==5000,x); c('  … and not where it is on the PC',f.d not in json.dumps(a.heard) and os.path.basename(f.d) not in json.dumps(a.heard)); c('  … the secret part of its address is covered',a.w.uncover(x['k'],x['n'],'files') not in json.dumps(a.heard,ensure_ascii=False) and len(a.w.uncover(x['k'],x['n'],'files'))>=26)
+    p=f.make(NAMES[0],5000); s.until(lambda x:len(x['phones'])==2,20); b.close(); s.until(lambda x:len(x['phones'])==1,20); send(s,p); a.until(lambda l:l,20); x=a.l[0]; c('the only phone that is there gets it, without a question',len(a.l)==1 and x['s']=='wait' and s.state['ask'] is None,a.l); c('  … with its name, how large it is and what it is',x['f']==[[NAMES[0],5000,'image/jpeg']] and x['size']==5000,x); c('  … and not where it is on the PC',f.d not in json.dumps(a.heard) and os.path.basename(f.d) not in json.dumps(a.heard)); c('  … the secret part of its address is covered',a.w.uncover(x['k'],x['n'],'files') not in json.dumps(a.heard,ensure_ascii=False) and len(a.w.uncover(x['k'],x['n'],'files'))>=26)
     w=s.state['sends'][0]; c('the window tells for whom it is and how it stands',(w['to'],w['on'],w['n'],w['name'],w['s'])==('Phone A',True,1,NAMES[0],'wait'),w)
     b=Phone_(s,key=b.key,at='127.0.0.7'); time.sleep(.3); c('another phone hears nothing of it',b.l==[] and not [m for m in b.heard if m.get('t')=='files'],b.heard[-3:])
     a2=Phone_(s,key=a.key); c('the same phone in another place finds it too, with the greeting',[y['id'] for y in a2.l]==[x['id']],a2.l); c('  … covered anew',a2.l[0]['k']!=x['k'] and a2.w.uncover(a2.l[0]['k'],a2.l[0]['n'],'files')==a.w.uncover(x['k'],x['n'],'files')); a2.close()
     # Several at once are one sending. Two sendings stay apart.
-    l=[f.make(n,300) for n in NAMES]; b.close(); s.until(lambda x:len(x['phones'])==1); send(s,*l); a.until(lambda l:len(l)==2); c('several files are one sending, the newest on top',[len(y['f']) for y in a.l]==[len(NAMES),1] and [g[0] for g in a.l[0]['f']]==NAMES,[y['f'] for y in a.l])
+    l=[f.make(n,300) for n in NAMES]; s.until(lambda x:len(x['phones'])==2,20); b.close(); s.until(lambda x:len(x['phones'])==1,20); send(s,*l); a.until(lambda l:len(l)==2,20); c('several files are one sending, the newest on top',[len(y['f']) for y in a.l]==[len(NAMES),1] and [g[0] for g in a.l[0]['f']]==NAMES,[y['f'] for y in a.l])
     a.tell(a.l[1],'no'); a.until(lambda l:len(l)==1); c('the phone does not want one: it is off its list, and the PC knows',len(a.l)==1 and state(s,x['id'])=='left',s.state['sends'])
     s.win.send(json.dumps(dict(t='unsend',id=a.l[0]['id']))); a.until(lambda l:not l); c('taken back on the PC: it is gone from the phone',a.l==[] and s.until(lambda y:len(y['sends'])==1),(a.l,len(s.state['sends']))); a.close()
 def fetch(s,f):
@@ -205,14 +206,14 @@ def page(s,f):
         with p.c.expect_page() as w: p.tap('#noteg')
         w.value.close(); later(p); c('no page errors',not [e for e in p.errors if 'Failed to load resource' not in e],p.errors); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- an iPhone by the address at home, as with icons from before 3.2 ----
-        p=phone(more=PLAIN); l=[f.make(f'foto {i}.jpg',30_000) for i in range(3)]; send(s,*l); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("$('sheetb').querySelectorAll('img.got').length===3"); c('without https: photos are shown, to be kept with a long press',p.ev("[...document.querySelectorAll('img.got')].every(i=>i.src.includes('?see=1'))")); p.g.locator('#ok').click(); p.wait(500); c('  … and "Done" is the end of it',p.ev('inbox.length')==0 and s.until(lambda x:x['sends'][0]['s']=='there'))
+        p=phone(more=PLAIN); l=[f.photo(f'foto {i}.jpg') for i in range(3)]; send(s,*l); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("$('sheetb').querySelectorAll('img.got').length===3"); p.wait(600); c('without https: photos are shown, to be kept with a long press',p.ev("[...document.querySelectorAll('img.got')].every(i=>i.src.includes('?see=1')&&i.src.startsWith(location.origin+'/get/')&&i.complete&&i.naturalWidth>0)")); p.g.locator('#ok').click(); p.wait(500); c('  … and "Done" is the end of it',p.ev('inbox.length')==0 and s.until(lambda x:x['sends'][0]['s']=='there'))
         x=f.make('ein Foto.jpg',30_000); send(s,x); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("!!$('fall')"); p.wait(500)
         with p.c.expect_page() as w: p.g.locator('#fall').click()
         w=w.value; w.wait_for_load_state(); c('  … or as a file, by the way of everything else',w.inner_text('h1')=='ein Foto.jpg' and p.ev("!app.classList.contains('sheet')"),w.inner_text('body')); w.close(); later(p)
         x=f.make('Vertrag & Anlage %20.pdf',9000); send(s,x); p.until(shown); p.wait(700)
         with p.c.expect_page() as w: p.tap('#noteg')
         w=w.value; w.wait_for_load_state()
-        c('  … anything else by a window of its own',w.evaluate('document.body.className')=='in' and w.inner_text('h1')=='Vertrag & Anlage %20.pdf',w.inner_text('body')); w.close(); later(p); p.c.close(); s.until(lambda x:not x['phones'])
+        c('  … anything else by a window of its own',w.evaluate('document.body.className')=='in' and w.inner_text('h1')=='Vertrag & Anlage %20.pdf',w.inner_text('body')); c('  … at the other port of the same PC, which is not the page\'s own address and yet surely there',w.url.startswith('http://127.0.0.1:2763/get/'),w.url[:40]); w.close(); later(p); p.c.close(); s.until(lambda x:not x['phones'])
         p=phone(more=PLAIN,icon=False); x=f.make('Tabelle.xlsx',7000); send(s,x); p.until(shown); p.wait(700)
         with p.g.expect_download() as d: p.tap('#noteg')
         c('in a tab the browser takes it, and the page stays',d.value.suggested_filename=='Tabelle.xlsx' and p.ev('live') and s.until(lambda y:y['sends'][0]['s']=='there'),d.value.suggested_filename); c('  … under a kind that Safari has to ask about: a PDF would take the place of the page',d.value.url.endswith('?keep=1'),d.value.url); p.c.close(); s.until(lambda x:not x['phones'])
@@ -227,6 +228,13 @@ def page(s,f):
         c('Brave: one file with each tap, and it says how many are left',seen==['Get 1','Save 2/3 2','Save 3/3 3'] and d==['eins.txt','zwei.txt','drei.txt'] and s.until(lambda y:y['sends'][0]['s']=='there'),(seen,d)); send(s,*[f.make(f'{i}.txt',3000) for i in range(5)]); p.until("noteE.classList.contains('open')&&find(noteOf).f.length===5")
         with p.c.expect_page() as w: p.tap('#noteg')
         w=w.value; k=[]; w.on('download',lambda x:k.append(x)); until(lambda:w.wait_for_timeout(50) or k,6); c('  … more than three come as one',k and k[0].suggested_filename=='Cookimote.zip',[x.suggested_filename for x in k]); w.close(); p.c.close(); s.until(lambda x:not x['phones'])
+        # without https the browser asks about every file but pictures, films and sound
+        p=phone(DROID,more=PLAIN); d=[]; p.g.on('download',lambda x:d.append(x.suggested_filename)); send(s,*[f.make(n,3000) for n in ('eins.docx','zwei.zip')]); p.until(shown); p.wait(700); p.tap('#noteg'); p.wait(1500); one=list(d); p.tap('#noteg'); until(lambda:p.wait(50) or len(d)==2,4)
+        c('Android without https: one document with each tap',one==['eins.docx'] and d==['eins.docx','zwei.zip'],(one,d)); d.clear(); send(s,*[f.make(n,3000) for n in ('a.jpg','b.png','c.mp4','d.jpg')]); p.until(shown); p.wait(700); p.tap('#noteg'); until(lambda:p.wait(50) or len(d)==4,8); c('  … and pictures all at once',d==['a.jpg','b.png','c.mp4','d.jpg'],d)
+        # The whole screen ends when the browser asks something, which nobody wanted: the next touch brings it back. Whoever leaves it by hand keeps it like that.
+        p.ev("""(()=>{window.FS=0;let e=null;Object.defineProperty(document,'fullscreenElement',{get:()=>e,configurable:true});window.leave=()=>{e=null;document.dispatchEvent(new Event('fullscreenchange'))};document.documentElement.requestFullscreen=async()=>{FS++;e=document.documentElement;document.dispatchEvent(new Event('fullscreenchange'))}})()"""); p.tap('#pad'); p.wait(200); first=p.ev('FS')
+        send(s,f.make('drei.docx',3000)); p.until(shown); p.wait(700); p.ev('document.hasFocus=()=>false;0'); p.tap('#noteg'); p.wait(300); p.ev('leave()'); p.wait(1400); p.ev('document.hasFocus=()=>true;0'); p.tap('#pad'); p.wait(200); c('a question of the browser does not cost the whole screen',(first,p.ev('FS'))==(1,2),(first,p.ev('FS')))
+        p.ev('(n=>{Date.now=()=>n()+60000})(Date.now.bind(Date));leave()'); p.wait(300); p.tap('#pad'); p.wait(300); c('  … and who leaves it by hand has left it',p.ev('FS')==2,p.ev('FS')); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- the clipboard ----
         p=phone(); x=f.make('kopiert.pdf',4000); s.set(clip={'files':[x]}); p.ev("go('more')"); p.wait(700); p.g.locator('#more [data-clip=out]').scroll_into_view_if_needed(); p.g.locator('#more [data-clip=out]').click(); p.until('GIVEN.length===1',5000); c('copied in the Explorer, "To this phone": no further question',got(p)==[what([x])],got(p)); p.c.close(); b.close()
 ALL=dict(list=list_,fetch=fetch,parts=parts,several=several,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,page=page)
@@ -234,6 +242,6 @@ if __name__=='__main__':
     for n,g in ALL.items():
         if len(sys.argv)>1 and n not in sys.argv[1:]: continue
         print(f'-- {n}'); f=Files()
-        with Server(2762) as s: s.set(seen=False); g(s,f)
+        with Server(2762,env={'COOKIMOTE_PORTS':'2762,2763'}) as s: s.set(seen=False); g(s,f)      # two of them, as on a real PC
         f.close()
     c.end()

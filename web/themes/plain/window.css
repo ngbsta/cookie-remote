@@ -44,5 +44,6 @@ html.plain #pc :is(button,#log,input):focus-visible{outline:2px solid var(--milk
 @media (max-height:493px){
   html.plain #land{height:213px;padding-top:6px;padding-bottom:6px}html.plain .r{height:40px}html.plain #log{padding-top:5px}html.plain .drawer{padding-top:6px}html.plain :is(#qr>div,#moon .ck){transform:scale(.88)}
   html.plain .dh{height:38px}html.plain .dev,html.plain #tol .dev{height:49px}html.plain #menur{min-height:46px}html.plain #say h1,html.plain #pc.whom #say h1{font-size:31px}
+  html.plain #sub{font-size:15px;line-height:1.3;margin-top:5px}html.plain :is(#acts,#answer){margin-top:10px}html.plain #alert{margin-top:8px;font-size:14px;line-height:1.25}
 }
 @media (max-height:455px){html.plain #land{height:196px;padding-top:5px;padding-bottom:5px}html.plain .r{height:37px}html.plain :is(#qr>div,#moon .ck){transform:scale(.84)}html.plain .lk{height:30px}}
