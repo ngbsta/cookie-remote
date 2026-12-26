@@ -1,6 +1,6 @@
 # Cookimote
 
-Turns your phone or tablet into the touchpad, keyboard, player remote and live touch screen of your Windows 11 PC, at home and from anywhere.
+Turns your phone or tablet into the touchpad, keyboard, player remote and live touch screen of your Windows 11 PC, at home and from anywhere. Files go both ways.
 
 There is no app to install on the phone, everything runs in the browser. It speaks Čeština, Deutsch, English, Español, Français, Polski, Slovenčina and Türkçe.
 
@@ -12,7 +12,7 @@ There is no app to install on the phone, everything runs in the browser. It spea
 </p>
 <p align="center"><img src="docs/screen.png" width="80%" alt="The PC's screen live on the phone, held sideways"></p>
 <p align="center"><img src="docs/tablet.png" width="80%" alt="On a tablet the player and the touchpad stand side by side"></p>
-<p align="center"><img src="docs/themes.png" width="80%" alt="The player in the three themes: Milk, Oven and Pixel"></p>
+<p align="center"><img src="docs/themes.png" width="80%" alt="The player in the four themes: Milk, Oven, Pixel and Plain"></p>
 <p align="center"><img src="docs/window.png" width="60%" alt="The window on the PC"></p>
 
 ## Setup
@@ -60,7 +60,7 @@ If it is blocked without a message, right-click the zip, open **Properties**, ti
 
 **Screen:** Your finger touches the PC. Pinch to zoom, tap with two fingers to right-click. The light button in the middle (Touch / Pointer) switches to using the screen as a touchpad. The phone does not lock itself while this tab is open.
 
-**Shortcuts:** Favourites (change them with Edit; an address, a program or something like `steam://…` works), sending photos, files, text and links, the clipboard, window and browser shortcuts. **Switch window** lists what is open on the PC: bring it to the front, minimise it, close it or move it to the other monitor.
+**Shortcuts:** Favourites (change them with Edit; an address, a program or something like `steam://…` works), files that have come from the PC, sending photos, files, text and links there, the clipboard, window and browser shortcuts. **Switch window** lists what is open on the PC: bring it to the front, minimise it, close it or move it to the other monitor.
 
 **Clipboard:** **To the PC** and **To this phone** take text, links and pictures across. Only when you press one of them, never by itself. What a password manager has marked as secret is only sent if you say so.
 
@@ -70,11 +70,37 @@ If it is blocked without a message, right-click the zip, open **Properties**, ti
 
 **Tablets:** Player and touchpad stand side by side, and the keys of both are always there.
 
-**Theme and language:** In the window on the PC or in the phone's settings. The PC and every phone share both and change together. The themes are Milk, Oven and Pixel.
+**Theme and language:** In the window on the PC or in the phone's settings. The PC and every phone share both and change together. The themes are Milk, Oven, Pixel and Plain. They change at once, and nothing is interrupted.
+
+**Plain** has a layout of its own, for those who want nothing but the touchpad in front of them. There are no tabs, only four keys at the bottom: the cookie, the keyboard, volume and play. The cookie opens the menu with everything else, and wherever you are, it closes it again. What is playing stands in a line above the keys; tap it for the player. It is also the lightest of the four.
 
 **Networks:** The first time the PC is in a network it has not seen before, the window asks whether you trust it. Say yes at home: then the code alone lets a new phone in. Anywhere else the window asks about every new phone, and the local address of the PC stays closed. Phones that are paired already get in either way.
 
 Closing the window leaves the program running in the tray. To quit, right-click the cookie in the tray and choose **Quit**.
+
+## Files from the PC
+
+There are four ways to send a file from the PC to a phone or tablet, and all do the same:
+
+- **Right-click it** and choose **Send with Cookimote**. Windows 11 keeps the rows of most programs in its longer menu: hold **Shift** while you right-click, or choose **Show more options**. In the new menu that Windows has been getting since October 2026, the row can also be switched on for good, under Settings → Personalization → Context menu.
+- **Drop it** on the window.
+- Press **Send files** in the window.
+- **Copy it** in the Explorer, then press **To this phone** under Clipboard on the phone.
+
+<p align="center"><img src="docs/files.png" width="80%" alt="A photo knocks on the phone, and the window on the PC shows what is on its way"></p>
+
+The setup adds the row to the right-click menu unless you untick it; the portable version does it once you switch it on in the window, under **Files**. No administrator is needed.
+
+If one device is connected, it gets the files. If there are several, the window asks, with the one that used the PC last at the top. If there is none, choose one of the paired devices: the files wait and go when it connects, for a day at most and as long as Cookimote runs. Several files are one sending. Folders cannot be sent.
+
+On the phone a notice comes up at the top with **Get** and **Later**. It comes when the page is open, or as soon as you open it. What you put off waits under Shortcuts. No page may save anything by itself, so the rest depends on the phone:
+
+| | |
+| --- | --- |
+| iPhone, iPad | The phone's own menu opens. **Save Image** or **Save Video** puts it into Photos, **Save to Files** into a folder. |
+| Android | It lands among the downloads. From the second file on, Chrome may ask once whether it may load several. |
+| More than 200 MB on an iPhone or iPad, more than 500 MB on Android | Only at home. The browser loads it by itself, whatever its size, and can go on where it stopped if the connection breaks. On an iPhone that takes a detour through Safari, and the page says how. |
+| By the address in the home network (**Use a code**, icons from before 3.2) | An iPhone shows photos to be held and saved, and loads everything else through Safari. Chrome says that such a file cannot be loaded securely: tap **Keep**. |
 
 ## At home and away
 
@@ -120,6 +146,7 @@ New versions are announced on the [releases page](https://github.com/ngbsta/cook
 - The connection is encrypted from end to end, at home as well. Only by the address in the home network (**Use a code**, no internet, icons from before 3.2) it is plain HTTP: whoever is in the same Wi-Fi and records everything can read what you type there.
 - The PC opens no port to the internet, and its web server accepts only devices in the same network. A stranger gets no answer that would tell him there is a PC.
 - If a version turns out to have a serious hole, the service on Cloudflare can say so. Then nobody gets in from outside any more until you update; at home it keeps working.
+- A file from the PC goes only to the device you choose, and only its name goes with it, not its folder. Its address cannot be guessed, works for this one device and ends when the file is there, when you call it off, or after a day. No phone can look into the folders of the PC.
 - Wrong tries have to wait longer and longer. In the window you can take off one device or forget all.
 - Keys are locked with Windows' own protection for your account. There are no statistics, no tracking and no ads.
 
@@ -132,12 +159,13 @@ If you have found a hole, please do not write it into a public issue: use **Repo
 | Settings, favourites, devices and their keys, the log | `%APPDATA%\Cookimote` |
 | Browser files of the window | `%LOCALAPPDATA%\Cookimote` |
 | Files from the phone | `Cookimote` in your Downloads folder |
+| The row in the right-click menu | The registry, under `HKEY_CURRENT_USER\Software\Classes` |
 
-To remove it after using the setup, uninstall it in Windows' list of installed apps; it asks whether to delete the settings as well. Without the setup, turn off "Start with Windows", quit, then delete the exe and these folders. It runs side by side with PC Remote and touches nothing of it.
+To remove it after using the setup, uninstall it in Windows' list of installed apps; it asks whether to delete the settings as well. Without the setup, turn off "Start with Windows" and the right-click menu, quit, then delete the exe and these folders. It runs side by side with PC Remote and touches nothing of it.
 
 ## Building from source
 
-On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The fonts are Gabarito for Milk, Corben, Jost and Caveat for Oven, and Jersey for Pixel, all under the SIL Open Font License (the texts are beside them). The licences of everything that is built in are in `licences.txt`, which comes with both files.
+On Windows, with Rust (gnu), MinGW-w64 and NASM installed: `cargo build --release`. The setup is made from `setup/setup.iss` with Inno Setup, and [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml) shows how both files of a release come about. Every language is one file in `web/lang`, those of the setup are in `setup/languages.iss`. The fonts are Gabarito for Milk, Corben, Jost and Caveat for Oven, and Jersey for Pixel, all under the SIL Open Font License (the texts are beside them); Plain uses that of the device. The licences of everything that is built in are in `licences.txt`, which comes with both files.
 
 [docs/layers.md](docs/layers.md) says which part does what, [docs/protocol.md](docs/protocol.md) what phone and PC say to each other, [web/themes/README.md](web/themes/README.md) how to make a theme.
 
