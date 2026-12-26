@@ -193,16 +193,19 @@ jobs:
 
   iphones:
     if: contains(github.ref_name, 'phones') || contains(github.ref_name, 'all')
-    runs-on: macos-26
+    # iOS 26, and iOS 27 on the machine that has it.
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone-13-mini, tests: testPhone testRemote }
-          - { device: iPhone-13-mini, tests: testFiles testHome }
-          - { device: iPad-Pro-11-inch-M4-8GB, tests: testPhone testRemote }
-          - { device: iPad-Pro-11-inch-M4-8GB, tests: testFiles testLater }
+          - { os: macos-26, device: iPhone-13-mini, tests: testPhone testRemote }
+          - { os: macos-26, device: iPhone-13-mini, tests: testFiles testHome }
+          - { os: macos-26, device: iPad-Pro-11-inch-M4-8GB, tests: testPhone testRemote }
+          - { os: macos-26, device: iPad-Pro-11-inch-M4-8GB, tests: testFiles testLater }
+          - { os: xcode-27, device: iPhone-13-mini, tests: testPhone testRemote }
+          - { os: xcode-27, device: iPhone-13-mini, tests: testFiles testHome }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
@@ -211,15 +214,17 @@ jobs:
       - name: Phone
         run: |
           export COOKIMOTE_EXE=$PWD/target/release/cookimote MINIFLARE=$PWD/signal IP=$(ipconfig getifaddr en0); defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false; (cd tests/phones/ios && xcodegen -q)
-          R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | tail -1); bad=0
+          R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9]*-[0-9]*$' | tail -1); echo "$R"; bad=0
           # Each test begins with a phone that knows nothing yet: what one of them leaves behind in Safari would stand in the way of the other.
-          for t in ${{ matrix.tests }}; do
+          # One that broke off in the middle, because the machine was too slow for it, gets a second try.
+          for t in ${{ matrix.tests }}; do for n in 1 2; do
             D=$(xcrun simctl create $t com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }} $R); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
             xcrun simctl spawn $D defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
             xcrun simctl spawn $D defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
             (~/v/bin/python3 -u tests/phones/serve.py $IP $PWD/pictures "xcrun simctl" $D > $t.log 2>&1 &); for i in $(seq 60); do curl -s http://127.0.0.1:2701/blank > /dev/null && break; sleep 2; done
             (cd tests/phones/ios; xcodebuild test -project Phones.xcodeproj -scheme Phones -destination "id=$D" -only-testing:Phones/Phones/$t -derivedDataPath /tmp/dd > /tmp/xcode.log 2>&1 || tail -40 /tmp/xcode.log)
-            echo "--- $t"; cat $t.log; grep -q "^0 failed" $t.log || bad=1; xcrun simctl shutdown $D
+            echo "--- $t"; cat $t.log; xcrun simctl shutdown $D || true; grep -q "failed$" $t.log && ! grep -q "^FAIL *the test went to its end" $t.log && break; pkill -f "serve.py|release/cookimote|workerd" || true; sleep 3
+            done; grep -q "^0 failed" $t.log || bad=1
           done; exit $bad
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

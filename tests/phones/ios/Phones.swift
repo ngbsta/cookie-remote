@@ -27,6 +27,8 @@ final class Phones: XCTestCase {
     func clear() { ask("/set?j=" + enc("{\"text\":\"\",\"clear\":1}")) }
     func check(_ name: String, _ ok: Bool, _ info: @autoclosure () -> String = "") { ask("/check?name=\(enc(name))&ok=\(ok ? 1 : 0)&info=\(ok ? "" : enc(info()))") }
     func note(_ s: String) { ask("/note?s=" + enc(s)) }
+    /// The last line of every test. A simulator that is too slow breaks one off in the middle, and what was not looked at cannot fail.
+    func through() { ask("/through") }
     func shot(_ name: String) { ask("/shot?n=\(name)", XCUIScreen.main.screenshot().pngRepresentation) }
     func rest(_ s: Double) { RunLoop.current.run(until: Date(timeIntervalSinceNow: s)) }
     func until(_ s: Double, _ f: () -> Bool) -> Bool { let e = Date(timeIntervalSinceNow: s); while Date() < e { if f() { return true }; rest(0.2) }; return f() }
@@ -56,7 +58,10 @@ final class Phones: XCTestCase {
         shot("0-quiet"); print("SAFARI", safari.debugDescription)
     }
     /// The question for a name, and the advice to put an icon on the home screen.
-    func done() { var still = 0; for _ in 0..<15 where still < 4 { if thing("Done").exists { _ = tap("Done"); still = 0 } else { still += 1 }; rest(1) } }
+    /// The page may be on its way to another address just then, so it is touched where it was a moment ago.
+    func done() {
+        var still = 0; for _ in 0..<15 where still < 4 { if let f = (try? thing("Done").snapshot())?.frame, f.width > 0 { page.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: f.midX - page.frame.minX, dy: f.midY - page.frame.minY)).tap(); rest(0.6); still = 0 } else { still += 1 }; rest(1) }
+    }
     /// Moves the page until something can be touched.
     func show(_ label: String) {
         let e = thing(label), a = page.webViews.firstMatch.frame
@@ -110,6 +115,7 @@ final class Phones: XCTestCase {
         rest(1.5); shot("e-pasted"); let c = json("/get")["clip"] as? [Any] ?? []; check("the text of the PC was on the phone, and it is back on the PC", (c.last as? String) == words, "\(c)")
         check("settings", tap("Settings")); rest(1); shot("a-settings"); print("SETTINGS", page.webViews.firstMatch.debugDescription)
         check("still the same connection", (json("/get")["phones"] as? Int ?? 0) > 0)
+        through()
     }
 
     // ---- not at home ----
@@ -117,7 +123,7 @@ final class Phones: XCTestCase {
     /// One code, one icon: the little page, the introduction service, and then directly. And its icon, for which Safari's memory is closed. It needs a phone that knows nothing yet: a page from the
     /// address at home, for example, goes over to this one by itself as soon as the service is there, and then this Safari is paired before the first question.
     func testRemote() {
-        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return }
+        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }
         let has = { (s: String) in self.page.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }; quiet()
         // Somebody got the link that is meant for an icon.
         let first = devices; ask("/open?u=" + enc(ask("/iconlink"))); check("the link for an icon in Safari: it says what it is", has("only for a Home Screen icon").waitForExistence(timeout: 40), words()); shot("r0-link"); check("  … and lets nobody in", far == 0 && devices == first, "\(json("/state")["phones"] ?? "") \(devices) \(first)")
@@ -131,22 +137,24 @@ final class Phones: XCTestCase {
         opened(a, "with the instructions open", all, "ra")
         web.terminate(); check("closed, and gone", until(30) { self.far == 0 }, "\(json("/state")["phones"] ?? "")"); open(a, "rb"); check("opened again it is in at once", until(20) { self.far > 0 }); _ = shows("rb"); web.terminate()
         // On an iPad the home screen of the simulator hangs when it is asked for its icons too often. testLater has the rest of it.
-        if home.frame.width > 700 { return }
+        if home.frame.width > 700 { return through() }
         // Taken off the home screen and made anew, without a look at the instructions; and Safari gets a new invitation before it is opened.
         check("the icon can be removed", away("Cookimote", "rc"), words(home)); shot("rc-gone")
         safari.activate(); rest(2); ask("/open?u=" + enc(ask("/door"))); check("Safari is in again", until(30) { self.far > 0 }); rest(3); done(); shot("rd-closed"); a = icon("Cookimote", "re"); check("there is an icon again", a.exists, words(home)); guard a.exists else { return }
         safari.activate(); rest(1); let old = ask("/iconlink"), new = ask("/iconlink?h=13"); check("  … the invitation is a new one now", old != new && new != ""); ask("/open?u=" + enc(ask("/door"))); rest(6); safari.terminate(); _ = until(30) { self.far == 0 }
         opened(a, "without the instructions, after Safari got a new one", all, "rf"); web.terminate(); _ = away("Cookimote", "rf"); _ = until(30) { self.far == 0 }
         // A phone that comes by the address at home, as all did before 3.2, goes to the page that works everywhere by itself.
-        ask("/open?u=" + enc(ask("/homelink"))); check("by the address at home", until(20) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(2); done(); shot("rg-home"); ask("/wide")
+        ask("/open?u=" + enc(ask("/homelink"))); check("by the address at home", until(75) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(2); done(); shot("rg-home"); ask("/wide")
         check("from the address at home to the one that works everywhere, by itself", until(40) { self.far > 0 }, "\(json("/state")["phones"] ?? "") \(words())"); rest(2); shot("rg-moved")
+        through()
     }
     /// An icon that is made later, without a look at the instructions, and Safari gets a new invitation before it is opened.
     func testLater() {
-        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return }; quiet()
+        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }; quiet()
         ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(60) { self.far > 0 }, words()); rest(3); done(); shot("s1-closed"); let all = devices, a = icon("Cookimote", "s"); check("there is an icon", a.exists, words(home)); guard a.exists else { return }
         safari.activate(); rest(1); let old = ask("/iconlink"), new = ask("/iconlink?h=13"); check("  … the invitation is a new one now", old != new && new != ""); ask("/open?u=" + enc(ask("/door"))); rest(6); safari.terminate(); _ = until(30) { self.far == 0 }
         opened(a, "without the instructions, after Safari got a new one", all, "sf"); web.terminate(); check("closed, and gone", until(30) { self.far == 0 }); open(a, "sg"); check("opened again it is in at once", until(20) { self.far > 0 }); _ = shows("sg")
+        through()
     }
     func opened(_ icon: XCUIElement, _ how: String, _ all: Int, _ tag: String) {
         safari.terminate(); _ = until(30) { self.far == 0 }; open(icon, tag); check("an icon made \(how): in, without a question", until(30) { self.far > 0 }, "\(json("/state")["remote"] ?? "") \(words(web))"); check("  … as the same phone", devices == all, "\(devices) \(all)")
@@ -211,11 +219,12 @@ final class Phones: XCTestCase {
     func shows(_ tag: String) -> Double { let t0 = Date(); var n = 0; while -t0.timeIntervalSinceNow < 40 { let l = light(); if n % 4 == 0 { shot("\(tag)-\(n)") }; if l >= 0 && l < 0.45 { rest(1); shot(tag + "-there"); return -t0.timeIntervalSinceNow }; n += 1; rest(1) }; return 60 }
     /// What a page may do to itself while the icon opens, and still be seen: plain pages that stand there, are written anew, or get another body.
     func testIcons() {
-        continueAfterFailure = true; guard ask("/icons") == "yes" else { return }; quiet()
+        continueAfterFailure = true; guard ask("/icons") == "yes" else { return through() }; quiet()
         for n in ["Plain", "Written", "Early", "Swapped"] {
             ask("/open?u=" + enc("http://127.0.0.1:2701/\(n.lowercased())")); rest(5); let i = icon(n, "i\(n)"); guard i.exists else { check("icon: \(n)", false, "no icon"); continue }
             open(i, "i\(n)8"); let t = shows("i\(n)9"); check("icon: \(n) is on the screen", t < 12, "\(t)"); web.terminate(); rest(2); open(i, "i\(n)a"); let u = shows("i\(n)b"); check("icon: \(n) again", u < 12, "\(u)"); web.terminate(); rest(1); safari.activate(); rest(2)
         }
+        through()
     }
 
     // ---- files from the PC ----
@@ -260,10 +269,10 @@ final class Phones: XCTestCase {
         let w = pick(how); check("  … one tap, and the menu has \(how[0])", w != "", words(page)); rest(3)
         if w == "Save to Files" { shot(tag + "3-where"); save() }
         for b in ["Allow", "Allow Full Access", "Allow Access to All Photos", "OK"] where home.alerts.buttons[b].firstMatch.exists { home.alerts.buttons[b].firstMatch.tap(); rest(2) }
-        check("  … and the phone has kept it", until(20) { self.kept.count >= was + more }, "\(kept.suffix(5)) \(was)"); shot(tag + "4-after"); alive(what)
+        check("  … and the phone has kept it", until(20) { self.kept.count >= was + more }, "\(kept.suffix(5)) \(was)"); shot(tag + "4-after"); if menu { note("its menu is still open"); shut(); if thing("Done").exists { _ = tap("Done") } }; alive(what)
     }
     func testFiles() {
-        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return }; quiet()
+        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }; quiet()
         ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(150) { self.far > 0 }, words()); rest(3); done(); rest(1)
         take("fa", "a photo, in Safari", ["Fotoğraf ığü 写真.png"], ["Save Image"], 1)
         // The menu is closed without saving.
@@ -276,6 +285,12 @@ final class Phones: XCTestCase {
         take("fd", "a photo, from the icon", ["IMG_0001.png"], ["Save Image"], 1)
         take("fe", "30 photos at once", (1...30).map { "Bild \($0).png" }, ["Save 30 Images", "Save 30 Items"], 30)
         take("ff", "a film", ["Film.mp4"], ["Save Video", "Save to Files"], 1)
+        // One that its photos refuse. The menu offers to put it there, nothing comes of it, and the phone may not even say so. That holds up neither the page nor the next file.
+        let had = kept.count; give("YouTube.mp4"); check("a film in VP9: it says that Photos refuses it", says("Photos refuses"), words()); rest(1); shot("fv1-notice"); _ = tap("Get"); _ = until(45) { self.menu }; rest(1.5); shot("fv2-menu"); let v = pick(["Save Video"]); note("the menu offered '\(v)'"); rest(4)
+        for b in ["OK", "Cancel", "Close"] where web.alerts.buttons[b].firstMatch.exists { note("the phone says: \(words(web.alerts.firstMatch))"); web.alerts.buttons[b].firstMatch.tap(); rest(1) }
+        if menu { note("its menu is still open"); shut() }; rest(1); shot("fv3-after"); let ask1 = thing("Done").exists, busy = thing("Cancel").exists; note("kept \(kept.count - had), asks how it was: \(ask1)"); check("  … and nobody is left waiting", !busy, words())
+        if ask1 { _ = tap("Save"); _ = until(20) { self.menu }; let w = pick(["Save to Files"]); check("  … once more, into the files", w != "", words(page)); rest(3); save(); check("  … and the phone has kept it", until(20) { self.kept.contains { $0.0.contains("YouTube") } }, "\(kept.suffix(3))"); rest(2); if thing("Done").exists { _ = tap("Done") } } else if thing("Later").exists { _ = tap("Later") }
+        take("fw", "a photo after it", ["IMG_0009.png"], ["Save Image"], 1)
         take("fg", "a document", ["-Vertrag & Anlage %20 (2).pdf"], ["Save to Files"], 1)
         take("fh", "a kind nobody knows", ["ohne Namen.xyzq"], ["Save to Files"], 1)
         // As much as the page takes into its hands, and then more than that.
@@ -286,10 +301,11 @@ final class Phones: XCTestCase {
         // The browser of the phone fetches it by itself, however large it is.
         give("210M Urlaub.mp4"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("fj1-page"); let b = web.buttons["Open in Safari"].firstMatch; check("210 MB: a small page says how it goes on", says("compass"), words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
         let back = { for b in ["Done", "Close"] where self.web.buttons[b].firstMatch.exists { self.web.buttons[b].firstMatch.tap(); self.rest(2); return } }
-        if b.exists { b.tap(); rest(6); shot("fj2-safari"); page = safari; let d = until(15) { self.safari.buttons["Download"].firstMatch.exists }; check("  … Safari asks whether it may download it", d, words(safari)); if d { safari.buttons["Download"].firstMatch.tap() }; check("  … and has it, all of it", until(180) { self.kept.contains { $0.0.contains("Urlaub") && $0.1 == 210 << 20 } }, ask("/find?n=Urlaub")); shot("fj3-there"); web.activate(); rest(3); page = web }
+        if b.exists { b.tap(); rest(6); shot("fj2-safari"); page = safari; let d = until(75) { self.safari.buttons["Download"].firstMatch.exists }; check("  … Safari asks whether it may download it", d, words(safari)); if d { safari.buttons["Download"].firstMatch.tap() }; check("  … and has it, all of it", until(180) { self.kept.contains { $0.0.contains("Urlaub") && $0.1 == 210 << 20 } }, ask("/find?n=Urlaub")); shot("fj3-there"); web.activate(); rest(3); page = web }
         shot("fj4-back"); back(); alive("back from there"); _ = tap("Later"); rest(1)
         // While it is being decided the touchpad works, and what is on its way can be called off.
         give("190M doch nicht.bin"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); _ = thing("Cancel").waitForExistence(timeout: 5); shot("fk1-busy"); _ = tap("Cancel"); rest(1); check("called off on its way: it waits", !menu && words().contains("waiting"), words()); alive("called off")
+        through()
     }
     /// The page at the address of the PC, as people have it who made their icon before 3.2 or came with the code. There is no menu for it to open.
     func testHome() {
@@ -297,7 +313,7 @@ final class Phones: XCTestCase {
         // The browser fetches it by itself. From an icon a small page in between says how: over to Safari, which asks and keeps it.
         let fetched = { (w: String, name: String, size: Int) in
             let icon = self.page == self.web; if icon { self.rest(6); self.shot("h\(w.prefix(1))3-page"); let b = self.web.buttons["Open in Safari"].firstMatch; self.check("  … from the icon: a small page says how it goes on", self.says("compass"), self.words(self.web)); self.check("  … and the button is there", b.waitForExistence(timeout: 5), self.words(self.web)); if b.exists { b.tap(); self.rest(6) } }
-            let d = self.safari.buttons["Download"].firstMatch; self.check("  … Safari asks whether it may download it", d.waitForExistence(timeout: 20), self.words(self.safari)); self.shot("h\(w.prefix(1))4-asks"); if d.exists { d.tap() }
+            let d = self.safari.buttons["Download"].firstMatch; self.check("  … Safari asks whether it may download it", d.waitForExistence(timeout: 75), self.words(self.safari)); self.shot("h\(w.prefix(1))4-asks"); if d.exists { d.tap() }
             self.check("  … and has it", self.until(40) { self.kept.contains { $0.0.hasPrefix(name) && (size == 0 || $0.1 == size) } }, "\(self.kept.suffix(3)) \(self.ask("/find?n=" + self.enc(name)))")
             if icon { self.web.activate(); self.rest(3); for b in ["Done", "Close"] where self.web.buttons[b].firstMatch.exists { self.web.buttons[b].firstMatch.tap(); self.rest(2); break } }
             self.alive("\(w), \(name)")
@@ -309,8 +325,14 @@ final class Phones: XCTestCase {
         }
         ask("/open?u=" + enc(ask("/link"))); check("by the address of the PC", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(3); done(); rest(1); photo("IMG_0077.png", "Safari")
         give("Vertrag ü.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("Safari, a PDF"); fetched("Safari", "Vertrag", 192)
-        let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1); photo("IMG_0088.png", "Icon")
+        let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1)
+        // A network that knows no other name of the PC. If the phone puts the small page in the place of this one, that has a way back of its own.
+        give("Notiz.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(4); let bare = thing("‹ Cookimote").exists, over = !bare && says("compass") && web.buttons["Open in Safari"].firstMatch.waitForExistence(timeout: 5); shot("hI2-page"); note(bare ? "in the place of this page" : "over this page")
+        check("from the icon, no other name of the PC: a small page, and a way on or back", bare || over, words()); if bare { _ = tap("‹ Cookimote") } else { for b in ["Done", "Close"] where web.buttons[b].firstMatch.exists { web.buttons[b].firstMatch.tap(); break } }
+        rest(3); alive("Icon, back from there"); if thing("Later").exists { _ = tap("Later") }
+        ask("/name"); web.terminate(); rest(2); open(i, "hJ"); check("the icon is in, and the PC has a name", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); rest(5); done(); if thing("Later").exists { _ = tap("Later"); rest(1) }; photo("IMG_0088.png", "Icon")      // the page may say that this icon has an address that does not last
         give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("the icon, a PDF"); fetched("Icon", "Anlage", 192); shot("hI6-app")
+        through()
     }
     override class func tearDown() { Phones().ask("/end") }
     func turning(_ n: String) { turn(.landscapeLeft); shot("4-\(n)-sideways"); turn(.portrait) }

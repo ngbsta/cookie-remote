@@ -84,7 +84,7 @@ def explorer(f):
     if value(KEY, 'MUIVerb') is None: low(f'"{exe}" --menu-on')
     for p in ('UserOOBEBroker.exe', 'WWAHost.exe', 'CloudExperienceHostBroker.exe', 'msoobe.exe', 'explorer.exe'): subprocess.run(['taskkill', '/f', '/im', p], capture_output=True)
     subprocess.Popen(['explorer.exe']); time.sleep(5); subprocess.Popen(['explorer.exe', MANY]); time.sleep(6)
-    for k in ('Shell_OOBEProxy', 'Windows Security', 'Shell_Dialog'): [U.ShowWindow(P(w), 0) for w in tops(k)]
+    away = lambda: [U.ShowWindow(P(w), 0) for k in ('Shell_OOBEProxy', 'Windows Security', 'Shell_Dialog', '#32770', 'CASCADIA_HOSTING_WINDOW_CLASS', 'ConsoleWindowClass') for w in tops(k)]; away()      # also what the machine itself has on its screen
     h = next(iter(tops('CabinetWClass')), 0); U.SetWindowPos(P(h), P(-1), 20, 20, 1000, 640, 0); time.sleep(1); r = uia('f000.txt') or uia('f000'); shot('menu-1-explorer'); check('the Explorer is there', r)
     if not r: return
     x, y = r[0] + 40, r[1] + r[3] // 2; click(x, y); click(x, y, True); time.sleep(3); shot('menu-2-right-click'); key(0x1b); time.sleep(.8)
@@ -92,7 +92,7 @@ def explorer(f):
         for _ in range(3):      # a new machine puts things of its own in between, and then a click goes nowhere
             go(); m = until(lambda: classic(ROW), 4)
             if m: break
-            print('      once more', flush=True); shot(name + '-not'); key(0x1b); time.sleep(1.5)
+            print('      once more', flush=True); shot(name + '-not'); key(0x1b); away(); time.sleep(1.5)
         shot(name)
         if not m: print('      on the screen:', on_screen(), flush=True)
         known = {x['id'] for x in files(f)}; t = time.time(); m and click(m[0] + 40, m[1] + m[3] // 2); l = heard(f, known); print(f'      {time.time() - t:.1f} s'); return m, l

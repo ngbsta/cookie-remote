@@ -24,10 +24,11 @@ NEW = json.dumps(dark('NAME', '<p>the new one</p>')); ODD = dict(plain=dark('Pla
 # ---- files from the PC, and what the simulated phone keeps of them ----
 FILES = tempfile.mkdtemp(); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); PDF = b'%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
 def make(name):
-    """A file of that name. What is in it depends on the ending, and "210M film.mp4" is as large as it says."""
+    """A file of that name. What is in it depends on the ending, "210M film.mp4" is as large as it says, and "YouTube.mp4" is a film in VP9, which the photos of an iPhone refuse."""
     p = os.path.join(FILES, name); big = re.match(r'(\d+)M ', name)
     with open(p, 'wb') as f:
         if big: f.write(os.urandom(1 << 20)); f.truncate(int(big[1]) << 20)
+        elif name.startswith('YouTube'): f.write(open(os.path.join(ROOT, 'tests', 'phones', 'vp9.mp4'), 'rb').read())
         else: f.write(PDF if name.endswith('.pdf') else open(os.path.join(ROOT, *(('web', 'wake.mp4') if name.endswith('.mp4') else ('assets', 'icons', 'phone-512.png'))), 'rb').read() if name.endswith(('.png', '.mp4')) else name.encode() * 500)
     return p
 def kept(phone):
@@ -43,7 +44,7 @@ def memory():
         if len(m) == 2 and re.search('WebKit|MobileSafari|/Web$', m[1]): n = os.path.basename(m[1]); t[n] = max(t.get(n, 0), int(m[0]) // 1024)
     return t
 if __name__ == '__main__':
-    address, pictures, tool, phone = (sys.argv + ['true', ''])[1:5]; sim = lambda *a, **k: subprocess.run([*tool.split(), a[0], phone, *a[1:]], capture_output=True, **k); os.makedirs(pictures, exist_ok=True); pc = Pc(address); bad = []
+    address, pictures, tool, phone = (sys.argv + ['true', ''])[1:5]; sim = lambda *a, **k: subprocess.run([*tool.split(), a[0], phone, *a[1:]], capture_output=True, **k); os.makedirs(pictures, exist_ok=True); pc = Pc(address); bad = []; END = 'the test went to its end'; ways = [0]
     class Ask(http.server.BaseHTTPRequestHandler):
         def log_message(s, *a): pass
         def say(s, x): b = (x if isinstance(x, str) else json.dumps(x)).encode(); s.send_response(200); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
@@ -58,6 +59,7 @@ if __name__ == '__main__':
             elif u.path[1:] in ODD: b = ODD[u.path[1:]].encode(); s.send_response(200); s.send_header('Content-Type', 'text/html'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
             elif u.path == '/invite': pc.wide(True); s.say(next((x for x in (pc.get('/test/code')['u'] for _ in range(40)) if '#i=' in x or time.sleep(.2)), '') if os.environ.get('MINIFLARE') else '')
             elif u.path == '/wide': pc.wide(True); s.say('')
+            elif u.path == '/name': pc.set(name=subprocess.run(['scutil', '--get', 'LocalHostName'], capture_output=True, text=True).stdout.strip()); s.say('')      # one that this network knows, as it knows that of a PC
             elif u.path == '/send': pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make(n) for n in q['l'].split('|')]))); s.say('')
             elif u.path == '/note': print('     ', q['s'], flush=True); s.say('')
             elif u.path == '/kept': s.say(dict(l=kept(phone), mem=memory()))
@@ -70,7 +72,10 @@ if __name__ == '__main__':
             elif u.path == '/open': r = sim('openurl', q['u']); s.say((r.stdout + r.stderr).decode())
             elif u.path == '/clip': s.say(sim('pbpaste').stdout.decode()) if 't' not in q else s.say(str(sim('pbcopy', input=q['t'].encode()).returncode))      # the clipboard of the phone
             elif u.path == '/check': bad.append(q['name']) if q['ok'] == '0' else None; print('ok   ' if q['ok'] == '1' else 'FAIL ', q['name'], ' '.join(q.get('info', '').split())[:200 if q['ok'] == '1' else 3000], flush=True); s.say('')
-            elif u.path == '/end': s.say('\n'.join(bad)); print(f'{len(bad)} failed', flush=True); threading.Thread(target=lambda: (pc.stop(), hasattr(pc, 'hub') and pc.hub.stop(), os._exit(1 if bad else 0))).start()      # or the next test finds its place taken
+            elif u.path == '/through': ways[0] = 1; s.say('')
+            elif u.path == '/end':
+                if not ways[0]: bad.append(END); print('FAIL ', END, flush=True)
+                s.say('\n'.join(bad)); print(f'{len(bad)} failed', flush=True); threading.Thread(target=lambda: (pc.stop(), hasattr(pc, 'hub') and pc.hub.stop(), os._exit(1 if bad else 0))).start()      # or the next test finds its place taken
             else: s.say('?')
         def do_POST(s):
             q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(s.path).query)); d = s.rfile.read(int(s.headers['Content-Length'])); open(os.path.join(pictures, os.path.basename(q['n']) + '.png'), 'wb').write(d); s.say('')
