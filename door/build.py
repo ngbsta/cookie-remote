@@ -3,13 +3,13 @@ The addresses come from remote.json at the top of the repository. The screen its
 import hashlib, json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.dirname(HERE)
 SHARED = ('shared.js', 'words.js', 'scan.js', 'off.js')      # what this page has in common with the one that comes from the PC
-CORE = ('far.js', 'code.js')      # what everybody uses who controls a PC, see docs/layers.md
+CORE = ('seal.js', 'code.js', 'call.js', 'known.js', 'far.js', 'retry.js')      # what everybody uses who controls a PC, see docs/layers.md
 
 def text(*p):
     with open(os.path.join(TOP, *p), encoding='utf-8') as f: return f.read()
 def build(out, signal='', stun=None, moved=''):
     where = json.loads(text('remote.json')); signal = signal or 'wss://' + where['signal']; stun = where['stun'] if stun is None else stun
-    js = text('web', 'core', 'seal.js') + ''.join(text('web', f) for f in SHARED) + ''.join(text('web', 'core', f) for f in CORE) + text('door', 'door.js')
+    js = text('door', 'browser.js') + ''.join(text('web', 'core', f) for f in CORE) + ''.join(text('web', f) for f in SHARED) + text('door', 'door.js')
     # Of the texts only those that are named somewhere in there, in all the forms they have.
     named = {w for q in re.findall(r"'([^'\n]*)'|`([^`]*)`", re.sub(r'/\*.*?\*/', '', js, flags=re.S)) for w in re.findall(r'\w+', q[0] or q[1])}; says = {}
     for n in sorted(os.listdir(os.path.join(TOP, 'web', 'lang'))):

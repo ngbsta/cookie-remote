@@ -1,51 +1,18 @@
-/* ---- painter: decodes and draws, on a thread of its own when the browser has one, so fingers never wait for pictures ---- */
-function painter(say) {
-  const C = {}, bytes = { n: 0 };
-  let line = Promise.resolve();
-  return m => {
-    if (m.cv) { C[m.name] = { cv: m.cv, x: m.cv.getContext('2d', { alpha: false }) }; return; }
-    const d = new DataView(m.buf), W = d.getUint16(8), H = d.getUint16(10), n = d.getUint16(20), id = d.getUint32(4), parts = [];
-    let o = 24;
-    for (let i = 0; i < n; i++) {
-      const l = d.getUint32(o + 8);
-      parts.push({ x: d.getUint16(o), y: d.getUint16(o + 2), p: createImageBitmap(new Blob([new Uint8Array(m.buf, o + 12, l)], { type: 'image/jpeg' })) });
-      o += 12 + l;
-    }
-    bytes.n += m.buf.byteLength;
-    line = line.then(async () => {
-      const b = await Promise.all(parts.map(q => q.p)), c = C[m.name];
-      if (c.cv.width !== W || c.cv.height !== H) { c.cv.width = W; c.cv.height = H; }
-      b.forEach((x, i) => { c.x.drawImage(x, parts[i].x, parts[i].y); x.close(); });
-      say({ id, name: m.name, view: m.view, r: [12, 14, 16, 18].map(k => d.getUint16(k)), w: W, h: H });
-    }).catch(e => say({ id, fail: String(e) }));
-  };
-}
-
 /* ---- live screen ---- */
 const scr = $('scr'), vbox = $('vbox'), plane = $('plane'), curE = $('cur');
-let worker = null, paint1 = null, own = false, threads = !!(window.Worker && window.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen);
 const Z = { z: 1, x: 0, y: 0 };                 // zoom and where the picture's corner is
 let bw = 1, bh = 1, pw = 1, ph = 1, lean = 0;    // the box, the picture at zoom 1, and how far it stands from the middle
-let viewId = 0, views = {}, drawn = 0, fpsN = 0, asked = 0, streaming = false, back = 0, front = '';
+let streaming = false, back = 0, front = '';
 const mon = () => (info.mons || [])[S.mon] || (info.mons || [])[0] || { w: 16, h: 9 };
 
-function canvases() {
+/* The picture itself is the business of core/picture.js. Here is where it is seen: the whole screen, and two that take turns for what is looked at more closely. */
+const openPicture = () => picture.open(() => {
   plane.innerHTML = '<canvas id="c-all"></canvas>'; $('near').innerHTML = '<canvas id="c-a" hidden></canvas><canvas id="c-b" hidden></canvas>'; front = '';
-  if (worker) { worker.terminate(); worker = null; }
-  const done = m => {
-    if (m.fail) { if (own) { send('f' + m.id); return; } threads = false; canvases(); restart(); return; }
-    drawn++; fpsN++; send('f' + m.id);
-    const v = views[m.view];
-    if (v && !v.shown) { v.shown = true; if (m.view === viewId) showView(m); }
-    if (!$('smsg').hidden) $('smsg').hidden = true;
-  };
-  own = !threads;
-  if (threads) {
-    worker = new Worker(URL.createObjectURL(new Blob([`const go=(${painter})(m=>postMessage(m));onmessage=e=>go(e.data)`], { type: 'text/javascript' })));
-    worker.onmessage = e => done(e.data); worker.onerror = () => { threads = false; canvases(); restart(); };
-    ['all', 'a', 'b'].forEach(n => { const o = $('c-' + n).transferControlToOffscreen(); worker.postMessage({ name: n, cv: o }, [o]); });
-  } else { paint1 = painter(done); ['all', 'a', 'b'].forEach(n => paint1({ name: n, cv: $('c-' + n) })); }
-}
+  return { all: $('c-all'), a: $('c-a'), b: $('c-b') };
+}, {
+  drawn(m, first) { if (first) showView(m); if (!$('smsg').hidden) $('smsg').hidden = true; },
+  again() { if (S.view === 'scr' && live) sendView(true); },
+});
 /* A zoomed view gets a canvas of its own on top of the whole picture. It appears once it is complete, the old one stays until then. */
 function showView(m) {
   near = m; front = m.name; placeNear();
@@ -59,13 +26,7 @@ function placeNear() {
   let sx = near.r[2] * u / w, sy = near.r[3] * ph * Z.z / m.h / h; if (Math.abs(sx - 1) < .004 && Math.abs(sy - 1) < .004) sx = sy = 1;
   e.width = w + 'px'; e.height = h + 'px'; e.transform = `translate(${even(Z.x + near.r[0] * u)}px,${even(Z.y + near.r[1] * ph * Z.z / m.h)}px) scale(${sx},${sy})`;
 }
-on.frame = buf => {
-  if (S.view !== 'scr') return;
-  const d = new DataView(buf), v = views[d.getUint32(0)];
-  if (!v) { send('f' + d.getUint32(4)); return; }
-  if (worker) worker.postMessage({ buf, name: v.name, view: v.id }, [buf]); else paint1({ buf, name: v.name, view: v.id });
-};
-function restart() { if (S.view === 'scr' && live) sendView(true); }
+on.frame = buffer => { if (S.view === 'scr') picture.frame(buffer); };
 
 /* ---- which part, and in how many pixels: never more than this phone can show ---- */
 const MAXW = [1280, 1760, 4096];
@@ -82,12 +43,8 @@ function sendView(force) {
   const m = mon(), full = Math.round((r[2] - r[0]) * pw * Z.z * dpr), w = Math.max(320, Math.min(full, MAXW[S.quality] || 1760, 4096)), h = Math.round(w / ((r[2] - r[0]) * m.w) * ((r[3] - r[1]) * m.h));
   const s = [r.map(v => v.toFixed(4)), w, h, S.quality, S.mon].join();
   if (!force && s === lastView) return;
-  lastView = s; viewId++;
-  const name = zoomed ? (back ^= 1, back ? 'a' : 'b') : 'all';
-  views[viewId] = { id: viewId, r, name, shown: false };
-  for (const k in views) if (k < viewId - 3) delete views[k];
-  asked = now();
-  ask({ t: 'view', on: true, v: viewId, r, w, h, q: S.quality });
+  lastView = s;
+  picture.want({ r, w, h, q: S.quality, name: zoomed ? (back ^= 1, back ? 'a' : 'b') : 'all' });
 }
 const viewSoon = () => { clearTimeout(viewT); viewT = setTimeout(sendView, 90); };
 
@@ -131,15 +88,13 @@ $('zoomx').addEventListener('click', () => { buzz(); unzoom(); });
 const shapes = {};
 let cur = null;
 on.shape = v => {
-  const c = document.createElement('canvas'); c.width = v.w; c.height = v.h; const x = c.getContext('2d'), i = x.createImageData(v.w, v.h), b = atob(v.d);
-  for (let k = 0; k < b.length; k++) i.data[k] = b.charCodeAt(k);
-  x.putImageData(i, 0, 0); shapes[v.id] = { u: c.toDataURL(), w: v.w, h: v.h, x: v.x, y: v.y }; drawCursor(true);
+  const c = document.createElement('canvas'); drawShape(v, c); shapes[v.id] = { u: c.toDataURL(), w: v.w, h: v.h, x: v.x, y: v.y }; drawCursor(true);
 };
 on.cursor = s => { const a = s.split(','); cur = a.length === 3 ? { x: a[0] / 1e4, y: a[1] / 1e4, s: a[2] } : null; follow(); drawCursor(); };
 let curS = '';
 function drawCursor(again) {
   const sh = cur && shapes[cur.s];
-  if (!sh || !drawn) { curE.style.opacity = 0; return; }
+  if (!sh || !picture.drawn) { curE.style.opacity = 0; return; }
   if (curS !== cur.s || again) { curS = cur.s; curE.innerHTML = `<img src="${sh.u}" width="${sh.w}" height="${sh.h}" alt="">`; }
   const k = Math.max(pw * Z.z / mon().w, 20 / Math.max(sh.h, 20)), x = Z.x + cur.x * pw * Z.z - sh.x * k, y = Z.y + cur.y * ph * Z.z - sh.y * k;
   curE.style.transform = `translate(${x}px,${y}px) scale(${k})`; curE.style.opacity = x < -30 || y < -30 || x > bw || y > bh ? 0 : 1;
@@ -213,31 +168,31 @@ let from = 'pad', hintT = 0, restT = 0;
 function hint(k, ms = 4600) { label($('shint').firstChild, k); $('shint').classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => $('shint').classList.remove('on'), ms); }
 function rest() { app.classList.remove('rest'); clearTimeout(restT); restT = setTimeout(() => app.classList.add('rest'), 3500); }
 scr.addEventListener('touchstart', rest, { passive: true });
-function waiting(k) { const e = $('smsg'); fpsN = 0; $('fps').textContent = ''; e.className = k ? '' : 'wait'; $('smsgi').innerHTML = cookie(k ? 'ckx' : 'ckl', 104); label($('smsgt'), k ? 'sNo' : 'sWait'); label($('smsgb'), k && 'sNoB'); e.hidden = false; drawCursor(); }
+function awaited(k) { const e = $('smsg'); picture.lately = 0; $('fps').textContent = ''; e.className = k ? '' : 'wait'; $('smsgi').innerHTML = cookie(k ? 'ckx' : 'ckl', 104); label($('smsgt'), k ? 'sNo' : 'sWait'); label($('smsgb'), k && 'sNoB'); e.hidden = false; drawCursor(); }
 function showMode() { app.classList.toggle('touch', S.touch && !!info.touch); $('xmode').innerHTML = icon(S.touch ? 'tap' : 'arrow', 24) + '<span>' + t(S.touch ? 'asTouch' : 'asPad') + '</span>'; $('xmode').setAttribute('aria-label', t('how') + ': ' + t(S.touch ? 'asTouch' : 'asPad')); }
-on.noscreen = () => { if (S.view === 'scr') { drawn = 0; waiting(true); } };
+on.noscreen = () => { if (S.view === 'scr') { picture.fresh(); awaited(true); } };
 on.view = (v, old) => {
   if (v === 'scr') {
     if (old !== 'scr') from = old;
-    if (!plane.firstChild) canvases();
-    host.awake(true); showMode(); drawn = 0; lastView = ''; Z.z = 1; waiting(); measure(); rest(); sendView(true); streaming = true;
+    if (!plane.firstChild) openPicture();
+    host.awake(true); showMode(); picture.fresh(); lastView = ''; Z.z = 1; awaited(); measure(); rest(); sendView(true); streaming = true;
     const n = store.get('hints', 0); if (n < 4) { store.set('hints', n + 1); setTimeout(() => { if (S.view === 'scr' && live) hint(n % 2 === 0 && !roomy() && !lying() ? 'hTurn' : S.touch ? (info.touch ? 'hTouch' : 'noTouch') : 'hPad'); }, 900); }
-  } else if (streaming) { streaming = false; ask({ t: 'view', on: false }); host.awake(false); cur = null; drawCursor(); }
+  } else if (streaming) { streaming = false; picture.enough(); host.awake(false); cur = null; drawCursor(); }
 };
-on.info = () => { if (S.mon) ask({ t: 'mon', i: S.mon }); showMode(); if (S.view === 'scr') { drawn = 0; waiting(); measure(); sendView(true); } };
+on.info = () => { if (S.mon) ask({ t: 'mon', i: S.mon }); showMode(); if (S.view === 'scr') { picture.fresh(); awaited(); measure(); sendView(true); } };
 /* A TV was plugged in or out, or a monitor changed its size, while this phone was connected. The choice stays: as long as that monitor
    is gone, phone and PC both take the main one instead. */
 on.mons = v => {
   const a = mon(); info.mons = v.l;
   const b = mon(); if (S.view !== 'scr' || (a.w === b.w && a.h === b.h && a.name === b.name)) return;
-  Z.z = 1; cur = null; drawn = 0; waiting(); measure(); sendView(true);
+  Z.z = 1; cur = null; picture.fresh(); awaited(); measure(); sendView(true);
 };
 on.setting = k => { if (k === 'touch') showMode(); if (k === 'quality') sendView(true); if (k === 'mon') { ask({ t: 'mon', i: S.mon }); Z.z = 1; cur = null; measure(); sendView(true); } };
 on.fit = () => { if (S.view === 'scr') measure(); };
 on.typed = () => { if (S.view === 'scr') requestAnimationFrame(measure); };
 on.extraRows = () => rowSeg('quality', 'quality', [[0, t('q0')], [1, t('q1')], [2, t('q2')]]) + ((info.mons || []).length > 1 ? rowSeg('mon', 'monitor', info.mons.map((m, i) => [i, String(i + 1)]), info.mons.indexOf(mon())) : '') + `<div class="row"><span>${esc(t('how'))}<small>${esc(t('howB'))}</small></span></div>` + `<div class="seg wideseg" data-g="touch"><button data-n="true"${S.touch ? ' class="on"' : ''}>${esc(t('asTouch'))}</button><button data-n="false"${S.touch ? '' : ' class="on"'}>${esc(t('asPad'))}</button></div>`;
 addEventListener('orientationchange', () => setTimeout(() => { if (S.view === 'scr') measure(); }, 250));
-document.addEventListener('visibilitychange', () => { if (S.view !== 'scr') return; if (document.hidden) { if (live) ask({ t: 'view', on: false }); } else { host.awake(true); lastView = ''; if (live) sendView(true); } });
+document.addEventListener('visibilitychange', () => { if (S.view !== 'scr') return; if (document.hidden) { if (live) picture.enough(); } else { host.awake(true); lastView = ''; if (live) sendView(true); } });
 $('xout').addEventListener('click', () => { buzz(); go(from === 'scr' ? 'pad' : from); });
 release($('xkb'), () => typing() ? closeType() : openType());
 $('xmode').addEventListener('click', () => { buzz(); S.touch = !S.touch; save(); showMode(); hint(S.touch ? (info.touch ? 'hTouch' : 'noTouch') : 'hPad', 3200); });
@@ -247,10 +202,8 @@ press($('xesc'), () => { buzz(); key('esc'); }); $('xesc').removeAttribute('data
 press($('xplay'), () => { buzz(); act('Pplay'); on.toggled(); });
 setInterval(() => {
   if (S.view !== 'scr') return;
-  $('fps').textContent = live && fpsN ? fpsN + ' fps' : ''; fpsN = 0;      // a still picture sends nothing, and "0 fps" would look broken
-  // Nothing at all came through although something was asked for: ask again, and if the thread is to blame, do without it.
-  if (live && !drawn && asked && now() - asked > 4000 && !document.hidden) { if (threads && !own && tries2++ > 1) { threads = false; canvases(); } sendView(true); }
+  $('fps').textContent = live && picture.lately ? picture.lately + ' fps' : ''; picture.lately = 0;      // a still picture sends nothing, and "0 fps" would look broken
+  picture.check();
 }, 1000);
-let tries2 = 0;
 const playIcon = () => { $('xplay').innerHTML = $('bplay').innerHTML; };
 new MutationObserver(playIcon).observe($('bplay'), { childList: true, subtree: true });

@@ -25,8 +25,8 @@ const off = (() => {
     direct: ['directT', '', 'tips again home pcs new'], oldPc: ['oldT', 'oldPc', 'again pcs new'], oldPhone: ['oldT', 'oldPhone', 'again pcs new'], fake: ['fakeT', 'fakeB', 'again pcs new'],
     key: ['keyT', 'keyB', 'new'], ask: ['netAskT', 'netAskB', 'again'], blocked: ['waitT', '', 'again'], box: ['boxT', 'boxB', 'again'],
   }, SLEEPS = { sleep: 'sleepT', shut: 'shutT', again: 'againT' };
-  let is = '', more = {}, was = '', drawn = '', seen = {}, rows = [], tries = 0, next = 0, clock = 0, slow = 0, busy = 0, empty = 0, bad = false;
-  const me = { at: {}, get why() { return is; }, get more() { return more; }, get tries() { return tries; } }, note = s => { $('lostw').textContent = s; $('lostw').hidden = !s; };
+  let is = '', more = {}, was = '', drawn = '', seen = {}, rows = [], slow = 0, busy = 0, empty = 0, bad = false;
+  const me = { at: {}, get why() { return is; }, get more() { return more; } }, note = s => { $('lostw').textContent = s; $('lostw').hidden = !s; };
   /* With the name of the PC. As long as nobody knows that, some texts have another form. */
   const named = k => { const n = me.at.name ? me.at.name() : ''; return !n && t(k + '0') !== k + '0' ? t(k + '0') : t(k, n || 'PC'); };
   const button = (k, label, look) => `<button class="btn${look}" data-do="${k}">${esc(t(label))}</button>`, tip = k => `<div class="tip"><b>${esc(t(k + 'T'))}</b><span>${esc(t(k + 'B'))}</span></div>`;
@@ -71,12 +71,8 @@ const off = (() => {
     },
   };
 
-  /* ---- the next attempt comes by itself. From afar each one costs somebody a call, so they come less and less often, until something changes or somebody asks for one. The first
-     one comes soon: a network that has just come back often needs a moment. That there is no direct way does not change by itself, only with the network, and then nobody waits ---- */
-  function later(go) {
-    clearTimeout(clock); next = Date.now() + (is === 'direct' ? 30 : [1.2, 4, 8, 15, 30][tries++] || 60) * 1000;
-    const step = () => { const ms = next - Date.now(), shows = is === 'away' || is in SLEEPS; if (ms <= 0) { if (shows) note(t('trying')); if (!document.hidden) go(); return; } if (shows) note(t('nextTry', t('secs', Math.ceil(ms / 1000)))); clock = setTimeout(step, ms % 1000 || 1000); }; step();
-  }
+  /* ---- the next attempt comes by itself, see core/retry.js. What there is to say about that stands below ---- */
+  const later = go => retry.later(is, go, ms => { if (is === 'away' || is in SLEEPS) note(ms ? t('nextTry', t('secs', Math.ceil(ms / 1000))) : t('trying')); });
 
   /* ---- the six digits. With the last one it tries by itself ---- */
   const fault = (s, calm, quiet) => { const e = $('codee'); bad = false; e.textContent = s; e.classList.toggle('calm', !!calm); if (!quiet) $('losth').textContent = calm ? '' : s; };
@@ -98,8 +94,8 @@ const off = (() => {
     /* What the browser may be asking right now, which nobody understands without a word about it. */
     hint(k) { if (is !== 'wait' && is !== 'late') return; $('lostb').textContent = t(k); $('lost').dataset.hint = k; },
     /* Somebody asked for the next attempt, or something has changed: no more waiting. */
-    soon() { tries = 0; clearTimeout(clock); }, stop() { clearTimeout(clock); clearTimeout(slow); scan.close(); busy++; rows = []; },
+    soon: retry.anew, stop() { retry.stop(); clearTimeout(slow); scan.close(); busy++; rows = []; },
     /* It gives way. With `on` there is a connection, and the next time everything is asked anew. */
-    hide(on) { clearTimeout(slow); scan.close(); is = drawn = ''; more = {}; $('app').classList.remove('out'); note(''); if (on) { clearTimeout(clock); tries = 0; seen = {}; } },
+    hide(on) { clearTimeout(slow); scan.close(); is = drawn = ''; more = {}; $('app').classList.remove('out'); note(''); if (on) { retry.anew(); seen = {}; } },
   });
 })();

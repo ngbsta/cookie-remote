@@ -56,11 +56,11 @@ def goes_on(pw,c):
         p.ev(f"window.__blur=0;$('tc').addEventListener('blur',()=>window.__blur++);{ed}('one ')")
         for i,n in enumerate(turn): s.wear(n); p.wait(120); p.ev(f"{ed}('{i} ')"); p.wait(500)
         p.wait(200); c('the keyboard stays open and every letter arrives',p.ev("[document.activeElement.id,window.__blur,$('tc').value.replace(/\u200b/g,'').trim()]")==['tc',0,'one 0 1 2'] and s.get()['text']=='one 0 1 2 ',(p.ev("[document.activeElement.id,window.__blur,$('tc').value]"),s.get()['text'])); p.ev('closeType()')
-        p.ev("store.set('hints',9);go('scr')"); s.set(anim=1); p.wait(1500); s.clear(); gaps=[]; last=p.ev('drawn'); t=time.time()
+        p.ev("store.set('hints',9);go('scr')"); s.set(anim=1); p.wait(1500); s.clear(); gaps=[]; last=p.ev('picture.drawn'); t=time.time()
         for n in turn:
             s.wear(n); e=time.time()+.9
             while time.time()<e:
-                p.wait(25); k=p.ev('drawn')
+                p.wait(25); k=p.ev('picture.drawn')
                 if k!=last: last=k; t=time.time()
                 gaps.append(time.time()-t)
         s.set(anim=0); c('the live screen keeps running',max(gaps)<.5 and p.ev("S.view==='scr'&&$('smsg').hidden") and not [x for x in s.log() if x=='view'],max(gaps)); p.ev("go('more')"); p.wait(200)

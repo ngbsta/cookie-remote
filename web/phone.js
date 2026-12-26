@@ -243,4 +243,4 @@ host.back(backOut, () => toast(t('leave'))); host.full(backOut);
 
 /* ---- start ---- */
 $('stars').innerHTML = '<svg>' + [[11, 3, 1.3], [26, 23, 1], [90, 4, 1.2], [74, 27, 1.5], [55, 2.5, 1], [33, 22, .9], [92, 35, 1.1], [7, 34, 1.2], [66, 33, .9], [12, 50, 1.1], [91, 49, 1], [50, 29, .8], [6, 61, .9], [95, 62, .8]].map(([x, y, r]) => `<circle cx="${x}%" cy="${y}%" r="${r}" fill="#efd7a8" opacity="${.25 + r * .16}"/>`).join('') + '</svg>';
-draw(); bindKeys($('deck')); bindKeys($('strip')); language(); reshape(); go(S.view); dress(THEMES.map(k => k.id).find(k => page.classList.contains(k))); page.dataset.live = 1; seen(); connect();
+draw(); bindKeys($('deck')); bindKeys($('strip')); language(); reshape(); go(S.view); dress(THEMES.map(k => k.id).find(k => page.classList.contains(k))); page.dataset.live = 1; seek(); connect();

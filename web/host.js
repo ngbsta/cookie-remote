@@ -83,6 +83,10 @@ const host = (() => {
         document.removeEventListener('copy', set, true); e.remove(); if (was && was !== document.body) was.focus({ preventScroll: true }); return ok;
       },
     },
+    /* Whether nobody can see this page right now, and a word whenever that changes. leaves: it is about to be put away. */
+    hidden: () => document.hidden,
+    seen(f) { document.addEventListener('visibilitychange', f); addEventListener('pageshow', e => { if (e.persisted) f(); }); },
+    leaves(f) { addEventListener('pagehide', f); },
     /* Another network, or the first one after none. */
     moved(f) { addEventListener('online', f); const c = navigator.connection; if (c && c.addEventListener) c.addEventListener('change', f); },
     /* Faults that nobody caught: what the browser calls them, what it says, and where they were, as line and column with the names on the way there. */
