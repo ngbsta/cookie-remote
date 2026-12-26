@@ -26,6 +26,17 @@ class Phone:
         raise TimeoutError(f)
     def tell(s, **o): s.say(json.dumps(o))
     def picture(s, sec=5): return parse(s.pictures.get(timeout=sec))
+    def fetch(s, x, step=1 << 20, more=''):
+        """Files from the PC, piece by piece."""
+        out = []
+        for i, (_, size, _) in enumerate(x['f']):
+            b = b''
+            while len(b) < size: code, _, p = s.ask(f"/get?id={x['id']}&i={i}&from={len(b)}&n={step}{more}"); assert code == 200 and p, (code, p); b += p
+            out.append(b)
+        return out
+    def address(s, x, what=0, more=''):
+        """Where a browser finds one of them by itself."""
+        k = s.uncovered(x['k'], 'files:' + x['n']) if x['n'] else x['k']; return f"{x['at'] or s.at}/get/{k}/{what}/a%20name{more}"
 def parse(b):
     view, no, w, h, x, y, sw, sh, n, q = struct.unpack('>IIHHHHHHHH', b[:24]); at = 24; pieces = []
     for _ in range(n): px, py, pw, ph, l = struct.unpack('>HHHHI', b[at:at + 12]); pieces.append((px, py, pw, ph, b[at + 12:at + 12 + l])); at += 12 + l
@@ -63,7 +74,8 @@ class Home(Phone):
         q = urllib.request.Request(f"{s.at}{path}{'&' if '?' in path else '?'}s={s.token}", data=body)
         try: r = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(q, timeout=20); return r.status, r.headers['Content-Type'], r.read()
         except urllib.error.HTTPError as e: return e.code, e.headers['Content-Type'], e.read()
-    def uncover(s, v): raw = bytes.fromhex(v['i']); out = b''.join(bytes(a ^ b for a, b in zip(raw[i * 32:i * 32 + 32], bytes.fromhex(hmac(s.cover, f"invite:{v['n']}" + (f':{i}' if i else ''))))) for i in range((len(raw) + 31) // 32)); return v['u'] + '#i=' + out.decode()
+    def uncovered(s, text, about): raw = bytes.fromhex(text); return b''.join(bytes(a ^ b for a, b in zip(raw[i * 32:i * 32 + 32], bytes.fromhex(hmac(s.cover, about + (f':{i}' if i else ''))))) for i in range((len(raw) + 31) // 32)).decode()
+    def uncover(s, v): return v['u'] + '#i=' + s.uncovered(v['i'], 'invite:' + v['n'])
     def close(s): s.over = True; s.w.close()
 
 # ---- sealed letters: RFC 9180, DHKEM(P-256, HKDF-SHA256), HKDF-SHA256, AES-128-GCM ----

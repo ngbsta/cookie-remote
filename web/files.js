@@ -65,7 +65,7 @@ async function fetched(x, from, to, look, how, run) {
 }
 /* Quietly in advance, while it is still being decided. */
 function ahead(x) {
-  const n = notes[x.id]; if (n.run || n.files || !['hand', 'put'].includes(waysIn(x)) || x.size > (nearby() ? HAND : LIGHT)) return;
+  const n = notes[x.id]; if (n.run || n.files || !['hand', 'put'].includes(waysIn(x)) || x.size > (nearby() ? HAND : LIGHT) || (host.keep.hand && partOf(x, 0) < x.f.length)) return;
   const run = n.run = ++turns; n.early = fetched(x, 0, x.f.length, true, p => { n.p = p; if (n.at === 'take') { knock(); drawInbox(); } }, () => n.run === run && live).catch(() => null).then(l => { if (n.run === run) { n.run = 0; n.files = l; } n.early = null; return l; });
 }
 let turns = 0;

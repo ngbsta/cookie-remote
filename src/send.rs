@@ -317,11 +317,13 @@ impl Sending {
                 n.state = State::Going;
                 n.told = Instant::now().checked_sub(Duration::from_secs(1)).unwrap_or(n.told);
             }
-            let due = n.told.elapsed() > Duration::from_millis(250);
+            let p = self.part(&n);
+            // Not every piece is worth a word, but the last one is.
+            let due = p >= 1.0 || n.told.elapsed() > Duration::from_millis(250);
             if due {
                 n.told = Instant::now();
             }
-            (self.part(&n), due)
+            (p, due)
         };
         if tell_now {
             let (d, m) = (self.device(), json!({"t": "sent", "id": self.id, "p": p}).to_string());

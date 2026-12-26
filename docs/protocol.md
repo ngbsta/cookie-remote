@@ -160,6 +160,7 @@ The first letter says what it is; numbers are written as decimals.
 | `{"t":"power","do":D,"min":N}` | `sleep`, `off`, `restart`; `timer` shuts down after N minutes; `cancel` takes it back |
 | `{"t":"wins"}`, `{"t":"win","i":ID,"do":"front"\|"min"\|"close"\|"move"}` | the open windows, and one of them |
 | `{"t":"devs"}`, `{"t":"remove","id":…}` | the paired devices, take one off the list |
+| `{"t":"file","id":ID,"do":"got"\|"back"\|"no"}` | what has become of [files from the PC](#files-from-the-pc): this phone has all of them, not now after all, it does not want them |
 | `{"t":"wider"}` | only by the address at home: an invitation to the page that works everywhere, see `invite` |
 | `{"t":"move"}`, `{"t":"icon"}`, `{"t":"home"}` | only by the page on the internet: an invitation for the same page at another address, one for an icon on this phone, a key for the address at home |
 | `{"t":"agent","v":USER AGENT,"home":BOOL}`, `{"t":"oops","l":[[SECONDS AGO,TEXT]…]}` | for the log on the PC: what the phone is, what went wrong on it |
@@ -167,7 +168,7 @@ The first letter says what it is; numbers are written as decimals.
 ### The first message
 
 `{"t":"ok", …}`: `pc` its name, `ver` and `build`, `id` of this run, `addr` its addresses, best first, `mons` its monitors `[{w,h,name,main}]`, `favs`, `lang`, `skin`, `power`, `boot` (after a restart Cookimote
-comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name}`, `new` (it is on the list since just now), `wide` (whether the PC can be reached over the internet right now), `road` and `icon` (by the page on the internet only; `icon`: it came with the invitation for an icon, and nothing but `agent` with `home` true counts until that is there).
+comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name}`, `files` (what the PC has for this phone, see [below](#files-from-the-pc)), `new` (it is on the list since just now), `wide` (whether the PC can be reached over the internet right now), `road` and `icon` (by the page on the internet only; `icon`: it came with the invitation for an icon, and nothing but `agent` with `home` true counts until that is there).
 
 ### Messages from the PC
 
@@ -189,10 +190,34 @@ comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `
 | `{"t":"road","v":"near"\|"far"}` | the phone came home, or left |
 | `{"t":"wide","v":BOOL}` | the way over the internet has come or gone |
 | `{"t":"invite","u":PAGE,"n":N,"i":COVERED}` | the answer to `wider`. The address is `PAGE + "#i=" + text`, with `text` = `i` xor `hmac(cover, "invite:"+n)` in blocks of 32 bytes; from the second block on the text is `"invite:"+n+":"+block`. |
+| `{"t":"files","l":[…]}`, `{"t":"sent","id":ID,"p":0…1}` | [files from the PC](#files-from-the-pc): all there are for this phone, and how much of some has arrived |
 | `{"t":"devs","l":[{"id","name","tablet","on","seen"}…],"me":ID}`, `{"t":"home","k":KEY}`, `{"t":"move","i":TEXT}`, `{"t":"icon","i":TEXT}` | the answers to the messages of the same name |
 | `{"t":"iconed"}` | such an invitation was used just now |
 | `{"t":"bye","why":"sleep"\|"off"\|"restart"\|"failed"}` | the PC is about to go away; `failed`: it stays after all |
 | `{"t":"no","why":"gone"\|"faroff"}` | this phone was taken off the list, this version is no longer safe from outside; then the connection ends |
+
+## Files from the PC
+
+Somebody chooses files on the PC, for one device. `{"t":"files","l":[…]}` is everything there is for this phone, the newest first. It comes whenever something has changed. A phone cannot ask what else there is on the PC.
+
+| In each | |
+| --- | --- |
+| `id` | its number |
+| `f` | the files, `[[name, bytes, type]…]`. Without the folders they are in. |
+| `size` | all of them together |
+| `s` | `wait`; `go`: some of it has been fetched; `there`: all of it has arrived, and for five minutes it can be fetched again; or why it cannot be had any more: `gone`, `changed`, `cloud` |
+| `asked` | it was on the clipboard, and this phone has asked for that (`GET /clip`) |
+| `k`, `n` | the key in the address below: `k` xor `hmac(cover, "files:"+n)`, in blocks like `invite`. By the page on the internet it is not covered, and `n` is empty |
+| `at` | by the page on the internet: where the PC is at home, `http://…`. Otherwise null |
+
+There are two ways to fetch them.
+
+- **In pieces**, whichever way the phone came: `GET /get?id=ID&i=N&from=BYTE&n=BYTES`, for file number N, counted from 0, and at most 1 MB at a time. With `&look=1` it is fetched in advance and does not count as taken. `GET /thumb?id=ID&i=N`
+  is a small picture of a photo or a film. The phone says `got` once it has everything.
+- **By the browser itself**, at home only: `at + "/get/" + key + "/" + N + "/" + any name`, as large as it may be, and in parts (`Range`) if it goes on after a break. `all` instead of N: all of them in one zip file. `?see=1` shows a photo,
+  `?page=1` is a small page that leads to the file. The address opens nothing else, works for this phone alone and for a day at most.
+
+409: the PC is still getting it from the cloud. 423: another program holds it, so try again. 404 and 410: it is over.
 
 ## The live screen
 
@@ -214,9 +239,10 @@ knows how much the way can carry. What stands still is sent once more in fine qu
 | | |
 | --- | --- |
 | `POST /up?n=NAME` | a file; answered by `{"name":NAME IT GOT}`. 507: the disk is full. 411: it did not say how large it is. |
-| `GET /clip` | the clipboard of the PC. The first byte says what follows: `t` text (UTF-8), `i` a PNG picture, `n` nothing, `f` files, `b` it is too large (more than 1 MB of text or 20 MB of picture; its size follows as text), `s` it is marked as a secret: `GET /clip?sure=1` gives it all the same |
+| `GET /clip` | the clipboard of the PC. The first byte says what follows: `t` text (UTF-8), `i` a PNG picture, `n` nothing, `f` files, and the `id` under which they come as [files from the PC](#files-from-the-pc), `b` it is too large (more than 1 MB of text or 20 MB of picture; its size follows as text), `s` it is marked as a secret: `GET /clip?sure=1` gives it all the same |
 | `POST /clip?k=t` or `k=i` | puts text or a PNG picture there |
 | `GET /art?v=PATH` | the picture that `now.art` names |
+| `GET /get?…`, `GET /thumb?…` | [files from the PC](#files-from-the-pc) |
 | `GET /theme/…` | files of the themes |
 | `GET /` | the page itself. From afar it is packed with gzip, or with `?plain=1` as it is. |
 
