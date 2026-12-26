@@ -114,9 +114,10 @@ browser goes there by itself.
 
 GitHub Pages: 100 GB a month. The page weighs about 80 KB once, and after that nothing unless it changes.
 
-Cloudflare Workers, free: 100,000 requests a day. A PC makes one whenever its line begins, a phone one for each connection; a message on a line counts a twentieth. Counted (`tests/measure_service.py`): a connection
-takes one request and two messages, a few more if addresses are found late. A PC that is on all day with a phone that connects 30 times needs about 40 requests, so one day is enough for roughly 2,000 such PCs. If it is used
-up, new connections wait until midnight UTC. Nobody pays anything: there is no card on file.
+Cloudflare Workers, free: 100,000 requests a day. A PC makes one whenever its line begins, a phone one for each connection, at home as well. A message on a line counts a twentieth, and as long as the window of the PC is
+open it sends one every three minutes, because its code is a new one then. A line on which nobody says anything costs nothing. Counted (`tests/measure_service.py`): a connection takes one request and two messages, a few
+more if addresses are found late. A PC that is on all day, whose phone is opened 50 times and whose window is open for an hour, needs about 60 requests, so one day is enough for roughly 1,600 such PCs. With 150 times it
+is enough for about 600. If it is used up, new connections by the little page wait until midnight UTC, and the address at home goes on working. Nobody pays anything: there is no card on file.
 
 ## Setting it up
 

@@ -20,8 +20,8 @@ def far(s): return [x for x in s.state['phones'] if x['road'] == 'far']
 def errors(p): return [e for e in p.errors if 'net::ERR' not in e and 'WebSocket connection' not in e]
 class Place:
     """Networks, both parts on the internet, a PC and a browser."""
-    def __init__(s, pw, on=True, hub={}, env={}, **net):
-        s.net = Net(**net); s.hub = s.net.hub(**hub); s.door = s.net.door(); s.pc = s.net.pc(on=on, env=env); s.b = s.net.browser(pw); s.pw = pw
+    def __init__(s, pw, on=True, hub={}, env={}, live=True, **net):
+        s.net = Net(**net); s.hub = s.net.hub(**hub); s.door = s.net.door(); s.pc = s.net.pc(on=on, env=env, live=live); s.b = s.net.browser(pw); s.pw = pw
     def phone(s, url, **k): return Far(s.pw, s.pc, url, browser=s.b, **k)
     def let(s, **k): p = s.phone(invitation(s.pc), **k); same = letin(s.pc, p); assert on(p), state(p); return p, same
     def end(s): s.b.close(); s.pc.stop(); s.hub.stop(); s.door.stop(); s.net.close()
@@ -255,7 +255,31 @@ def s_until(f, sec):
         time.sleep(.1)
     return bool(f())
 
-PARTS = dict(way=way, house=house, more=more, six=six, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages)
+def older(pw):
+    """From an older version to this one and back. COOKIMOTE_OLDER is a folder with cookimote-3.1.0 and others in it; without it this is left out. tests/windows/updating.py does the same with the files people have."""
+    import common, glob; there = sorted(glob.glob(os.environ.get('COOKIMOTE_OLDER', '-') + '/cookimote-3*')); real = common.EXE; THIS, THAT = "info.build === 'this'", "info.build !== 'this'"
+    for exe in there:
+        v = exe.rsplit('-', 1)[1]; common.EXE = exe; w = Place(pw, on=False, live=False); s = w.pc; w.net.go('home'); time.sleep(1)
+        def has(p, what):
+            try: return p.until(f"typeof live !== 'undefined' && live && {what}", 60000)
+            except TimeoutError: return False
+        told = lambda *l: (s.state['phones'], s.state['remote'], [state(p) for p in l])
+        def put(e, **k):
+            nonlocal s; s.p.kill(); s.p.wait(); common.EXE = e; s = w.pc = w.net.pc(on=False, home=s.home, live=False, **k)
+        s.win.send('{"t":"remote","v":true}'); s.until(lambda st: st['remote']['up'], 10); s.win.send('{"t":"invite","id":""}'); s.until(lambda st: st['remote']['invite']); time.sleep(.3)
+        f = w.phone(s.get('/test/invite')['u']); letin(s, f); c(f'{v}: a phone with remote access', on(f), state(f)); f.wait(700); f.ev('closeSheet()'); f.wait(600); f.ev('closeSheet()'); f.ev("ask({ t: 'skin', v: 'oven' }); 0"); f.wait(1500); f.ev("store.set('add', 1); addSheet(''); 0"); f.until("location.hash.startsWith('#m=')", 16000); i = w.phone(f.g.url, standalone=True); c(f'{v}: its icon', on(i), state(i)); f.ev('closeSheet()')
+        h = Phone(pw, s, url=s.link(), browser=w.b, standalone=False).on(); h.ev("store.set('add', 1)"); h.wait(900); h.ev('closeSheet()'); h.wait(300); l = Phone(pw, s, url=h.g.url, browser=w.b, standalone=True).on(); names = sorted(d['name'] for d in s.state['devices']); print('     ', names)
+        put(real, env={'COOKIMOTE_BUILD': 'this'})
+        c(f'{v} → this one: the phone with remote access is back by itself', has(f, THIS), told(f)); c('  … and its icon', has(i, THIS), told(i)); c('  … and the icon that was made from the address at home, which stays there', has(l, THIS) and l.ev('way.home'), l.g.url)
+        c('  … the page at the address at home is back too, and goes to the page that works everywhere', has(h, THIS + ' && !way.home'), h.g.url); c('  … nobody is asked anything', not s.state['remote']['ask']); c('  … the same phones, the same theme', sorted(d['name'] for d in s.state['devices']) == names and s.state['skin'] == 'oven', (s.state['devices'], s.state['skin']))
+        # an icon that is made now
+        h.until("location.hash.startsWith('#m=')", 16000); n = w.phone(h.g.url, standalone=True); c('  … a new icon works', on(n) and not s.state['remote']['ask'], state(n))
+        w.net.go('wifi'); c('  … all of them from another network too', all(has(p, "info.road === 'far'") for p in (f, i, h, n)), told(f, i, h, n))
+        put(exe); c(f'back to {v}: the phone with remote access is in', has(f, THAT), told(f)); c('  … its icon', has(i, THAT), told(i)); c('  … and what was made meanwhile: the page', has(h, THAT), told(h)); c('  … and the new icon', has(n, THAT), told(n)); w.net.go('home'); c('  … and the icon from the address at home', has(l, THAT), l.g.url); c('  … with the same phones', sorted(d['name'] for d in s.state['devices']) == names, s.state['devices'])
+        put(real, env={'COOKIMOTE_BUILD': 'this'}); c('this one once more: all are in', all(has(p, THIS) for p in (f, i, h, n, l)), told(f, i, h, n, l)); c('no page errors', not any(errors(p) for p in (f, i, h, n, l)), [errors(p)[:2] for p in (f, i, h, n, l)]); w.end(); common.EXE = real
+    if not there: print('      (no older version here, so that is not tried)')
+
+PARTS = dict(way=way, house=house, more=more, six=six, everything=everything, screen=screen, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages, older=older)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS:

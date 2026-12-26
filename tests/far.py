@@ -1,7 +1,7 @@
 """Remote access in the tests: the introduction service in Cloudflare's own runtime, the little page on a server of its own, and a PC that knows both.
 Everything runs on this machine. `Net` puts the parts into networks of their own, each behind a router that translates addresses as those at home do."""
 import atexit, functools, http.server, json, os, socket, subprocess, sys, tempfile, threading, time
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, os.path.join(ROOT, 'door'))
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); sys.path.insert(0, os.environ.get('COOKIMOTE_DOOR') or os.path.join(ROOT, 'door'))      # COOKIMOTE_DOOR: the folder "door" of another version, such as the one that is online
 from build import build
 from common import Server, Phone, sync_playwright, MINI, SAFE
 
