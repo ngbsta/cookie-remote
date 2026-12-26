@@ -16,7 +16,7 @@
      where()                 { at, lasts }: the address in the settings, and whether it stays (left out if there is nothing to say about that)
      home                    whether it leads over the home network and nowhere else
    Only at home:   wider(v, kept)    the address that makes this phone one from afar as well, out of the invitation the PC has sent
-                   given(k, n, aside) where the browser itself finds what the PC has for this phone. aside: under another name of the PC than the one of this page
+                   given(k, n, aside) where the browser itself finds what the PC has for this phone. aside: at another port or address of the PC than this page
    Only from afar: local()           the PC's address at home
    A page that comes from the internet brings a way of its own, see door/. tests/test_code.py compares this list with what the page uses. */
 const way = window.WAY || (() => {
@@ -28,7 +28,7 @@ const way = window.WAY || (() => {
   if (old && !store.get('key', '')) store.set('key', old);
   const number = a => /^\d+(\.\d+){3}(:|$)/.test(a), pack = o => encodeURIComponent(JSON.stringify(o));
   const proof = (key, who, a, b) => hmac(key, who + ':' + a + ':' + b), word = () => hex(crypto.getRandomValues(new Uint8Array(12)));
-  let ws = null, turn = 0, token = '', base = '', tries = 0, covers = '', ports = [], beside = '';
+  let ws = null, turn = 0, token = '', base = '', tries = 0, covers = '', ports = [];
 
   /* Where to knock: at the address that worked last, and in between at all the others. Some of those may lead nowhere, a PC with
      a VPN has such, and each one costs seconds. So the good one gets every other turn. */
@@ -37,18 +37,12 @@ const way = window.WAY || (() => {
     const l = [...new Set([...(from ? [from] : []), ...store.get('addr', []).map(a => a.replace('http://', ''))])].filter(x => x !== good);
     return n < 2 || n % 2 || !l.length ? good : l[(n / 2 - 1) % l.length];
   }
-  /* Which PC is at an address, if any. */
-  const ask = async (a, ms) => { const c = new AbortController(), k = setTimeout(() => c.abort(), ms); try { return await (await fetch(a + '/id', { cache: 'no-store', signal: c.signal })).json(); } catch (e) { return {}; } finally { clearTimeout(k); } };
   /* A lasting address of this same PC, if this page does not have one yet. */
   async function lasting(ms) {
-    const me = 'http://' + from, here = await ask(me, ms), l = here.names || []; if (l.includes(me)) return '';
-    for (const a of l) if ((await ask(a, ms)).id === here.id) return a;
+    const ask = async a => { const c = new AbortController(), k = setTimeout(() => c.abort(), ms); try { return await (await fetch(a + '/id', { cache: 'no-store', signal: c.signal })).json(); } catch (e) { return {}; } finally { clearTimeout(k); } };
+    const me = 'http://' + from, here = await ask(me), l = here.names || []; if (l.includes(me)) return '';
+    for (const a of l) if ((await ask(a)).id === here.id) return a;
     return '';
-  }
-  /* The same PC under another name than the one in the address of this page: what it says of itself, and what the router may call it. Only one that answers this phone. */
-  async function around(v) {
-    const [h, p] = from.split(':'), l = [...(v.addr || []), 'http://' + String(v.pc).toLowerCase() + (p ? ':' + p : '')].filter(a => a.slice(7).split(':')[0] !== h);
-    const r = await Promise.all(l.map(a => ask(a, 3000))); beside = l.find((a, i) => r[i].id === v.id) || '';
   }
   function keep(k) {
     store.set('own', k.d + '.' + k.s); keys = [{ own: k }];
@@ -93,7 +87,7 @@ const way = window.WAY || (() => {
         const build = v.build || v.ver;
         if (build !== '%BUILD%' && here && store.get('ver', '') !== build) { store.set('ver', build); if (store.get('ver', '') === build) return host.page.anew(); }
         token = hmac(key.s, 'http:' + nonce).slice(0, 32); covers = hmac(key.s, 'cover:' + nonce); in_ = true; good = to; base = here ? '' : 'http://' + to; tries = 1;      // the next attempt comes after a loss: it already knows that something is wrong
-        if (v.addr) store.set('addr', v.addr); ports = v.ports || []; if (ours && host.keep.aside) around(v);
+        if (v.addr) store.set('addr', v.addr); ports = v.ports || [];
         tell.ready(v, !!(v.new && (how.ticket || how.code)));
       } else if (v.t === 'no') {
         if (v.why === 'wait') over('wait', v.s); else if (v.why === 'ask') over('ask'); else if (v.why === 'old') over('old', v.who);
@@ -131,11 +125,11 @@ const way = window.WAY || (() => {
     where() { const at = ours ? from : good, l = store.get('addr', []).map(a => a.replace('http://', '')).find(a => /\.local(:|$)/.test(a)); return { at: number(at) ? at : l || at, lasts: !number(at) }; },
     /* The invitation is covered, so that nobody else on this network can read it. */
     wider: (v, kept) => v.u + '#i=' + unmask(v.i, covers, 'invite:' + v.n) + '&s=' + pack(kept),
-    /* An icon opens what has the address of its own page in the place of that page, and from iOS 26 on everything under the same name, whatever its port. So a window of its own gets
-       another name of the PC. In a network where none is found, the other port, which is there wherever this one is: that is enough for iOS 18, and get.html has a way back. */
+    /* An icon opens what has the address of its own page in the place of that page. So a window of its own gets the PC's other port, which is there wherever this one is, and only
+       if there is none another address: a name is not found in every network. */
     given(k, n, aside) {
-      const [h, p] = (base ? good : from).split(':'), q = ports.find(x => x !== +(p || 80));
-      return ((aside && (beside || (q && 'http://' + h + (q === 80 ? '' : ':' + q)))) || base) + '/get/' + unmask(k, covers, 'files:' + n);
+      const [h, p] = (base ? good : from).split(':'), q = ports.find(x => x !== +(p || 80)), o = aside && (q ? 'http://' + h + (q === 80 ? '' : ':' + q) : store.get('addr', []).find(a => a !== 'http://' + (base ? good : from)));
+      return (o || base) + '/get/' + unmask(k, covers, 'files:' + n);
     },
   };
 })();

@@ -81,7 +81,7 @@ async function take(id) {
       let l = n.early && await n.early;
       if (!l) {
         if (notes[id] !== n || n.at !== 'take') return;      // it was called off meanwhile
-        const run = n.run = ++turns; host.awake(true); try { l = await fetched(x, n.from, to, false, p => { n.p = p; knock(); drawInbox(); }, () => n.run === run); } catch (e) { n.why = e.why === 'locked' ? 'file-locked' : 'clipNo'; if (e.why !== 'locked') oops.add('a file did not get here: ' + (e.why || e)); }
+        const run = n.run = ++turns; host.awake(true); try { l = await fetched(x, n.from, to, false, p => { n.p = p; knock(); drawInbox(); }, () => n.run === run); } catch (e) { n.why = e.why === 'locked' ? 'file-locked' : 'clipNo'; }
         awakeAgain(); if (n.run !== run) return; n.run = 0;
       }
       if (!l) { if (notes[id] === n) { n.at = 'later'; n.fell = now(); if (n.why) toast(t(n.why), true, 5000); putOff(id); } return; }
@@ -94,11 +94,10 @@ async function take(id) {
     }
     else {
       // The menu only opens with a tap. The one that asked for it still counts for a few seconds, and if that was too long ago another one is needed.
-      // An iPhone that has said nothing about its menu may still do so later on.
-      const no = await host.keep.hand(n.files, () => { if (notes[id] === n && to >= x.f.length) over(id, 'got'); }); if (no && notes[id] !== n) return; n.late = no === 'late' ? (n.late || 0) + 1 : 0;
-      if (no === 'lost' || (no === 'late' && n.late < 4)) { if (no === 'lost') oops.add('saving: nothing was heard of the menu'); n.at = 'here'; knock(); drawInbox(); return; }
+      const no = await host.keep.hand(n.files); if (no && notes[id] !== n) return;
+      if (no === 'late') { n.at = 'here'; knock(); drawInbox(); return; }
       if (no === 'never' && nearby()) { n.only = 'open'; n.files = null; n.at = 'new'; ask({ t: 'file', id, do: 'back' }); knock(); drawInbox(); return; }      // not for this kind of file: then the browser fetches it by itself
-      if (no) { if (x.size > HAND) n.files = null; n.at = 'later'; ask({ t: 'file', id, do: 'back' }); putOff(id); if (no !== 'no') { oops.add('saving: ' + no); if (nearby()) { n.only = 'open'; n.files = null; } toast(t('clipNo'), true); } return; }      // then the next tap goes the other way
+      if (no) { if (x.size > HAND) n.files = null; n.at = 'later'; ask({ t: 'file', id, do: 'back' }); putOff(id); if (no !== 'no') toast(t('clipNo'), true); return; }
     }
     n.from = n.files.length > to - n.from ? x.f.length : to; n.files = null; if (n.from >= x.f.length) return over(id, 'got');
     if (notes[id] !== n) return;

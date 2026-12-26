@@ -20,10 +20,10 @@ li{display:grid;grid-template-columns:40px 1fr;gap:14px;align-items:center;backg
 svg{width:40px;height:40px;padding:8px;border-radius:12px;background:#26376f;fill:none;stroke:#e9eef9;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 p.t{margin-top:22px;color:#c9d4f2}
 a{display:block;margin-top:26px;padding:15px;border-radius:16px;background:#dbe4fb;color:#0b1230;font-weight:700;text-decoration:none;-webkit-tap-highlight-color:transparent}
-.in #go{background:none;color:#c9d4f2;font-weight:500;text-decoration:underline;text-underline-offset:3px;margin-top:12px;padding:13px}
+.in a{background:none;color:#c9d4f2;font-weight:500;text-decoration:underline;text-underline-offset:3px;margin-top:12px;padding:13px}
 .b{margin-top:16px;color:#a9b7de;font-size:15px}
-@media (max-height:420px){img{width:52px;height:52px;border-radius:13px}h1{margin-top:10px;-webkit-line-clamp:2}ol{margin-top:14px}li{padding:8px 12px}p.t{margin-top:12px}a,.in #go{margin-top:12px;padding:10px}.b{margin-top:8px}}
-body:not(.in) .in1,.in .out1,body:not(.saf) .saf1,body:not(.oth) .oth1,.big.in #go,body:not(.bare) #home,.bare ol,.bare .b{display:none}
+@media (max-height:420px){img{width:52px;height:52px;border-radius:13px}h1{margin-top:10px;-webkit-line-clamp:2}ol{margin-top:14px}li{padding:8px 12px}p.t{margin-top:12px}a,.in a{margin-top:12px;padding:10px}.b{margin-top:8px}}
+body:not(.in) .in1,.in .out1,body:not(.saf) .saf1,body:not(.oth) .oth1,.big.in a{display:none}
 </style>
 </head>
 <body>
@@ -38,18 +38,14 @@ body:not(.in) .in1,.in .out1,body:not(.saf) .saf1,body:not(.oth) .oth1,.big.in #
 <p class="t saf1">%files%</p>
 <p class="t oth1">%among%</p>
 <a id="go" href="%FILE%"><span class="in1">%here%</span><span class="out1">%again%</span></a>
-<a id="home" href="#">‹ Cookimote</a>
 <p class="b">%back%</p>
 </main>
 <script nonce="%N%">
 (() => {
   const ua = navigator.userAgent, apple = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), SIZE = %SIZE%;
   // From an icon on an iPhone this stands in a view that lies over the page with the touchpad. It cannot keep a file by itself, but Safari can.
-  const inside = apple && navigator.standalone === true, l = document.documentElement.lang, tall = innerHeight > innerWidth; let n = SIZE, i = 0;
-  // That view has bars of its own, with the compass. An icon from before 3.2 may put this in the place of its page instead, and then there is nothing around it and no way back but one of ours.
-  const bare = inside && (tall ? Math.max : Math.min)(screen.width, screen.height) - innerHeight < (tall && /iPhone|iPod/.test(ua) ? 90 : 40);
-  document.body.className = (inside ? 'in' : apple ? 'saf' : 'oth') + (bare ? ' bare' : '') + (SIZE > 200 * 1048576 ? ' big' : '');
-  document.getElementById('home').onclick = e => { e.preventDefault(); history.back(); };
+  const inside = apple && navigator.standalone === true, l = document.documentElement.lang; let n = SIZE, i = 0;
+  document.body.className = (inside ? 'in' : apple ? 'saf' : 'oth') + (SIZE > 200 * 1048576 ? ' big' : '');
   for (; n >= 1000 && i < 3; i++) n /= 1024;
   const d = i > 1 && n < 100 ? 1 : 0; document.getElementById('w').textContent = n.toLocaleString(l, { minimumFractionDigits: d, maximumFractionDigits: d }) + '\u00a0' + (l === 'fr' ? ['o', 'Ko', 'Mo', 'Go'] : ['B', 'KB', 'MB', 'GB'])[i];
   const go = document.getElementById('go'); if (apple && !inside) go.href += '?keep=1';      // or Safari would show a PDF instead of asking

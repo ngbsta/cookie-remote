@@ -268,6 +268,36 @@ final class Phones: XCTestCase {
         for b in ["Allow", "Allow Full Access", "Allow Access to All Photos", "OK"] where home.alerts.buttons[b].firstMatch.exists { home.alerts.buttons[b].firstMatch.tap(); rest(2) }
         check("  … and the phone has kept it", until(20) { self.kept.count >= was + more }, "\(kept.suffix(5)) \(was)"); shot(tag + "4-after"); alive(what)
     }
+
+    /// What comes after a tap on "Get", for a while: the menu, or nothing.
+    func look(_ tag: String, _ what: String, _ files: [String], _ how: [String], early: Bool = false) {
+        let was = kept.count; give(files.joined(separator: "|")); let there = thing("Get").waitForExistence(timeout: 15); if !early { rest(2) }; shot(tag + "1"); let t0 = Date(); _ = tap("Get")
+        let came = until(25) { self.menu }; let t = -t0.timeIntervalSinceNow; rest(1.5); shot(tag + "2")
+        note("\(what): notice \(there), menu \(came) after \(String(format: "%.1f", t)) s; page: \(words(page).prefix(260))")
+        if came {
+            let w = pick(how); note("   picked '\(w)'"); rest(3); if w == "Save to Files" { save() }
+            for b in ["Allow", "Allow Full Access", "Allow Access to All Photos", "OK"] where home.alerts.buttons[b].firstMatch.exists { note("   alert: \(b)"); home.alerts.buttons[b].firstMatch.tap(); rest(2) }
+        }
+        _ = until(12) { self.kept.count > was }; rest(2); shot(tag + "3"); note("   kept \(kept.count - was); page now: \(words(page).prefix(260))")
+        check("\(what)", came && kept.count > was, words(page))
+        for b in ["Cancel", "Not now", "Close"] where thing(b).exists { note("   tap on \(b)"); _ = tap(b) }; rest(1)
+        note("   and then: \(words(page).prefix(200))")
+    }
+    func testTwice() {
+        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }; quiet()
+        ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(150) { self.far > 0 }, words()); rest(3); done(); rest(1)
+        let i = icon("Cookimote", "f"); check("there is an icon", i.exists, words(home)); guard i.exists else { return through() }; safari.terminate(); _ = until(30) { self.far == 0 }; open(i, "g0"); check("the icon is in", until(60) { self.far > 0 }, words(web)); page = web; rest(3); done(); _ = tap("Later"); rest(1)
+        look("ga", "1 a photo", ["IMG_0001.png"], ["Save Image"])
+        look("gb", "2 another photo", ["IMG_0002.png"], ["Save Image"])
+        look("gc", "3 a film of 8 MB, into the photos", ["fetih_v1.mp4"], ["Save Video"])
+        look("gd", "4 a film again, at once, into the files", ["fetih_v2.mp4"], ["Save to Files"], early: true)
+        web.terminate(); _ = until(30) { self.far == 0 }; open(i, "g1"); check("the icon is in again", until(60) { self.far > 0 }, words(web)); rest(3)
+        look("ge", "5 after a new start: a film", ["fetih_v3.mp4"], ["Save Video", "Save to Files"], early: true)
+        look("gf", "6 and a photo", ["IMG_0003.png"], ["Save Image"])
+        look("gg", "7 and a document", ["Vertrag.pdf"], ["Save to Files"])
+        look("gh", "8 and one more film", ["fetih_v4.mp4"], ["Save Video", "Save to Files"])
+        through()
+    }
     func testFiles() {
         continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }; quiet()
         ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(150) { self.far > 0 }, words()); rest(3); done(); rest(1)
@@ -317,11 +347,10 @@ final class Phones: XCTestCase {
         ask("/open?u=" + enc(ask("/link"))); check("by the address of the PC", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(3); done(); rest(1); photo("IMG_0077.png", "Safari")
         give("Vertrag ü.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("Safari, a PDF"); fetched("Safari", "Vertrag", 192)
         let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1)
-        // Where the network knows no other name of the PC, iOS 26 puts the small page in the place of this one, without anything around it.
-        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion > 18 {
-            give("Notiz.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); let b = thing("‹ Cookimote"); check("from the icon, no other name of the PC: a small page with a way back", b.waitForExistence(timeout: 12) && !says("compass"), words()); shot("hI2-bare")
-            if b.exists { _ = tap("‹ Cookimote") }; rest(3); alive("Icon, back from there"); if thing("Later").exists { _ = tap("Later") }
-        }
+        // A network that knows no other name of the PC. If the phone puts the small page in the place of this one, that has a way back of its own.
+        give("Notiz.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(4); let bare = thing("‹ Cookimote").exists, over = !bare && says("compass") && web.buttons["Open in Safari"].firstMatch.waitForExistence(timeout: 5); shot("hI2-page"); note(bare ? "in the place of this page" : "over this page")
+        check("from the icon, no other name of the PC: a small page, and a way on or back", bare || over, words()); if bare { _ = tap("‹ Cookimote") } else { for b in ["Done", "Close"] where web.buttons[b].firstMatch.exists { web.buttons[b].firstMatch.tap(); break } }
+        rest(3); alive("Icon, back from there"); if thing("Later").exists { _ = tap("Later") }
         ask("/name"); web.terminate(); rest(2); open(i, "hJ"); check("the icon is in, and the PC has a name", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); rest(5); if thing("Later").exists { _ = tap("Later"); rest(1) }; photo("IMG_0088.png", "Icon")
         give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("the icon, a PDF"); fetched("Icon", "Anlage", 192); shot("hI6-app")
         through()

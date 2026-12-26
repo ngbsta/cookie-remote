@@ -1,5 +1,4 @@
 body{position:fixed;inset:0;touch-action:none}
-.aside{position:fixed;left:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none}      /* a window of its own, see host.keep */
 #app{position:absolute;inset:0;--st:max(env(safe-area-inset-top),0px);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);
   display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "tabs" "views" "deck";padding-top:calc(var(--st) + var(--top,6px));overflow:hidden}
 /* Opened from the home screen on iOS 26. The system leaves a strip as high as its status bar below the page, unless the document is at least as

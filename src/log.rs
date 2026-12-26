@@ -124,7 +124,7 @@ pub fn harmless(s: &str) -> String {
         let path = w.contains('\\') || w.matches('/').count() > 1 || (w.starts_with('/') && w.len() > 1);
         if w.contains("://") || w.contains('@') || digits('.', 3) || (digits(':', 2) && w.matches(':').count() > 2) || (path && !w.contains(".rs:") && !w.contains(".js")) { "…" } else { w }
     });
-    crate::util::clip(&words.collect::<Vec<_>>().join(" "), 220).to_string()
+    crate::util::clip(&words.collect::<Vec<_>>().join(" "), 1000).to_string()
 }
 
 /// An error of the system. Windows has no words for some, but every one has a number.

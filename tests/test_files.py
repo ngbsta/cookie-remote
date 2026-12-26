@@ -222,7 +222,7 @@ def page(s,f):
         x=f.make('Vertrag & Anlage %20.pdf',9000); send(s,x); p.until(shown); p.wait(700)
         with p.c.expect_page() as w: p.tap('#noteg')
         w=w.value; w.wait_for_load_state()
-        c('  … anything else by a window of its own',w.evaluate('document.body.className')=='in' and w.inner_text('h1')=='Vertrag & Anlage %20.pdf',w.inner_text('body')); c('  … where the PC has no other name, at its other port',w.url.startswith('http://127.0.0.1:2763/get/'),w.url[:40]); w.close(); later(p); p.c.close(); s.until(lambda x:not x['phones'])
+        c('  … anything else by a window of its own',w.evaluate('document.body.className')=='in' and w.inner_text('h1')=='Vertrag & Anlage %20.pdf',w.inner_text('body')); c('  … where the PC has no other name, under its own',w.url.startswith('http://127.0.0.1:2762/get/'),w.url[:40]); w.close(); later(p); p.c.close(); s.until(lambda x:not x['phones'])
         p=phone(more=PLAIN,at='http://localhost:2762'); send(s,x); p.until(shown); p.wait(700)
         with p.c.expect_page() as w: p.tap('#noteg')
         w=w.value; w.wait_for_load_state(); c('  … and where it has one that answers, under that: an icon keeps everything under its own name in its own window',w.url.startswith('http://127.0.0.1:2762/get/') and w.inner_text('h1')=='Vertrag & Anlage %20.pdf',w.url[:40]); w.close(); later(p); p.c.close(); s.until(lambda x:not x['phones'])
