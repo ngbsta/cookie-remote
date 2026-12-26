@@ -250,7 +250,7 @@ pub fn row_tip() -> &'static str {
     let (eleven, new) = (build >= 22000, build > 26300 || (build >= 26200 && patch >= 9818));
     // Some have brought the menu of Windows 10 back this way. The new one no longer minds that.
     let old = !new && Reg::open(HKEY_CURRENT_USER, "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", KEY_READ).is_some_and(|k| k.get("").is_none_or(|v| v.is_empty()));
-    if eleven && !old { "shift" } else { "plain" }
+    if eleven && !old { "shift" } else { "click" }
 }
 
 // ---- what this program is started for besides ----

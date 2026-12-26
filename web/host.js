@@ -104,7 +104,7 @@ const host = (() => {
     /* Files that came from the PC, into the place where this phone keeps such things. No page can put anything there by itself, and how it goes depends on the browser:
          hand(files)   the phone's own menu with the files in it, as in any other app. An iPhone has that, on a page with https, for somebody who has just tapped.
                        Promises "" if something was done with them, else "late" (the tap was too long ago), "no" (closed again), "never" (not with such files) or "failed"
-         put(file)     among the downloads. Everything but an iPhone does that
+         put(file)     among the downloads. Everything but an iPhone does that. Promises when the next one may come: a browser that has something to ask forgets one while its question is up
          open(at)      the browser fetches it by itself from this address, and the page stays where it is. aside: that needs a window of its own, and so an address that is not the one of this page
          most          how many bytes a page may hold in its hands for one of the first two
          warns(way)    whether the browser may call it insecure, if it goes that way: "put", or "open", which never has https */
@@ -117,7 +117,10 @@ const host = (() => {
           if (!navigator.canShare({ files })) return 'never';
           try { await navigator.share({ files }); return ''; } catch (e) { return { AbortError: 'no', NotAllowedError: 'late' }[e.name] || 'failed'; }
         }),
-        put: !apple && (file => { const u = URL.createObjectURL(file); press(u, { download: file.name }); setTimeout(() => URL.revokeObjectURL(u), 120000); }),
+        put: !apple && (async file => {
+          const u = URL.createObjectURL(file), had = document.hasFocus(), t = Date.now(); press(u, { download: file.name }); setTimeout(() => URL.revokeObjectURL(u), 120000);
+          do await new Promise(r => setTimeout(r, 350)); while (had && !document.hasFocus() && Date.now() - t < 60000);
+        }),
         open(at) { press(at + (aside ? '?page=1' : ''), aside ? { target: '_blank', rel: 'noopener' } : {}); },
       };
     })(),

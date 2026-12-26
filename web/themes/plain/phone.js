@@ -61,7 +61,7 @@ const layout = {
   step: s => esc(s).replace(/^(.{12,}?[.。]) (.+)$/, '<div>$1<small>$2</small></div>'), timer: () => keyNow(), favs: () => again('cuts'), placed,
   devs(v) { if (!counting) return false; counting = false; if (at('rest') && $('devs')) $('devs').firstChild.textContent = dec(v.l.length); return true; },
   tapped(box, x, y, n) {
-    const i = document.createElement('i'); i.className = n > 1 ? 'halo full' : 'halo'; i.style.left = x + 'px'; i.style.top = y + 'px'; box.append(i);
+    const i = document.createElement('i'); i.className = n > 1 ? 'p-halo p-full' : 'p-halo'; i.style.left = x + 'px'; i.style.top = y + 'px'; box.append(i);
     i.animate(calm.matches ? [{ opacity: .5 }, { opacity: 0 }] : [{ opacity: .5, transform: 'scale(.4)' }, { opacity: 0, transform: 'scale(1)' }], { duration: 320, easing: 'ease-out' }).onfinish = () => i.remove();
   },
   /* ---- pages that are the page's own ones, put together in another way ---- */

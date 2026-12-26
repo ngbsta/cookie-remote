@@ -87,7 +87,7 @@ async function take(id) {
       if (!l) { if (notes[id] === n) { n.at = 'later'; n.fell = now(); if (n.why) toast(t(n.why), true, 5000); putOff(id); } return; }
       n.files = l;
     }
-    if (kind === 'put') { for (const f of n.files) { host.keep.put(f); if (f !== n.files.at(-1) || to < x.f.length) await new Promise(r => setTimeout(r, 350)); } }
+    if (kind === 'put') { for (const f of n.files) { const next = host.keep.put(f); if (f !== n.files.at(-1) || to < x.f.length) await next; } }
     else {
       // The menu only opens with a tap. The one that asked for it still counts for a few seconds, and if that was too long ago another one is needed.
       const no = await host.keep.hand(n.files); if (no && notes[id] !== n) return;
