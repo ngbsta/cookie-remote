@@ -94,10 +94,6 @@ Letters go through the introduction service, a WebSocket at `wss://SERVICE/1/HUB
 
 `away` means: the PC is not there, or there is none, or it does not know this slot. Nobody learns which.
 
-A phone that gets no WebSocket through does the same with plain requests: `POST https://SERVICE/1/HUB/SLOT` with its first LETTER as the body. The answer stays open and brings one JSON in each line, first
-`{"t":"call","n":N}` and then what the phone would have heard on the line. Further letters go to `POST https://SERVICE/1/HUB/SLOT/N`. The page does so if the line is not there after a second and a half. A letter that
-arrives twice counts once, because it carries a number.
-
 A letter is sealed with HPKE (RFC 9180: DHKEM(P-256, HKDF-SHA256), HKDF-SHA256, AES-128-GCM) in mode *Auth*, base64url of `enc (65) | ciphertext`.
 `info` is `cookimote remote 1`, `aad` is `KIND\nHUB\nSLOT`, the text is JSON.
 

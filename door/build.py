@@ -21,7 +21,7 @@ def build(out, signal='', stun=None, moved=''):
     paints = {m[2]: m[0] for m in re.finditer(r'<(\w+) id="([^"]+)"[^>]*>.*?</\1>', ''.join(re.findall(r'<defs>(.*?)</defs>', icons, re.S)), re.S)}; need = []; look = cookie
     while look:
         new = [i for i in re.findall(r'(?:url\(|href=")#([\w-]+)', look) if i in paints and i not in need]; need += dict.fromkeys(new); look = ''.join(paints[i] for i in new)
-    html = text('door', 'index.html').replace('%SIGNAL%', signal).replace('%SIGNAL_PLAIN%', 'http' + signal[2:]).replace('<!--COOKIE-->', '<defs>' + ''.join(paints[i] for i in need) + '</defs>' + re.sub(r'<defs>.*?</defs>', '', cookie, flags=re.S))
+    html = text('door', 'index.html').replace('%SIGNAL%', signal).replace('<!--COOKIE-->', '<defs>' + ''.join(paints[i] for i in need) + '</defs>' + re.sub(r'<defs>.*?</defs>', '', cookie, flags=re.S))
     files = {'index.html': html, 'door.js': js, 'manifest.webmanifest': json.dumps(dict(name='Cookimote', short_name='Cookimote', id='./', start_url='./', scope='./', display='standalone', background_color='#0b1230', theme_color='#152151', icons=[dict(src='icon-512.png', sizes='512x512', type='image/png'), dict(src='icon-180.png', sizes='180x180', type='image/png')]))}
     files['sw.js'] = text('door', 'sw.js').replace('%BUILD%', hashlib.sha256(''.join(files.values()).encode()).hexdigest()[:12])
     os.makedirs(out, exist_ok=True)
