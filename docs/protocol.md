@@ -205,7 +205,7 @@ Somebody chooses files on the PC, for one device. `{"t":"files","l":[…]}` is e
 | `id` | its number |
 | `f` | the files, `[[name, bytes, type]…]`. Without the folders they are in. |
 | `size` | all of them together |
-| `s` | `wait`; `go`: some of it has been fetched; `there`: all of it has arrived, and for five minutes it can be fetched again; or why it cannot be had any more: `gone`, `changed`, `cloud` |
+| `s` | `wait`; `go`: some of it has been fetched; `there`: all of it has arrived (if a browser fetched it by itself, it can do so again for five minutes: some ask twice); or why it cannot be had any more: `gone`, `changed`, `cloud` |
 | `asked` | it was on the clipboard, and this phone has asked for that (`GET /clip`) |
 | `k`, `n` | the key in the address below: `k` xor `hmac(cover, "files:"+n)`, in blocks like `invite`. By the page on the internet it is not covered, and `n` is empty |
 | `at` | by the page on the internet: where the PC is at home, `http://…`. Otherwise null |

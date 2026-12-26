@@ -178,10 +178,9 @@ function fileSheet(id) {
     $('fd').onclick = () => { buzz(); chosen(); over(id, 'no'); }; if ($('fs')) $('fs').onclick = () => { buzz(); chosen(); take(id); };
   }, null, 'file');
 }
-/* Photos on a page that may not hand anything over: they are shown, and a long press keeps them. */
+/* Photos on a page that may not hand anything over: they are shown, and a long press keeps them. Whoever does not get on with that has them as a file. */
 function pictures(x) {
-  const all = many(x) ? `<button class="btn wide" id="fall">${esc(t('fileZip'))}</button>` : '';
-  sheet(() => `<h2 class="fname">${esc(fileTitle(x))}</h2><p>${esc(t('picHold'))}</p><div class="pics${many(x) ? ' n' : ''}">${x.f.map((f, i) => `<img class="got" loading="lazy" alt="${esc(f[0])}" src="${esc(address(x, i))}?see=1">`).join('')}</div>${all}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => {
-    $('ok').onclick = () => { buzz(); chosen(); over(x.id, 'got'); }; if ($('fall')) $('fall').onclick = () => { buzz(); chosen(); host.keep.open(address(x, 'all')); };
+  sheet(() => `<h2 class="fname">${esc(fileTitle(x))}</h2><p>${esc(t('picHold'))}</p><div class="pics${many(x) ? ' n' : ''}">${x.f.map((f, i) => `<img class="got" loading="lazy" alt="${esc(f[0])}" src="${esc(address(x, i))}?see=1">`).join('')}</div><button class="btn wide" id="fall">${esc(t(many(x) ? 'fileZip' : 'fileDown'))}</button><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => {
+    $('ok').onclick = () => { buzz(); chosen(); over(x.id, 'got'); }; $('fall').onclick = () => { buzz(); chosen(); host.keep.open(address(x, many(x) ? 'all' : 0)); };
   }, null, 'pictures');
 }

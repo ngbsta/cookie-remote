@@ -24,7 +24,7 @@ pub struct Session {
     /// Known to both ends and never sent: covers what nobody else on the network may read. Empty where everything is encrypted anyway.
     cover: String,
     road: AtomicU8,
-    /// Where it speaks from, if it came past the web server.
+    /// Where it speaks from.
     at: Mutex<Option<IpAddr>>,
     /// When it did something on this PC last.
     used: AtomicU64,
@@ -41,8 +41,10 @@ pub struct Session {
     pub view: stream::View,
 }
 
-pub fn by_token(t: &str) -> Option<Arc<Session>> {
-    app().sessions.get().iter().find(|s| same(&s.token, t)).cloned()
+/// Whose request this is. Who has been put out is nobody any more, however long the end of the connection takes. And a token is only good at the
+/// address of the phone that got it: at home it goes over plain HTTP, and somebody else may have heard it.
+pub fn by_token(t: &str, ip: IpAddr) -> Option<Arc<Session>> {
+    app().sessions.get().iter().find(|s| same(&s.token, t)).filter(|s| !s.out.dead() && s.at() == Some(ip)).cloned()
 }
 
 struct Leave(Arc<Session>);
@@ -82,7 +84,12 @@ pub fn serve(ses: Arc<Session>, r: &mut dyn In, last: impl FnOnce() -> bool, ok:
     // The phone speaks every second. Silence means nothing may stay pressed.
     r.patience(Duration::from_millis(3000))?;
     let mut quiet = 0;
+    let mut out: Option<Instant> = None;
     loop {
+        // Who has been put out has a moment to hear why. It cannot stay by going on talking.
+        if ses.out.dead() && out.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(2) {
+            return Ok(());
+        }
         match r.next() {
             Ok(Some(Msg::Text(t))) => {
                 quiet = 0;
@@ -136,6 +143,10 @@ impl Session {
     /// True if that is something new.
     pub fn set_road(&self, r: Road) -> bool {
         self.road.swap(r as u8, Ordering::Relaxed) != r as u8
+    }
+    /// Taken off the list while something of it was still on its way.
+    pub fn removed(&self) -> bool {
+        self.out.dead() && app().device(&self.device).is_none()
     }
     pub fn at(&self) -> Option<IpAddr> {
         *self.at.get()

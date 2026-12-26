@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const DAY: Duration = Duration::from_secs(24 * 3600);
-/// So long something can be fetched once more after it has arrived: some browsers ask twice for what they keep once.
+/// So long something can be fetched once more after a browser has fetched it by itself: some ask twice for what they keep once, Safari for one, first for its question and then for the file.
 const AFTER: Duration = Duration::from_secs(300);
 /// Files at a time, and sendings that are remembered.
 const MOST: usize = 2000;
@@ -541,7 +541,11 @@ pub fn question() -> Value {
 pub fn said(from: &Session, id: &str, what: &str) {
     let Some(s) = find(id).filter(|s| s.device() == from.device) else { return };
     match what {
-        "got" if s.waits() => s.set(State::There),
+        "got" if s.waits() => {
+            s.set(State::There);
+            // The phone has it for certain, so no browser is going to ask once more: the address ends here.
+            s.now.get().end = None;
+        }
         "back" => {
             let mut n = s.now.get();
             if n.state != State::Going {

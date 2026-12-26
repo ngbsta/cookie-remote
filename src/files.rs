@@ -51,7 +51,7 @@ pub fn receive(from: &Arc<Session>, a: Ask) -> Answer {
         return Answer::no(507, "");
     }
     let name = safe_name(a.q("n"));
-    match store(a.body, size, &dir, &name) {
+    match store(a.body, size, &dir, &name, &|| from.removed()) {
         Ok(p) => {
             let shown = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(name);
             app().event("file", &[&shown, &from.name()]);
@@ -68,7 +68,8 @@ pub fn receive(from: &Arc<Session>, a: Ask) -> Answer {
     }
 }
 
-fn store(s: &mut dyn Read, size: u64, dir: &Path, name: &str) -> io::Result<PathBuf> {
+/// `end` says that nobody wants it any more.
+fn store(s: &mut dyn Read, size: u64, dir: &Path, name: &str, end: &dyn Fn() -> bool) -> io::Result<PathBuf> {
     fs::create_dir_all(dir)?;
     let tmp = Partial(dir.join(format!(".{}.part", crate::util::hex(&crate::util::random::<6>()))));
     let mut f = File::create(&tmp.0)?;
@@ -77,7 +78,7 @@ fn store(s: &mut dyn Read, size: u64, dir: &Path, name: &str) -> io::Result<Path
     while left > 0 {
         let want = (b.len() as u64).min(left) as usize;
         let r = s.read(&mut b[..want])?;
-        if r == 0 {
+        if r == 0 || end() {
             return Err(io::ErrorKind::UnexpectedEof.into());
         }
         f.write_all(&b[..r])?;

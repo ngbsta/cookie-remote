@@ -63,6 +63,9 @@ pub fn receive(from: &Arc<Session>, a: Ask) -> Answer {
     if a.body.read_exact(&mut body).is_err() {
         return Answer::no(500, "failed");
     }
+    if from.removed() {
+        return Answer::no(403, "");
+    }
     match put(from, a.q("k"), body) {
         Ok(()) => Answer::json(200, json!({})),
         Err(why) => Answer::no(if why == "big" { 413 } else { 500 }, why),

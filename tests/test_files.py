@@ -107,6 +107,7 @@ def wrong(s,f):
 def gone(s,f):
     a=Phone_(s,'Phone A'); s.until(lambda x:len(x['phones'])==1)
     def one(n,do,size=400000): p=f.make(n,size); send(s,p); a.until(lambda l:l and l[0]['f'][0][0]==n); do(p); return a.l[0],p
+    x,p=one('had.txt',lambda p:None); u=a.way(x,0); c('the phone fetches it in pieces',a.get(f"/get?id={x['id']}&i=0&from=0&n=1000000&s={a.w.token}")[2]==open(p,'rb').read()); a.tell(x,'got'); s.until(lambda y:y['sends'][0]['s']=='there'); r=a.get(u)[0]; c('  … and says that it has it: from then on the address is dead',r in(404,410),r)
     x,p=one('deleted.txt',os.remove); r=a.get(a.way(x,0)); c('deleted meanwhile: the phone gets the reason, in words',r[0]==410 and b'<html' in r[2] and a.until(lambda l:l[0]['s']=='gone'),(r,a.l)); c('  … and so does the PC',state(s,x['id'])=='gone')
     x,p=one('changed.txt',lambda p:open(p,'ab').write(b'!')); r=a.get(a.way(x,0)); c('changed meanwhile: not sent',r[0]==410 and a.until(lambda l:l[0]['s']=='changed'),(r[0],a.l)); a.tell(a.l[0],'no'); c('  … and taken off the list by hand',a.until(lambda l:all(y['id']!=x['id'] for y in l)),a.l)
     x,p=one('locked.txt',lambda p:s.set(locked=[p])); r=a.get(a.way(x,0)); c('another program holds on to it: not now, but it stays',r[0]==423 and state(s,x['id'])=='wait',(r[0],state(s,x['id']))); s.set(locked=[]); c('  … and once it is free it comes',a.get(a.way(x,0))[2]==open(p,'rb').read())
@@ -205,6 +206,9 @@ def page(s,f):
         w.value.close(); later(p); c('no page errors',not [e for e in p.errors if 'Failed to load resource' not in e],p.errors); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- an iPhone by the address at home, as with icons from before 3.2 ----
         p=phone(more=PLAIN); l=[f.make(f'foto {i}.jpg',30_000) for i in range(3)]; send(s,*l); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("$('sheetb').querySelectorAll('img.got').length===3"); c('without https: photos are shown, to be kept with a long press',p.ev("[...document.querySelectorAll('img.got')].every(i=>i.src.includes('?see=1'))")); p.g.locator('#ok').click(); p.wait(500); c('  … and "Done" is the end of it',p.ev('inbox.length')==0 and s.until(lambda x:x['sends'][0]['s']=='there'))
+        x=f.make('ein Foto.jpg',30_000); send(s,x); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("!!$('fall')"); p.wait(500)
+        with p.c.expect_page() as w: p.g.locator('#fall').click()
+        w=w.value; w.wait_for_load_state(); c('  … or as a file, by the way of everything else',w.inner_text('h1')=='ein Foto.jpg' and p.ev("!app.classList.contains('sheet')"),w.inner_text('body')); w.close(); later(p)
         x=f.make('Vertrag & Anlage %20.pdf',9000); send(s,x); p.until(shown); p.wait(700)
         with p.c.expect_page() as w: p.tap('#noteg')
         w=w.value; w.wait_for_load_state()
