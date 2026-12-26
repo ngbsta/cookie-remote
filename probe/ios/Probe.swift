@@ -110,7 +110,7 @@ final class Probe: XCTestCase {
                 for b in ["Allow", "Open"] where home.alerts.buttons[b].exists { home.alerts.buttons[b].tap(); rest(4); shot("X-\(k)-1b") }
                 let compass = web.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Safari' OR label == 'Close' OR label == 'Done'")).allElementsBoundByIndex.prefix(8).map { $0.label }
                 note("\(k) in the app: \(words(web)) ; \(compass)"); if safari.state == .runningForeground { note("\(k) Safari: \(words(safari))"); let d = safari.buttons["Download"].firstMatch; if d.waitForExistence(timeout: 6) { d.tap(); rest(4); shot("X-\(k)-2"); note("\(k) after Download: \(words(safari))") }; print("TREE \(k)", safari.debugDescription) }
-                let c = web.buttons["Open in Safari"].firstMatch; if safari.state != .runningForeground && c.waitForExistence(timeout: 4) { c.tap(); rest(6); shot("X-\(k)-3"); note("\(k) after the compass: safari \(safari.state.rawValue) \(words(safari))") }
+                let c = web.buttons["Open in Safari"].firstMatch; if safari.state != .runningForeground && c.waitForExistence(timeout: 4) { c.tap(); _ = safari.wait(for: .runningForeground, timeout: 12); rest(5); shot("X-\(k)-3"); note("\(k) after the compass: safari \(safari.state.rawValue) \(safari.state == .runningForeground ? words(safari) : "")") }
                 web.activate(); rest(3); shot("X-\(k)-4"); note("\(k) page still there: \(alive(web, "Plainly"))")
             }
             return
