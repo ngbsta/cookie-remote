@@ -14,7 +14,7 @@ FILES='''([o,qr])=>{ws.onmessage=null;showFiles(false);st.qr=qr;const L='Living 
 st.net='ok';st.wall='ok';st.power=null;st.local=null;st.host='cookimote.local';st.remote={up:true,soon:false,old:false,ask:null};st.phones=o.here?[{id:'x',name:L,ms:4,road:'home'}]:[];st.paired=true;st.row=!!o.row;st.tip=o.tip||'shift';
 st.sends=o.all?[['go',.463,1],['wait',0,1],['wait',0,0],['come',0,1],['there',1,1],['left',0,0],['gone',0,1],['changed',.2,1],['cloud',0,1]].slice(...o.all).map(([s,p,on],i)=>({id:'s'+i,to:i%3?L:T,tablet:true,on:!!on,n:i%2?1:12,name:P,size:4e6,s,p})):[];
 st.ask=o.ask?{n:o.ask[0],name:P,to:[D(L,true,o.ask[2]),D(T,true,o.ask[2]),D('Büyükannemin telefonu 👵🏻',false,o.ask[2])].slice(0,o.ask[1])}:null;render();if(o.open)showFiles(true);$('dropz').hidden=!o.drop;return true}'''
-FILE=[('a file can go',dict(here=1)),('files, none yet',dict(open=1,here=1)),('files on their way',dict(open=1,here=1,row=1,tip='plain',all=[0,5])),('files that did not go',dict(open=1,row=1,all=[4,9])),('which device?',dict(here=1,ask=[1,2,True])),('which device, nobody is here',dict(ask=[12,3,False])),('nobody to send it to',dict(ask=[1,0,False])),('drop it here',dict(here=1,drop=1))]
+FILE=[('a file can go',dict(here=1)),('files, none yet',dict(open=1,here=1)),('files on their way',dict(open=1,here=1,row=1,tip='click',all=[0,5])),('files that did not go',dict(open=1,row=1,all=[4,9])),('which device?',dict(here=1,ask=[1,2,True])),('which device, nobody is here',dict(ask=[12,3,False])),('nobody to send it to',dict(ask=[1,0,False])),('drop it here',dict(here=1,drop=1))]
 def main():
     c=Check(); seen={}
     with sync_playwright() as pw:

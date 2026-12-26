@@ -88,11 +88,12 @@ Open:
 - [ ] Android's emulator with Chrome.
 - [ ] check-pages and check-moving with this branch.
 
-## 4. B: the theme "Plain" ("Sade"): not begun
+## 4. B: the theme "Plain" ("Sade"), begun
 - The draft is one page: `?ekran=NAME&en=375&boy=812` shows a single screen, `?ekran=pencere` the window at 720×585. The names are in its lists SCREENS and WIDE.
-- With C the window has five rows (devices, language, theme, start with Windows, incoming files), with A the last one goes both ways. No gap where remote access was.
-- `web/themes/README.md`, `docs/layers.md` and the head of `web/theme.js` say today that a theme may not add or move buttons. That has to be widened. `tests/test_code.py` knows only the prefixes `ov` and `px`, `tests/test_skins.py` counts with three themes.
-- The window has to fit 720×585, 720×540, 720×470 and 660×440 in all languages.
+- How it is made: a theme with `"layout": true` in its `theme.json` has a `phone.js` that gives back a `layout` (object of functions, called `LAY` by the page). The page asks it at the few places where the other layout does something else (`go`, `sheet`, `settings`, `powerSheet` …). It moves the page's own elements and puts them back when it goes. Its rules in `phone.css` get more weight than all rules of the page (`src/themes.rs`, `ABOVE`), so the page's CSS needs no change.
+- New pieces: the menu, the line with the film, the list "More" (`#p-list`), the key with the cookie, the cookie on the live screen. The panel is the page's `#sheet`, behind the four keys of `#deck`.
+- Done: all screens of the draft for the phone at 320, 375, 430, sideways and on the tablet look like it.
+- Open: the screens that are not in the draft, the window on the PC (`window.css`), its small picture (`look.webp` is only a copy of Milk's), the behaviour of 9.3 one by one, documents (`web/themes/README.md`, `docs/layers.md`, head of `web/theme.js`), tests (9.7).
 
 ## How to run things
 - `cargo build --release --locked`, then `COOKIMOTE_EXE=<the exe> python3 tests/test_X.py`. Pages are read from `web/` as they are, the program is not: build after every change in `src/`. The Linux jobs in check.yml show what has to be installed.

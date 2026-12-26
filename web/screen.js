@@ -100,7 +100,7 @@ function measure() {
   plane.style.width = pw + 'px'; plane.style.height = ph + 'px';
   // Sideways the notch sits in the middle of one of the free strips. The picture leans away from it, so that strip can hold the big buttons.
   const free = (innerWidth - pw) / 2, land = lying(), right = host.turned(), inset = parseFloat(getComputedStyle(app).getPropertyValue('--sl')) || 0;
-  const thin = free < 58; lean = land && !thin && inset && free < 96 ? Math.min(24, free - 46) * (right ? -1 : 1) : 0;
+  const thin = free < 58; lean = !LAY && land && !thin && inset && free < 96 ? Math.min(24, free - 46) * (right ? -1 : 1) : 0;
   app.style.setProperty('--sn', Math.min(free + Math.abs(lean), 116) + 'px'); app.style.setProperty('--so', Math.min(free - Math.abs(lean), 96) + 'px'); app.classList.toggle('thin', land && thin); app.classList.toggle('nr', right);
   if (!first && Z.z > 1.02) aim(c);
   peek(); place(); viewSoon();
@@ -118,7 +118,7 @@ function place() {
   Z.x = iw >= bw ? clamp(Z.x, bw - iw, 0) : (bw - iw) / 2 + clamp(lean, (iw - bw) / 2, (bw - iw) / 2); Z.y = ih >= bh ? clamp(Z.y, bh - ih, 0) : (bh - ih) / 2;
   plane.style.transform = `translate(${Z.x}px,${Z.y}px) scale(${Z.z})`;
   const on = Z.z > 1.02; app.classList.toggle('zoomed', on); $('zoomx').classList.toggle('on', on); if (on) $('zoomx').innerHTML = dec1(Z.z) + '×' + icon('x', 18);
-  placeNear(); drawCursor();
+  placeNear(); drawCursor(); if (LAY) LAY.placed();
 }
 function zoomAt(c, k) { const a = [(c[0] - Z.x) / Z.z, (c[1] - Z.y) / Z.z]; Z.z = clamp(Z.z * k, 1, 6); Z.x = c[0] - a[0] * Z.z; Z.y = c[1] - a[1] * Z.z; place(); }
 function unzoom() { Z.z = 1; place(); sendView(); }
@@ -159,7 +159,7 @@ surface($('vp'), {
   tap: (n, p, held) => {
     lastMove = false;
     if (direct()) { const l = lastTap; if (n === 1 && l && now() - l.t < 450 && Math.hypot(p[0] - l.p[0], p[1] - l.p[1]) < 30) p = l.p; goTo(p); lastTap = { t: now(), p }; }
-    act(n === 1 ? 'cl' : n === 2 ? 'cr' : 'cm'); crumbs(vbox, p[0], p[1], 5);
+    act(n === 1 ? 'cl' : n === 2 ? 'cr' : 'cm'); crumbs(vbox, p[0], p[1], 5, n);
   },
   hold: p => { if (direct()) goTo(p); },
   drag: (d, p) => { act('bl' + (d ? 1 : 0)); }, dragTo: (x, y, dt, p) => { if (direct()) goTo(p); else movePointer(x, y, dt); },

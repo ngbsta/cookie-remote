@@ -366,7 +366,7 @@
     "drop": "Déposez pour envoyer",
     "row": "Menu du clic droit",
     "tip-shift": "Maintenez Maj, faites un clic droit sur un fichier et choisissez « Envoyer avec Cookimote ».",
-    "tip-plain": "Faites un clic droit sur un fichier et choisissez « Envoyer avec Cookimote ».",
+    "tip-click": "Faites un clic droit sur un fichier et choisissez « Envoyer avec Cookimote ».",
     "to": "À quel appareil ?",
     "more": "%1 et %2 de plus",
     "toNone": "Scannez le code et le fichier partira tout seul.",

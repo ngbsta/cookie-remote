@@ -7,10 +7,11 @@ const THEMES = /*THEMES*/[], FIRST = THEMES[0].id, PART = '%PART%', page = docum
 const SKINS = {}, PICTURES = {};      // what the themes that are here can do, and where their pictures are
 const aTheme = id => THEMES.find(k => k.id === id), themeName = id => { const n = aTheme(id).name; return n[LANG] || n.en || id; };
 let SKIN = FIRST, NEXT = FIRST;
+let LAY = null;      // what a theme with a layout of its own does itself, see "Layouts" in web/themes/README.md. null: the page as it is
 const skinSay = (k, ...a) => { const s = SKINS[SKIN]; if (s && s[k]) s[k](...a); };
 function wear(n) {
   skinSay('off'); page.classList.remove(...THEMES.map(k => k.id)); page.classList.add(n); SKIN = n;
-  const s = SKINS[n], m = s && s.marks ? s.marks() : firstMarks;
+  const s = SKINS[n]; LAY = (s && s.layout) || null; const m = s && s.marks ? s.marks() : firstMarks;
   if (marks.innerHTML !== m) marks.innerHTML = m;
   const c = document.querySelector('meta[name=theme-color]'); if (c) c.content = aTheme(n).bar;
   $$('.look').forEach(e => e.setAttribute('aria-checked', e.dataset.look === n)); $$('#worn span').forEach(e => { e.textContent = themeName(n); }); skinSay('on');

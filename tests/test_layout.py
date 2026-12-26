@@ -18,7 +18,7 @@ A=dict(F,src='s',list=[['s','Spotify'],['c','Microsoft Edge']],app='Spotify',tit
 KBD="(h=>{const v=visualViewport;window.__h=h;if(!v.__m){v.__m=1;Object.defineProperty(v,'height',{get:()=>innerHeight-window.__h,configurable:true});Object.defineProperty(v,'offsetTop',{get:()=>0,configurable:true})}v.dispatchEvent(new Event('resize'))})"
 STILL="(()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{transition:none!important;animation:none!important}';document.head.appendChild(s)})()"
 # Files that the PC has for this phone. X is a sending, and at says what has become of it here: "later", "take", "here"; p: how far it is.
-FILE="const N='Projektunterlagen_final_v7_wirklich_final_(2)_überarbeitet.docx',X=(id,s,f,at,p)=>{const x={id,s,f,size:f.reduce((n,i)=>n+i[1],0),k:'00',n:'1',asked:false,at:null};setTimeout(()=>{const n=notes[id];if(n&&at){n.at=at;n.p=p||0;knock();drawInbox()}},0);return x},D='application/pdf',P='image/jpeg';lifted=0;"
+FILE="const N='Projektunterlagen_final_v7_wirklich_final_(2)_überarbeitet.docx',X=(id,s,f,at,p)=>{const x={id,s,f,size:f.reduce((n,i)=>n+i[1],0),k:'00',n:'1',asked:false,at:null};setTimeout(()=>{const n=notes[id];if(n&&at){n.at=at;n.p=p||0;lifted=0;knock();drawInbox()}},0);return x},D='application/pdf',P='image/jpeg';lifted=0;"
 WAITS="X('w1','wait',[[N,4400000,D]],'later'),X('w2','go',[['IMG_4127.jpg',5200000,P],['IMG_4128.jpg',4100000,P],['IMG_4129.jpg',4800000,P]],'take',.46),X('w3','changed',[['Büyükannem 👵🏻 ve ben.mov',88000000,'video/quicktime']],'later'),X('w4','wait',[['a',0,D]],'later')"
 def states(kb):
     """(name, page script, what the PC plays, extra wait)"""

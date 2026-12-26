@@ -1,0 +1,200 @@
+/* Plain: two surfaces, the touchpad and the panel below it. Everything is where the approved draft has it. */
+html.plain{
+  --bg:#262626; --pad1:#383838; --pad2:#1b1b1b; --key:#3d3d3d; --down:#575757; --line:#414141; --dim:#ababab; --yel:#cebf45; --grn:#99d846;
+  --night:#1b1b1b; --land:#262626; --big:#3d3d3d; --press:#575757; --milk:#f3f3f3; --milk-big:#f3f3f3; --moon:#ababab; --far:#ababab; --ink:#1b1b1b; --warn:#f2a89d; --warn-bg:#4b2f2b;
+  --m:12px; --g:8px; --h:64px; --r:20px; --R:32px; --row:52px; --ease:cubic-bezier(.2,.8,.2,1);
+  font-size:calc(17px*env(preferred-text-scale,1));
+}
+/* whoever has set larger letters on an iPhone gets them here too; the four keys stay as they are */
+@supports (font:-apple-system-body) and (-webkit-touch-callout:none){html.plain{font:-apple-system-body}}
+html.plain body{font:400 17px/1.3 -apple-system,"SF Pro Text",system-ui,Roboto,"Segoe UI",sans-serif}
+html.plain #app{display:block;padding:0;--fl:0px;--pt:var(--m);--foot:max(var(--sb),var(--m));--dk:calc(var(--pt) + var(--fl) + var(--h) + var(--foot))}html.plain #app.v-play{--pt:var(--g)}
+html.plain #app.line:not(.v-play):not(.v-scr){--fl:56px}
+html.plain :is(#sky,#hz,#tabs,#side,#sbar),html.plain :is(#pad,#vbox) .fd{display:none}
+html.plain #app :is(button,.r):focus-visible{outline:2px solid var(--milk);outline-offset:-2px}
+
+/* ---- the touchpad ---- */
+html.plain #views{position:absolute;inset:0}html.plain #app:not(.on) #v-pad{visibility:inherit!important}
+html.plain #app #v-pad{inset:0;visibility:inherit}html.plain #app #v-more{display:none}
+html.plain #app #pad{inset:0;border-radius:0;box-shadow:none;background:linear-gradient(var(--pad1),var(--pad2))}html.plain #app:not(.on) #pad{pointer-events:none}
+html.plain #hint{top:40%;transform:translateY(-50%);gap:0;color:var(--dim);font-size:15px;line-height:1.7}html.plain #hint span:first-child{color:var(--dim);font-size:17px;font-weight:600;margin:0;line-height:1.7}
+html.plain #app:is(.told,:not(.on),.sheet) #hint{opacity:0}
+html.plain .ring{left:-32px;top:-32px;width:64px;height:64px}html.plain .ring i{border-width:2px}html.plain .ring.held i{background:#f3f3f340;opacity:.9}
+.p-halo{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:2px solid #f3f3f3;pointer-events:none}.p-halo.p-full{background:#f3f3f366}
+/* the only thing at the top: whether the PC is there, and a word if there is more to say */
+html.plain #bar{position:absolute;z-index:1;left:0;right:0;top:calc(var(--st) + 8px);height:20px;padding:0;justify-content:center;pointer-events:none}html.plain #bar>:not(#st){display:none}
+html.plain #st{height:20px;gap:8px;font-size:14px;font-weight:400;color:var(--milk);pointer-events:none}html.plain #moon{width:7px;height:7px;border-radius:50%;background:var(--grn)}html.plain #moon>*{display:none}html.plain #app:not(.on) #moon{background:var(--yel)}
+html.plain #app.on #stt,html.plain #ms,html.plain #road .i{display:none}html.plain #app.on #road:not(:empty){display:none}html.plain #app.on.afar #road:not(:empty){display:block;color:var(--dim)}html.plain #road{font-style:normal}html.plain #road::after{content:attr(aria-label)}
+html.plain #app.typing #bar{display:flex}html.plain #app.pair #bar{display:none}
+
+/* ---- the panel, and its four keys ---- */
+html.plain #deck{position:absolute;z-index:7;left:0;right:0;bottom:0;display:grid;gap:0 var(--g);grid-template:auto var(--h)/60px 60px minmax(0,1fr) 72px;grid-template-areas:"f f f f" "c k v p";padding:var(--pt) var(--m) var(--foot);background:var(--bg);border-radius:var(--R) var(--R) 0 0}
+html.plain #deck::before{display:none}html.plain #app #deck>*{opacity:1}
+html.plain #thumb{display:contents}
+html.plain :is(#p-key,#bkb,#vol,#bplay){position:relative;width:auto;height:100%;border-radius:var(--r);background:var(--key);color:var(--milk);overflow:hidden;font-size:17px;font-weight:600}
+html.plain :is(#p-key,#bkb,#bplay){display:grid;place-items:center}
+html.plain #p-key{grid-area:c}html.plain #bkb{grid-area:k}html.plain #vol{grid-area:v}html.plain #bplay{grid-area:p}
+html.plain :is(#p-key,#bkb,#bplay):is(.dn,:active),html.plain #p-key.on,html.plain #app.typing #bkb{background:var(--down)}
+html.plain #bkb .i{width:32px;height:32px}
+html.plain #vol i{background:var(--down);transition:none}html.plain #vol.mute i{opacity:.35}html.plain #vol .end{width:44px;border-radius:0}html.plain #vol .end.dn{background:none}html.plain #vol .end .i{width:24px;height:24px}html.plain #vol b{font-size:17px;font-weight:600}
+html.plain #p-key b{position:absolute;top:5px;right:5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--yel);color:#1b1b1b;font-size:13px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--key)}html.plain #p-key.on b{box-shadow:0 0 0 2px var(--down)}
+html.plain #p-key.time{align-content:center;gap:1px}html.plain #p-key small{font-size:12px;font-weight:600;color:var(--yel);line-height:1.1;white-space:nowrap}
+/* nothing plays; or nobody is there */
+html.plain #app.idle:not(.web) #bplay,html.plain #app:not(.on) :is(#bkb,#vol,#bplay),html.plain #app:not(.on) #vol .end{color:#7c7c7c}html.plain #app.idle:not(.web) #bplay .i,html.plain #app:not(.on) :is(#bkb,#vol,#bplay) .i{opacity:.55}
+html.plain #app:not(.on) #thumb{pointer-events:none}html.plain #app #p-key{pointer-events:auto}
+/* what is playing */
+html.plain #p-line{grid-area:f;display:none;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:8px;row-gap:9px;height:44px;padding:0 12px;margin-bottom:12px;text-align:left}html.plain #app.line:not(.v-play):not(.v-scr) #p-line{display:grid}
+html.plain #p-line b{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html.plain #p-line small{font-size:14px;color:var(--dim)}html.plain #p-line .i{color:var(--dim)}
+html.plain #p-line u{grid-column:1/-1;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--yel) calc(var(--p,0)*100%),var(--line) 0)}html.plain #p-line.endless :is(u,small){display:none}
+html.plain #app:not(.on) #p-line{display:none!important}html.plain #app:not(.on){--fl:0px!important}
+
+/* ---- what the panel grows by: the page's sheet, behind the keys ---- */
+html.plain #veil{z-index:5;background:none;transition:none}
+html.plain #sheet{z-index:6;left:0;right:0;bottom:0;width:auto;max-height:calc(100% - var(--st) - 36px);padding:var(--m) var(--m) var(--dk);background:var(--bg);border-radius:var(--R) var(--R) 0 0;box-shadow:none;transform:translateY(calc(100% - var(--dk)));transition:transform .24s var(--ease),visibility 0s .24s;font-size:clamp(15px,1rem,27px)}
+html.plain #app.sheet #sheet{transform:translateY(var(--dy,0));transition:transform .24s var(--ease)}
+html.plain #sheet::after{content:"";position:absolute;left:0;right:0;top:100%;height:100vh;background:inherit}
+html.plain #grab{position:relative;flex:none;height:14px;margin:-6px 0 2px;display:grid;place-items:center}html.plain #grab::before{content:"";position:absolute;inset:-6px 0 -8px}html.plain #grab i{width:36px;height:4px;margin:0;border-radius:2px;background:var(--down)}
+html.plain #sheetb{flex:0 1 auto;min-height:0;padding:0;scrollbar-width:none}html.plain #sheetb::-webkit-scrollbar{display:none}
+html.plain #sheet[data-in=play] #sheetb{display:none}
+
+/* ---- lines of a list ---- */
+html.plain .r,html.plain :is(#sheetb,#p-list) .pick,html.plain .row{display:flex;align-items:center;justify-content:flex-start;gap:14px;width:100%;min-height:var(--row);padding:6px 12px;border:0;border-radius:14px;position:relative;font-size:1em;font-weight:400;line-height:1.3;text-align:left;color:var(--milk)}
+html.plain button:is(.r,.pick):active,html.plain .row:has(.to:active){background:var(--key)}
+html.plain .r span,html.plain .row>span:first-child,html.plain .pick>span{flex:1;min-width:0;overflow-wrap:anywhere;hyphens:auto}html.plain .r .i{flex:none}
+html.plain :is(.r,.row,.pick) small{display:block;margin:0;color:var(--dim);font-size:.824em;font-weight:400;line-height:1.3}
+html.plain .r em,html.plain .row .to>span{font-style:normal;font-weight:400;font-size:.882em;color:var(--dim);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html.plain .r em.y{color:var(--yel);font-weight:600}
+html.plain .row .to{position:static;font-size:1em;flex:0 1 auto;max-width:55%;min-height:0;padding:0;background:none}html.plain .row .to>span{max-width:100%}html.plain .row .to::after{content:"";position:absolute;inset:0;border-radius:14px}html.plain .row .to .i{display:none}
+html.plain .pick .i{color:var(--yel);margin-left:0}
+html.plain .menu{padding:0}
+/* headings: the one on top stays when the list under it is scrolled */
+html.plain :is(#sheetb,#p-list)>h2{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;flex:none;margin:0;padding:4px 12px 12px;background:var(--bg);font-size:1.294em;font-weight:700;line-height:1.3;text-wrap:wrap}
+html.plain h2.b{justify-content:flex-start!important;gap:2px;padding-left:2px!important}html.plain h2 .bk{flex:none;padding:9px;margin:-9px 0;color:var(--milk)}html.plain h2 .fe{font-weight:500;font-size:15px;color:var(--dim);padding:12px 0 12px 20px;margin:-12px 0}
+html.plain .hd{margin:14px 12px 6px;min-height:0}html.plain .hd h2{font-size:.882em;font-weight:600;color:var(--dim)}
+html.plain #sheetb>p:not(.note,.foot){color:var(--dim);font-size:.882em;line-height:1.3;padding:0 12px 12px;margin:0;text-wrap:wrap}html.plain #sheetb>h2:has(+p:not(.note,.foot)){padding-bottom:6px}html.plain .eats{margin-top:0}
+html.plain .foot{color:var(--dim);font-size:.824em;line-height:1.55;padding:12px 12px 6px;margin:0}
+html.plain .note{margin:0 0 12px;padding:12px 14px;border-radius:14px;font-size:.882em}
+
+/* ---- things that are set ---- */
+html.plain .sl{flex:0 0 150px;width:150px;height:44px}html.plain .sl::before,html.plain .sl i{top:20px;height:4px;border-radius:2px;background:var(--line)}html.plain .sl i{background:var(--dim)}html.plain .sl .ck{top:7px;padding:2px}
+html.plain .sw{width:58px;height:34px;background:var(--line);box-shadow:none}html.plain .sw.on{background:var(--down)}html.plain .sw::before{display:none}html.plain .sw .ck{opacity:1;transform:none;filter:grayscale(1) brightness(.7);transition:transform .16s}html.plain .sw.on .ck{transform:translateX(24px);filter:none}
+html.plain .seg{background:var(--bg);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);padding:3px}html.plain .seg button{min-width:0;height:auto;padding:8px 9px;border-radius:9px;font-size:.882em;font-weight:400;line-height:1.3;color:var(--dim)}html.plain .seg button.on{background:var(--down);color:var(--milk);font-weight:600}
+html.plain .btn{min-height:44px;padding:0 16px;border-radius:14px;background:var(--down);font-size:.941em;font-weight:600;color:var(--milk)}html.plain .btn.main{background:var(--milk);color:#1b1b1b}html.plain .btn:active{background:#6b6b6b}html.plain .btn.main:active{background:#fff}
+html.plain .btn.sure,html.plain .btn.bad{background:var(--warn-bg);color:#ffd2ca}
+html.plain :is(.wide,.acts .btn){min-height:var(--h);height:auto;border-radius:var(--r);background:var(--key);color:var(--milk);font-size:16px}html.plain .wide{margin-top:16px}html.plain :is(.wide,.acts .btn):active{background:var(--down)}html.plain .acts{gap:var(--g);margin-top:16px}html.plain .acts .btn.sq{flex-basis:56px}
+html.plain .fld{margin:0 0 10px}html.plain .fld span{padding:0 12px;color:var(--dim);font-size:.824em}html.plain .fld input{height:52px;border-radius:16px;background:var(--key);font-size:17px}html.plain .fld input:focus{box-shadow:inset 0 0 0 2px var(--down)}
+
+/* ---- the player ---- */
+html.plain #sheet #v-play{position:static;height:auto;visibility:inherit!important;flex:0 1 auto;min-height:0;display:flex;flex-direction:column}html.plain #sheet:not([data-in=play]) #v-play{display:none}
+html.plain #app #pl{position:static;flex-direction:column;flex:0 1 auto;min-height:0;max-width:none;margin:0;padding:0;display:flex}html.plain #app.idle #pl{display:none}html.plain #app #pl::after{display:none}
+html.plain #app #art{position:static;display:flex;justify-content:center;flex:0 1 184px;width:auto;max-width:none;min-height:0;margin:8px 12px 18px;visibility:visible}html.plain #app.song #art{flex-basis:248px}
+html.plain #cov{border-radius:16px;box-shadow:none}
+html.plain #p-bare{display:none;place-items:center;height:100%;max-width:100%;aspect-ratio:16/9;border-radius:16px;background:var(--key);color:var(--dim)}html.plain #app.song #p-bare{aspect-ratio:1}html.plain #app:not(.art) #p-bare{display:grid}html.plain #app:not(.art) #cov{display:none}
+html.plain #app :is(#meta,#seek,#times){width:auto;justify-self:auto}html.plain #app #meta{flex:none;margin:0;padding:0 12px}html.plain #app #ttl{font-size:23px;font-weight:700;line-height:1.2;letter-spacing:0;padding:0;margin:0;-webkit-line-clamp:2}html.plain #app #by{font-size:15px;color:var(--dim);margin-top:4px}
+html.plain #seek{height:44px;margin:8px 12px 0}html.plain #seek i{top:20px;height:4px;border-radius:2px}html.plain #seek .tr{background:var(--line)}html.plain #seek .fi{background:var(--yel)}html.plain #seek .kn{top:8px}
+html.plain #bub{border-radius:12px;background:var(--down);color:var(--milk);font-weight:600}
+html.plain #times{padding:0 12px;margin-top:-2px;font-size:14px;font-weight:400;color:var(--dim)}html.plain #tleft{height:auto;font-weight:400;color:var(--dim);padding:8px 0 8px 24px;margin:-8px 0}
+html.plain #none{position:static;padding:20px 24px 36px;gap:8px}html.plain #none span .ck{width:84px;height:84px}html.plain #none h1{font-size:22px;font-weight:700;margin:8px 0 0}html.plain #none p{margin:0;max-width:none;text-wrap:wrap;color:var(--dim);font-size:17px}html.plain #nonef{display:none}
+html.plain #p-acts{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--g);height:var(--h);margin:16px 0 0}
+html.plain #p-acts>button{position:relative;display:grid;place-items:center;height:100%;border-radius:var(--r);background:var(--key);color:var(--milk);font-size:16px;font-weight:600}html.plain #p-acts>button:is(.dn,:active,.on){background:var(--down)}html.plain #p-acts>button.on::after{display:none}
+html.plain #p-acts :is(button:disabled,[hidden]){display:none!important}html.plain #app.song #p-acts :is(#bb10,#bf10,#bfull),html.plain #app:not(.song) #p-acts :is(#bprev,#bnext){display:none}
+html.plain #p-acts :is(#bprev,#bnext) .i{width:30px;height:30px}html.plain #bfull .i{width:29px;height:29px}html.plain #bfull span{display:none}html.plain #p-acts small{font-size:10px;padding-top:2px}html.plain :is(#bb10,#bf10) .i{width:38px;height:38px}
+html.plain #app.idle:not(.web) #p-acts{display:none}
+html.plain #p-list{display:none;flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;margin-bottom:4px;scrollbar-width:none}html.plain #p-list::-webkit-scrollbar{display:none}
+html.plain #v-play.listed #p-list{display:block}html.plain #app #v-play.listed :is(#art,#meta,#none){display:none}
+html.plain #v-play.listed:has(~*) #pl{min-height:0}
+html.plain #app.idle #v-play.listed #pl{display:flex}html.plain #app.idle #v-play.listed :is(#seek,#times){display:none}
+html.plain .row.app>span:first-child{font-size:1em}html.plain .app .ib{margin:0 -8px 0 0;color:var(--milk)}
+
+/* ---- shortcuts and what goes to and fro ---- */
+html.plain .favs{gap:var(--g);margin-bottom:10px}html.plain .fav{display:grid;grid-template-rows:auto auto;place-items:center;align-content:center;gap:8px;height:84px;padding:0 6px;border-radius:var(--r);background:var(--key);font-size:14px;font-weight:500}html.plain .fav:active{background:var(--down)}html.plain .fav.add{background:var(--key);box-shadow:none;color:var(--milk)}html.plain .fav b{font-size:28px;line-height:32px;height:32px}
+html.plain .cut{gap:var(--g)}html.plain .cut button{min-height:48px;border-radius:14px;background:var(--key);color:var(--milk);font-size:14.5px;font-weight:500}html.plain .cut button:active{background:var(--down)}
+html.plain .two{gap:var(--g)}html.plain .two .btn{min-height:var(--h);border-radius:var(--r);background:var(--key);font-size:16px;gap:10px}html.plain .two .btn:active{background:var(--down)}
+html.plain .note2{margin:var(--g) 0 0;padding:0;background:none;box-shadow:none!important}html.plain .note2 textarea{min-height:92px;padding:14px 16px;border-radius:var(--r);background:var(--key);font-size:17px}html.plain .note2>div:not(.drop){display:grid;grid-template-columns:1fr 1fr;gap:var(--g);padding:0;margin:var(--g) 0 4px}html.plain .note2 .btn{min-height:52px;border-radius:var(--r);background:var(--key);color:var(--milk);font-size:16px}html.plain .note2 .btn:disabled{opacity:1;color:#8d8d8d}
+html.plain .drop{inset:0 0 auto;height:92px;border-radius:var(--r);background:var(--key);box-shadow:inset 0 0 0 2px var(--yel)}
+html.plain #sheetb .two.clip{margin-top:var(--g)}html.plain .clipr{padding:0 12px}html.plain .clipr .btn{font-size:.882em}
+html.plain .up{padding:10px 12px;border:0;font-size:.941em}html.plain .up small{color:var(--dim);font-size:.824em}html.plain .up i{height:3px;background:linear-gradient(var(--yel) 0 0) 0/calc(var(--p,0)*100%) 100% no-repeat,var(--line)}
+html.plain .got1{gap:14px;min-height:56px;padding:6px 12px;border-radius:14px}html.plain #inbox .hd{display:none}html.plain .gotb{gap:14px;min-height:44px}html.plain .gotb .th{width:44px;height:44px;border-radius:11px;color:var(--milk)}html.plain .gotb b{font-size:1em;font-weight:400}html.plain .gotb small{color:var(--dim);font-size:.824em}html.plain .got1 .btn{padding:0 16px;font-size:16px}html.plain .got1.bad small{color:var(--warn)}
+html.plain .got1 .btn.sq{background:var(--key);color:var(--milk)}html.plain .got1.busy .pr{left:70px;right:70px;bottom:4px}html.plain .busy>.pr{background:linear-gradient(90deg,var(--yel) calc(var(--p,0)*100%),var(--line) 0)}
+html.plain .got{border-radius:var(--r);margin:0 0 10px}html.plain .names{margin:0}html.plain .names li{border:0;padding:8px 12px;font-size:.941em}html.plain #sheetb>.fname{font-size:1.118em}
+html.plain .win{min-height:60px;border:0;padding:0 0 0 12px;border-radius:14px}html.plain .win b{font-size:1em;font-weight:400}html.plain .win.on b{font-weight:600}html.plain .win small{color:var(--dim);font-size:.824em}html.plain .win .ib{color:var(--milk)}html.plain .win .ib:last-child{margin:0}
+html.plain .fars{margin:0}html.plain .fars .win{gap:14px;padding:6px 12px}html.plain .fars .win .fd{position:static;width:auto;height:auto;opacity:1;background:none;color:var(--milk)}html.plain .fars .btn{padding:0 16px;font-size:16px}
+html.plain .steps{display:block;margin:0}html.plain .steps li{align-items:center}html.plain .steps li{min-height:60px;gap:14px;padding:6px 12px;font-weight:400}html.plain .steps span{width:27px;height:27px;background:none;border-radius:0}html.plain .steps small{display:block;color:var(--dim);font-size:.824em}
+html.plain .look i{border-radius:9px;width:58px;height:38px;box-shadow:none}html.plain .pick.look{min-height:56px}html.plain .tongues{display:block}
+html.plain .pics.n{margin:0 0 10px}
+
+/* ---- the computer ---- */
+html.plain .eats{display:block}html.plain .eat{min-height:72px;gap:14px;padding:6px 12px;border-radius:14px;background:none}html.plain .eat::before{background:var(--key)}html.plain .eat .ck{width:46px;height:46px}html.plain .eat b{font-size:1em;font-weight:400}html.plain .eat small{margin:0;color:var(--dim);font-size:.824em}
+html.plain .soon{gap:14px;min-height:72px;margin-bottom:10px;padding:6px 12px;border-radius:var(--r);background:var(--key)}html.plain .soon .ck{width:46px;height:46px}html.plain .soon b{font-size:1em;font-weight:400;line-height:1.3}html.plain .soon small{display:block;color:var(--dim);font-size:.824em}html.plain .soon .btn{min-height:44px;border-radius:14px;background:var(--down);color:var(--milk);font-size:16px}
+html.plain .dial{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:12px;padding:10px 12px 16px;justify-items:center}html.plain .dial .btn{width:52px;height:52px;border-radius:16px;background:var(--key);font-size:15px;padding:0}html.plain #pwring{--d:min(190px,calc((100vw - 2*var(--m) - 152px)*1.033));margin:-3px}html.plain #pwring circle{stroke-width:6.7}html.plain #pwring .way{stroke:var(--line)}html.plain #pwring .arc{stroke:var(--yel)}html.plain #pwring .dot{display:none}html.plain #pwring .ck{width:calc(var(--d)*.147);height:calc(var(--d)*.147);margin:calc(var(--d)*-.0735)}
+html.plain #pwdur{gap:.25em;font-size:calc(var(--d)*.137);font-weight:700;color:var(--milk)}html.plain #pwdur b{font-size:1em;font-weight:700}
+
+/* ---- typing ---- */
+html.plain #type{position:absolute;left:0;right:0;bottom:0;z-index:7;padding:var(--m) var(--m) var(--m);gap:8px;background:var(--bg);border-radius:var(--R) var(--R) 0 0}html.plain #app.typing #deck{display:none}
+html.plain #typef{height:48px;background:none;box-shadow:none}html.plain #typef :is(input,textarea){width:calc(100% - 156px);right:auto;border-radius:16px;background:var(--key);padding:0 14px;font-size:17px;clip-path:none}html.plain #tph{left:14px;right:166px;color:var(--dim);font-size:16px}
+html.plain #typef .ib{width:46px;height:48px;top:0;color:var(--milk);border-radius:16px}html.plain #bclip{right:104px}html.plain #bcorr{right:52px;top:0;width:46px;height:48px;font-weight:600;font-size:17px;border-radius:16px}html.plain #bkbx{right:0}html.plain #typef :is(#bclip,#bcorr,#bkbx):is(.dn,:active){background:var(--key)}
+html.plain #app #bcorr{color:var(--dim)}html.plain #app.corr #bcorr{color:var(--milk)}html.plain #app #bcorr span{margin:0;border:0;background:none}html.plain #app:not(.corr) #bcorr span{text-decoration:line-through}
+html.plain #strip{display:flex;gap:6px;height:44px;margin:0 calc(var(--m)*-1);padding:0 var(--m);overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}html.plain #strip::-webkit-scrollbar{display:none}
+html.plain #strip .k{flex:0 0 auto;min-width:44px;height:44px;padding:0 11px;border-radius:14px;background:var(--key);color:var(--milk);font-size:15px;font-weight:500}html.plain #strip .k:is(.dn,.on){background:var(--down);color:var(--milk)}html.plain #strip .k.on{box-shadow:inset 0 0 0 2px var(--yel)}html.plain #strip .k .i{width:22px;height:22px}html.plain #strip .k[data-k=win] .i{width:18px;height:18px}
+/* Esc and the arrows come first */
+html.plain #strip .k{order:2}html.plain #strip :is([data-k=esc],.rep){order:1}
+
+/* ---- the live screen: the picture, and the cookie ---- */
+html.plain #scr{background:#000}html.plain #plane{background:#111}
+html.plain #vbox,html.plain #app.v-scr.typing #vbox{inset:0}html.plain #app.v-scr:is(.sheet,.typing) #vbox{top:var(--st)}html.plain #app.v-scr.sheet #vbox{bottom:max(0px,calc(var(--ph,0px) - 32px))}html.plain #app.v-scr.typing #vbox{bottom:92px}
+html.plain #app.v-scr:not(.sheet) #deck{display:none}html.plain #app.v-scr.sheet #deck{display:grid!important}html.plain #app.v-scr:not(.on) #deck{display:grid}
+html.plain #p-float{position:absolute;z-index:1;left:16px;bottom:calc(var(--sb) + 8px);width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#262626cc;transition:opacity .2s}html.plain #p-float.over{opacity:.55}html.plain #p-float:active{opacity:1}html.plain #app:is(.sheet,.typing) #p-float{visibility:hidden}
+html.plain #zoomx{left:auto;right:16px;top:calc(var(--st) + 12px);transform:none;height:44px;padding:0 12px 0 16px;gap:8px;border-radius:22px;background:#262626cc;font-size:15px;font-weight:600}html.plain #app:is(.sheet,.typing) #zoomx{display:none}
+html.plain #smsg,html.plain #app.v-scr.typing #smsg{inset:var(--st) 30px max(0px,calc(var(--ph,0px) - 32px))}html.plain #smsg b{font-size:22px;font-weight:700}html.plain #smsg p{color:var(--dim)}
+html.plain #shint{bottom:calc(var(--sb) + 80px)}html.plain #shint span{border-radius:16px;background:var(--milk);color:#1b1b1b;font-weight:600}
+
+/* ---- what is said in passing, and a file from the PC ---- */
+html.plain #toast,html.plain #app.v-scr #toast{position:absolute;left:0;right:0;top:auto;bottom:calc(var(--dk) + 16px);width:fit-content;max-width:min(340px,calc(100% - 32px));margin:0 auto;border-radius:16px;background:var(--milk);color:#1b1b1b;font-size:15.5px;font-weight:600}html.plain #app.v-scr #toast{bottom:calc(var(--sb) + 80px)}html.plain #app.typing #toast{bottom:calc(120px + 16px)}
+html.plain #app.sheet #toast,html.plain #app.v-scr.typing #toast{top:calc(var(--st) + 36px);bottom:auto;margin:0 auto}html.plain #app.sheet.knock #toast{top:calc(var(--st) + 150px)}html.plain #toast.bad{background:var(--warn-bg);color:#ffd9d2}html.plain #toast button{background:var(--down);color:var(--milk)}
+html.plain #app #note{position:absolute;left:var(--m);right:var(--m);top:calc(var(--st) + 4px);max-width:420px;margin:0 auto;padding:12px;border-radius:24px;gap:12px;background:var(--key);box-shadow:0 10px 30px #0006;font-size:17px}
+html.plain #note div{align-self:start}html.plain #note .th{width:48px;height:48px;border-radius:12px;background:var(--down);color:var(--milk)}html.plain #notet{font-size:16px;font-weight:600}html.plain #notes{color:var(--dim);font-size:14px}html.plain #note.bad #notes{color:var(--warn)}html.plain #note p{gap:8px}html.plain #note .btn:not(.main),html.plain #note .btn:not(.main):active{background:var(--down)}html.plain #note .btn{min-height:44px;border-radius:14px;font-size:16px}
+
+/* ---- nobody is there, and the first time ---- */
+html.plain #lost{inset:0 0 max(120px,var(--dk));padding:0 32px;gap:0;justify-content:flex-start}html.plain #app.slow #lost{display:none}html.plain #app.slow #lost:not(:has(#lostb:empty)){display:flex}
+html.plain #app #lost::before,html.plain #app #lost::after{content:"";margin:0;flex:1 1 0;min-height:calc(var(--st) + 34px)}html.plain #app #lost::after{min-height:8px}html.plain #lostc{margin-bottom:16px}html.plain #lostc .ck{width:96px;height:96px}html.plain #lost h1{font-size:22px;font-weight:700}html.plain #lost p{color:var(--dim);font-size:16px;line-height:1.4;margin-top:10px;max-width:330px}
+html.plain #lostx{align-items:center;margin-top:18px}html.plain #lostx .btn{min-height:48px;padding:0 22px;display:inline-grid;border-radius:16px;background:var(--key);color:var(--milk);font-size:16px}html.plain .tip{border-radius:var(--r);background:var(--key)}html.plain .tip span{color:var(--dim)}
+html.plain #app.pair :is(#deck,#views){display:grid;grid-row:auto}html.plain #app.pair #views{display:block}html.plain #code{height:60px;border-radius:var(--r);background:var(--key);box-shadow:none;font-weight:700}html.plain #code:focus{box-shadow:inset 0 0 0 2px var(--down)}html.plain #code::placeholder{color:#7c7c7c}
+html.plain #app.kb:not(.typing) #deck{display:none}html.plain #app.kb:not(.typing){--dk:14px}
+
+/* ---- a narrow phone, or a low one ---- */
+@media (max-width:349.98px),(orientation:portrait) and (max-height:619.98px){
+  html.plain{--m:10px;--g:6px;--h:58px;--row:46px;--R:28px;--r:18px}
+  html.plain #deck{grid-template-columns:52px 52px minmax(0,1fr) 60px}html.plain #vol .end{width:36px}html.plain .fav{height:72px}html.plain .eat{min-height:58px}html.plain #app #art{flex-basis:160px}html.plain #app.song #art{flex-basis:160px}html.plain #app #ttl{font-size:20px}html.plain #bar{top:calc(var(--st) + 2px)}
+}
+@media (max-width:299.98px){
+  html.plain{--m:8px;--g:5px}html.plain #deck{grid-template-columns:44px 44px minmax(0,1fr) 48px}html.plain #vol .end{width:24px}html.plain #vol b{font-size:14px}html.plain #vol .end .i{width:18px;height:18px}html.plain #p-key>.ck{width:36px;height:36px}html.plain .favs,html.plain .cut{grid-template-columns:repeat(2,1fr)}html.plain .dial{grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;padding-left:0;padding-right:0}html.plain .dial .btn{width:44px}html.plain #pwring{--d:138px}
+}
+
+/* ---- sideways, and on a tablet: one row of keys, and cards above them ---- */
+@media (orientation:landscape) and (max-height:599.98px),(min-width:600px) and (min-height:600px){
+  html.plain{--h:60px;--row:48px}html.plain #app,html.plain #app.line:not(.v-play):not(.v-scr){--fl:0px;--foot:max(var(--sb),10px);--dk:calc(10px + var(--h) + var(--foot))}
+  html.plain #bar{top:10px}
+  html.plain #deck{grid-template:var(--h)/60px 60px minmax(0,1fr) minmax(170px,240px) 72px;grid-template-areas:"c k f v p";padding:10px max(var(--m),var(--sr)) var(--foot) max(var(--m),var(--sl));border-radius:26px 26px 0 0}
+  html.plain #p-line{height:var(--h);margin:0 8px;padding:0 8px;align-content:center;width:100%;max-width:420px;justify-self:center}
+  html.plain #sheet{left:max(var(--m),var(--sl));right:auto;bottom:calc(var(--foot) + 80px);width:344px;max-height:calc(100% - var(--foot) - 90px);padding:8px;border-radius:26px;box-shadow:0 10px 30px #0006;transform:translateY(10px);opacity:0;transition:transform .24s var(--ease),opacity .16s,visibility 0s .24s}
+  html.plain #app.sheet #sheet{transform:none;opacity:1;transition:transform .24s var(--ease),opacity .16s}html.plain #sheet::after{display:none}html.plain #grab{display:none}
+  html.plain .r,html.plain :is(#sheetb,#p-list) .pick,html.plain .row{padding-top:2px;padding-bottom:2px}html.plain :is(#sheetb,#p-list)>h2{padding-top:8px}
+  html.plain #app.v-scr:is(.sheet,.typing) #vbox{top:0;bottom:0}html.plain #app.v-scr.typing #vbox{bottom:46px}
+  html.plain #type{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0 12px;align-items:center;padding:8px max(var(--m),var(--sr)) 8px max(var(--m),var(--sl));border-radius:26px 26px 0 0}html.plain #strip{margin:2px 0 0;padding:0}
+  html.plain #app.typing #toast{bottom:84px}html.plain #app.sheet #toast{top:14px}html.plain #app #note{top:10px}html.plain #zoomx{top:12px;right:max(16px,var(--sr))}html.plain #shint{bottom:14px}html.plain #app.v-scr #toast{bottom:14px}
+}
+/* a phone held sideways: the player takes the whole width, the cover beside the words */
+@media (orientation:landscape) and (max-height:599.98px){
+  html.plain #sheet[data-in=play]{left:0;right:0;bottom:0;width:auto;max-height:calc(100% - 10px);padding:10px max(var(--m),var(--sr)) calc(var(--dk) + 2px) max(var(--m),var(--sl));border-radius:26px 26px 0 0;box-shadow:none;transform:translateY(calc(100% - var(--dk)));opacity:1;transition:transform .24s var(--ease),visibility 0s .24s}
+  html.plain #app.sheet #sheet[data-in=play]{transform:translateY(var(--dy,0));transition:transform .24s var(--ease)}html.plain #sheet[data-in=play]::after{display:block}
+  html.plain #app:not(.idle) #sheet[data-in=play] #v-play{display:grid;grid-template:1fr auto auto auto auto 1fr/minmax(0,1fr) minmax(0,1fr);gap:0 16px}html.plain #app:not(.idle) #pl{display:contents}
+  html.plain #app:not(.idle) :is(#art,#v-play.listed #p-list){grid-area:1/1/-1/2;margin:8px 12px 18px;align-self:center}html.plain #app #art{height:186px;max-height:none}
+  html.plain #app:not(.idle) #v-play :is(#meta,#seek,#times,#p-acts){grid-column:2}html.plain #app:not(.idle) #v-play.listed #meta{display:block}html.plain #meta{grid-row:2}html.plain #seek{grid-row:3}html.plain #times{grid-row:4}html.plain #p-acts{grid-row:5;margin:10px 0 0;height:56px}
+  html.plain #app:not(.idle) #v-play.listed #p-list{margin:0;align-self:stretch;height:210px}
+  html.plain #lost{padding:0 60px}html.plain #app #lost::before{min-height:32px}html.plain #lostc{margin-bottom:8px}html.plain #lostc .ck{width:72px;height:72px}
+}
+/* a tablet: the player stands on the right and may stay there, the touchpad works beside it */
+@media (min-width:600px) and (min-height:600px){
+  html.plain #sheet[data-in=play]{left:auto;right:max(var(--m),var(--sr));width:400px;padding:12px}html.plain #app.v-play #veil{pointer-events:none}
+  html.plain #app #art{flex:none;height:198px;margin-top:12px}html.plain #app.song #art{height:260px}html.plain #p-acts{margin-bottom:0}
+  html.plain #bar{top:calc(var(--st) + 10px)}html.plain #app #note{top:calc(var(--st) + 10px)}html.plain #app.sheet #toast{top:calc(var(--st) + 14px)}
+}

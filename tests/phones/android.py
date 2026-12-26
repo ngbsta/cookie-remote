@@ -116,31 +116,39 @@ DOWN = '/sdcard/Download'
 def there():
     """What is among the downloads: names and what is in them."""
     return {l[66:].rsplit('/', 1)[-1]: l[:64] for l in sh(f'sha256sum {DOWN}/*').split('\n') if re.match(r'[0-9a-f]{64}  ', l)}
-def take(n, name, files, sec=60):
+def front(): return APP in (re.search(r'(?:topResumed|mResumed)Activity[^\n]*', sh('dumpsys', 'activity', 'activities')) or [''])[0]
+def back(n):
+    """Whatever has come over the page goes away with the phone's own Back, and the page is there again. A browser may open a PDF by itself, for one."""
+    was = not front()
+    for _ in range(4):
+        if front() and g.ev('document.visibilityState') == 'visible': break
+        sh('input', 'keyevent', '4'); time.sleep(1.5)
+    if not g.on('live', 8): g.attach()
+    check('  … and the page is still there, and connected', g.on("live && document.visibilityState === 'visible' && document.querySelector('#app.on') !== null", 15), n); return was
+def take(n, name, files, sec=75):
     l = [make(x) for x in files]; pc.get('/test/send?j=' + urllib.parse.quote(json.dumps(l))); want = {os.path.basename(x): hashlib.sha256(open(x, 'rb').read()).hexdigest() for x in l}
-    check(f'{name}: the notice', g.on("noteE.classList.contains('open')", 15)); time.sleep(1); shot(f'f{n}1-notice'); says = g.ev("$('notes').textContent"); g.tap('#noteg'); asked = []; e = time.time() + sec; time.sleep(1.5); shot(f'f{n}2-taken')
+    check(f'{name}: the notice', g.on("noteE.classList.contains('open')", 15)); time.sleep(1); shot(f'{TURN}{n}1-notice'); says = g.ev("$('notes').textContent"); g.tap('#noteg'); asked = []; e = time.time() + sec; time.sleep(1.5); shot(f'{TURN}{n}2-taken')
     while time.time() < e and any(there().get(k) != v for k, v in want.items()):
         for w in ('Keep', 'Allow', 'Download anyway', 'Download', 'Continue', 'OK'):
-            if press(w, wait=.1): asked.append(w); time.sleep(1); shot(f'f{n}3-{len(asked)}'); break
+            if front(): looks = g.ev('document.hasFocus()')
+            if press(w, wait=.1): asked.append((w, looks)); time.sleep(1); shot(f'{TURN}{n}3-{len(asked)}'); break
         time.sleep(.5)
-    h = there(); check(f'{name}: among the downloads, whole and under its own name', all(h.get(k) == v for k, v in want.items()), (list(want), h)); print('      the notice said:', repr(says), ' the browser asked:', asked, flush=True)
-    check('  … said beforehand if the browser is going to warn', 'Keep' not in asked and 'Download anyway' not in asked or '. ' in says, says); shot(f'f{n}4-after')
-    if not g.on('live', 5): g.attach()
-    check('  … and the page is still there, and connected', g.on("live && document.querySelector('#app.on') !== null", 15)); return asked
+    h = there(); ok = all(h.get(k) == v for k, v in want.items()); check(f'{name}: among the downloads, whole and under its own name', ok, (list(want), h)); print('      the notice said:', repr(says), ' the browser asked:', asked, flush=True)
+    if not ok: print('      ', g.ev('JSON.stringify([inbox, notes])'), sh('ls', '-la', DOWN), sh('content', 'query', '--uri', 'content://media/external/downloads', '--projection', '_display_name:_size:is_pending'), flush=True)
+    check('  … said beforehand if the browser is going to warn', not any(w in ('Keep', 'Download anyway') for w, _ in asked) or '. ' in says, says); shot(f'{TURN}{n}4-after')
+    if back(f'{TURN}{n}'): print('      the browser had opened something over the page', flush=True)
+TURN = 'fh'
 def files():
     sh(f'rm -rf {DOWN}/*'); print('FILES on a page', 'with https' if g.ev('isSecureContext') else 'without https', flush=True)
-    take('a', 'a photo', ['Fotoğraf ığü 写真 🍪.png']); take('b', 'a document', ['-Vertrag & Anlage %20 (2).pdf']); take('c', 'three at once', ['eins.pdf', 'zwei.zip', 'drei.mp4'])
+    take('a', 'a photo', ['Fotoğraf ığü 写真 🍪.png']); take('b', 'a document', ['-Vertrag & Anlage %20 (2).docx']); take('c', 'three at once', ['eins.docx', 'zwei.zip', 'drei.mp4']); take('d', 'a PDF', ['Bilet.pdf'])
     # more than a page may hold: the browser fetches it by itself
-    most = g.ev('host.keep.most'); g.ev('host.keep.most = 1e6; 0'); take('d', 'a large one', ['40M Film.mkv'], 90); g.ev(f'host.keep.most = {most}; 0')
-    for _ in range(3):
-        if g.ev('document.visibilityState') == 'visible': break
-        sh('input', 'keyevent', '4'); time.sleep(1.5)
-    check('  … closed again, the page is where it was', g.ev('document.visibilityState') == 'visible' and g.on('live', 10)); shot('fd5-back')
-    pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make('nicht jetzt.pdf')]))); g.on("noteE.classList.contains('open')", 15); time.sleep(.5); g.tap('#notel'); time.sleep(.8); check('"Later": it waits, and nothing was loaded', g.ev("!noteE.classList.contains('on') && inbox.length === 1") and 'nicht jetzt.pdf' not in there()); g.ev("over(inbox[0].id, 'no')")
+    most = g.ev('host.keep.most'); g.ev("host.keep.most = 1e6; store.set('addr', []); 0"); take('e', 'a large one', ['40M Film.mkv'], 90); g.ev(f'host.keep.most = {most}; 0')
+    was = g.ev('inbox.length'); pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make('nicht jetzt.docx')]))); g.on("noteE.classList.contains('open')", 15); time.sleep(.5); g.tap('#notel'); time.sleep(.8)
+    check('"Later": it waits, and nothing was loaded', g.ev(f"!noteE.classList.contains('on') && inbox.length === {was + 1}") and 'nicht jetzt.docx' not in there(), g.ev('JSON.stringify([was, inbox, notes])'.replace('was', str(was)))); g.ev("over(inbox.find(x => x.f[0][0].startsWith('nicht')).id, 'no')")
 files()
 if '--files' in sys.argv:
     # The same as if the page had come over https. Then the browser does not warn.
-    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=* --unsafely-treat-insecure-origin-as-secure=http://10.0.2.2:2700' > /data/local/tmp/chrome-command-line"); sh('am', 'force-stop', APP); time.sleep(1); open_url(link()); time.sleep(8); press('Got it', 'No thanks', wait=2); check('once more, as with https', g.attach() and g.on("document.querySelector('#app.on') !== null", 20) and g.ev('isSecureContext')); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(2); files(); pc.stop(); check.end()
+    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=* --unsafely-treat-insecure-origin-as-secure=http://10.0.2.2:2700' > /data/local/tmp/chrome-command-line"); sh('am', 'force-stop', APP); time.sleep(1); open_url(link()); time.sleep(8); press('Got it', 'No thanks', wait=2); check('once more, as with https', g.attach() and g.on("document.querySelector('#app.on') !== null", 20) and g.ev('isSecureContext')); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(2); TURN = 'fs'; files(); pc.stop(); check.end()
 
 # the real keyboard
 pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and 'a' in k else None)(keys()), 15) or {}; shot('4-keyboard'); check('the keyboard comes up', bool(k), [n for n in nodes() if 'inputmethod' in n[5]][:12]); print('KEYS', sorted(k)[:70], flush=True); print('VIEW', g.ev('JSON.stringify([innerHeight, visualViewport.height, !!document.fullscreenElement])'))

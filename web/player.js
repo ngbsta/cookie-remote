@@ -13,7 +13,7 @@ on.now = v => {
   if (!P) { cover(''); ['bmix', 'bloop', 'brate'].forEach(k => { $(k).hidden = true; }); few(); trackSheet(true); $('bprev').disabled = $('bnext').disabled = false; return; }
   $('ttl').textContent = P.title || P.app || t('unknown');
   const same = (P.album || '').toLowerCase() === (P.title || '').toLowerCase();
-  $('by').textContent = [P.by, same ? '' : P.album, P.list.length > 1 ? '' : P.app].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+  $('by').textContent = [P.by, same ? '' : P.album, P.list.length > 1 && !LAY ? '' : P.app].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
   $('srcb').hidden = P.list.length < 2; $('srcb').innerHTML = icon('keys', 18) + `<span>${esc(P.app)}</span>`;
   $('pl').classList.toggle('live', !P.dur); $('pl').classList.toggle('fixed', !P.seek); $('pl').classList.toggle('run', P.play);
   $('bprev').disabled = !P.prev; $('bnext').disabled = !P.next;
@@ -86,17 +86,20 @@ function skip(d) {
 }
 press($('bprev'), () => { buzz(); act('Pprev'); }); press($('bnext'), () => { buzz(); act('Pnext'); });
 repeat($('bb10'), () => skip(-10000), 260); repeat($('bf10'), () => skip(10000), 260);
-press($('bmix'), () => { buzz(); if (!P) return; P.mix = !P.mix; $('bmix').classList.toggle('on', P.mix); act('Pmix,' + (P.mix ? 1 : 0)); });
-press($('bloop'), () => { buzz(); if (!P) return; P.loop = { 0: 2, 2: 1, 1: 0 }[P.loop]; showLoop(); act('Ploop,' + P.loop); });
-press($('brate'), () => { buzz(); if (!P) return; const r = [1, 1.25, 1.5, 1.75, 2, .5, .75], n = r[(r.indexOf(P.rate) + 1) % r.length]; P.pos = playPos(); pAt = now(); P.rate = n; showRate(); act('Prate,' + n); });
+const turnMix = () => { buzz(); if (!P) return; P.mix = !P.mix; $('bmix').classList.toggle('on', P.mix); act('Pmix,' + (P.mix ? 1 : 0)); };
+const turnLoop = () => { buzz(); if (!P) return; P.loop = { 0: 2, 2: 1, 1: 0 }[P.loop]; showLoop(); act('Ploop,' + P.loop); };
+const turnRate = () => { buzz(); if (!P) return; const r = [1, 1.25, 1.5, 1.75, 2, .5, .75], n = r[(r.indexOf(P.rate) + 1) % r.length]; P.pos = playPos(); pAt = now(); P.rate = n; showRate(); act('Prate,' + n); };
+press($('bmix'), turnMix); press($('bloop'), turnLoop); press($('brate'), turnRate);
 on.toggled = () => { if (!P) return; P.pos = playPos(); pAt = now(); P.play = !P.play; $('bplay').innerHTML = icon(P.play ? 'pause' : 'play', 32); $('pl').classList.toggle('run', P.play); drawTime(true); };
 $('tleft').addEventListener('click', () => { showTotal = !showTotal; store.set('total', showTotal); drawTime(); });
 /* A line to choose, with a second one below it if there is more to say. */
 const pickRow = (n, name, more, on) => `<button class="pick" data-n="${esc(n)}"><span>${esc(name)}${more ? `<small>${esc(more)}</small>` : ''}</span>${on ? icon('check', 22) : ''}</button>`;
-$('srcb').addEventListener('click', () => { buzz(); if (!P) return; const l = P.list; sheet(() => `<h2>${esc(t('sources'))}</h2>` + l.map(([i, n, m]) => pickRow(i, n, m === n ? '' : m, P && i === P.src)).join(''), b => $$('.pick', b).forEach(x => { x.onclick = () => { buzz(); act('Psrc,' + x.dataset.n); closeSheet(); }; })); });
+const askSource = () => { buzz(); if (!P) return; const l = P.list; sheet(() => `<h2>${esc(t('sources'))}</h2>` + l.map(([i, n, m]) => pickRow(i, n, m === n ? '' : m, P && i === P.src)).join(''), b => $$('.pick', b).forEach(x => { x.onclick = () => { buzz(); act('Psrc,' + x.dataset.n); chosen(); }; }), null, 'sources'); };
+$('srcb').addEventListener('click', askSource);
 
 /* ---- subtitles and languages: where there is no more to it than on and off, the button does it at once ---- */
-press($('bsub'), () => { buzz(); if (P && (P.langs || (P.subs && (P.subs.step || P.subs.l)))) trackSheet(); else act('Psub,t'); });
+const askSub = only => { buzz(); if (P && ((P.langs && only !== 'sub') || (P.subs && (P.subs.step || P.subs.l)))) trackSheet(false, only); else act('Psub,t'); };
+press($('bsub'), () => askSub());
 press($('bfull'), () => { buzz(); act('Pfull'); });
 /* "tur<tab>Forced": a player that knows the language only as a code leaves its name to us. */
 function trackName(n, i) {
@@ -105,25 +108,27 @@ function trackName(n, i) {
   l = l && l[0].toLocaleUpperCase(LANG) + l.slice(1);
   return [l, more !== l ? more : ''].filter(Boolean).join(', ') || t('ccNo', i + 1);
 }
-function trackSheet(again) {
+/* only: "sub" or "lang", if just one of the two is wanted. */
+let trackOnly = '';
+function trackSheet(again, only) {
   const open = app.classList.contains('sheet') && $('trk');
-  if (again && !open) return;
+  if (again && !open) return; if (!again) trackOnly = only || '';
   if (!P || !(P.subs || P.langs)) return again && closeSheet();
   const part = (v, k, title) => {
     if (!v) return '';
     const l = v.l ? (v.off ? pickRow('-1', t('ccOff'), '', v.i < 0) : '') + v.l.map((n, i) => pickRow(i, trackName(n, i), '', i === v.i)).join('')
       : `<div class="two">${v.off ? `<button class="btn" data-n="t">${esc(t('ccOnOff'))}</button>` : ''}${v.step ? `<button class="btn" data-n="n">${esc(t(k === 'sub' ? 'ccNext' : 'langNext'))}</button>` : ''}</div>`;
     const h = `<h2>${esc(t(title))}</h2>`;
-    return `${k === 'lang' && P.subs ? `<div class="hd">${h}</div>` : h}<div data-w="${k}">${l}</div>`;
+    return `${k === 'lang' && P.subs && !trackOnly ? `<div class="hd">${h}</div>` : h}<div data-w="${k}">${l}</div>`;
   };
-  const html = () => `<div id="trk"></div>` + part(P.subs, 'sub', 'ccL') + part(P.langs, 'lang', 'langT');
+  const html = () => `<div id="trk"></div>` + (trackOnly === 'lang' ? '' : part(P.subs, 'sub', 'ccL')) + (trackOnly === 'sub' ? '' : part(P.langs, 'lang', 'langT'));
   if (again && $('trk').dataset.is === html()) return;
-  const y = $('sheetb').scrollTop;
+  const box = () => $('trk') && $('trk').parentElement, y = again ? box().scrollTop : 0;
   sheet(html, b => {
     $('trk').dataset.is = html();
-    $$('[data-w] button', b).forEach(x => { x.onclick = () => { buzz(); act(`P${x.closest('[data-w]').dataset.w},${x.dataset.n}`); if (x.classList.contains('pick')) closeSheet(); }; });
-  });
-  if (again) $('sheetb').scrollTop = y;
+    $$('[data-w] button', b).forEach(x => { x.onclick = () => { buzz(); act(`P${x.closest('[data-w]').dataset.w},${x.dataset.n}`); if (x.classList.contains('pick')) chosen(); }; });
+  }, null, 'track');
+  if (again) box().scrollTop = y;
 }
 
 /* ---- where the sound goes, and how loud every program is ---- */
@@ -135,7 +140,7 @@ on.outs = v => {
   outsNow = v;
   if (outsOpen()) return drawOuts();
   if (now() - outsAt > 4000) return; outsAt = 0;
-  sheet(() => `<h2>${esc(t('outNo'))}</h2><div id="outbox"></div>`, drawOuts);
+  sheet(() => `<h2>${esc(t('outNo'))}</h2><div id="outbox"></div>`, drawOuts, null, 'outs');
 };
 /* The programs come and go while the sheet is open. Only what has changed is drawn anew, and nothing under a finger. */
 function drawOuts() {
@@ -145,7 +150,7 @@ function drawOuts() {
     e.dataset.is = is;
     e.innerHTML = (v.l.map(([i, n]) => pickRow(i, outName(n), '', i === v.cur)).join('') || `<p>${esc(t('outNone'))}</p>`)
       + (v.apps.length ? `<div class="hd"><h2>${esc(t('appVol'))}</h2></div>` + v.apps.map(([i, n], k) => `<div class="row app"><span>${esc(i === '' ? t('appSys') : n)}</span><button class="ib" data-m="${k}"></button><div class="sl" data-p="${k}"></div></div>`).join('') : '');
-    $$('.pick', e).forEach(x => { x.onclick = () => { buzz(); outAt = now(); if (x.dataset.n !== v.cur) act('Pout,' + x.dataset.n); closeSheet(); }; });
+    $$('.pick', e).forEach(x => { x.onclick = () => { buzz(); outAt = now(); if (x.dataset.n !== v.cur) act('Pout,' + x.dataset.n); chosen(); }; });
     $$('.sl', e).forEach(x => {
       const a = () => outsNow.apps[+x.dataset.p]; x.setAttribute('aria-label', a()[1]);
       slider(x, () => a()[2] / 100, p => { const n = Math.round(p * 100); outHeld = true; if (n !== a()[2]) { a()[2] = n; act(`Papp,${n},${a()[0]}`); } }, () => { outHeld = false; });

@@ -366,7 +366,7 @@
     "drop": "Pusťte a pošle se to",
     "row": "Nabídka pravého tlačítka",
     "tip-shift": "Podržte Shift, klikněte na soubor pravým tlačítkem a zvolte „Poslat přes Cookimote“.",
-    "tip-plain": "Klikněte na soubor pravým tlačítkem a zvolte „Poslat přes Cookimote“.",
+    "tip-click": "Klikněte na soubor pravým tlačítkem a zvolte „Poslat přes Cookimote“.",
     "to": "Na které zařízení?",
     "more": "%1 a další: %2",
     "toNone": "Naskenujte kód a soubor se pošle sám.",

@@ -266,7 +266,8 @@ def more(pw):
     for _ in range(6):      # the page of the last time is shown at once, the new one counts from the next time on
         p.wait(1500)
         if ':8091' in p.g.url: break
-        p.g.reload()
+        try: p.g.reload()
+        except Exception: pass      # it was on its way to the new address already
     c('the page has moved: its phones go along, without a question', p.until("location.port === '8091' && !!document.getElementById('app') && app.classList.contains('on')", 30000) and not s.state['remote']['ask'] and p.ev('info.me.id') == me and len(s.state['devices']) == n, (p.g.url, s.state['remote'], state(p))); p.g.reload(); c('  … and stay there', on(p, 20000) and ':8091' in p.g.url, p.g.url); there.stop()
     c('no page errors', not errors(p), errors(p)[:3]); w.end()
     # no UDP, as in some companies

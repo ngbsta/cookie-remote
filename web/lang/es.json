@@ -366,7 +366,7 @@
     "drop": "Suelta para enviar",
     "row": "Menú del botón derecho",
     "tip-shift": "Mantén pulsada la tecla Mayús, haz clic derecho en un archivo y elige \"Enviar con Cookimote\".",
-    "tip-plain": "Haz clic derecho en un archivo y elige \"Enviar con Cookimote\".",
+    "tip-click": "Haz clic derecho en un archivo y elige \"Enviar con Cookimote\".",
     "to": "¿A qué dispositivo?",
     "more": "%1 y %2 más",
     "toNone": "Escanea el código y el archivo se enviará solo.",
