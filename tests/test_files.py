@@ -1,5 +1,5 @@
 """Files from the PC to a phone: who gets them, under which address, whole and in parts, what happens to a file in between, and what a stranger gets (nothing).
-test_files.py [part …]   parts: list fetch parts wrong gone cloud choice clip zip"""
+test_files.py [part …]   parts: list fetch parts wrong gone cloud choice clip zip huge page"""
 import hashlib, http.client, io, re, socket, threading, zipfile
 from common import *
 from client import Ws, join
@@ -107,6 +107,7 @@ def choice(s,f):
     p=f.make('x.txt'); d=os.path.join(f.d,'folder'); os.makedirs(d,exist_ok=True); s.clear(); a=Phone_(s,'Phone A',at='127.0.0.3'); b=Phone_(s,'Phone B',at='127.0.0.4'); s.until(lambda x:len(x['phones'])==2); a.say('m1,1'); time.sleep(.05); b.say('m1,1'); time.sleep(.2)
     send(s,p); q=s.state['ask'] or (s.until(lambda x:x['ask']) and s.state['ask']); c('two phones are there: the PC asks, the one that was used last on top',q and [t['name'] for t in q['to']]==['Phone B','Phone A'] and q['name']=='x.txt' and a.l==b.l==[],q); c('  … and the window comes up for it',{'window':True} in s.log(),s.log()); s.win.send(json.dumps(dict(t='to',id=a.id))); a.until(lambda l:l); c('  … the answer counts',len(a.l)==1 and b.l==[] and s.state['ask'] is None,(a.l,b.l)); c('  … and it goes away again',s.log()[-1]=={'window':False},s.log()[-1])
     a.say('m1,1'); time.sleep(.1); send(s,p); s.until(lambda x:x['ask']); c('now the other one was used last',[t['name'] for t in s.state['ask']['to']]==['Phone A','Phone B'],s.state['ask']); s.win.send(json.dumps(dict(t='to',id=None))); c('no answer: it goes nowhere',s.until(lambda x:not x['ask']) and len(a.l)==1 and b.l==[])
+    send(s,p); s.until(lambda x:x['ask']); b.close(); s.until(lambda x:len(x['phones'])==1); send(s,f.make('y.txt')); s.until(lambda x:x['ask'] and x['ask']['n']==2); c('nobody has answered, one of the two goes, and more is chosen: it is still a question',s.state['ask'] and s.state['ask']['n']==2 and len(a.l)==1 and len(s.state['sends'])==1,(s.state['ask'],len(a.l))); s.win.send(json.dumps(dict(t='to',id=None))); s.until(lambda x:not x['ask'])
     s.clear(); a.close(); b.close(); s.until(lambda x:not x['phones']); send(s,p); s.until(lambda x:x['ask']); c('nobody is there: everybody on the list can be chosen',s.state['ask'] and len(s.state['ask']['to'])==3 and not any(t['on'] for t in s.state['ask']['to']),s.state['ask']); s.win.send(json.dumps(dict(t='to',id=b.id))); s.until(lambda x:x['sends'] and x['sends'][0]['to']=='Phone B'); c('  … it waits, and the PC says for whom',any(m.get('notify')=='send-later' and 'Phone B' in m['says'] for m in s.log() if isinstance(m,dict)) and not s.state['sends'][0]['on'],s.log())
     b=Phone_(s,key=b.key,at='127.0.0.4'); c('  … until that phone comes',len(b.l)==1 and b.l[0]['s']=='wait',b.l); s.clear(); send(s,d); time.sleep(.3); c('a folder: not sent, and the PC says why',len(b.l)==1 and any(m.get('notify')=='send-folder' for m in s.log() if isinstance(m,dict)),s.log()); send(s,p,d); b.until(lambda l:len(l)==2); c('a folder among files: they go without it',len(b.l)==2 and len(b.l[0]['f'])==1); s.set(picks=[p]); s.win.send('{"t":"pick"}'); c('chosen in the window for it: the same',b.until(lambda l:len(l)==3),len(b.l))
     s.win.send('{"t":"forget"}'); s.until(lambda x:not x['devices']); send(s,p); s.until(lambda x:x['ask']); c('nobody has ever been there: the window comes up with its QR code',s.state['ask'] and s.state['ask']['to']==[] and {'window':True} in s.log()); n=Phone_(s,'First'); c('  … and the first phone gets it',n.until(lambda l:l) and s.until(lambda x:x['ask'] is None),(n.l,s.state['ask'])); n.close()
@@ -116,6 +117,29 @@ def zip_(s,f):
     a=Phone_(s,'Phone A'); s.until(lambda x:len(x['phones'])==1); l=[f.make(n,90000+i) for i,n in enumerate(NAMES)]+[f.make('sub/no ending',55),f.make('empty',0)]; send(s,*l); a.until(lambda l:l); x=a.l[0]; code,h,b=a.get(a.way(x,'all')); z=zipfile.ZipFile(io.BytesIO(b)); c('all of them as one file',code==200 and z.testzip() is None and [z.read(i) for i in z.infolist()]==[open(p,'rb').read() for p in l],(code,h)); c('  … with their names, two that were the same apart',[i.filename for i in z.infolist()]==NAMES+['no ending (2)','empty'],[i.filename for i in z.infolist()]); c('  … it has arrived then',s.until(lambda y:y['sends'][0]['s']=='there'))
     cut=len(b)//2; r=a.get(a.way(x,'all'),Range=f'bytes={cut}-',If_Range=h['ETag']); c('  … it goes on in the middle, byte by byte the same',r[0]==206 and r[2]==b[cut:]); t=time.localtime(os.path.getmtime(l[0])); c('  … and knows when each was made',abs(time.mktime((*z.infolist()[0].date_time,0,0,-1))-time.mktime(time.gmtime(os.path.getmtime(l[0]))))<=3)
     open(tmp:=os.path.join(f.d,'z.zip'),'wb').write(b); u=subprocess.run(['unzip','-t',tmp],capture_output=True,text=True); c('  … other programs open it as well',u.returncode==0,u.stdout[-300:]+u.stderr[-300:]); a.close()
+def huge(s,f):
+    """More than 32 bits can count. Most of it is nothing, so it takes no room on the disk."""
+    n=(5<<30)+77; p=os.path.join(f.d,'Gartenfest 5 GB.mkv'); marks={0:b'begin',(4<<30)-3:b'across',n-4:b'end!'}; none=bytes(1<<20)
+    with open(p,'wb') as o:
+        o.truncate(n)
+        for at,m in marks.items(): o.seek(at); o.write(m)
+    def right(at,b):
+        e=none[:len(b)]
+        for k,m in marks.items():
+            if k<at+len(b) and k+len(m)>at: e=bytearray(e); lo,hi=max(k,at),min(k+len(m),at+len(b)); e[lo-at:hi-at]=m[lo-k:hi-k]
+        return b==e
+    def stream(path,take,stop=None,**head):
+        q=http.client.HTTPConnection('127.0.0.1',s.port,timeout=60); q.request('GET',path,headers={k.replace('_','-'):v for k,v in head.items()}); r=q.getresponse(); got=0
+        while (stop is None or got<stop) and (b:=r.read(1<<20)): take(got,b); got+=len(b)
+        h=dict(r.getheaders()); q.close(); return r.status,h,got
+    a=Phone_(s,'Phone A'); s.until(lambda x:len(x['phones'])==1); send(s,p); a.until(lambda l:l); x=a.l[0]; c('5 GB: the phone is told how large it is',x['f'][0][1]==n,x); bad=[]; t=time.time()
+    code,h,got=stream(a.way(x,0),lambda at,b:right(at,b) or bad.append(at),stop=(4<<30)+(1<<29)); c('  … it comes, and breaks off after 4.5 GB',code==200 and int(h['Content-Length'])==n and not bad and state(s,x['id'])!='there',(code,h,bad[:3]))
+    code,h,rest=stream(a.way(x,0),lambda at,b:right(got+at,b) or bad.append(got+at),Range=f'bytes={got}-',If_Range=h['ETag']); c('  … it goes on from there to its last byte',code==206 and got+rest==n and not bad and s.until(lambda y:y['sends'][0]['s']=='there',9),(code,h,got+rest-n,bad[:3])); print(f'      {time.time()-t:.1f} s')
+    q=f.make('Brief.txt',700); send(s,p,q); a.until(lambda l:len(l)==2 and len(l[0]['f'])==2); x=a.l[0]; tmp=os.path.join(f.d,'all.zip'); t=time.time()
+    with open(tmp,'wb') as o:
+        def put(at,b): o.seek(at); o.write(b) if b!=none[:len(b)] else 0
+        code,h,got=stream(a.way(x,'all'),put); o.truncate(got)
+    print(f'      {time.time()-t:.1f} s'); u=subprocess.run(['unzip','-t',tmp],capture_output=True,text=True); z=zipfile.ZipFile(tmp); c('  … and as one file with another one',code==200 and got==int(h['Content-Length']) and u.returncode==0 and [(i.filename,i.file_size) for i in z.infolist()]==[('Gartenfest 5 GB.mkv',n),('Brief.txt',700)],(code,h,u.stdout[-300:],u.stderr[-300:])); a.close()
 # ---- on the page ----
 IPHONE,DROID=None,'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
 # The phone's own menu, as far as a page sees it. SAY: what it answers next, and nothing means that somebody has saved them.
@@ -178,7 +202,7 @@ def page(s,f):
         w=w.value; k=[]; w.on('download',lambda x:k.append(x)); until(lambda:w.wait_for_timeout(50) or k,6); c('  … which is a page that begins to load it by itself',w.evaluate('document.body.className')=='oth' and k and k[0].suggested_filename=='film.mkv',w.evaluate('document.body.className')); w.close(); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- the clipboard ----
         p=phone(); x=f.make('kopiert.pdf',4000); s.set(clip={'files':[x]}); p.ev("go('more')"); p.wait(700); p.g.locator('#more [data-clip=out]').scroll_into_view_if_needed(); p.g.locator('#more [data-clip=out]').click(); p.until('GIVEN.length===1',5000); c('copied in the Explorer, "To this phone": no further question',got(p)==[what([x])],got(p)); p.c.close(); b.close()
-ALL=dict(list=list_,fetch=fetch,parts=parts,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,page=page)
+ALL=dict(list=list_,fetch=fetch,parts=parts,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,page=page)
 if __name__=='__main__':
     for n,g in ALL.items():
         if len(sys.argv)>1 and n not in sys.argv[1:]: continue

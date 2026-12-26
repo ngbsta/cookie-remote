@@ -33,8 +33,8 @@ def make(name):
 def kept(phone):
     """What is in the photos and in the folders of the phone, as its Mac sees it."""
     d = os.path.expanduser(f'~/Library/Developer/CoreSimulator/Devices/{phone}/data'); l = []
-    for pat in ('Media/DCIM/*/*', 'Containers/Shared/AppGroup/*/File Provider Storage/**/*'): l += [[os.path.basename(f), os.path.getsize(f)] for f in glob.glob(os.path.join(d, pat), recursive=True) if os.path.isfile(f)]
-    return l
+    for pat in ('Media/DCIM/*/*', 'Containers/Shared/AppGroup/*/File Provider Storage/**/*'): l += [(os.path.getmtime(f), os.path.basename(f), os.path.getsize(f)) for f in glob.glob(os.path.join(d, pat), recursive=True) if os.path.isfile(f)]
+    return [list(x[1:]) for x in sorted(l)]
 def memory():
     """The largest process of each kind that shows a page, in MB."""
     t = {}
@@ -59,6 +59,7 @@ if __name__ == '__main__':
             elif u.path == '/invite': pc.wide(True); s.say(next((x for x in (pc.get('/test/code')['u'] for _ in range(40)) if '#i=' in x or time.sleep(.2)), '') if os.environ.get('MINIFLARE') else '')
             elif u.path == '/wide': pc.wide(True); s.say('')
             elif u.path == '/send': pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make(n) for n in q['l'].split('|')]))); s.say('')
+            elif u.path == '/note': print('     ', q['s'], flush=True); s.say('')
             elif u.path == '/kept': s.say(dict(l=kept(phone), mem=memory()))
             elif u.path == '/iconlink': pc.wide(True); s.say(pc.get('/test/icon?h=' + q.get('h', '0'))['u'])
             elif u.path == '/door': s.say(pc.door.url)
