@@ -88,6 +88,16 @@ On an iPad the share menu is a bubble. When it closes before the photo is kept, 
 
 Android: Chrome opens a PDF by itself after loading it, Back leads back. Several files: the page waits while the browser asks something (`put` in host.js), Brave gets one with each tap, because it asks for every file and does not take the focus away.
 
+The separate look at security (26 December, at dbc42db): the six rules of the owner hold. Found and repaired:
+- A device that was taken off the list could keep its connection for a while by not reading and going on talking, and with it the clipboard and files over plain HTTP. Now a session that has been put out answers nothing any more (`by_token`), its connection ends after two seconds at the latest, and a file that is still coming in from it is dropped. Test: the end of `test_security.py`.
+- The token of a connection (`s=`) was good from any address in the network. Now only from that of its phone.
+- The address of a file ended five minutes after the file had arrived. That is still so when a browser has fetched it by itself, because Safari asks twice; when the page says that it has it, the address ends at once.
+Left as it is: a paired device can hold 30 of the 90 seats of the web server with slow downloads; a program of the same Windows user with fewer rights can hand in a path, and the file then goes to the owner's own phone.
+
+An old icon by the plain address at home opens what has its own origin in the place of the page. So a window of its own gets the PC's other port (`given` in way.js, `ports` in the greeting). No simulator shows the menu of a long press on a picture, on the plainest page either, so "Save to Files" stands below a shown photo.
+
+Android without https: Chrome asks about every document and loses one if the next begins meanwhile, so there it is one with each tap (`single`). Its questions also end the whole screen, which then comes back with the next touch (`full`).
+
 ## 4. B: the theme "Plain" ("Sade"): done
 - The draft is one page: `?ekran=NAME&en=375&boy=812` shows a single screen, `?ekran=pencere` the window at 720x585. The names are in its lists SCREENS and WIDE.
 - How it is made is in `web/themes/README.md` ("Layouts") and `docs/layers.md`: a theme with `"layout": true` has a `phone.js` that gives back a `layout` (object of functions, called `LAY` by the page). It moves the page's own elements and puts them back when it goes. Its rules get more weight than all rules of the page (`src/themes.rs`, `ABOVE`).
