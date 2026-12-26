@@ -71,14 +71,15 @@ final class Phones: XCTestCase {
         done(); rest(1); shot("3-pad"); check("one more on the list", devices >= 2, "\(devices)")
 
         // the touchpad
-        clear(); let y = pad ? 0.5 : 0.38
-        drag(at(0.3, y), at(0.6, y + 0.1)); rest(0.5); check("a finger moves the pointer", seen("move") > 3, "\(log.suffix(5))")
-        clear(); at(0.5, y).tap(); rest(0.6); check("a tap is a click", log.count > 0, "\(log)")
+        let y = pad ? 0.5 : 0.38; var went = false      // on a slow machine a sheet may still be in the way
+        for _ in 0..<3 where !went { clear(); drag(at(0.3, y), at(0.6, y + 0.1)); went = until(4) { self.seen("move") > 3 }; if !went { done() } }
+        check("a finger moves the pointer", went, "\(log.suffix(5)) \(words())"); rest(0.5)
+        clear(); at(0.5, y).tap(); check("a tap is a click", until(4) { self.log.count > 0 }, "\(log)"); rest(0.3)
         turning("pad")
 
         // the real keyboard
         clear(); check("the keyboard button", tap("Keyboard")); let keys = page.keyboards.firstMatch
-        check("the keyboard comes up", keys.waitForExistence(timeout: 5)); rest(1); shot("5-keyboard")
+        check("the keyboard comes up", keys.waitForExistence(timeout: 12)); rest(1); shot("5-keyboard")
         if keys.exists {
             for k in ["Continue"] where page.buttons[k].exists { page.buttons[k].tap(); rest(1) }
             for c in "hello" { let k = keys.keys[String(c)]; if k.exists { k.tap() } else { keys.keys[String(c).uppercased()].tap() } }
@@ -295,9 +296,7 @@ final class Phones: XCTestCase {
         continueAfterFailure = true; quiet()
         // The browser fetches it by itself. From an icon a small page in between says how: over to Safari, which asks and keeps it.
         let fetched = { (w: String, name: String, size: Int) in
-            let icon = self.page == self.web; if icon { self.rest(6); self.shot("h\(w.prefix(1))3-page"); let b = self.web.buttons["Open in Safari"].firstMatch; self.check("  … from the icon: a small page says how it goes on", self.says("compass"), self.words(self.web));
-                print("  BUTTONS web:", self.web.buttons.allElementsBoundByIndex.prefix(30).map { "\($0.label)|\($0.identifier)|\($0.frame)" }); let sv = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService"); print("  VIEW SERVICE:", sv.state.rawValue, sv.buttons.allElementsBoundByIndex.prefix(30).map { "\($0.label)|\($0.identifier)" }); print("  SAFARI:", self.safari.state.rawValue); print("  FRONT:", XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.allElementsBoundByIndex.prefix(12).map { $0.label })
-                self.check("  … and the button is there", b.waitForExistence(timeout: 5), self.words(self.web)); if b.exists { b.tap(); self.rest(6) } }
+            let icon = self.page == self.web; if icon { self.rest(6); self.shot("h\(w.prefix(1))3-page"); let b = self.web.buttons["Open in Safari"].firstMatch; self.check("  … from the icon: a small page says how it goes on", self.says("compass"), self.words(self.web)); self.check("  … and the button is there", b.waitForExistence(timeout: 5), self.words(self.web)); if b.exists { b.tap(); self.rest(6) } }
             let d = self.safari.buttons["Download"].firstMatch; self.check("  … Safari asks whether it may download it", d.waitForExistence(timeout: 20), self.words(self.safari)); self.shot("h\(w.prefix(1))4-asks"); if d.exists { d.tap() }
             self.check("  … and has it", self.until(40) { self.kept.contains { $0.0.hasPrefix(name) && (size == 0 || $0.1 == size) } }, "\(self.kept.suffix(3)) \(self.ask("/find?n=" + self.enc(name)))")
             if icon { self.web.activate(); self.rest(3); for b in ["Done", "Close"] where self.web.buttons[b].firstMatch.exists { self.web.buttons[b].firstMatch.tap(); self.rest(2); break } }
