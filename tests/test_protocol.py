@@ -52,6 +52,10 @@ def everything(p, s, road):
             time.sleep(.1)
         c(n('  … and its address leads nowhere any more'), r in (404, 410), r)
     s.set(card=None); p.tell(t='file', id=x['id'], do='no'); s.until(lambda y: not y['sends'])
+def turned(f,*a,**k):
+    """What it was turned away with."""
+    try: r=f(*a,**k); getattr(r,'close',lambda:0)(); return 'it was let in'
+    except PermissionError as e: return e.args[0]
 def main():
     written(); hub = Hub(door='http://localhost:8090 null'); door = Door()      # what is opened from a file calls itself "null"
     with pc(2768) as s:
@@ -75,6 +79,17 @@ def main():
             except PermissionError as e: r = e.args[0]
             c(f'from afar, a conversation of version {v}: the same', r and r.get('no') == 'old' and r.get('who') == who, r)
         f = plain.Afar(('127.0.0.1', 8787), place=place, speaks=dict(v=9, min=2)); c('  … a newer one that still understands this one is in, and hears what the PC speaks', f.info['t'] == 'ok' and (f.info['v'], f.info['min']) == (3, 2), {k: f.info.get(k) for k in ('v', 'min')}); f.close()
+        # the six digits, from anywhere
+        def shown_():
+            was = (s.state['code'] or {}).get('d'); s.win.send('{"t":"code"}'); assert s.until(lambda st: st['code'] and st['code']['d'] != was, 5); time.sleep(.5); return s.state['code']['d']
+        d = shown_(); text, name = plain.digits(('127.0.0.1', 8787), d); c('the six digits: an invitation, and what the PC is called', len(text) == 110 and name == f.info['pc'], (text[:20], name)); c('  … the window shows none any more', s.until(lambda st: not st['code'], 3)); q = plain.Afar(('127.0.0.1', 8787), '#i=' + text, asked=ask, name='By digits'); c('  … and the phone is in with it', q.info['t'] == 'ok' and q.info['new'] and q.info['me']['name'] == 'By digits', q.info.get('me')); place = q.place; mine = q.info['me']['id']; q.tell(t='icon'); k = plain.Afar(('127.0.0.1', 8787), '#' + q.wait('icon')['i']); k.tell(t='agent', v='Plain', home=True); k.tell(t='devs'); other = k.place; c('  … and its icon', len(k.wait('devs')['l']) > 2 and k.info['me']['id'] == mine, k.info.get('me')); k.close(); q.close()
+        c('  … the same digits once more: nobody is there', turned(plain.digits, ('127.0.0.1', 8787), d) == {'t': 'away'})
+        d = shown_(); r = turned(plain.digits, ('127.0.0.1', 8787), d, wrong=d[:2] + ('0000' if d[2:] != '0000' else '1111')); c('wrong ones: no', r == {'no': 'code'}, r); c('  … and the window shows others', s.until(lambda st: st['code'] and st['code']['d'] != d, 3), s.state['code'])
+        d = shown_(); l = [plain.digits(('127.0.0.1', 8787), d, begin=True) for _ in range(18)]; time.sleep(13); c('strangers who only begin: the code stays as it is', s.state['code'] and s.state['code']['d'] == d, s.state['code']); l += [plain.digits(('127.0.0.1', 8787), d, begin=True) for _ in range(3)]; r = turned(plain.digits, ('127.0.0.1', 8787), d); c('  … and whoever has the right digits gets in between them', r == 'it was let in', r); [w.close() for w in l]
+        # off the list, and a request to come back
+        s.win.send(json.dumps({'t': 'remove', 'id': mine})); s.until(lambda st: mine not in [x['id'] for x in st['devices']]); r = turned(plain.Afar, ('127.0.0.1', 8787), place=place); c('taken off the list: it hears so', r.get('no') == 'gone', r)
+        shown.clear(); two = []; r = plain.beg(('127.0.0.1', 8787), place, asked=lambda d: (two.append(plain.beg(('127.0.0.1', 8787), other)), ask(d))); c('two places on it ask at once: one question is enough', two and two[0].get('no') == 'late', two); c('it asks to come back: a question with the same four digits, and yes', r.get('yes') is True and shown and shown[0][0] == shown[0][1], (r, shown)); q = plain.Afar(('127.0.0.1', 8787), place=place); c('  … it is in with the key it had, under its old name', q.info['t'] == 'ok' and q.info['me']['name'] == 'By digits', q.info.get('me')); mine = q.info['me']['id']; q.close()
+        s.win.send(json.dumps({'t': 'remove', 'id': mine})); s.until(lambda st: mine not in [x['id'] for x in st['devices']]); plain.beg(('127.0.0.1', 8787), place, stop=True); r = plain.beg(('127.0.0.1', 8787), place); c('it takes the question back, and may not ask again at once', r.get('no') == 'late' and 0 < r['ms'] <= 30000 and not s.state['remote']['ask'], r)
         # The screens without a PC they came from, as an app would show them
         with sync_playwright() as pw:
             html = OPEN.open(s.base + '/').read(); import gzip; html = (gzip.decompress(html) if html[:2] == b'\x1f\x8b' else html).decode(); d = tempfile.mkdtemp(); ways = open(os.path.join(ROOT, 'door', 'seal.js')).read() + open(os.path.join(ROOT, 'door', 'way.js')).read()

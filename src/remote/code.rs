@@ -21,8 +21,9 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 const KIND: &str = "cookimote code 1";
-/// So long may it take until the other one has shown that it knows the digits. A code that somebody has begun with is used up.
+/// So long may it take until the other one has shown that it knows the digits, and so many may be about it at the same time.
 const TALK: Duration = Duration::from_secs(12);
+const TALKS: usize = 16;
 /// So often a code may move on to another room, because somebody else came into the one it stood in.
 const MOVES: u8 = 5;
 
@@ -92,13 +93,10 @@ fn hold(code: &str) -> bool {
     };
     wire.send(&json!({"t": "hello", "ver": VERSION, "slots": [slot]}).to_string());
     let say = |to: &str, v: Value| wire.send(&json!({"t": "letter", "to": to, "m": v.to_string()}).to_string());
-    // Who has begun, what the two share if he knows the digits, and since when.
-    let mut talk: Option<(String, [u8; 32], Instant)> = None;
+    // Who has begun, what he and this PC share if he knows the digits, and since when. By that alone nobody learns anything, so it is no guess, and it keeps nobody else out.
+    let mut talks: Vec<(String, [u8; 32], Instant)> = Vec::new();
     while app().code_is(code) {
-        if talk.as_ref().is_some_and(|t| t.2.elapsed() > TALK) {
-            wrong(r, code);
-            return false;
-        }
+        talks.retain(|t| t.2.elapsed() < TALK);
         let heard = match rx.recv_timeout(Duration::from_millis(300)) {
             Ok(Tell::Heard(Some(t))) => serde_json::from_str::<Value>(&t).unwrap_or_default(),
             Ok(Tell::Heard(None)) | Err(RecvTimeoutError::Disconnected) => return true,
@@ -110,7 +108,7 @@ fn hold(code: &str) -> bool {
         let who = heard["from"].as_str().unwrap_or_default();
         let v: Value = serde_json::from_str(heard["m"].as_str().unwrap_or_default()).unwrap_or_default();
         let bytes = |k: &str| v[k].as_str().and_then(unbase64url).unwrap_or_default();
-        match &talk {
+        match talks.iter().position(|t| t.0 == who) {
             None if v["a"].is_string() => {
                 if let Some(w) = r.s.get().wrong.wait() {
                     say(who, json!({"no": "wait", "s": w.as_secs() + 1}));
@@ -119,12 +117,17 @@ fn hold(code: &str) -> bool {
                 match answer(code, &from, &bytes("a")) {
                     Some((mine, key)) => {
                         say(who, json!({"b": base64url(&mine)}));
-                        talk = Some((who.into(), key, Instant::now()));
+                        if talks.len() >= TALKS {
+                            talks.remove(0);
+                        }
+                        talks.push((who.into(), key, Instant::now()));
                     }
                     None => { say(who, json!({"no": "code"})); }
                 }
             }
-            Some((other, key, _)) if other == who && v["p"].is_string() => {
+            Some(i) if v["p"].is_string() => {
+                let key = talks.remove(i).1;
+                // This is the one guess that he has. A wrong one is the end of this code, and of everybody else who has begun with it.
                 if bytes("p") != HMAC::mac(b"phone", key) {
                     say(who, json!({"no": "code"}));
                     wrong(r, code);
@@ -136,7 +139,6 @@ fn hold(code: &str) -> bool {
                 log::line("remote", "somebody typed the code: that phone has an invitation now");
                 return false;
             }
-            // Somebody has begun already. The next one needs the next code.
             _ => { say(who, json!({"no": "code"})); }
         }
     }

@@ -90,6 +90,36 @@ def cipher(dh, context, info, psk, psk_id):
 def seal(me, to, aad, text, psk=b'', psk_id=b''): e, enc = pair(); a, n = cipher(meet(e, to) + meet(me[0], to), enc + to + me[1], b'cookimote remote 1', psk, psk_id); return enc + a.encrypt(n, text, aad)
 def unseal(me, sender, aad, letter): enc = letter[:65]; a, n = cipher(meet(me[0], enc) + meet(me[0], sender), enc + me[1] + sender, b'cookimote remote 1', b'', b''); return a.decrypt(n, letter[65:], aad)
 
+def lift(half):
+    """The point of P-256 with this first coordinate, and of the two the one whose second coordinate is even. None if there is none."""
+    try: return point(ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b'\2' + half))
+    except ValueError: return None
+def digits(service, d, wrong=None, begin=False):
+    """What the six digits bring: the text of an invitation, and the name of the PC. `wrong`: other digits for the end of it, as somebody would try who only guesses. `begin`: he only begins, and gets the line that he keeps."""
+    sha = lambda s: hashlib.sha256(s.encode()).digest(); room = 'cookimote-code-' + d[:2]; w = Ws(*service, path=f"/1/{b64(sha(room)[:16])}/{b64(sha(room + '-slot')[:16])}", auth=False); w.s.settimeout(15)
+    def say(**o): w.send(json.dumps({'t': 'letter', 'm': json.dumps(o)}))
+    def hear():
+        v = w.json()
+        if v['t'] != 'letter': raise PermissionError(v)
+        a = json.loads(v['m'])
+        if 'no' in a: raise PermissionError(a)
+        return a
+    try:
+        start = next(p for i in range(99) if (p := lift(sha(f'cookimote code 1\n{wrong or d}\n{i}')))); me = pair()[0]; mine = meet(me, start); say(v=1, a=b64(mine)); theirs = un64(hear()['b'])
+        if begin: return w
+        key = mac(meet(me, lift(theirs)), f'cookimote code 1\n{d[:2]}\n'.encode() + mine + theirs); say(p=b64(mac(key, b'phone'))); r = json.loads(AESGCM(mac(key, b'key')[:16]).decrypt(mac(key, b'iv')[:12], un64(hear()['i']), None)); return r['i'], r['pc']
+    finally: begin or w.close()
+def beg(service, place, asked=None, stop=False):
+    """A phone that was taken off the list asks to be let in again. Gives the last answer."""
+    p = place; n = p['n'] = max(int(time.time() * 1000), p.get('n', 0) + 1); aad = lambda what: f"{what}\n{p['hub']}\n{p['slot']}".encode(); l = seal(p['me'], p['pc'], aad('offer'), json.dumps(dict(v=1, min=1, n=n, beg=True)).encode()); w = Ws(*service, path=f"/1/{p['hub']}/{p['slot']}", auth=False); w.s.settimeout(30); w.send(json.dumps({'t': 'letter', 'm': b64(l)}))
+    try:
+        while True:
+            v = w.json(); a = json.loads(unseal(p['me'], p['pc'], aad(f'answer {n}'), un64(v['m']))) if v['t'] == 'letter' else v
+            if not a.get('wait'): return a
+            if stop: w.send(json.dumps({'t': 'letter', 'm': b64(seal(p['me'], p['pc'], aad('more'), json.dumps(dict(n=n, stop=True)).encode()))})); time.sleep(.3); return a
+            if asked: asked(f"{int.from_bytes(hashlib.sha256(l).digest()[:4], 'big') % 10000:04}")
+    finally: w.close()
+
 class Afar(Phone):
     """`place`: what was kept of an earlier visit (hub, slot, the pair of keys, the PC's key). Otherwise an invitation. `asked` hears the four digits."""
     def __init__(s, service, address=None, place=None, name='Plain', stun=(), asked=None, v=1, least=1, speaks=None):

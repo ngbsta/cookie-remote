@@ -89,7 +89,7 @@ def code(pw):
     # a PC that knows nothing of rooms, as those until 3.1: its digits only work at its address
     w.hub.stop(); types(p, '123456'); c('without the introduction service: it says what is missing', fault(p, "The connection service isn't answering")); w.hub.start(); w.net.go('none'); types(p, '123456'); c('  … and without the internet too', fault(p, 'This phone has no internet')); w.net.go('home'); s.until(lambda y: y['remote']['up'], 40)
     # another device is there already
-    q = w.phone(link, standalone=True); shows(q, USED) or on(q); press(q, 'new'); types(q, digits(s)); on(q); types(p, digits(s)); c('with another device connected there are digits as well', on(p) and len([x for x in s.state['phones']]) == 2, (state(p), s.state['phones'])); fine(q); p.close(); q.close(); w.end()
+    q = w.phone(link, standalone=True); shows(q, USED) or on(q); press(q, 'new'); types(q, digits(s)); on(q); types(p, digits(s)); c('with another device connected there are digits as well', on(p) and s.until(lambda st: len(st['phones']) == 2, 30), (state(p), s.state['phones'])); fine(q); p.close(); q.close(); w.end()
 def calls(w, hub):
     """How often somebody has knocked for this PC at the introduction service."""
     return len({x[1] for x in w.net.said if x[0] == 'tcp' and x[3].startswith(b'GET /1/' + hub.encode() + b'/')})      # every packet passes here more than once
@@ -154,7 +154,38 @@ def doors(pw):
             c('  … whoever was taken off by the old one is told so', shows(i, GONE), title(i)); press(i, 'beg'); ok = s.until(lambda st: st['remote']['ask'], 10); q = s.state['remote']['ask'] or {}; c('  … it asks', ok and q.get('back') is True, q); s.win.send('{"t":"allow","v":true}'); c('  … and is in', on(i), state(i))
         c('no page errors', not errors(f) and not errors(i), (errors(f)[:2], errors(i)[:2])); w.end(); common.EXE = real
 
-PARTS = dict(records=records, gone=gone, code=code, cut=cut, doors=doors)
+# Where the screen is seen, and what can be done there: on the little page by a phone that knows no PC, and by one that knows two; on the page of a PC that has come through it, and through one of 3.1; at the address at home.
+WHERE = {'the little page, no PC known': "{alone:true,name:()=>'',pcs:()=>[],look:async()=>null,home:()=>'',to:id=>did('to '+id),meet:d=>new Promise(()=>did('meet '+d)),beg:()=>(did('beg'),()=>did('beg over'))}",
+         'the little page, two PCs known': "{alone:true,name:()=>'SALON',pcs:()=>KNOWS,look:async id=>id==='b',home:()=>'http://192.168.1.10/#k=x',to:id=>did('to '+id),meet:d=>new Promise(()=>did('meet '+d)),beg:()=>(did('beg'),()=>did('beg over'))}",
+         'the page of a PC': "{name:()=>'SALON',pcs:()=>KNOWS,look:async()=>false,home:()=>'http://192.168.1.10/#k=x',to:id=>did('to '+id),meet:d=>new Promise(()=>did('meet '+d)),beg:()=>(did('beg'),()=>did('beg over'))}",
+         'the page of a PC, by the little page of 3.1': "{name:()=>'SALON',pcs:undefined,look:undefined,home:()=>'',to:undefined,meet:undefined,beg:undefined}",
+         'at the address at home': "{name:()=>'SALON',pcs:undefined,look:undefined,home:()=>false,to:undefined,meet:d=>new Promise(()=>did('meet '+d)),beg:undefined,steady:true,aside:'offIcon'}"}
+REASONS = 'late asks pair away sleep shut again ended used gone refused net hub busy faroff direct oldPc oldPhone fake key ask blocked box'.split()
+def every(pw):
+    """Whatever the matter is, and wherever it is said: there is a button, it can be reached, and it does what it says. On the smallest phone, upright and sideways, in every theme."""
+    from common import Server, THEMES; import re
+    there = re.findall(r"(\w+): \['", re.search(r'const WHY = \{(.*?)\n  \}, SLEEPS = (\{.*?\})', open(os.path.join(ROOT, 'web', 'off.js'), encoding='utf-8').read(), re.S)[1]); c('every reason is tried', set(there) - {'wait'} == set(REASONS) - {'sleep', 'shut', 'again'}, (there, REASONS))
+    HIT = """(why, more) => { off.show(why, more); const o = [], l = [...document.querySelectorAll('#lost button, #lost a, #code')].filter(e => e.checkVisibility()); for (const e of l) { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(), h = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); o.push([e.dataset.do || e.id || 'home', !e.disabled && b.left >= -.5 && b.right <= innerWidth + .5 && b.height >= 44 && !!h && (h === e || e.contains(h)) && !!e.textContent.trim() === (e.id !== 'code')]); } return o; }"""
+    with Server(2799) as s:
+        b = pw.chromium.launch(args=['--no-proxy-server'])
+        for skin in THEMES:
+            s.wear(skin)
+            for size in (dict(width=320, height=568), dict(width=568, height=320)):
+                p = Phone(pw, s, size=size, safe=dict(top=0, left=0, bottom=0, right=0), browser=b, scale=1).on(); p.ev("closeSheet()"); p.wait(300); p.ev("window.DONE = []; window.did = x => { DONE.push(x); }; window.KNOWS = [{ id: 'a', name: 'SALON', used: 5, me: true }, { id: 'b', name: 'OFFICE', used: 4 }, { id: 'c', name: 'Old one', used: 1, gone: true }]; window.WAS = { ...off.at }; way.close(); live = false; connect = () => {}; clearTimeout(again); state('off', 'away'); 0"); bad = []; n = 0
+                for where, at in WHERE.items():
+                    p.ev(f"off.at = {{ ...WAS, turn: (w, m) => did('turn ' + w), rest: () => did('rest'), again: () => did('again'), ...{at} }}; 0")
+                    for why in REASONS:
+                        for more in ("{ n: '4821', stop: () => did('stop') }",) if why == 'asks' else ('{}', '{ back: true }') if why == 'pair' else ('{}',):
+                            l = p.ev(f"({HIT})('{why}', {more})"); n += len(l)
+                            if not l or not all(x[1] for x in l): bad.append((where, why, l)); continue
+                            for i, (k, _) in enumerate(l):      # and each of them is pressed
+                                if k in ('home', 'code'): continue
+                                said = p.ev(f"(() => {{ off.hide(true); off.show('{why}', {more}); DONE.length = 0; const e = [...document.querySelectorAll('#lost button, #lost a, #code')].filter(e => e.checkVisibility())[{i}]; e.click(); return [...DONE]; }})()"); want = {'again': ['again'], 'new': ['rest', 'turn pair'], 'beg': ['rest', 'turn wait', 'beg'], 'stop': ['stop'], 'to': None, 'back': None}[k]
+                                if want and said != want or k == 'to' and not re.match('to [abc]$' if why == 'used' else 'to [bc]$', ''.join(said)) or k == 'back' and not (said and said[0].startswith('turn ')): bad.append((where, why, k, said))
+                c(f'{skin}, {size["width"]}×{size["height"]}: a button for everything, and each does what it says ({n} of them)', n > 150 and not bad, bad[:6]); c('  … no page errors', not errors(p), errors(p)[:3]); p.close()
+        b.close()
+
+PARTS = dict(every=every, records=records, gone=gone, code=code, cut=cut, doors=doors)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS: print('----', n, flush=True); PARTS[n](pw)
