@@ -123,7 +123,7 @@ const host = (() => {
           const u = URL.createObjectURL(file), had = document.hasFocus(), t = Date.now(); let away = 0; press(u, { download: file.name }); setTimeout(() => URL.revokeObjectURL(u), 120000);
           do { await new Promise(r => setTimeout(r, 350)); if (had && !document.hasFocus()) away = Date.now(); } while (away && Date.now() - away < (safe ? 1500 : 3000) && Date.now() - t < 90000);
         }),
-        open(at) { press(at + (aside ? '?page=1' : ''), aside ? { target: '_blank', rel: 'noopener' } : {}); },
+        open(at) { press(at + (aside ? '?page=1' : apple ? '?keep=1' : ''), aside ? { target: '_blank', rel: 'noopener' } : {}); },
       };
     })(),
     /* The whole screen, without an address bar, where the browser gives it away: on Android with the first touch, and again after something else

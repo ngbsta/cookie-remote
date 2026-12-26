@@ -48,7 +48,8 @@ body:not(.in) .in1,.in .out1,body:not(.saf) .saf1,body:not(.oth) .oth1,.big.in a
   document.body.className = (inside ? 'in' : apple ? 'saf' : 'oth') + (SIZE > 200 * 1048576 ? ' big' : '');
   for (; n >= 1000 && i < 3; i++) n /= 1024;
   const d = i > 1 && n < 100 ? 1 : 0; document.getElementById('w').textContent = n.toLocaleString(l, { minimumFractionDigits: d, maximumFractionDigits: d }) + '\u00a0' + (l === 'fr' ? ['o', 'Ko', 'Mo', 'Go'] : ['B', 'KB', 'MB', 'GB'])[i];
-  if (!inside) setTimeout(() => { location.href = document.getElementById('go').href; }, 350);
+  const go = document.getElementById('go'); if (apple && !inside) go.href += '?keep=1';      // or Safari would show a PDF instead of asking
+  if (!inside) setTimeout(() => { location.href = go.href; }, 350);
 })();
 </script>
 </body>

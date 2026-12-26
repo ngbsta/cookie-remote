@@ -215,7 +215,7 @@ There are two ways to fetch them.
 - **In pieces**, whichever way the phone came: `GET /get?id=ID&i=N&from=BYTE&n=BYTES`, for file number N, counted from 0, and at most 1 MB at a time. With `&look=1` it is fetched in advance and does not count as taken. `GET /thumb?id=ID&i=N`
   is a small picture of a photo or a film. The phone says `got` once it has everything.
 - **By the browser itself**, at home only: `at + "/get/" + key + "/" + N + "/" + any name`, as large as it may be, and in parts (`Range`) if it goes on after a break. `all` instead of N: all of them in one zip file. `?see=1` shows a photo,
-  `?page=1` is a small page that leads to the file. The address opens nothing else, works for this phone alone and for a day at most.
+  `?keep=1` is for Safari, which shows a PDF in the place of the page unless its kind is unknown, `?page=1` is a small page that leads to the file. The address opens nothing else, works for this phone alone and for a day at most.
 
 409: the PC is still getting it from the cloud. 423: another program holds it, so try again. 404 and 410: it is over.
 

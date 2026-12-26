@@ -56,6 +56,8 @@ pub fn give(s: &mut TcpStream, q: &Request) -> io::Result<()> {
     let kind = if one.is_some() { send::kind(&name) } else { "application/zip" };
     // Only a photo is ever shown. Everything else is handed over to be kept, so that nothing in it can act in the name of this page.
     let show = !q.q("see").is_empty() && kind.starts_with("image/");
+    // Safari puts a PDF in the place of the page even if it is told to keep it. What it does not know it asks about, and the page stays.
+    let kind = if show || q.q("keep").is_empty() { kind } else { "application/octet-stream" };
     let plain: String = name.chars().map(|c| if c.is_ascii_graphic() && !"\"\\%".contains(c) || c == ' ' { c } else { '_' }).collect();
     let mut head = format!("HTTP/1.1 {}\r\nContent-Length: {}\r\nContent-Type: {kind}\r\nAccept-Ranges: bytes\r\nETag: {tag}\r\n", if part { "206 Partial Content" } else { "200 OK" }, to - from);
     if part {
