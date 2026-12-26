@@ -1,5 +1,5 @@
 """Files from the PC to a phone: who gets them, under which address, whole and in parts, what happens to a file in between, and what a stranger gets (nothing).
-test_files.py [part …]   parts: list fetch parts wrong gone cloud choice clip zip huge page"""
+test_files.py [part …]   parts: list fetch parts several wrong gone cloud choice clip zip huge page"""
 import hashlib, http.client, io, re, socket, threading, zipfile
 from common import *
 from client import Ws, join
@@ -78,6 +78,23 @@ def parts(s,f):
     r=a.get(u,Range='bytes=2500000-',If_Range=tag); c('  … and goes on where it was',r[0]==206 and r[2]==b[2_500_000:] and s.until(lambda y:y['sends'][0]['s']=='there'),(r[0],len(r[2]),state(s,x['id'])))
     c('a part beyond the end',a.get(u,Range='bytes=6000001-')[0]==416); r=a.get(u,Range='bytes=5-9',If_Range='"other"'); c('whoever has the beginning of something else gets all of it',r[0]==200 and len(r[2])==len(b),r[0]); r=a.get(u,Range='bytes=-10'); c('the last ten bytes',r[0]==206 and r[2]==b[-10:])
     sent=[m['p'] for m in a.heard if m.get('t')=='sent']; c('the phone hears how far it is',sent and all(0<=v<=1 for v in sent),sent); a.close()
+def several(s,f):
+    """Chrome on Android fetches a larger file in three parts at once, and hangs up on each as soon as it has what it wants of it."""
+    n=30_000_000; p=f.make('film.mkv',n); a=Phone_(s,'Phone A'); third=n//3; b=open(p,'rb').read()
+    def run(cuts,name,want,order=(0,1,2)):
+        send(s,p); a.until(lambda l:l and l[0]['s']=='wait'); x=a.l[0]; way=a.way(x); got=[b'']*3; go=[threading.Event() for _ in range(3)]; begun=[threading.Event() for _ in range(3)]
+        def part(i):
+            k=http.client.HTTPConnection('127.0.0.1',s.port,timeout=20); k.request('GET',way,headers={'Range':f'bytes={i*third}-'} if i else {}); r=k.getresponse(); l=[r.read(1000)]; begun[i].set(); go[i].wait(10); left=cuts[i]-1000
+            while left>0:
+                q=r.read(min(left,1<<16))
+                if not q: break
+                l.append(q); left-=len(q)
+            got[i]=b''.join(l); r.close(); k.close()
+        t=[threading.Thread(target=part,args=(i,)) for i in range(3)]
+        for i in range(3): t[i].start(); begun[i].wait(5)
+        for i in order: go[i].set(); t[i].join(20)
+        full=all(got[i]==b[i*third:i*third+cuts[i]] for i in range(3)); time.sleep(.3); r=until(lambda:state(s,x['id'])=='there',3) is not None; c(name,full and r==want,(full,state(s,x['id']))); a.tell(x,'no'); a.until(lambda l:not l)
+    run([third,third,third],'three connections, each closed where the next one has begun: it has arrived',True); run([third,third,third],'  … also if the last part is there first',True,(2,1,0)); run([third,third-3_000_000,third],'  … not if one of them broke before that',False)
 def wrong(s,f):
     a=Phone_(s,'Phone A',at='127.0.0.3'); s.until(lambda x:len(x['phones'])==1); p=f.make('mine.txt',500); send(s,p); a.until(lambda l:l); x=a.l[0]; u=a.way(x,0); b=Phone_(s,'Phone B',at='127.0.0.4'); key=u.split('/')[2]
     tried={'another device with the right address':a.get(u,at='127.0.0.4'),'nobody in particular':a.get(u,at='127.0.0.9'),'a made-up address':a.get(u.replace(key,'a'*32)),'half of the key':a.get(u.replace(key,key[:16])),'no key':a.get('/get//0/mine.txt'),'no file of that number':a.get(f'/get/{key}/1/mine.txt'),'a path on the PC':a.get(f'/get/{key}/'+urllib.parse.quote('../../etc/passwd',safe='')+'/x'),'a path in the name':a.get(f'/get/{key}/..%2f..%2fetc%2fpasswd'),'a path instead of the key':a.get('/get/..%2f..%2f..%2fetc%2fpasswd/0/x')}
@@ -202,7 +219,7 @@ def page(s,f):
         w=w.value; k=[]; w.on('download',lambda x:k.append(x)); until(lambda:w.wait_for_timeout(50) or k,6); c('  … which is a page that begins to load it by itself',w.evaluate('document.body.className')=='oth' and k and k[0].suggested_filename=='film.mkv',w.evaluate('document.body.className')); w.close(); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- the clipboard ----
         p=phone(); x=f.make('kopiert.pdf',4000); s.set(clip={'files':[x]}); p.ev("go('more')"); p.wait(700); p.g.locator('#more [data-clip=out]').scroll_into_view_if_needed(); p.g.locator('#more [data-clip=out]').click(); p.until('GIVEN.length===1',5000); c('copied in the Explorer, "To this phone": no further question',got(p)==[what([x])],got(p)); p.c.close(); b.close()
-ALL=dict(list=list_,fetch=fetch,parts=parts,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,page=page)
+ALL=dict(list=list_,fetch=fetch,parts=parts,several=several,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,page=page)
 if __name__=='__main__':
     for n,g in ALL.items():
         if len(sys.argv)>1 and n not in sys.argv[1:]: continue

@@ -60,12 +60,55 @@ pub struct Thing {
     stamp: u64,
     crc: OnceLock<u32>,
 }
+/// What of a file has left. Some browsers fetch several parts of one at the same time, so these are stretches, in order, none of which touches the next one.
+#[derive(Clone, Default)]
+struct Sent {
+    parts: Vec<(u64, u64)>,
+    /// Where somebody has begun to fetch, and what the connections had carried that broke without anybody having gone on yet.
+    begun: Vec<u64>,
+    torn: Vec<(u64, u64)>,
+}
+impl Sent {
+    fn add(&mut self, a: u64, b: u64) {
+        if a >= b {
+            return;
+        }
+        let (i, j) = (self.parts.partition_point(|p| p.1 < a), self.parts.partition_point(|p| p.0 <= b));
+        let l = &self.parts[i..j];
+        let new = (l.first().map_or(a, |p| p.0.min(a)), l.last().map_or(b, |p| p.1.max(b)));
+        self.parts.splice(i..j, [new]);
+    }
+    fn sum(&self) -> u64 {
+        self.parts.iter().map(|p| p.1 - p.0).sum()
+    }
+    /// Somebody fetches from here on. If that lies in what a broken connection had carried, the rest of it has never arrived.
+    fn begins(&mut self, from: u64) {
+        for (_, at) in self.torn.extract_if(.., |t| (t.0..=t.1).contains(&from)) {
+            self.parts = self.parts.iter().flat_map(|&(x, y)| [(x, y.min(from)), (x.max(at), y)]).filter(|(x, y)| x < y).collect();
+        }
+        if !self.begun.contains(&from) {
+            self.begun.push(from);
+        }
+    }
+    /// A connection has ended that carried this. Well, or it broke: if somebody else has begun in between, the browser had what it wanted, and closed it. Otherwise nobody knows
+    /// whether the last of it has arrived.
+    fn ends(&mut self, from: u64, at: u64, well: bool) {
+        if well || self.begun.iter().any(|b| from < *b && *b <= at) {
+            self.torn.retain(|t| !(from..=at).contains(&t.1));
+        } else {
+            self.torn.push((from, at));
+        }
+    }
+    fn all(&self, size: u64) -> bool {
+        self.torn.is_empty() && self.sum() >= size
+    }
+}
 struct Now {
     device: String,
     state: State,
-    /// How much of every file has arrived, and of all of them as one: so much, and out of how much.
-    done: Vec<u64>,
-    whole: (u64, u64),
+    /// What has arrived of every file, and of all of them as one: so much, and out of how much.
+    done: Vec<Sent>,
+    whole: (Sent, u64),
     /// How many are fetching at this moment, and when something was fetched last.
     busy: usize,
     last: Instant,
@@ -73,6 +116,14 @@ struct Now {
     end: Option<Instant>,
     /// Where the phone was when it began to fetch: address and network card. A browser goes on with a download long after the page that asked for it was put aside.
     from: Vec<(IpAddr, Option<String>)>,
+}
+impl Now {
+    fn of(&mut self, i: Option<usize>) -> &mut Sent {
+        match i {
+            Some(i) => &mut self.done[i],
+            None => &mut self.whole.0,
+        }
+    }
 }
 /// What was chosen at one time, for one device.
 pub struct Sending {
@@ -179,7 +230,7 @@ fn start(device: &str, files: Vec<PathBuf>, asked: bool) -> Option<Arc<Sending>>
         .collect();
     let far: Vec<PathBuf> = files.iter().filter(|t| plat::in_cloud(&t.path)).map(|t| t.path.clone()).collect();
     let state = if far.is_empty() { State::Waiting } else { State::Coming };
-    let now = Now { device: device.into(), state, done: vec![0; files.len()], whole: (0, 0), busy: 0, last: Instant::now(), told: Instant::now(), end: None, from: Vec::new() };
+    let now = Now { device: device.into(), state, done: vec![Sent::default(); files.len()], whole: Default::default(), busy: 0, last: Instant::now(), told: Instant::now(), end: None, from: Vec::new() };
     let s = Arc::new(Sending { id: random_text::<12>(), key: random_text::<32>(), files, made: Instant::now(), asked, now: Mutex::new(now) });
     if s.files.is_empty() {
         return None;
@@ -315,9 +366,7 @@ impl Sending {
                 },
                 None => &mut n.whole.0,
             };
-            if from <= *d {
-                *d = to.max(*d);
-            }
+            d.add(from, to);
             n.last = Instant::now();
             if n.state == State::Waiting {
                 n.state = State::Going;
@@ -339,26 +388,24 @@ impl Sending {
     }
     /// How far it is, from 0 to 1.
     fn part(&self, n: &Now) -> f64 {
-        (n.done.iter().sum::<u64>() as f64 / self.size().max(1) as f64).max(n.whole.0 as f64 / n.whole.1.max(1) as f64).min(1.0)
+        (n.done.iter().map(Sent::sum).sum::<u64>() as f64 / self.size().max(1) as f64).max(n.whole.0.sum() as f64 / n.whole.1.max(1) as f64).min(1.0)
     }
-    pub fn begins(&self) {
-        self.now.get().busy += 1;
+    /// Somebody fetches one of the files, or all as one, from here on.
+    pub fn begins(&self, i: Option<usize>, from: u64) {
+        let mut n = self.now.get();
+        n.busy += 1;
+        n.of(i).begins(from);
     }
-    /// Whoever fetched one of the files, or all as one, has come to an end with it, well or not. It is over once every file has come through.
-    pub fn ends(&self, i: Option<usize>, well: bool) {
+    /// Whoever did has come to an end with it, well or not, after so much of it. It is over once every file has come through.
+    pub fn ends(&self, i: Option<usize>, from: u64, at: u64, well: bool) {
         let mut n = self.now.get();
         n.busy = n.busy.saturating_sub(1);
         n.last = Instant::now();
-        if !well {
-            // What was sent last may have been lost on its way. It is fetched again.
-            match i {
-                Some(i) => n.done[i] = n.done[i].min(self.files[i].size.saturating_sub(1)),
-                None => n.whole.0 = n.whole.0.min(n.whole.1.saturating_sub(1)),
-            }
-        }
-        let all = (n.whole.1 > 0 && n.whole.0 >= n.whole.1) || self.files.iter().zip(&n.done).all(|(t, d)| *d >= t.size);
+        n.of(i).ends(from, at, well);
+        let all = (n.whole.1 > 0 && n.whole.0.all(n.whole.1)) || self.files.iter().zip(&n.done).all(|(t, d)| d.all(t.size));
+        let over = all && (well || n.busy == 0);
         drop(n);
-        if well && all {
+        if over {
             self.set(State::There);
         }
     }
@@ -501,7 +548,7 @@ pub fn said(from: &Session, id: &str, what: &str) {
                 return;
             }
             n.state = State::Waiting;
-            n.done.iter_mut().for_each(|d| *d = 0);
+            n.done.iter_mut().for_each(|d| *d = Sent::default());
             drop(n);
             tell(&from.device);
         }
@@ -574,6 +621,48 @@ pub fn kind(name: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stretches() {
+        let mut s = Sent::default();
+        for (a, b) in [(10, 20), (30, 40), (20, 25), (0, 5), (24, 31), (50, 50)] {
+            s.add(a, b);
+        }
+        assert_eq!((s.parts.clone(), s.sum()), (vec![(0, 5), (10, 40)], 35));
+        s.add(0, 60);
+        assert_eq!(s.parts, [(0, 60)]);
+    }
+    #[test]
+    fn who_has_all_of_it() {
+        let run = |l: &[(char, u64, u64)]| {
+            let mut s = Sent::default();
+            for &(what, a, b) in l {
+                match what {
+                    'b' => s.begins(a),
+                    '+' => s.add(a, b),
+                    _ => s.ends(a, b, what == '.'),
+                }
+            }
+            (s.all(90), s.sum())
+        };
+        assert_eq!(run(&[('b', 0, 0), ('+', 0, 90), ('.', 0, 90)]), (true, 90), "one connection, from the beginning to the end");
+        let broke = [('b', 0, 0), ('+', 0, 90), ('x', 0, 90)];
+        assert_eq!(run(&broke), (false, 90), "it broke at the very end, so nobody knows");
+        assert_eq!(run(&[&broke[..], &[('b', 70, 0)]].concat()), (false, 70), "the browser goes on from what it has");
+        assert_eq!(run(&[&broke[..], &[('b', 70, 0), ('+', 70, 90), ('.', 70, 90)]].concat()), (true, 90), "to the end");
+        assert_eq!(run(&[&broke[..], &[('b', 0, 0), ('+', 0, 90), ('.', 0, 90)]].concat()), (true, 90), "or begins anew");
+        // Three at the same time, as Chrome on Android does it. Each is cut off a little behind the place where the next one has begun.
+        let three = [('b', 0, 0), ('b', 30, 0), ('b', 60, 0), ('+', 0, 20), ('+', 30, 50), ('+', 60, 90), ('.', 60, 90)];
+        assert_eq!(run(&three), (false, 70), "the last one is done, the others are not");
+        assert_eq!(run(&[&three[..], &[('+', 20, 34), ('x', 0, 34)]].concat()), (false, 80), "the first one as well");
+        assert_eq!(run(&[&three[..], &[('+', 20, 34), ('x', 0, 34), ('+', 50, 63), ('x', 30, 63)]].concat()), (true, 90), "and the second");
+        // All three break for good, and each is taken up again, without a word on where it is to end.
+        let torn = [('b', 0, 0), ('b', 30, 0), ('b', 60, 0), ('+', 0, 20), ('+', 30, 50), ('+', 60, 80), ('x', 0, 20), ('x', 30, 50), ('x', 60, 80), ('b', 15, 0), ('b', 48, 0), ('b', 79, 0)];
+        assert_eq!(run(&torn), (false, 15 + 18 + 19), "what was lost on the way does not count");
+        assert_eq!(run(&[&torn[..], &[('+', 15, 31), ('x', 15, 31), ('+', 48, 60), ('x', 48, 60)]].concat()), (false, 79), "nearly");
+        assert_eq!(run(&[&torn[..], &[('+', 15, 31), ('x', 15, 31), ('+', 48, 60), ('x', 48, 60), ('+', 79, 90), ('.', 79, 90)]].concat()), (true, 90), "all of it");
+        assert_eq!(run(&[('b', 0, 0), ('.', 0, 0)]).1, 0);
+        assert!(Sent::default().all(0), "an empty file");
+    }
     #[test]
     fn kinds() {
         for (n, k) in [("a.JPG", "image/jpeg"), ("b.tar.gz", "application/octet-stream"), ("jpg", "application/octet-stream"), ("page.html", "application/octet-stream"), ("x.svg", "application/octet-stream"), ("ü.pdf", "application/pdf")] {
