@@ -255,6 +255,36 @@ jobs:
               b = base64.b64encode(open(f, 'rb').read()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:${{ matrix.device }}-{f}:{i // 6000}:{b[i:i + 6000]}')
           P
+  press:
+    if: contains(github.event.head_commit.message, 'press')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26, device: iPhone-13-mini, runtime: iOS-26 }
+          - { os: macos-15, device: iPhone-13-mini, runtime: iOS-18 }
+          - { os: macos-26, device: iPad-Pro-11-inch-M4-8GB, runtime: iOS-26 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install 1.100.1 --profile minimal > /dev/null 2>&1; rustup default 1.100.1; sed -i '' 's/^lto = "fat"/lto = false/; s/^codegen-units = 1/codegen-units = 16/' Cargo.toml; cargo build --release 2>&1 | grep -vE "Compiling|Downloaded|Downloading"; python3 -m venv ~/v && ~/v/bin/pip -q install playwright; brew install -q xcodegen 2>&1 | tail -1
+      - name: Phone
+        run: |
+          export COOKIMOTE_EXE=$PWD/target/release/cookimote IP=$(ipconfig getifaddr en0); sed "s/IPIPIP/$IP/" Press.swift >> tests/phones/ios/Phones.swift; (cd tests/phones/ios && xcodegen -q); (python3 -u press.py 2799 > tabs.log 2>&1 &)
+          R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | grep ${{ matrix.runtime }} | tail -1); echo "runtime $R"
+          D=$(xcrun simctl create press com.apple.CoreSimulator.SimDeviceType.${{ matrix.device }} $R); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1
+          (~/v/bin/python3 -u tests/phones/serve.py $IP $PWD/pictures "xcrun simctl" $D > t.log 2>&1 &); for i in $(seq 60); do curl -s http://127.0.0.1:2701/blank > /dev/null && break; sleep 2; done
+          (cd tests/phones/ios; xcodebuild test -project Phones.xcodeproj -scheme Phones -destination "id=$D" -only-testing:Phones/Phones/testPress -derivedDataPath /tmp/dd > /tmp/t.log 2>&1 || echo "xcodebuild $?"); cat t.log; grep -E 'error:' /tmp/t.log | cut -c1-600 | tail -20; echo "--- asked"; cat tabs.log | cut -c1-160
+      - name: Pictures
+        if: always()
+        run: |
+          cd pictures && for f in p-*.png; do sips -Z 700 -s format jpeg -s formatOptions 40 $f --out ${f%.png}.jpg > /dev/null; done; python3 - <<'P'
+          import base64, glob
+          for f in sorted(glob.glob('p-*.jpg')):
+              b = base64.b64encode(open(f, 'rb').read()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:${{ matrix.device }}-${{ matrix.runtime }}-{f}:{i // 6000}:{b[i:i + 6000]}')
+          P
   tabs:
     if: contains(github.event.head_commit.message, 'tabs')
     runs-on: ${{ matrix.os }}
