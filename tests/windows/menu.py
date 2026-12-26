@@ -66,12 +66,26 @@ def classic(name):
     for h in tops('#32768'):
         m = U.SendMessageW(P(h), 0x1e1, 0, 0); rows = [(U.GetMenuStringW(P(m), i, b, 300, 0x400), b.value.replace('&', ''))[1] for i in range(U.GetMenuItemCount(P(m)))]
         if name in rows: r = (ctypes.c_long * 4)(); U.GetMenuItemRect(None, P(m), rows.index(name), r); return [r[0], r[1], r[2] - r[0], r[3] - r[1]]
+def on_screen():
+    """Every window that can be seen, and the rows of those that are menus."""
+    l = []; F = ctypes.WINFUNCTYPE(ctypes.c_bool, P, P); b = ctypes.create_unicode_buffer(300); U.GetMenuStringW.argtypes = [P, ctypes.c_uint, ctypes.c_wchar_p, ctypes.c_int, ctypes.c_uint]; U.GetMenuItemCount.argtypes = [P]; U.SendMessageW.restype = ctypes.c_ssize_t
+    def one(h, _):
+        if U.IsWindowVisible(P(h)):
+            U.GetClassNameW(P(h), b, 300); k = b.value; U.GetWindowTextW(P(h), b, 300); t = b.value; r = (ctypes.c_long * 4)(); U.GetWindowRect(P(h), r)
+            if k == '#32768': m = U.SendMessageW(P(h), 0x1e1, 0, 0); t = [(U.GetMenuStringW(P(m), i, b, 300, 0x400), b.value)[1] for i in range(U.GetMenuItemCount(P(m)))]
+            l.append((k, t, list(r)))
+        return True
+    U.EnumWindows(F(one), None); return l
 def explorer(f):
+    if value(KEY, 'MUIVerb') is None: low(f'"{exe}" --menu-on')
     for p in ('UserOOBEBroker.exe', 'WWAHost.exe', 'CloudExperienceHostBroker.exe', 'msoobe.exe', 'explorer.exe'): subprocess.run(['taskkill', '/f', '/im', p], capture_output=True)
     subprocess.Popen(['explorer.exe']); time.sleep(5); subprocess.Popen(['explorer.exe', MANY]); time.sleep(6); h = next(iter(tops('CabinetWClass')), 0); U.SetWindowPos(P(h), P(-1), 20, 20, 1000, 640, 0); time.sleep(1); r = uia('f000.txt') or uia('f000'); shot('menu-1-explorer'); check('the Explorer is there', r)
     if not r: return
     x, y = r[0] + 40, r[1] + r[3] // 2; click(x, y); click(x, y, True); time.sleep(3); shot('menu-2-right-click'); key(0x1b); time.sleep(.8)
-    def choose(name): m = until(lambda: classic(ROW), 4); shot(name); known = {x['id'] for x in files(f)}; t = time.time(); m and click(m[0] + 40, m[1] + m[3] // 2); l = heard(f, known); print(f'      {time.time() - t:.1f} s'); return m, l
+    def choose(name):
+        m = until(lambda: classic(ROW), 4); shot(name)
+        if not m: print('      on the screen:', on_screen(), flush=True)
+        known = {x['id'] for x in files(f)}; t = time.time(); m and click(m[0] + 40, m[1] + m[3] // 2); l = heard(f, known); print(f'      {time.time() - t:.1f} s'); return m, l
     click(x, y, True, True); m, l = choose('menu-3-with-shift'); check('Shift and a right-click: the row is there at once', m); check('  … and does it', [x[0] for x in l[0]['f']] == ['f000.txt'] if l else False, l); key(0x1b)
     click(x, y); key(0x11, 0x41); time.sleep(1.5); click(x, y, True, True); m, l = choose('menu-4-all'); check('all 300 of the folder', l and len(l[0]['f']) == 300, [len(x['f']) for x in l]); key(0x1b)
     subprocess.run(['taskkill', '/f', '/im', 'explorer.exe'], capture_output=True); subprocess.Popen(['explorer.exe'])

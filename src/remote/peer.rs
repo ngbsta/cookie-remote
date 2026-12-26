@@ -82,6 +82,8 @@ struct Queue {
     gone: usize,
     /// So many pieces of pictures have gone since something else had its turn.
     turn: u8,
+    /// When the last picture came. As long as the live screen is on, a file must not stand in its way.
+    shown: Option<Instant>,
     /// Since when it is to end, once the last words have arrived.
     closing: Option<Instant>,
     dead: bool,
@@ -128,7 +130,10 @@ impl Out for Line {
         });
     }
     fn picture(&self, p: &[u8]) {
-        self.put(|q| q.pictures.push_back(p.to_vec()));
+        self.put(|q| {
+            q.pictures.push_back(p.to_vec());
+            q.shown = Some(Instant::now());
+        });
     }
     fn forget_pictures(&self) {
         let mut q = self.q.get();
@@ -265,7 +270,8 @@ impl Flow {
     fn new() -> Flow {
         Flow { sent: 0, done: 0, at: Instant::now(), busy: false, rate: 400_000.0, quick: 60.0 }
     }
-    fn look(&mut self, waiting: usize, ms: u32) {
+    /// `held`: something was kept back on purpose, so that it went slowly does not mean that it cannot go faster.
+    fn look(&mut self, waiting: usize, ms: u32, held: bool) {
         if ms > 0 {
             self.quick = self.quick.min(ms as f64);
         }
@@ -278,12 +284,18 @@ impl Flow {
         // Only time in which there was always something to do says how fast it can go.
         if self.busy && waiting > 0 {
             let r = (done - self.done) as f64 / t;
-            self.rate += (r - self.rate) * if r > self.rate { 0.5 } else { 0.2 };
+            if r > self.rate || !held {
+                self.rate += (r - self.rate) * if r > self.rate { 0.5 } else { 0.2 };
+            }
         }
         (self.done, self.at, self.busy) = (done, Instant::now(), waiting > 0);
     }
     fn room(&self) -> usize {
         (self.rate * (0.055 + self.quick / 1000.0)).clamp(20_000.0, 480_000.0) as usize
+    }
+    /// The same for what is not to be noticed: the line is full, but nothing stands before it.
+    fn tight(&self) -> usize {
+        (self.rate * (0.006 + self.quick / 1000.0)).clamp(17_000.0, 480_000.0) as usize
     }
 }
 
@@ -676,8 +688,10 @@ impl Peer {
         let mut did = false;
         loop {
             let waiting: usize = self.channels.iter().flatten().filter_map(|c| self.rtc.channel(*c).map(|mut c| c.buffered_amount())).sum();
-            self.flow.look(waiting, self.session.as_ref().map_or(0, |s| s.ms.load(Relaxed)));
             let mut q = self.line.q.get();
+            let held = !q.files.is_empty() && q.shown.is_some_and(|t| t.elapsed() < Duration::from_millis(400));
+            self.flow.look(waiting, self.session.as_ref().map_or(0, |s| s.ms.load(Relaxed)), held);
+            let files = !q.files.is_empty() && waiting <= if held { self.flow.tight() } else { self.flow.room() };
             if q.dead {
                 return None;
             }
@@ -692,9 +706,9 @@ impl Peer {
             } else if q.closing.is_some() {
                 // The last words have arrived, then it is over.
                 return if waiting == 0 { None } else { Some(did) };
-            } else if waiting > self.flow.room() || (q.answers.is_empty() && q.files.is_empty() && q.pictures.is_empty()) {
+            } else if waiting > self.flow.room() || (q.answers.is_empty() && !files && q.pictures.is_empty()) {
                 return Some(did);
-            } else if q.pictures.is_empty() || (q.turn > 0 && !q.answers.is_empty()) || (q.turn > 3 && !q.files.is_empty()) {
+            } else if q.pictures.is_empty() || (q.turn > 0 && !q.answers.is_empty()) || (q.turn > 7 && files) {
                 // A small picture that somebody waits for goes before a file, and the live screen before both, but never so that nothing else moves on.
                 let l = if q.answers.is_empty() { &mut q.files } else { &mut q.answers };
                 let n = l[0].len();
