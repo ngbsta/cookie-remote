@@ -107,7 +107,7 @@ def main():
             with sync_playwright() as pw:
                 b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks'])
                 def run(z,wide,lang):
-                    W,H=side(z,wide); p=Phone(pw,s,size=dict(width=W,height=H),safe=dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if wide else dict(top=z[3],left=0,bottom=z[4],right=0),lang=lang,scale=2,browser=b).on(); p.g.route(re.compile(r'/(thumb\?|get/00/)'),lambda r:r.fulfill(path=Q)); r=check(p,s,z,wide,lang,c,seen,skin); e=[x for x in p.errors if 'net::' not in x and 'WebSocket' not in x]
+                    W,H=side(z,wide); p=Phone(pw,s,size=dict(width=W,height=H),safe=dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if wide else dict(top=z[3],left=0,bottom=z[4],right=0),lang=lang,scale=2,browser=b).on(); p.g.route(re.compile(r'/(thumb\?|get/)'),lambda r:r.fulfill(path=Q)); r=check(p,s,z,wide,lang,c,seen,skin); e=[x for x in p.errors if 'net::' not in x and 'WebSocket' not in x]
                     if e: seen.setdefault('page error: '+e[0],[]).append(z[0]); c.bad+=1
                     p.c.close(); return r
                 go(run); b.close()
