@@ -16,11 +16,26 @@ LONG='A Long and Narrow Road to the Harbour (Acoustic Recording, 2024 Arrangemen
 F=dict(src='c',list=[['c','Chrome']],app='Chrome',title='Midnight on the Orient',by='Netflix',album='',play=True,pos=2472000,dur=7421000,rate=1.25,seek=True,next=True,prev=True,rates=True,mix=None,loop=None,art=C)
 A=dict(F,src='s',list=[['s','Spotify'],['c','Microsoft Edge']],app='Spotify',title=LONG,by='The Shoreline Cinema and Friends Orchestra',album='Night Train, Extended Edition',mix=True,loop=1,art=Q,rates=True)
 KBD="(h=>{const v=visualViewport;window.__h=h;if(!v.__m){v.__m=1;Object.defineProperty(v,'height',{get:()=>innerHeight-window.__h,configurable:true});Object.defineProperty(v,'offsetTop',{get:()=>0,configurable:true})}v.dispatchEvent(new Event('resize'))})"
-STILL="(()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{transition:none!important;animation:none!important}';document.head.appendChild(s)})()"
+STILL="(()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{transition:none!important;animation:none!important}';document.head.appendChild(s);if(document.getElementById('p-key'))Element.prototype.animate=()=>({set onfinish(f){f()}})})()"
 # Files that the PC has for this phone. X is a sending, and at says what has become of it here: "later", "take", "here"; p: how far it is.
 FILE="const N='Projektunterlagen_final_v7_wirklich_final_(2)_überarbeitet.docx',X=(id,s,f,at,p)=>{const x={id,s,f,size:f.reduce((n,i)=>n+i[1],0),k:'00',n:'1',asked:false,at:null};setTimeout(()=>{const n=notes[id];if(n&&at){n.at=at;n.p=p||0;lifted=0;knock();drawInbox()}},0);return x},D='application/pdf',P='image/jpeg';lifted=0;"
 WAITS="X('w1','wait',[[N,4400000,D]],'later'),X('w2','go',[['IMG_4127.jpg',5200000,P],['IMG_4128.jpg',4100000,P],['IMG_4129.jpg',4800000,P]],'take',.46),X('w3','changed',[['Büyükannem 👵🏻 ve ben.mov',88000000,'video/quicktime']],'later'),X('w4','wait',[['a',0,D]],'later')"
-def states(kb):
+# A theme with a layout of its own has some of this in other places, and a few screens more: what is done instead of a step, and what comes after one.
+ROW=lambda k: f"document.querySelector('[data-go={k}]').click()"
+CUTS="go('more');"
+INSTEAD={'plain':{'programs':"$('p-list').scrollTop=9999",'shortcuts, middle':ROW('all'),'shortcuts, bottom':"$('sheetb').scrollTop=9999",'editing':CUTS+"document.querySelector('.fe').click()",'favourite over':"KBD(0);closeSheet();editing=false",'sending':"ups=[{n:'IMG 2041.jpg',s:'ok',p:1},{n:'Lease agreement 2026 signed final version, scanned copy.pdf',s:'go',p:.62},{n:'x.mov',s:'bad',why:'upBad',p:0}];"+CUTS+ROW('send')+";drawUps()",
+  'note, keyboard':"ups=[];drawUps();document.querySelector('#sheetb .words').focus();KBD(KB)",'note over':"document.querySelector('#sheetb .words').blur();KBD(0)",'clipboard':CUTS+ROW('clip')+";toPc($('sheetb'),{text:'https://youtu.be/dQw4w9WgXcQ'})",'paste here':"pasteHere($('sheetb'))",
+  'files wait':"on.files({l:[]});"+FILE+"on.files({l:["+WAITS+"]});setTimeout(()=>{"+CUTS+ROW('got')+"},20)",
+  'power, longest time':"info.boot='';wMin=1438;powerSheet();"+ROW('dial')+";$('pwring').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp'}))"}}
+AFTER={'plain':{'touchpad':[('the menu',"$('p-key').click()",None,0),('the menu over',"$('p-key').click()",None,0)],'film':[('more about the film',"$('p-more').click()",None,60),('the cover again',"$('p-more').click()",None,60)],'song, every button':[('more about the song',"$('p-more').click()",None,60),('the whole list',"$('p-list').scrollTop=9999",None,0),('the cover once more',"$('p-more').click()",None,60)],
+  'live stream':[('the line of a live stream',"go('pad')",None,60),('what opens it',"$('p-line').click()",None,60)],'shortcuts':[('what waits, among the shortcuts',FILE+"on.files({l:["+WAITS.replace("'take'","'later'")+"]})",None,120),('nothing waits',"on.files({l:[]})",None,60)],'settings':[('gestures',ROW('hands'),None,0),('more settings',"settings();"+ROW('rest'),None,60),('settings again',"settings()",None,0)],
+  'power':[('how long',"powerSheet();"+ROW('dial'),None,60),('power again',"powerSheet()",None,0)],'power, by hand':[('the menu, and a countdown',"closeSheet();$('p-key').click()",None,60),('power once more',"powerSheet()",None,0)],'screen':[('the menu of the screen',"info.mons=[{w:1920,h:1080},{w:2560,h:1440},{w:800,h:600}];$('p-float').click()",None,300),('the screen again',"closeSheet()",None,300)],
+  'player, empty':[('player, a browser in front',"on.now({web:true})",None,150)],'unreachable':[('unreachable, menu',"$('p-key').click()",None,60),('unreachable, menu over',"$('p-key').click()",None,60)]}}
+def states(kb,skin=None):
+    l=[]; out=INSTEAD.get(skin,{}); more=AFTER.get(skin,{})
+    for name,js,now,ms in _states(kb): l.append((name,out.get(name,js).replace('KBD(KB)',f'{KBD}({kb})').replace('KBD(0)',f'{KBD}(0)'),now,max(ms,60 if name in out else 0))); l+=more.get(name,[])
+    return l
+def _states(kb):
     """(name, page script, what the PC plays, extra wait)"""
     return [('touchpad',"go('pad')",None,0),('touchpad, timer',"on.power({p:{do:'off',timer:true,left:3599000}})",None,0),('touchpad, long timer',"on.power({p:{do:'off',timer:true,left:85740000}})",None,0),('timer over',"on.power({p:null})",None,0),
      ('typing',f"openType();{KBD}({kb})",None,60),('typing, long',"(()=>{const e=document.activeElement;e.value+='We are watching a film tonight, it starts at nine';e.dispatchEvent(new InputEvent('input',{bubbles:true}))})()",None,0),('typing over',f"closeType();{KBD}(0)",None,40),
@@ -42,12 +57,12 @@ def states(kb):
      ('the paired devices',"on.devs({me:'a',l:[{id:'a',name:'Living room iPad with a long n',tablet:true,on:true,seen:Date.now()},{id:'b',name:'Büyükannemin telefonu 👵🏻',on:true,seen:Date.now()},{id:'c',name:'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',seen:Date.now()-5e8}]})",None,60),('the paired devices, really?',"document.querySelectorAll('.fars .btn')[1].click()",None,40),('power from afar',"road('far');closeSheet();powerSheet()",None,60),
      ('from afar: no answer',"closeSheet();live=false;state('off','away')",None,60),('from afar: no internet',"state('off','net')",None,0),('from afar: no service',"state('off','hub')",None,0),('from afar: too many',"state('off','busy')",None,0),('from afar: no direct way',"state('off','direct')",None,0),('from afar: taken away',"state('off','fargone')",None,0),('from afar: not safe any more',"state('off','faroff')",None,0),('the link for an icon in a browser',"state('off','link')",None,0),('from afar: older PC',"state('off','oldPc')",None,0),('from afar: trying',"state('slow')",None,0)]
 side=lambda z,wide:(tuple(z[7:]) or (z[2],z[1])) if wide else (z[1],z[2])
-def check(p,s,size,wide,lang,c,seen):
+def check(p,s,size,wide,lang,c,seen,skin=None):
     n,w,h,st,sb,sl,nt=size[:7]; W,H=side(size,wide); kb=H*.52 if wide and H<300 else (209 if w<400 else 219 if w<600 else 420 if w>1000 else 360) if wide and w!=590 else (H*.42 if H<560 else 253 if h<700 else 336)
     if nt: d,dep,off=nt; notch=[off,H/2-d/2,off+dep,H/2+d/2] if wide else [W/2-d/2,off,W/2+d/2,off+dep]
     else: notch=None
     p.ev(STILL); p.ev(JS); bad=0
-    for name,js,now,ms in states(kb):
+    for name,js,now,ms in states(kb,skin):
         if now is not None: s.set(now=None if now=='empty' else now)
         p.ev(f"void(()=>{{{js}}})()"); p.wait(30+ms); r=p.ev(f"audit({json.dumps(notch)})")
         if name in('a file over','paste here over','clipboard over','timer over','typing over','close','favourite over','note over','name over','iOS 26 over'): continue
@@ -80,13 +95,13 @@ def main():
         if kit:
             from webkit import Kit
             k=Kit(s,1400,1000,url='about:blank'); f=Frame(k)
-            def run(z,wide,lang): W,H=side(z,wide); f.open(s,W,H,(0,21 if z[4] else 0,z[5]) if wide else (z[3],z[4],0),lang); return check(f,s,z,wide,lang,c,seen)
+            def run(z,wide,lang): W,H=side(z,wide); f.open(s,W,H,(0,21 if z[4] else 0,z[5]) if wide else (z[3],z[4],0),lang); return check(f,s,z,wide,lang,c,seen,skin)
             go(run); k.close()
         else:
             with sync_playwright() as pw:
                 b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks'])
                 def run(z,wide,lang):
-                    W,H=side(z,wide); p=Phone(pw,s,size=dict(width=W,height=H),safe=dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if wide else dict(top=z[3],left=0,bottom=z[4],right=0),lang=lang,scale=2,browser=b).on(); p.g.route(re.compile(r'/(thumb\?|get/00/)'),lambda r:r.fulfill(path=Q)); r=check(p,s,z,wide,lang,c,seen); e=[x for x in p.errors if 'net::' not in x and 'WebSocket' not in x]
+                    W,H=side(z,wide); p=Phone(pw,s,size=dict(width=W,height=H),safe=dict(top=0,left=z[5],bottom=21 if z[4] else 0,right=z[5]) if wide else dict(top=z[3],left=0,bottom=z[4],right=0),lang=lang,scale=2,browser=b).on(); p.g.route(re.compile(r'/(thumb\?|get/00/)'),lambda r:r.fulfill(path=Q)); r=check(p,s,z,wide,lang,c,seen,skin); e=[x for x in p.errors if 'net::' not in x and 'WebSocket' not in x]
                     if e: seen.setdefault('page error: '+e[0],[]).append(z[0]); c.bad+=1
                     p.c.close(); return r
                 go(run); b.close()

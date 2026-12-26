@@ -89,7 +89,7 @@ html.plain #p-bare{display:none;place-items:center;height:100%;max-width:100%;as
 html.plain #app :is(#meta,#seek,#times){width:auto;justify-self:auto}html.plain #app #meta{flex:none;margin:0;padding:0 12px}html.plain #app #ttl{font-size:23px;font-weight:700;line-height:1.2;letter-spacing:0;padding:0;margin:0;-webkit-line-clamp:2}html.plain #app #by{font-size:15px;color:var(--dim);margin-top:4px}
 html.plain #seek{height:44px;margin:8px 12px 0}html.plain #seek i{top:20px;height:4px;border-radius:2px}html.plain #seek .tr{background:var(--line)}html.plain #seek .fi{background:var(--yel)}html.plain #seek .kn{top:8px}
 html.plain #bub{border-radius:12px;background:var(--down);color:var(--milk);font-weight:600}
-html.plain #times{padding:0 12px;margin-top:-2px;font-size:14px;font-weight:400;color:var(--dim)}html.plain #tleft{height:auto;font-weight:400;color:var(--dim);padding:8px 0 8px 24px;margin:-8px 0}
+html.plain #times{padding:0 12px;margin-top:-2px;font-size:14px;font-weight:400;color:var(--dim)}html.plain #tleft{height:auto;font-weight:400;color:var(--dim);padding:0 0 14px 24px;margin:0 0 -14px}
 html.plain #none{position:static;padding:20px 24px 36px;gap:8px}html.plain #none .ck{display:block;width:84px;height:84px}html.plain #none h1{font-size:22px;font-weight:700;margin:8px 0 0}html.plain #none p{margin:0;max-width:none;text-wrap:wrap;color:var(--dim);font-size:17px}html.plain #nonef{display:none}
 html.plain #p-acts{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--g);height:var(--h);margin:16px 0 0}
 html.plain #p-acts>button{position:relative;display:grid;place-items:center;height:100%;border-radius:var(--r);background:var(--key);color:var(--milk);font-size:16px;font-weight:600}html.plain #p-acts>button:is(.dn,:active,.on){background:var(--down)}html.plain #p-acts>button.on::after{display:none}
@@ -100,7 +100,7 @@ html.plain #p-list{display:none;flex:0 1 auto;min-height:0;overflow-y:auto;overs
 html.plain #v-play.listed #p-list{display:block}html.plain #app #v-play.listed :is(#art,#meta,#none){display:none}
 html.plain #v-play.listed:has(~*) #pl{min-height:0}
 html.plain #app.idle #v-play.listed #pl{display:flex}html.plain #app.idle #v-play.listed :is(#seek,#times){display:none}
-html.plain .row.app>span:first-child{font-size:1em}html.plain .app .ib{margin:0 -8px 0 0;color:var(--milk)}
+html.plain .row.app>span:first-child{font-size:1em}html.plain .app .ib{margin:0 -8px 0 0;color:var(--milk)}html.plain .app .sl{flex-basis:120px;width:120px}
 
 /* ---- shortcuts and what goes to and fro ---- */
 html.plain .favs{gap:var(--g);margin-bottom:10px}html.plain .fav{display:grid;grid-template-rows:auto auto;place-items:center;align-content:center;gap:8px;height:84px;padding:0 6px;border-radius:var(--r);background:var(--key);font-size:14px;font-weight:500}html.plain .fav:active{background:var(--down)}html.plain .fav.add{background:var(--key);box-shadow:none;color:var(--milk)}html.plain .fav b{font-size:28px;line-height:32px;height:32px}
