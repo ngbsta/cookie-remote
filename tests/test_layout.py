@@ -56,16 +56,22 @@ def _states(kb):
      ('from afar',"on.shut({v:''});closeSheet();$('toast').className='';way.home=false;way.local=()=>'http://192.168.178.123:2665/#k=x';road('far');$('ms').textContent='143 ms';go('pad')",None,60),('from afar, player',"road('far');go('play')",A,700),('from afar, settings',"road('far');info.me={id:'a',name:'Living room iPad with a long n'};settings()",None,60),
      ('the paired devices',"on.devs({me:'a',l:[{id:'a',name:'Living room iPad with a long n',tablet:true,on:true,seen:Date.now()},{id:'b',name:'Büyükannemin telefonu 👵🏻',on:true,seen:Date.now()},{id:'c',name:'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',seen:Date.now()-5e8}]})",None,60),('the paired devices, really?',"document.querySelectorAll('.fars .btn')[1].click()",None,40),('power from afar',"road('far');closeSheet();powerSheet()",None,60),
      ('from afar: no answer',"closeSheet();live=false;state('off','away')",None,60),('from afar: no internet',"state('off','net')",None,0),('from afar: no service',"state('off','hub')",None,0),('from afar: too many',"state('off','busy')",None,0),('from afar: no direct way',"state('off','direct')",None,0),('from afar: taken away',"state('off','fargone')",None,0),('from afar: not safe any more',"state('off','faroff')",None,0),('the link for an icon in a browser',"state('off','link')",None,0),('from afar: older PC',"state('off','oldPc')",None,0),('from afar: trying',"state('slow')",None,0)]
+# The four keys of a layout stand still: the same place and size with whatever is open. Only while somebody types, and beside a picture that has the screen to itself, are they away.
+KEYS={'plain':"['p-key','bkb','vol','bplay'].map(i=>{const e=document.getElementById(i),r=e.getBoundingClientRect();let o=1;for(let x=e;x&&x.nodeType==1;x=x.parentNode){const c=getComputedStyle(x);if(c.visibility=='hidden'||c.display=='none'||(+c.opacity<.05))o=0}return o&&r.width&&r.top<innerHeight?[r.x,r.y,r.width,r.height].map(Math.round).join():''}).join(' ')"}
+HIDES=re.compile(r'typing|keyboard|^screen|the screen again|on screen|no screen|menu of the screen|unreachable, screen')
 side=lambda z,wide:(tuple(z[7:]) or (z[2],z[1])) if wide else (z[1],z[2])
 def check(p,s,size,wide,lang,c,seen,skin=None):
     n,w,h,st,sb,sl,nt=size[:7]; W,H=side(size,wide); kb=H*.52 if wide and H<300 else (209 if w<400 else 219 if w<600 else 420 if w>1000 else 360) if wide and w!=590 else (H*.42 if H<560 else 253 if h<700 else 336)
     if nt: d,dep,off=nt; notch=[off,H/2-d/2,off+dep,H/2+d/2] if wide else [W/2-d/2,off,W/2+d/2,off+dep]
     else: notch=None
-    p.ev(STILL); p.ev(JS); bad=0
+    p.ev(STILL); p.ev(JS); bad=0; stand=None
     for name,js,now,ms in states(kb,skin):
         if now is not None: s.set(now=None if now=='empty' else now)
         p.ev(f"void(()=>{{{js}}})()"); p.wait(30+ms); r=p.ev(f"audit({json.dumps(notch)})")
         if name in('a file over','paste here over','clipboard over','timer over','typing over','close','favourite over','note over','name over','iOS 26 over'): continue
+        if skin in KEYS:
+            at=p.ev(KEYS[skin]); stand=stand or at; there=[x for x in at.split(' ') if x]
+            if at!=stand and not(HIDES.search(name) and not there): r=[*r,f'the four keys are not where they were: {at} instead of {stand}'.replace(',',' ')]
         c.ok+=not r; c.bad+=bool(r)
         for x in r:
             seen.setdefault(x,[]).append(f"{n}{' sideways' if wide else ''} {lang}, {name}"); bad+=1
