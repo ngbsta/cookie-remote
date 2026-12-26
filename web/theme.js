@@ -1,6 +1,7 @@
 /* ---- themes ----
    The first theme is the page as it is, and nothing here touches it. The others lay a skin over the same page: other letters, other light,
-   other drawings. A skin never adds, moves or resizes a button, so the thumb finds every key without looking.
+   other drawings. A skin never adds, moves or resizes a button, so the thumb finds every key without looking. A theme may also bring a layout of
+   its own for the phone (LAY). That one puts the page's own elements where it wants them, and puts them back when it goes. What they do is the same.
    The PC keeps which one is worn. The page comes dressed from there and changes when the PC says so. Of the themes that are not worn the
    page knows only name, colour and a small picture: everything else is fetched when somebody wants to see it, so they slow nothing down. */
 const THEMES = /*THEMES*/[], FIRST = THEMES[0].id, PART = '%PART%', page = document.documentElement, marks = document.querySelector('body>svg'), firstMarks = marks.innerHTML;

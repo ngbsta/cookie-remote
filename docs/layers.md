@@ -24,7 +24,8 @@ Which part knows what. The point of the borders: a new way to the PC, a phone ap
 - **`link.js`** knows whether there is a connection, tries again, says why there is none, and hands messages to whoever has asked for them (`on.name = …`).
 - **The screens** send messages and listen for them (`on`, `after`). They know neither addresses nor keys.
 - **Themes** are folders: colours, letters, scenery, drawings, the look of the window on the PC and the name in every language. `src/themes.rs` finds them when it is built. What a theme leaves out is taken
-  from Milk. A theme may restyle what is there; it cannot add functions. See the head of `web/theme.js`.
+  from Milk. A theme may restyle what is there, and it may bring a layout of its own, which puts the page's own elements somewhere else; what they do stays the business of the screens. Neither can add
+  functions. See the head of `web/theme.js` and [web/themes/README.md](../web/themes/README.md).
 
 The page is put together into one file by `src/pages.rs`. It needs nothing else, so it can just as well be shown from inside an app: `tests/test_protocol.py` opens it from a file, with either way.
 `tests/test_code.py` watches over these borders.
