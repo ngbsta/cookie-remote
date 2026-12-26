@@ -756,3 +756,22 @@ jobs:
           for f in sorted(glob.glob('pictures/*.png')):
               m = Image.open(f).convert('RGB'); m.thumbnail((1200, 1200)); o = io.BytesIO(); m.save(o, 'JPEG', quality=55); b = base64.b64encode(o.getvalue()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:trial-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+  again:
+    if: contains(github.event.head_commit.message, 'again')
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [plain, skins-alike, remote]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sudo apt-get install -y nasm > /dev/null; rustup toolchain install 1.100.1 --profile minimal > /dev/null 2>&1 && rustup default 1.100.1; cargo build --release --locked 2>&1 | tail -1
+      - run: |
+          pip -q install --break-system-packages playwright pillow numpy opencv-python-headless aiortc regex && playwright install --with-deps chromium > /dev/null; (cd signal && npm ci --no-fund > /dev/null)
+          cd tests; export COOKIMOTE_EXE=$PWD/../target/release/cookimote; t=${{ matrix.what }}
+          case $t in
+            remote) sudo env "COOKIMOTE_EXE=$COOKIMOTE_EXE" "PATH=$PATH" "PYTHONPATH=$(python3 -m site --user-site)" "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" python3 test_remote.py ;;
+            skins-*) t=${t#*-}; python3 test_skins.py ${t//-/ } ;;
+            *) python3 test_$t.py ;;
+          esac

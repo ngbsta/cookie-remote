@@ -131,7 +131,7 @@ browser goes there by itself.
 
 ## How far the free plans reach
 
-GitHub Pages: 100 GB a month. The page weighs about 80 KB once, and after that nothing unless it changes.
+GitHub Pages: 100 GB a month. The page and its icons weigh about 240 KB once, and after that nothing unless it changes.
 
 Cloudflare Workers, free: 100,000 requests a day. A PC makes one whenever its line begins, and one for each code of six digits. A phone makes one for each connection, at home as well, one for six digits that are typed, and one for each other PC it knows whenever it
 has to show the list of them: it asks once who is there, not again and again. A message on a line counts a twentieth, and as long as the window of the PC is
