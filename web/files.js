@@ -73,7 +73,7 @@ async function take(id) {
   const x = find(id), n = notes[id]; if (!x || !n || n.at === 'take') return; const kind = waysIn(x);
   if (kind === 'far') return putOff(id);
   if (kind === 'show') { putOff(id); return pictures(x); }
-  if (kind === 'open') { n.at = 'out'; n.p = 0; host.keep.open(address(x, many(x) ? 'all' : 0)); store.set('put', [...store.get('put', []), id].slice(-40)); knock(); drawInbox(); return; }
+  if (kind === 'open') { n.at = 'out'; n.p = 0; host.keep.open(address(x, many(x) ? 'all' : 0, host.keep.aside)); store.set('put', [...store.get('put', []), id].slice(-40)); knock(); drawInbox(); return; }
   for (let tapped = true; ; tapped = false) {
     const to = partOf(x, n.from);
     if (!n.files) {
@@ -105,8 +105,8 @@ async function take(id) {
 }
 const awakeAgain = () => host.awake(S.view === 'scr' || Object.values(notes).some(n => n.at === 'take' && n.run));
 function giveUp(id) { const n = notes[id]; if (!n) return; n.run = 0; n.p = 0; n.at = 'later'; ask({ t: 'file', id, do: 'back' }); awakeAgain(); putOff(id); }
-/* The address under which the browser itself can fetch it from the PC. Only this phone can read it. A page that did not come from the PC is told where that is at home. */
-const address = (x, what) => `${way.given ? way.given(x.k, x.n, host.keep.aside) : x.at + '/get/' + x.k}/${what}/${encodeURIComponent(what === 'all' ? 'Cookimote.zip' : x.f[what][0])}`;
+/* The address under which the browser itself can fetch it from the PC. Only this phone can read it. A page that did not come from the PC is told where that is at home. aside: for a window of its own. */
+const address = (x, what, aside) => `${way.given ? way.given(x.k, x.n, aside) : x.at + '/get/' + x.k}/${what}/${encodeURIComponent(what === 'all' ? 'Cookimote.zip' : x.f[what][0])}`;
 
 /* A small picture of it, or what kind of thing it is. */
 function preview(e, x) {
@@ -181,6 +181,6 @@ function fileSheet(id) {
 /* Photos on a page that may not hand anything over: they are shown, and a long press keeps them. Whoever does not get on with that has them as a file. */
 function pictures(x) {
   sheet(() => `<h2 class="fname">${esc(fileTitle(x))}</h2><p>${esc(t('picHold'))}</p><div class="pics${many(x) ? ' n' : ''}">${x.f.map((f, i) => `<img class="got" loading="lazy" alt="${esc(f[0])}" src="${esc(address(x, i))}?see=1">`).join('')}</div><button class="btn wide" id="fall">${esc(t(many(x) ? 'fileZip' : 'fileDown'))}</button><button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => {
-    $('ok').onclick = () => { buzz(); chosen(); over(x.id, 'got'); }; $('fall').onclick = () => { buzz(); chosen(); host.keep.open(address(x, many(x) ? 'all' : 0)); };
+    $('ok').onclick = () => { buzz(); chosen(); over(x.id, 'got'); }; $('fall').onclick = () => { buzz(); chosen(); host.keep.open(address(x, many(x) ? 'all' : 0, host.keep.aside)); };
   }, null, 'pictures');
 }

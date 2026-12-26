@@ -45,6 +45,7 @@ class Files:
     def __init__(s): s.d=tempfile.mkdtemp(prefix='cookimote-f-')
     def make(s,name,size=1000,seed=1):
         p=os.path.join(s.d,name); os.makedirs(os.path.dirname(p),exist_ok=True); b=(hashlib.sha256(f'{name}{seed}'.encode()).digest()*(size//32+1))[:size]; open(p,'wb').write(b); return p
+    def photo(s,name): from PIL import Image; p=os.path.join(s.d,name); Image.effect_noise((160,120),60).convert('RGB').save(p,'JPEG'); return p
     def close(s): shutil.rmtree(s.d,ignore_errors=True)
 def send(srv,*l): return srv.get('/test/send?j='+urllib.parse.quote(json.dumps(list(l))))
 def state(srv,id): return next((x['s'] for x in srv.state['sends'] if x['id']==id),None)
@@ -205,14 +206,14 @@ def page(s,f):
         with p.c.expect_page() as w: p.tap('#noteg')
         w.value.close(); later(p); c('no page errors',not [e for e in p.errors if 'Failed to load resource' not in e],p.errors); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- an iPhone by the address at home, as with icons from before 3.2 ----
-        p=phone(more=PLAIN); l=[f.make(f'foto {i}.jpg',30_000) for i in range(3)]; send(s,*l); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("$('sheetb').querySelectorAll('img.got').length===3"); c('without https: photos are shown, to be kept with a long press',p.ev("[...document.querySelectorAll('img.got')].every(i=>i.src.includes('?see=1'))")); p.g.locator('#ok').click(); p.wait(500); c('  … and "Done" is the end of it',p.ev('inbox.length')==0 and s.until(lambda x:x['sends'][0]['s']=='there'))
+        p=phone(more=PLAIN); l=[f.photo(f'foto {i}.jpg') for i in range(3)]; send(s,*l); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("$('sheetb').querySelectorAll('img.got').length===3"); p.wait(600); c('without https: photos are shown, to be kept with a long press',p.ev("[...document.querySelectorAll('img.got')].every(i=>i.src.includes('?see=1')&&i.src.startsWith(location.origin+'/get/')&&i.complete&&i.naturalWidth>0)")); p.g.locator('#ok').click(); p.wait(500); c('  … and "Done" is the end of it',p.ev('inbox.length')==0 and s.until(lambda x:x['sends'][0]['s']=='there'))
         x=f.make('ein Foto.jpg',30_000); send(s,x); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("!!$('fall')"); p.wait(500)
         with p.c.expect_page() as w: p.g.locator('#fall').click()
         w=w.value; w.wait_for_load_state(); c('  … or as a file, by the way of everything else',w.inner_text('h1')=='ein Foto.jpg' and p.ev("!app.classList.contains('sheet')"),w.inner_text('body')); w.close(); later(p)
         x=f.make('Vertrag & Anlage %20.pdf',9000); send(s,x); p.until(shown); p.wait(700)
         with p.c.expect_page() as w: p.tap('#noteg')
         w=w.value; w.wait_for_load_state()
-        c('  … anything else by a window of its own',w.evaluate('document.body.className')=='in' and w.inner_text('h1')=='Vertrag & Anlage %20.pdf',w.inner_text('body')); w.close(); later(p); p.c.close(); s.until(lambda x:not x['phones'])
+        c('  … anything else by a window of its own',w.evaluate('document.body.className')=='in' and w.inner_text('h1')=='Vertrag & Anlage %20.pdf',w.inner_text('body')); c('  … at the other port of the same PC, which is not the page\'s own address and yet surely there',w.url.startswith('http://127.0.0.1:2763/get/'),w.url[:40]); w.close(); later(p); p.c.close(); s.until(lambda x:not x['phones'])
         p=phone(more=PLAIN,icon=False); x=f.make('Tabelle.xlsx',7000); send(s,x); p.until(shown); p.wait(700)
         with p.g.expect_download() as d: p.tap('#noteg')
         c('in a tab the browser takes it, and the page stays',d.value.suggested_filename=='Tabelle.xlsx' and p.ev('live') and s.until(lambda y:y['sends'][0]['s']=='there'),d.value.suggested_filename); c('  … under a kind that Safari has to ask about: a PDF would take the place of the page',d.value.url.endswith('?keep=1'),d.value.url); p.c.close(); s.until(lambda x:not x['phones'])
@@ -234,6 +235,6 @@ if __name__=='__main__':
     for n,g in ALL.items():
         if len(sys.argv)>1 and n not in sys.argv[1:]: continue
         print(f'-- {n}'); f=Files()
-        with Server(2762) as s: s.set(seen=False); g(s,f)
+        with Server(2762,env={'COOKIMOTE_PORTS':'2762,2763'}) as s: s.set(seen=False); g(s,f)      # two of them, as on a real PC
         f.close()
     c.end()

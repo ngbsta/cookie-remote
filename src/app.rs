@@ -239,7 +239,7 @@ impl App {
     }
     pub fn info(&self) -> Value {
         json!({
-            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "build": build(), "addr": self.addresses(), "mons": self.monitors(),
+            "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "build": build(), "addr": self.addresses(), "ports": *self.ports.get(), "mons": self.monitors(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(), "boot": crate::plat::boot(),
             // Empty until somebody chose one. As long as that is so, every device speaks its own.
             "lang": self.cfg.get().lang, "skin": self.skin(), "wide": self.remote.up(),

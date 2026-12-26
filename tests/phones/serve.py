@@ -7,10 +7,10 @@ from far import Hub, Door
 class Pc(Server):
     """`address` is the one under which the phone finds this computer."""
     def __init__(s, address, port=2700):
-        os.environ['COOKIMOTE_IP'] = address; s.address = address; env = {}
+        os.environ['COOKIMOTE_IP'] = address; s.address = address; env = {'COOKIMOTE_PORTS': f'{port},{port + 10}'}      # two of them, as on a real PC
         # With the introduction service at hand (tests/hub.mjs), the way from afar too. A simulator reaches this computer as localhost, which browsers trust like https.
         if os.environ.get('MINIFLARE'): s.hub = Hub(); s.door = Door(); env['COOKIMOTE_PLACES'] = json.dumps(dict(door=s.door.url, signal='127.0.0.1:8787', stun=[]))
-        super().__init__(port, live=False, env=env); s.set(nets=[[address, 'aabbccddee01']]) if env else None
+        super().__init__(port, live=False, env=env); s.set(nets=[[address, 'aabbccddee01']]) if hasattr(s, 'hub') else None
         s.set(anim=1, now={'src': 'YouTube', 'app': 'chrome', 'title': 'Aurora over the fjord', 'by': 'Slow Nature', 'play': True, 'dur': 5400000, 'pos': 754000}, vol=[40, False, 'Speakers'])
     def wide(s, on):
         """Whether the introduction service is there. Without it the PC has only its address at home, and phones stay there."""

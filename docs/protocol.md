@@ -167,7 +167,7 @@ The first letter says what it is; numbers are written as decimals.
 
 ### The first message
 
-`{"t":"ok", …}`: `pc` its name, `ver` and `build`, `id` of this run, `addr` its addresses, best first, `mons` its monitors `[{w,h,name,main}]`, `favs`, `lang`, `skin`, `power`, `boot` (after a restart Cookimote
+`{"t":"ok", …}`: `pc` its name, `ver` and `build`, `id` of this run, `addr` its addresses, best first, `ports` where its web server listens (`addr` has the first of them), `mons` its monitors `[{w,h,name,main}]`, `favs`, `lang`, `skin`, `power`, `boot` (after a restart Cookimote
 comes back by itself, `""`, once somebody has signed in, `ask`, or not at all, `hand`), `touch` (whether touches work), `me` `{id,name}`, `files` (what the PC has for this phone, see [below](#files-from-the-pc)), `new` (it is on the list since just now), `wide` (whether the PC can be reached over the internet right now), `road` and `icon` (by the page on the internet only; `icon`: it came with the invitation for an icon, and nothing but `agent` with `home` true counts until that is there).
 
 ### Messages from the PC
