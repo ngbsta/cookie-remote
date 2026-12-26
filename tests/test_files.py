@@ -217,6 +217,12 @@ def page(s,f):
         p.ev("host.keep.most=1000;0"); x=f.make('film.mkv',90_000); send(s,x); p.until("noteE.classList.contains('open')&&find(noteOf).f[0][0]==='film.mkv'"); p.wait(100); c('  … one that is too large goes another way, and then the browser may warn',p.ev(says).count('Keep')==1,p.ev(says)); d.clear()
         with p.c.expect_page() as w: p.tap('#noteg')
         w=w.value; k=[]; w.on('download',lambda x:k.append(x)); until(lambda:w.wait_for_timeout(50) or k,6); c('  … which is a page that begins to load it by itself',w.evaluate('document.body.className')=='oth' and k and k[0].suggested_filename=='film.mkv',w.evaluate('document.body.className')); w.close(); p.c.close(); s.until(lambda x:not x['phones'])
+        # Brave asks about every file, and forgets it when the next one begins meanwhile
+        p=phone(DROID,more="Object.defineProperty(navigator,'brave',{value:{}});"); l=[f.make(n,3000+i) for i,n in enumerate(['eins.txt','zwei.txt','drei.txt'])]; send(s,*l); p.until("noteE.classList.contains('open')"); d=[]; p.g.on('download',lambda x:d.append(x.suggested_filename)); seen=[]
+        for i in range(3): seen.append(p.ev("$('noteg').textContent.replace(/\u00a0/g,' ')")); p.tap('#noteg'); until(lambda:p.wait(50) or len(d)==i+1,4); p.wait(900); seen[-1]+=f' {len(d)}'
+        c('Brave: one file with each tap, and it says how many are left',seen==['Get 1','Save 2/3 2','Save 3/3 3'] and d==['eins.txt','zwei.txt','drei.txt'] and s.until(lambda y:y['sends'][0]['s']=='there'),(seen,d)); send(s,*[f.make(f'{i}.txt',3000) for i in range(5)]); p.until("noteE.classList.contains('open')&&find(noteOf).f.length===5")
+        with p.c.expect_page() as w: p.tap('#noteg')
+        w=w.value; k=[]; w.on('download',lambda x:k.append(x)); until(lambda:w.wait_for_timeout(50) or k,6); c('  … more than three come as one',k and k[0].suggested_filename=='Cookimote.zip',[x.suggested_filename for x in k]); w.close(); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- the clipboard ----
         p=phone(); x=f.make('kopiert.pdf',4000); s.set(clip={'files':[x]}); p.ev("go('more')"); p.wait(700); p.g.locator('#more [data-clip=out]').scroll_into_view_if_needed(); p.g.locator('#more [data-clip=out]').click(); p.until('GIVEN.length===1',5000); c('copied in the Explorer, "To this phone": no further question',got(p)==[what([x])],got(p)); p.c.close(); b.close()
 ALL=dict(list=list_,fetch=fetch,parts=parts,several=several,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,page=page)

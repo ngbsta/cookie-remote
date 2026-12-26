@@ -14,10 +14,10 @@ const bad = x => !['wait', 'go', 'there'].includes(x.s), waits = x => (x.s === '
 const nearby = () => way.home || info.road !== 'far';
 /* Which way it takes: into the phone's own menu ("hand"), among the downloads ("put"), photos that are kept with a long press ("show"), fetched by the browser from an address of the PC
    ("open"). Or it is too much for a page that is not at home ("far"). */
-const waysIn = x => { const k = host.keep, small = x.f.every(f => f[1] <= k.most); return (notes[x.id] || {}).only || (small && k.hand ? 'hand' : small && k.put ? 'put' : !nearby() ? 'far' : way.home && !k.put && x.f.every(isPic) ? 'show' : 'open'); };
+const waysIn = x => { const k = host.keep, small = x.f.every(f => f[1] <= k.most); return (notes[x.id] || {}).only || (small && k.hand ? 'hand' : small && k.put && !(k.single && x.f.length > 3 && nearby()) ? 'put' : !nearby() ? 'far' : way.home && !k.put && x.f.every(isPic) ? 'show' : 'open'); };
 /* Where the part ends that begins with file i. What is put among the downloads leaves the page at once, so there one file after the other will do. */
-const partOf = (x, i) => { const from = i; let n = 0; for (; i < x.f.length && (i === from || (!host.keep.put && n + x.f[i][1] <= host.keep.most)); i++) n += x.f[i][1]; return i; };
-const partNo = (x, at) => { let n = 0, k = 0; for (let i = 0; i < x.f.length; i = partOf(x, i)) { n++; if (i <= at) k++; } return n > 1 && !host.keep.put ? ` ${k}/${n}` : ''; };
+const partOf = (x, i) => { const from = i; let n = 0; for (; i < x.f.length && (i === from || (host.keep.put ? !host.keep.single : n + x.f[i][1] <= host.keep.most)); i++) n += x.f[i][1]; return i; };
+const partNo = (x, at) => { let n = 0, k = 0; for (let i = 0; i < x.f.length; i = partOf(x, i)) { n++; if (i <= at) k++; } return n > 1 && (!host.keep.put || host.keep.single) ? ` ${k}/${n}` : ''; };
 const warned = x => host.keep.warns(waysIn(x)) && !x.f.every(isPic);
 
 on.files = v => {
@@ -65,7 +65,7 @@ async function fetched(x, from, to, look, how, run) {
 }
 /* Quietly in advance, while it is still being decided. */
 function ahead(x) {
-  const n = notes[x.id]; if (n.run || n.files || !['hand', 'put'].includes(waysIn(x)) || x.size > (nearby() ? HAND : LIGHT) || (host.keep.hand && partOf(x, 0) < x.f.length)) return;
+  const n = notes[x.id]; if (n.run || n.files || !['hand', 'put'].includes(waysIn(x)) || x.size > (nearby() ? HAND : LIGHT) || partOf(x, 0) < x.f.length) return;
   const run = n.run = ++turns; n.early = fetched(x, 0, x.f.length, true, p => { n.p = p; if (n.at === 'take') { knock(); drawInbox(); } }, () => n.run === run && live).catch(() => null).then(l => { if (n.run === run) { n.run = 0; n.files = l; } n.early = null; return l; });
 }
 let turns = 0;
@@ -74,7 +74,7 @@ async function take(id) {
   if (kind === 'far') return putOff(id);
   if (kind === 'show') { putOff(id); return pictures(x); }
   if (kind === 'open') { n.at = 'out'; n.p = 0; host.keep.open(address(x, many(x) ? 'all' : 0)); store.set('put', [...store.get('put', []), id].slice(-40)); knock(); drawInbox(); return; }
-  for (;;) {
+  for (let tapped = true; ; tapped = false) {
     const to = partOf(x, n.from);
     if (!n.files) {
       n.at = 'take'; n.why = ''; if (!n.early && !n.from) n.p = 0; knock(); drawInbox();
@@ -88,6 +88,7 @@ async function take(id) {
       n.files = l;
     }
     if (kind === 'put') {      // whoever taps once more meanwhile does not get everything twice
+      if (host.keep.single && !tapped) { n.at = 'here'; knock(); drawInbox(); return; }
       if (n.at !== 'take') { n.at = 'take'; n.p = 1; knock(); drawInbox(); }
       for (const f of n.files) { const next = host.keep.put(f); if (f === n.files.at(-1) && to >= x.f.length) break; await next; if (notes[id] !== n || n.at !== 'take') return; }
     }
