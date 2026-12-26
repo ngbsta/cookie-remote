@@ -38,7 +38,7 @@ The PC listens on port 80 and on the first free one from 2665 on. It answers pri
 
 - `http://ADDRESS/#t=ID.SECRET`: the QR code and the copied link, with a **ticket** that is good for a few minutes.
 - `http://ADDRESS/#k=DEVICE.SECRET`: what a page keeps for itself, with the phone's own **key**.
-- `http://ADDRESS/`: no key. The six digits from the window let it in.
+- `http://ADDRESS/`: no key. The six digits from the window let it in. (They work from elsewhere too, in [another way](#the-six-digits).)
 
 `GET /id` gives `{"app":"Cookimote","id":RUN,"names":["http://cookimote.local", …]}`. A phone that came to a plain IP address looks there for a lasting name
 and checks that `id` is the same under it. A page that stays open while its address stops working goes on under another one of `addr`; the answers to its requests allow that.
@@ -81,6 +81,21 @@ From the secret follow the slot, HMAC-SHA256(secret, "slot")[:16], and the key t
 
 After `#m=` stands the same for another place on the same phone (its home screen, or a new address of the page). It works once and for a day. Nobody is asked again, but the window on the PC tells that it was used.
 
+### The six digits
+
+They bring the phone an invitation, good for two minutes. For that the PC holds a second line to the introduction service for as long as its window shows a code, in a **room** that follows from the first two digits: its hub key is the text
+`cookimote-code-NN`, the slot base64url of the first 16 bytes of SHA-256(`cookimote-code-NN-slot`). What they say to each other there is the JSON below, not sealed, as the content `m` of a `letter`. (Binary values as base64url.)
+
+1. Both make the same starting point of P-256 out of the digits: the one whose first coordinate is SHA-256(`cookimote code 1\nDIGITS\nI`), with the smallest I = 0, 1, 2 … for which there is one; of the two the one whose second coordinate is even.
+2. Phone: `{"v":1,"a":A}`. `A` is the first coordinate (32 bytes) of the starting point times a random number of its own.
+3. PC: `{"b":B}`, made in the same way.
+4. Both lift the other's half to a point and multiply it with their own number. With `x` = the first coordinate of the result, `K` = HMAC-SHA256(`x`, `cookimote code 1\nNN\n` | A | B).
+5. Phone: `{"p":P}` with `P` = HMAC-SHA256(K, "phone"): it knows the digits.
+6. PC: `{"i":I}`, which nobody else can open: AES-128-GCM with the first 16 bytes of HMAC-SHA256(K, "key") as key and the first 12 of HMAC-SHA256(K, "iv") as nonce. In it stands `{"i":TEXT,"pc":NAME}`; `TEXT` is what would stand after `#i=`.
+
+Instead of 3 or 6 the PC may answer `{"no":"code"}` (wrong, too old, or somebody else has begun with it) or `{"no":"wait","s":SECONDS}`. `away` from the introduction service means that no window shows a code with these two digits. A code is used up
+by whoever begins with it, right or wrong; if he was wrong or does not go on within twelve seconds, the window shows another one.
+
 ### Letters
 
 Letters go through the introduction service, a WebSocket at `wss://SERVICE/1/HUB` for the PC (with the header `X-Cookimote-Key: HUB KEY`) and `wss://SERVICE/1/HUB/SLOT` for a phone.
@@ -101,13 +116,17 @@ A letter is sealed with HPKE (RFC 9180: DHKEM(P-256, HKDF-SHA256), HKDF-SHA256, 
 | --- | --- | --- |
 | `offer` | phone | `{"v":1,"min":1,"n":N,"sdp":…}`. Who has screens of his own, and not the page from the PC, adds `"talk":{"v":3,"min":3}`: the versions of the conversation. |
 | `join` | phone with an invitation | the same and `"name":…,"tablet":…`. Mode *AuthPSK* with `psk` and `psk_id` = `invitation`; the phone's public key (65 bytes) stands in front of the letter. |
-| `more` | phone | `{"n":N,"also":["candidate:…"]}`: addresses that were found later. For a `join`, the public key stands in front here too. |
+| `more` | phone | `{"n":N,"also":["candidate:…"]}`: addresses that were found later. For a `join`, the public key stands in front here too. `{"n":N,"stop":true}`: a request is taken back. |
+| `offer` | phone that was taken off the list | `{"v":1,"min":1,"n":N,"beg":true}`: it asks to be let in again. |
 | `answer N` | PC | one of the answers below; `N` is the number of the letter it answers |
 
 `n` has to be larger than in any letter before (milliseconds since 1970 do). A letter with an old number, or one that does not open, is not answered at all.
 
-Answers: `{"sdp":…}`, with `"slot":…,"new":BOOL` if the phone has just been let in; `{"also":[…]}` after it; `{"wait":true}` after that, while somebody at the PC is asked, who has to see the same
+Answers, each with `v`: `{"sdp":…}`, with `"slot":…,"new":BOOL` if the phone has just been let in; `{"also":[…]}` after it; `{"wait":true}` after that, while somebody at the PC is asked, who has to see the same
 four digits (the first four bytes of SHA-256(letter) as a number, big end first, modulo 10000); `{"no":"used"|"refused"|"gone"}`; `{"no":"old","who":"phone"|"pc"}`.
+
+A phone that was taken off the list hears `gone` whenever it comes, for 90 days. To a request it hears `{"wait":true}` at once, while the window asks with the same four digits, and then `{"yes":true}`: from now on its old slot and key are good again, and it comes
+with an ordinary `offer`. Or `{"no":"refused"}`, which stays like that, or `{"no":"late","ms":N}`: nobody answered, or it is too soon to ask again. A PC of version 3.0 or 3.1 knows nothing of requests and answers `gone`.
 
 ### Connection
 
