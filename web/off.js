@@ -25,7 +25,7 @@ const off = (() => {
     key: ['keyT', 'keyB', 'new'], ask: ['netAskT', 'netAskB', 'again'], blocked: ['waitT', '', 'again'], box: ['boxT', 'boxB', 'again'],
   }, SLEEPS = { sleep: 'sleepT', shut: 'shutT', again: 'againT' };
   let is = '', more = {}, was = '', drawn = '', seen = {}, rows = [], tries = 0, next = 0, clock = 0, slow = 0, busy = 0, empty = 0, bad = false;
-  const me = { at: {}, get why() { return is; }, get more() { return more; } }, note = s => { $('lostw').textContent = s; $('lostw').hidden = !s; };
+  const me = { at: {}, get why() { return is; }, get more() { return more; }, get tries() { return tries; } }, note = s => { $('lostw').textContent = s; $('lostw').hidden = !s; };
   /* With the name of the PC. As long as nobody knows that, some texts have another form. */
   const named = k => { const n = me.at.name ? me.at.name() : ''; return !n && t(k + '0') !== k + '0' ? t(k + '0') : t(k, n || 'PC'); };
   const button = (k, label, look) => `<button class="btn${look}" data-do="${k}">${esc(t(label))}</button>`, tip = k => `<div class="tip"><b>${esc(t(k + 'T'))}</b><span>${esc(t(k + 'B'))}</span></div>`;
@@ -69,9 +69,9 @@ const off = (() => {
   };
 
   /* ---- the next attempt comes by itself. From afar each one costs somebody a call, so they come less and less often, until something changes or somebody asks for one. The first
-     one comes soon: a network that has just come back often needs a moment ---- */
+     one comes soon: a network that has just come back often needs a moment. That there is no direct way does not change by itself, only with the network, and then nobody waits ---- */
   function later(go) {
-    clearTimeout(clock); next = Date.now() + ([1.2, 4, 8, 15, 30][tries++] || 60) * 1000;
+    clearTimeout(clock); next = Date.now() + (is === 'direct' ? 30 : [1.2, 4, 8, 15, 30][tries++] || 60) * 1000;
     const step = () => { const ms = next - Date.now(), shows = is === 'away' || is in SLEEPS; if (ms <= 0) { if (shows) note(t('trying')); if (!document.hidden) go(); return; } if (shows) note(t('nextTry', t('secs', Math.ceil(ms / 1000)))); clock = setTimeout(step, ms % 1000 || 1000); }; step();
   }
 
@@ -91,7 +91,7 @@ const off = (() => {
   $('codef').addEventListener('submit', e => { e.preventDefault(); const d = $('code').value.replace(/\D/g, ''); if (d.length === 6 && !$('code').readOnly) enter(d); });
 
   return Object.assign(me, {
-    show, later, note, get tries() { return tries; },
+    show, later, note,
     /* What the browser may be asking right now, which nobody understands without a word about it. */
     hint(k) { if (is !== 'wait' && is !== 'late') return; $('lostb').textContent = t(k); $('lost').dataset.hint = k; },
     /* Somebody asked for the next attempt, or something has changed: no more waiting. */

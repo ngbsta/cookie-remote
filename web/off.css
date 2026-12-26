@@ -7,9 +7,9 @@
 #losta,#lostx{width:100%;max-width:380px;flex:none}
 #losta{display:grid;justify-items:center}
 #lostc .ck{display:block;width:98px;height:98px}#app.slow #lostc .ck{animation:roll 1.5s linear infinite}
-#lost h1{margin-top:14px;font-size:23px;line-height:1.2;text-wrap:balance;overflow-wrap:break-word}
-#lostb,#lostw{margin:8px auto 0;max-width:310px;color:var(--moon);text-wrap:balance;overflow-wrap:break-word}#lostb:empty{display:none}
-#lostn b{display:block;margin:18px -9px 0 0;font-size:60px;line-height:1;font-weight:700;letter-spacing:9px;color:var(--milk)}
+#lost h1{margin-top:14px;font-size:23px;line-height:1.2;text-wrap:balance;overflow-wrap:anywhere}
+#lostb,#lostw{margin:8px auto 0;max-width:310px;color:var(--moon);text-wrap:balance;overflow-wrap:anywhere}#lostb:empty{display:none}
+#lostn{position:relative}#lostn b{display:block;margin:18px -9px 0 0;font-size:60px;line-height:1;font-weight:700;letter-spacing:9px;color:var(--milk)}
 #losto{display:grid;gap:10px;margin-top:20px}#losto:empty{display:none}
 :where(#losto a){color:inherit;text-decoration:none}#losto .btn{min-height:50px;padding:6px 16px;border-radius:15px;font-size:16px;line-height:1.25;text-align:center}#losto .btn.ghost{min-height:44px;margin-top:-6px}
 .tip{padding:12px 16px;border-radius:15px;background:var(--key);text-align:start;font-size:15px;line-height:1.35}.tip b,.tip span{display:block}.tip span{margin-top:3px;color:var(--moon)}
@@ -25,10 +25,12 @@
 #codee{margin:10px auto -4px;max-width:310px;color:var(--warn);text-wrap:balance}#codee:empty{display:none}#codee.calm{color:var(--moon)}
 /* only to be heard */
 .hear{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-/* sideways: what is the matter on the left, what can be done on the right */
+/* sideways: what is the matter on the left, what can be done on the right. Each side scrolls by itself, so that the one stays in sight while somebody looks for the other */
 @media (orientation:landscape) and (max-height:599.98px){
   #lost{padding:4px 24px 12px}#lostc .ck{width:84px;height:84px}#lost h1{margin-top:10px}
-  #app.out #lost{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:center;justify-items:center;padding:0 calc(24px + var(--sr,env(safe-area-inset-right,0px))) 0 calc(24px + var(--sl,env(safe-area-inset-left,0px)))}#app.out #lost::before,#app.out #lost::after{content:none}
-  #app.out #lostx{padding:14px 0 max(14px,var(--sb,env(safe-area-inset-bottom,0px)))}#losto{margin-top:0}#code{margin-top:0;height:58px}#codef:not([hidden])+#losto{margin-top:12px}
+  #app.out #lost{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:center;justify-items:center;overflow:hidden;padding:0 calc(24px + var(--sr,env(safe-area-inset-right,0px))) 0 calc(24px + var(--sl,env(safe-area-inset-left,0px)))}#app.out #lost::before,#app.out #lost::after{content:none}
+  #app.out :is(#losta,#lostx){width:calc(100% + 8px);max-width:388px;max-height:100%;margin:0 -4px;padding:var(--lostt,14px) 4px max(14px,var(--sb,env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+  #losto{margin-top:0}#code{margin-top:0;height:58px}#codef:not([hidden])+#losto{margin-top:12px}
 }
+@media (orientation:landscape) and (max-height:359.98px){#lostc .ck{width:56px;height:56px}#lost h1{margin-top:6px;font-size:20px}#lostb,#lostw{margin-top:5px}#lostn b{margin-top:10px;font-size:44px}}
 @media (max-width:319.98px){#lost{padding-left:14px;padding-right:14px}#lost h1{font-size:20px}#code{font-size:28px;letter-spacing:3px}#lostn b{font-size:48px}}

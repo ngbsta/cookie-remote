@@ -96,6 +96,8 @@ const menuHtml = () => S.view === 'scr'
   ? rowSeg('touch', 'how', [[true, t('asTouch')], [false, t('asPad')]]) + rowSeg('quality', 'quality', [[0, t('q0')], [1, t('q1')], [2, t('q2')]]) + ((info.mons || []).length > 1 ? rowSeg('mon', 'monitor', info.mons.map((m, i) => [i, String(i + 1)]), info.mons.indexOf(mon())) : '') + row('cuts', t('more'), waiting ? filesWait(waiting) : '', 'keys', true) + row('pad', t('exit'), '', 'x')
   : row('play', t('play'), '', 'film') + row('scr', t('scr'), '', 'tv') + row('cuts', t('more'), waiting ? filesWait(waiting) : '', 'keys', true) + row('power', t('pwT'), soon(), 'power', true) + row('settings', t('settings'), '', 'gear') + (live && info.pc ? row('conn', info.pc, t('on'), 'pc') : '');
 const menu = () => sheet(menuHtml, b => { bindRows(b); bind(b); }, null, 'menu');
+/* The PC only stands in there while it is connected. */
+after('state', () => { if (LAY !== layout) return; if (!live && at('conn')) closeSheet(); else if (at('menu') && S.view !== 'scr' && !!$('sheetb').querySelector('[data-go=conn]') !== !!(live && info.pc)) again('menu'); });
 
 /* ---- the four keys ---- */
 const brief = ms => ms >= 36e5 ? Math.floor(ms / 36e5) + ':' + String(Math.floor(ms / 6e4) % 60).padStart(2, '0') : span(ms);

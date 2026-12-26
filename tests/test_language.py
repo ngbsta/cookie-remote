@@ -2,7 +2,7 @@
 import re
 from common import *
 from client import Ws
-from test_layout import F, A, LANGS
+from test_layout import F, A, LANGS, PCS
 c=Check()
 WIN={'cs':0x405,'de':0xc07,'en':0x809,'es':0x80a,'fr':0xc0c,'pl':0x415,'sk':0x41b,'tr':0x41f}
 # Everything the page says: what can be seen, what is hidden for now, and what a screen reader would read out.
@@ -11,7 +11,10 @@ document.querySelectorAll('[aria-label],[placeholder],[aria-valuetext]').forEach
 PLACES=[('touchpad',"0",None),('typing',"openType()",None),('typing without autocorrect',"S.corr=false;openType()",None),('player, empty',"go('play')",None),('film',"go('play')",F),('song',"go('play')",A),
  ('shortcuts',"go('more');ups=[{n:'a.jpg',s:'ok',p:1},{n:'b.pdf',s:'go',p:.62},{n:'c.mov',s:'bad',why:'upFull',p:0},{n:'d.mov',s:'wait',p:0}];drawUps()",None),('timer',"on.power({p:{do:'off',timer:true,left:3599000}})",None),('settings',"settings()",None),('themes',"looks()",None),('power',"powerSheet()",None),('new favourite',"editFav(-1)",None),('favourite',"editFav(1)",None),('shortcuts next to the screen',"on.moreSheet()",None),
  ('screen',"store.set('hints',9);go('scr')",None),('no screen',"store.set('hints',9);go('scr');ask({t:'view',on:false});on.noscreen()",None),
- ('unreachable',"clearTimeout(again);drop();state('off')",None),('PC asleep',"clearTimeout(again);drop();state('off','sleep')",None),('pairing',"clearTimeout(again);drop();state('pair')",None),('wrong code',"clearTimeout(again);drop();state('pair');label($('codee'),'codeNo')",None),('too many tries',"clearTimeout(again);drop();blocked(3600)",None)]
+ ('unreachable',"clearTimeout(again);drop();state('off')",None),('PC asleep',"clearTimeout(again);drop();state('off','sleep')",None),('pairing',"clearTimeout(again);drop();state('pair')",None),('wrong code',"clearTimeout(again);drop();state('pair','',{fault:'codeNo'})",None),('too many tries',"clearTimeout(again);drop();blocked(3600)",None),
+ ('the menu under Connected',PCS+"way.pcs=off.at.pcs;connMenu(true)",None)]
+# The screen without a connection, whatever the reason, with a list of other PCs on it.
+PLACES+=[(f'no connection: {w}',f"clearTimeout(again);drop();{PCS}state('off','{w}')",None) for w in 'late ended used gone refused net hub busy faroff direct oldPc oldPhone fake key ask box'.split()]+[('no connection: waiting for approval',f"clearTimeout(again);drop();{PCS}state('off','asks',{{n:'8888',stop(){{}}}})",None),('no connection: another code',f"clearTimeout(again);drop();{PCS}state('pair','',{{back:true}})",None)]
 with Server(2796) as s, sync_playwright() as pw:
     # ---- a switch on the phone changes everything ----
     b=pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks'])

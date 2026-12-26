@@ -136,11 +136,13 @@ const places = () => (way.pcs ? way.pcs() : []).filter(p => !p.me && !p.gone), s
 function connMenu(is) {
   const e = $('conn'); if (is !== e.hidden) return; e.hidden = !is; $('st').setAttribute('aria-expanded', is); if (!is) { if (e.contains(document.activeElement)) $('st').focus({ preventScroll: true }); e.textContent = ''; return; }
   const l = places(), line = (i, s, n = '') => `<button role="menuitem" data-n="${n}">${icon(i, 20)}<span>${esc(s)}</span></button>`; e.innerHTML = l.map((p, i) => line('pc', sayPc(p), i)).join('') + line('x', t('cutOff'));
+  // It hangs from the word it belongs to, wherever that stands, and stays on the screen.
+  const a = app.getBoundingClientRect(), r = $('st').getBoundingClientRect(), y = r.bottom - a.top; e.style.top = y + 'px'; e.style.maxHeight = a.height - y - 10 + 'px'; e.style.left = Math.max(8, Math.min(r.left - a.left - 2, a.width - (parseFloat(getComputedStyle($('bar')).paddingRight) || 0) - e.offsetWidth - 4)) + 'px';
   $$('button', e).forEach(b => { b.onclick = () => { const p = l[b.dataset.n]; buzz(); connMenu(false); if (p) way.to(p.id); else hangUp(); }; });
 }
 $('st').addEventListener('click', () => { buzz(); connMenu($('conn').hidden); }); $('conn').addEventListener('click', e => { if (e.target === $('conn')) connMenu(false); });
 $('conn').addEventListener('keydown', e => { const l = $$('button', $('conn')), n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === 'Escape') connMenu(false); else if (n) { e.preventDefault(); l[(l.indexOf(document.activeElement) + n + l.length) % l.length].focus(); } });
-after('state', () => { if (!live) connMenu(false); });
+after('state', () => { if (!live) connMenu(false); }); addEventListener('resize', () => connMenu(false));
 
 /* ---- the paired devices, also from here: one of them may be lost ---- */
 after('no', closeSheet);      // nothing may lie on top of what is said then
