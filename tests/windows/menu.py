@@ -76,10 +76,16 @@ def on_screen():
             l.append((k, t, list(r)))
         return True
     U.EnumWindows(F(one), None); return l
+def clear():
+    """What a new Windows puts over everything: its questions about privacy, and that of the firewall."""
+    for k, n in ((r'HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE', 'DisablePrivacyExperience'), (r'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE', 'PrivacyConsentStatus'), (r'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE', 'SkipUserOOBE')): subprocess.run(['reg', 'add', k, '/v', n, '/t', 'REG_DWORD', '/d', '1', '/f'], capture_output=True)
+    subprocess.run(['netsh', 'advfirewall', 'firewall', 'add', 'rule', 'name=Cookimote test', 'dir=in', 'action=allow', 'program=' + exe, 'enable=yes'], capture_output=True)
 def explorer(f):
     if value(KEY, 'MUIVerb') is None: low(f'"{exe}" --menu-on')
     for p in ('UserOOBEBroker.exe', 'WWAHost.exe', 'CloudExperienceHostBroker.exe', 'msoobe.exe', 'explorer.exe'): subprocess.run(['taskkill', '/f', '/im', p], capture_output=True)
-    subprocess.Popen(['explorer.exe']); time.sleep(5); subprocess.Popen(['explorer.exe', MANY]); time.sleep(6); h = next(iter(tops('CabinetWClass')), 0); U.SetWindowPos(P(h), P(-1), 20, 20, 1000, 640, 0); time.sleep(1); r = uia('f000.txt') or uia('f000'); shot('menu-1-explorer'); check('the Explorer is there', r)
+    subprocess.Popen(['explorer.exe']); time.sleep(5); subprocess.Popen(['explorer.exe', MANY]); time.sleep(6)
+    for k in ('Shell_OOBEProxy', 'Windows Security', 'Shell_Dialog'): [U.ShowWindow(P(w), 0) for w in tops(k)]
+    h = next(iter(tops('CabinetWClass')), 0); U.SetWindowPos(P(h), P(-1), 20, 20, 1000, 640, 0); time.sleep(1); r = uia('f000.txt') or uia('f000'); shot('menu-1-explorer'); check('the Explorer is there', r)
     if not r: return
     x, y = r[0] + 40, r[1] + r[3] // 2; click(x, y); click(x, y, True); time.sleep(3); shot('menu-2-right-click'); key(0x1b); time.sleep(.8)
     def choose(name):
@@ -87,7 +93,8 @@ def explorer(f):
         if not m: print('      on the screen:', on_screen(), flush=True)
         known = {x['id'] for x in files(f)}; t = time.time(); m and click(m[0] + 40, m[1] + m[3] // 2); l = heard(f, known); print(f'      {time.time() - t:.1f} s'); return m, l
     click(x, y, True, True); m, l = choose('menu-3-with-shift'); check('Shift and a right-click: the row is there at once', m); check('  … and does it', [x[0] for x in l[0]['f']] == ['f000.txt'] if l else False, l); key(0x1b)
-    click(x, y); key(0x11, 0x41); time.sleep(1.5); click(x, y, True, True); m, l = choose('menu-4-all'); check('all 300 of the folder', l and len(l[0]['f']) == 300, [len(x['f']) for x in l]); key(0x1b)
+    click(x + 300, y); key(0x11, 0x41); time.sleep(1.5); click(x + 300, y, True, True);      # beside the name, or it would be edited
+    m, l = choose('menu-4-all'); check('all 300 of the folder', l and len(l[0]['f']) == 300, [len(x['f']) for x in l]); key(0x1b)
     subprocess.run(['taskkill', '/f', '/im', 'explorer.exe'], capture_output=True); subprocess.Popen(['explorer.exe'])
 def change(f):
     """Another language, another folder, and away with it."""
@@ -96,7 +103,7 @@ def change(f):
     known = {x['id'] for x in files(h)} if (h := again(g)) else set(); run(MANY, 2); check('  … and works there', [len(x['f']) for x in heard(h, known)] == [2], files(h)); stop(); low(f'"{moved}" --menu-off'); check('switched off, nothing of it stays behind', all(value(p, n) is None for p in (KEY, KEY + r'\DropTarget', CLASS, CLASS + r'\LocalServer32') for n in ('', 'MUIVerb', 'CLSID')) and ROW not in menu_of('b.jpg')); shutil.rmtree(d, ignore_errors=True)
 
 if __name__ == '__main__':
-    print(ps("$v = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'; $v.ProductName + ' ' + $v.DisplayVersion + ' ' + $v.CurrentBuild + '.' + $v.UBR")); p, f = start(True, True)
+    print(ps("$v = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'; $v.ProductName + ' ' + $v.DisplayVersion + ' ' + $v.CurrentBuild + '.' + $v.UBR")); clear(); p, f = start(True, True)
     try:
         for n, part in dict(row=row, count=count, both=both, explorer=explorer, closed=closed, change=change).items():
             if n in (only or ('row', 'count', 'both', 'explorer', 'closed', 'change')): print(f'-- {n}', flush=True); part(f)
