@@ -14,9 +14,8 @@ This file belongs on the work branches only. Take it out on `v3.2`, it is not pa
 ## Order
 1. The two small jobs: done.
 2. C, and version 3.2.0 on the branch `v3.2`: done, the owner has its setup.
-3. A: nearly done, see below.
-4. B.
-5. The files of the same 3.2.0 are made again (every push to `v3.2` does that), a separate look at the security of A, all tests once with the final code, README and pictures, the report. Then stop until the owner says "Onaylıyorum"; only then `main`.
+3. A: done. 4. B: done, the owner has the picture with the draft and the app side by side.
+5. **Here now:** a separate look at the security of A (and what changed in C since the first one), all tests once with the final code (`check-all`), README, pictures and release notes (written, pictures by `tests/readme.py`), then `v3.2` = this branch without this file, both files and the report to the owner. Then stop until the owner says "Onaylıyorum"; only then `main`.
 
 ## Rules that are easily broken
 - `main` and `v3.1` stay untouched until 3.2 is approved. No branch whose name begins with "v" before something is meant to be published: release.yml publishes from it.
@@ -63,7 +62,7 @@ For the report:
 - A simulator cannot change its network. From home to mobile data and back is tried in simulated networks with Chromium (`test_remote.py` breaks, house).
 - What changes in `door/` goes live only with `main`. wrangler was raised, so `signal/` is put online anew then, with the same code.
 
-## 3. A: files from the PC to the phone (branch `work-3.2`), nearly done
+## 3. A: files from the PC to the phone: done
 Found out (iOS 18.6 and 26.5 in the simulator, Android's emulator, Windows at GitHub):
 - iPhone over https, icon and Safari: `navigator.share` offers Save Image, Save 3 Images, Save Video, Save to Files, also 1.5 s after the tap, and the page is still there afterwards. With C that is the main way at home too, http only the fallback.
 - iPhone over http: a tab in Safari asks "Do you want to download" and stays. From an icon every link opens a view of Safari inside the app that can be closed (Done, a cross on 26). An attachment opened directly in a new window stays blank for ever. A small page of our own in between that does `location.replace(file)` shows zip, docx, pdf, jpg with the Share button. A film shown that way had no Share button on iOS 18 (as an attachment: untried). `navigator.standalone` is true in both; they differ in height.
@@ -83,17 +82,20 @@ Delay of the touchpad, there and back, median and 95 of 100, `tests/measure.py f
 
 Tests: `tests/test_files.py` (also a file of 5 GB), part `files` of `tests/test_remote.py`, `tests/windows/menu.py` (in check-window), `wizard.ps1`, `moving.ps1`, `updating.py` for the row, `testFiles`, `testHome` and `testLater` in the simulators.
 
-Open:
-- [ ] The simulators: what the last run of "Lab files" says; then testFiles into check.yml.
-- [ ] Android's emulator with Chrome.
-- [ ] check-pages and check-moving with this branch.
+Safari on a page without https (tried with every kind of file, iOS 18 and 26, iPhone and iPad): a PDF is shown in the place of the page, also as an attachment and with `download`; everything else is asked about, with "View" beside "Download", and "View" takes the place of the page too. As `application/octet-stream` it is only asked about, whatever it is. So the page adds `?keep=1`.
 
-## 4. B: the theme "Plain" ("Sade"), begun
-- The draft is one page: `?ekran=NAME&en=375&boy=812` shows a single screen, `?ekran=pencere` the window at 720×585. The names are in its lists SCREENS and WIDE.
-- How it is made: a theme with `"layout": true` in its `theme.json` has a `phone.js` that gives back a `layout` (object of functions, called `LAY` by the page). The page asks it at the few places where the other layout does something else (`go`, `sheet`, `settings`, `powerSheet` …). It moves the page's own elements and puts them back when it goes. Its rules in `phone.css` get more weight than all rules of the page (`src/themes.rs`, `ABOVE`), so the page's CSS needs no change.
+On an iPad the share menu is a bubble. When it closes before the photo is kept, the page hears "called off", so the notice stays although the photo is there. The page cannot know better.
+
+Android: Chrome opens a PDF by itself after loading it, Back leads back. Several files: the page waits while the browser asks something (`put` in host.js), Brave gets one with each tap, because it asks for every file and does not take the focus away.
+
+## 4. B: the theme "Plain" ("Sade"): done
+- The draft is one page: `?ekran=NAME&en=375&boy=812` shows a single screen, `?ekran=pencere` the window at 720x585. The names are in its lists SCREENS and WIDE.
+- How it is made is in `web/themes/README.md` ("Layouts") and `docs/layers.md`: a theme with `"layout": true` has a `phone.js` that gives back a `layout` (object of functions, called `LAY` by the page). It moves the page's own elements and puts them back when it goes. Its rules get more weight than all rules of the page (`src/themes.rs`, `ABOVE`).
 - New pieces: the menu, the line with the film, the list "More" (`#p-list`), the key with the cookie, the cookie on the live screen. The panel is the page's `#sheet`, behind the four keys of `#deck`.
-- Done: all screens of the draft for the phone at 320, 375, 430, sideways and on the tablet look like it.
-- Open: the screens that are not in the draft, the window on the PC (`window.css`), its small picture (`look.webp` is only a copy of Milk's), the behaviour of 9.3 one by one, documents (`web/themes/README.md`, `docs/layers.md`, head of `web/theme.js`), tests (9.7).
+- Tests: `test_plain.py` (reach: every function with a finger; behaves: section 9.3 one by one; turns: in and out while something is held, typed, played, shown), `test_layout.py plain` (all sizes and languages, and the four keys never move), `COOKIMOTE_SKIN=plain test_window.py`, `test_contrast.py plain`, `tests/phones/old.py` (oldest browsers).
+- Milk, Oven and Pixel against 3.1.0, 24 screens in 5 sizes, point by point: only what C changed differs (the row "Paired devices", the words when the PC cannot be reached), and the flames of Oven, which flicker.
+- What it costs (`tests/measure.py themes`; milk, oven, pixel, plain): page 226/292/280/242 KB, connected after 231/257/257/166 ms, memory 93/105/103/87 MB, processor at rest 10/12/8/2.4 %, with a film 96/38/11/11 %, memory with the live screen 125/160/133/118 MB.
+- A wide font of the phone: GitHub's machines have one, `FONTCONFIG_FILE` with DejaVu Sans in the place of system-ui shows the same here.
 
 ## How to run things
 - `cargo build --release --locked`, then `COOKIMOTE_EXE=<the exe> python3 tests/test_X.py`. Pages are read from `web/` as they are, the program is not: build after every change in `src/`. The Linux jobs in check.yml show what has to be installed.
