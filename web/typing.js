@@ -105,7 +105,7 @@ function showCorr() { app.classList.toggle('corr', S.corr); hintE.textContent = 
 /* With corrections off nothing may be suggested either. Android's keyboards only leave a field alone that is made for passwords. */
 if (host.droid) { fp.type = 'password'; fp.autocomplete = 'one-time-code'; }      // and one that nobody wants to remember
 /* The field has to be visible before it gets the focus, or iOS will not offer corrections. */
-function openType() { showCorr(); app.classList.add('typing'); setTyped(''); (S.corr ? fc : fp).focus({ preventScroll: true }); if (on.typed) on.typed(true); }
+function openType() { if (LAY) closeSheet(); showCorr(); app.classList.add('typing'); setTyped(''); (S.corr ? fc : fp).focus({ preventScroll: true }); if (on.typed) on.typed(true); }
 function closeType() { if (typing()) document.activeElement.blur(); app.classList.remove('typing'); }
 /* Runs when the finger lifts (iOS opens the keyboard only then) and never takes the focus away. A finger that slid away meant something else. */
 function release(e, fn, slip = 40) {

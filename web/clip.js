@@ -9,11 +9,12 @@ const boxHtml = () => `<div class="note2"><textarea class="words" rows="1" autoc
 const clipHtml = () => `<div class="two clip"><button class="btn" data-clip="in">${icon('pcin', 23)}<span>${esc(t('clipPc'))}</span></button><button class="btn" data-clip="out">${icon(host.tablet ? 'tabin' : 'phonein', 23)}<span>${esc(t('clipMe'))}</span></button></div><div class="clipr" role="status" hidden></div>`;
 function bindBox(b) {
   const q = s => b.querySelector(s), n = q('.words'), w = q('.noteW'), e = q('.noteE');
-  const show = () => { draft = n.value; n.style.height = ''; if (n.value) n.style.height = Math.min(n.scrollHeight, 180) + 'px'; const v = n.value.trim(); w.disabled = e.disabled = !v; w.textContent = t(isLink(v) ? 'openL' : 'write'); e.textContent = t(isLink(v) ? 'write' : 'writeE'); };
+  const show = () => { draft = n.value; n.style.height = ''; if (n.value) n.style.height = Math.min(n.scrollHeight, 180) + 'px'; const v = n.value.trim(); w.disabled = e.disabled = !v && !LAY; w.textContent = t(isLink(v) ? 'openL' : 'write'); e.textContent = t(isLink(v) ? 'write' : 'writeE'); };
   const type = enter => { act('t' + n.value + (enter ? '\n' : '')); toast(t('written')); n.value = ''; show(); n.blur(); };
   n.value = draft; n.oninput = show; show();
-  w.onclick = () => { buzz(); const v = n.value.trim(); if (isLink(v)) { openLink(v); n.value = ''; show(); n.blur(); } else type(false); };
-  e.onclick = () => { buzz(); type(!isLink(n.value.trim())); };
+  w.onclick = () => { buzz(); const v = n.value.trim(); if (!v) return n.focus(); if (isLink(v)) { openLink(v); n.value = ''; show(); n.blur(); } else type(false); };
+  e.onclick = () => { buzz(); if (!n.value.trim()) return n.focus(); type(!isLink(n.value.trim())); };
+  if (!q('[data-clip=in]')) return;      // the box alone
   q('[data-clip=in]').onclick = async () => {
     buzz(); if (!host.clip.read) return pasteHere(b);
     let v; try { v = await host.clip.read(); } catch (x) { return pasteHere(b); }      // the phone said no, and by hand it still goes
@@ -78,19 +79,19 @@ function fromPc(e, sure) {
   e.addEventListener('touchstart', () => { asked = go(); }, { passive: true }); e.addEventListener('touchcancel', () => { asked = null; });
   e.onclick = async () => {
     buzz(); const p = asked || go(); asked = null; const v = p.v || await p.all;
-    if (v.text || v.picture) { if (await host.clip.write(v)) { if (sure) closeSheet(); toast(t('clipGot')); } else shown(v); return; }
+    if (v.text || v.picture) { if (await host.clip.write(v)) { if (sure) chosen(); toast(t('clipGot')); } else shown(v); return; }
     if (v.k === 's') return isSecret();
     if (v.k === 'f' && v.id) { if (sure) closeSheet(); return fromClip(v.id); }
     if (v.k === 'b') tooBig(v.size); else toast(t(v.k === 'n' || v.k === 't' ? 'clipNone' : v.k === 'f' ? 'clipFiles' : 'clipNo'), true);
   };
 }
-const isSecret = () => sheet(() => `<h2>${esc(t('clipSecT'))}</h2><p>${esc(t('clipSecB'))}</p><div class="acts"><button class="btn" id="no">${esc(t('cancel'))}</button><button class="btn main" id="ok">${esc(t('clipYes'))}</button></div>`, () => { $('no').onclick = closeSheet; fromPc($('ok'), true); });
+const isSecret = () => sheet(() => `<h2>${esc(t('clipSecT'))}</h2><p>${esc(t('clipSecB'))}</p><div class="acts"><button class="btn" id="no">${esc(t('cancel'))}</button><button class="btn main" id="ok">${esc(t('clipYes'))}</button></div>`, () => { $('no').onclick = () => chosen(); fromPc($('ok'), true); }, null, 'secret');
 function shown(v) {
   const u = v.picture && URL.createObjectURL(v.picture);
   sheet(() => `<h2>${esc(t('clipShow'))}</h2>${u ? `<p>${esc(t('clipPic'))}</p><img class="got" src="${u}" alt="">` : '<textarea class="got" readonly rows="5"></textarea>'}<button class="btn main wide" id="ok">${esc(t(u ? 'done' : 'copy'))}</button>`, b => {
     if (!u) b.querySelector('.got').value = v.text;
-    $('ok').onclick = async () => { buzz(); if (u) return closeSheet(); if (await host.clip.write(v)) { closeSheet(); toast(t('clipGot')); } else { const g = $('sheetb').querySelector('.got'); g.focus(); g.select(); } };
-  }, () => { if (u) URL.revokeObjectURL(u); v = null; setTimeout(() => { if (!app.classList.contains('sheet')) $('sheetb').textContent = ''; }, 400); });      // nothing of it stays in the page
+    $('ok').onclick = async () => { buzz(); if (u) return chosen(); if (await host.clip.write(v)) { chosen(); toast(t('clipGot')); } else { const g = $('sheetb').querySelector('.got'); g.focus(); g.select(); } };
+  }, () => { if (u) URL.revokeObjectURL(u); v = null; setTimeout(() => { if (!app.classList.contains('sheet')) $('sheetb').textContent = ''; }, 400); }, 'shown');      // nothing of it stays in the page
 }
 /* From the typing bar */
-const clipSheet = () => sheet(() => `<h2>${esc(t('clip'))}</h2>${boxHtml()}${clipHtml()}`, bindBox, () => drawMore());
+const clipSheet = () => sheet(() => `<h2>${esc(t('clip'))}</h2>${boxHtml()}${clipHtml()}`, bindBox, () => drawMore(), 'clip');

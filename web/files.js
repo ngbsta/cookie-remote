@@ -118,7 +118,7 @@ function fileSays(x) {
 /* ---- at the top of the page ---- */
 const noteE = $('note'); let noteOf = '', fingers = 0, lifted = 0, soonT = 0;
 for (const k of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(k, e => { fingers = e.touches.length; if (!fingers) { lifted = now(); knock(); } }, { passive: true, capture: true });
-const rowSeen = () => live && S.view === 'more' && !app.classList.contains('sheet') && !app.classList.contains('kb');
+const rowSeen = () => LAY ? LAY.sees('got') : live && S.view === 'more' && !app.classList.contains('sheet') && !app.classList.contains('kb');
 /* Whose turn it is: what was begun up there, then whatever nobody has seen yet. */
 function knocks() {
   const l = inbox.filter(x => { const n = notes[x.id]; return n.at === 'take' || n.at === 'here'; }).filter(x => x.id === noteOf || !rowSeen());
@@ -127,10 +127,10 @@ function knocks() {
 /* It comes when no finger is on the glass and nothing is pushed aside for it. For a moment after it has come it takes no touch: whoever was about to press something there still gets what was there. */
 function knock() {
   clearTimeout(soonT); const x = knocks(), room = app.clientHeight - ($('type').offsetHeight || 0) > 190;
-  if (!x || !room) { if (noteOf) { noteOf = ''; noteE.classList.remove('on', 'open'); app.classList.remove('knock'); lifted = now(); } return; }
+  if (!x || !room) { if (noteOf) { noteOf = ''; noteE.classList.remove('on', 'open'); app.classList.remove('knock'); lifted = now(); if (LAY) drawInbox(); } return; }
   if (noteOf !== x.id) {
     const wait = fingers ? 1e9 : Math.max(0, lifted + 420 - now()); if (wait) { if (wait < 1e9) soonT = setTimeout(knock, wait); return; }
-    noteOf = x.id; noteE.style.removeProperty('--dy'); noteE.classList.remove('open'); noteE.classList.add('on'); app.classList.add('knock'); setTimeout(() => { if (noteOf === x.id) noteE.classList.add('open'); }, 500);
+    noteOf = x.id; if (LAY) drawInbox(); noteE.style.removeProperty('--dy'); noteE.classList.remove('open'); noteE.classList.add('on'); app.classList.add('knock'); setTimeout(() => { if (noteOf === x.id) noteE.classList.add('open'); }, 500);
     if (notes[x.id].at === 'new') { if (!notes[x.id].told) buzz(); notes[x.id].told = true; if (!bad(x)) ahead(x); }
   }
   drawNote(x);
@@ -157,7 +157,7 @@ const waitCount = () => inbox.filter(x => waits(x)).reduce((n, x) => n + x.f.len
 const fileLines = l => l.map(x => `<div class="got1" data-n="${x.id}"><button class="gotb"><i class="th"></i><span><b>${esc(fileTitle(x))}</b><small></small></span></button><button class="btn"></button><i class="pr"></i></div>`).join('');
 function drawInbox() {
   const c = waitCount(), tab = document.querySelector('#tabs [data-v=more]'); app.classList.toggle('files', c > 0); tab.dataset.c = c > 99 ? '99+' : c || ''; if (c) tab.setAttribute('aria-label', t('more') + ', ' + filesWait(c)); else tab.removeAttribute('aria-label');
-  if (on.inbox) on.inbox(c);
+  if (on.inbox) on.inbox(c); if (LAY) LAY.waits(c);
   const e = $('inbox'); if (!e) return; const is = LANG + inbox.map(x => x.id).join(); if (e.dataset.is !== is) { e.dataset.is = is; e.innerHTML = inbox.length ? `<div class="hd"><h2>${esc(t('clipShow'))}</h2></div>` + fileLines(inbox) : ''; }
   $$('.got1', e).forEach(r => {
     const x = find(r.dataset.n), n = notes[x.id], [a, b] = $$('button', r), busy = n.at === 'take', far = waysIn(x) === 'far'; preview(a.firstChild, x);
@@ -171,13 +171,13 @@ const filesWait = c => t(c === 1 ? 'filesW1' : 'filesW', c);
 function fileSheet(id) {
   const x = find(id); if (!x) return;
   sheet(() => `<h2 class="fname">${esc(fileTitle(x))}</h2><p>${esc(fileSays(x))}</p>${many(x) ? `<ul class="names">${x.f.slice(0, 200).map(f => `<li><span>${esc(f[0])}</span><small>${esc(weight(f[1]))}</small></li>`).join('')}</ul>` : ''}<div class="acts"><button class="btn bad" id="fd">${esc(t('del'))}</button>${bad(x) || waysIn(x) === 'far' ? '' : `<button class="btn main" id="fs">${esc(t('take'))}</button>`}</div>`, () => {
-    $('fd').onclick = () => { buzz(); closeSheet(); over(id, 'no'); }; if ($('fs')) $('fs').onclick = () => { buzz(); closeSheet(); take(id); };
-  });
+    $('fd').onclick = () => { buzz(); chosen(); over(id, 'no'); }; if ($('fs')) $('fs').onclick = () => { buzz(); chosen(); take(id); };
+  }, null, 'file');
 }
 /* Photos on a page that may not hand anything over: they are shown, and a long press keeps them. */
 function pictures(x) {
   const all = many(x) ? `<button class="btn wide" id="fall">${esc(t('fileZip'))}</button>` : '';
   sheet(() => `<h2 class="fname">${esc(fileTitle(x))}</h2><p>${esc(t('picHold'))}</p><div class="pics${many(x) ? ' n' : ''}">${x.f.map((f, i) => `<img class="got" loading="lazy" alt="${esc(f[0])}" src="${esc(address(x, i))}?see=1">`).join('')}</div>${all}<button class="btn main wide" id="ok">${esc(t('done'))}</button>`, () => {
-    $('ok').onclick = () => { buzz(); closeSheet(); over(x.id, 'got'); }; if ($('fall')) $('fall').onclick = () => { buzz(); closeSheet(); host.keep.open(address(x, 'all')); };
-  });
+    $('ok').onclick = () => { buzz(); chosen(); over(x.id, 'got'); }; if ($('fall')) $('fall').onclick = () => { buzz(); chosen(); host.keep.open(address(x, 'all')); };
+  }, null, 'pictures');
 }
