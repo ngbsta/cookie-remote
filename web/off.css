@@ -1,5 +1,5 @@
 /* ---- the screen while there is no connection, see off.js. In the page that comes from the PC and in the little one on the internet ---- */
-#lost{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;text-align:center;padding:6px 24px calc(22px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#lost{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;text-align:center;padding:6px 24px calc(22px + var(--sb,env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 /* what does not fit can be scrolled to, from its beginning */
 #lost::before,#lost::after{content:"";flex:1 0 0}
 #app:is(.off,.pair,.slow) #lost{display:flex}
@@ -28,7 +28,7 @@
 /* sideways: what is the matter on the left, what can be done on the right */
 @media (orientation:landscape) and (max-height:599.98px){
   #lost{padding:4px 24px 12px}#lostc .ck{width:84px;height:84px}#lost h1{margin-top:10px}
-  #app.out #lost{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:center;justify-items:center;padding:0 calc(24px + env(safe-area-inset-right,0px)) 0 calc(24px + env(safe-area-inset-left,0px))}#app.out #lost::before,#app.out #lost::after{content:none}
-  #app.out #lostx{padding:14px 0 max(14px,env(safe-area-inset-bottom,0px))}#losto{margin-top:0}#code{margin-top:0;height:58px}#codef:not([hidden])+#losto{margin-top:12px}
+  #app.out #lost{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:center;justify-items:center;padding:0 calc(24px + var(--sr,env(safe-area-inset-right,0px))) 0 calc(24px + var(--sl,env(safe-area-inset-left,0px)))}#app.out #lost::before,#app.out #lost::after{content:none}
+  #app.out #lostx{padding:14px 0 max(14px,var(--sb,env(safe-area-inset-bottom,0px)))}#losto{margin-top:0}#code{margin-top:0;height:58px}#codef:not([hidden])+#losto{margin-top:12px}
 }
 @media (max-width:319.98px){#lost{padding-left:14px;padding-right:14px}#lost h1{font-size:20px}#code{font-size:28px;letter-spacing:3px}#lostn b{font-size:48px}}
