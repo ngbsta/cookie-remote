@@ -15,9 +15,9 @@ const curve = (() => {
 /* Promises { i, pc }: the invitation as it would stand in the QR code, and what the PC is called. Or fails with { why, s }: code (wrong, too old, or nobody there who shows it), wait for so
    many seconds, or what is in the way of a call. */
 async function meet(d) {
-  const { raw, join, mac } = letters, hash = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', raw(s))), KIND = 'cookimote code 1', room = 'cookimote code ' + d.slice(0, 2), fail = (why, s) => { throw { why, s }; };
+  const { raw, join, mac } = letters, hash = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', raw(s))), KIND = 'cookimote code 1', room = 'cookimote-code-' + d.slice(0, 2), fail = (why, s) => { throw { why, s }; };
   let start = null; for (let i = 0; !start; i++) start = curve.lift(await hash([KIND, d, i].join('\n')));
-  const me = await letters.pair(), mine = await letters.meet(me.k, start), line = lineTo(b64((await hash(room)).slice(0, 16)), b64((await hash(room + ' slot')).slice(0, 16))), said = []; let open = false, shut = false, wake = null;
+  const me = await letters.pair(), mine = await letters.meet(me.k, start), line = lineTo(b64((await hash(room)).slice(0, 16)), b64((await hash(room + '-slot')).slice(0, 16))), said = []; let open = false, shut = false, wake = null;
   const stir = () => { if (wake) wake(); }, until = async is => { const end = Date.now() + 9000; while (!is() && !shut && Date.now() < end) await Promise.race([new Promise(r => { wake = r; }), later(end - Date.now())]); return is(); };
   line.onopen = () => { open = true; stir(); }; line.onmessage = e => { said.push(JSON.parse(e.data)); stir(); }; line.onerror = line.onclose = () => { shut = true; stir(); };
   /* What the PC answers. If nobody is there who shows this code, the service says so at once. */

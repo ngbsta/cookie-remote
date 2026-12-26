@@ -245,11 +245,34 @@ impl App {
             "lang": self.cfg.get().lang, "skin": self.skin(), "wide": self.remote.up(),
         })
     }
-    pub fn new_code(&self) -> String {
-        let n = u32::from_le_bytes(random::<4>()) % 1_000_000;
-        let digits = format!("{n:06}");
-        *self.code.get() = Some(Code { digits: digits.clone(), until: Instant::now() + std::time::Duration::from_secs(180), tries: 5 });
-        digits
+    pub fn new_code(&self) {
+        self.code_until(Instant::now() + std::time::Duration::from_secs(180), 0);
+    }
+    fn code_until(&self, until: Instant, moves: u8) {
+        let digits = format!("{:06}", u32::from_le_bytes(random::<4>()) % 1_000_000);
+        *self.code.get() = Some(Code { digits: digits.clone(), until, tries: 5 });
+        crate::remote::show_code(digits, moves);
+    }
+    /// Another one in the place of this one, for the rest of its time.
+    pub fn other_code(&self, old: &str, moves: u8) {
+        let until = self.code.get().as_ref().filter(|c| c.digits == old && c.until > Instant::now()).map(|c| c.until);
+        if let Some(until) = until {
+            self.code_until(until, moves);
+            self.windows_changed();
+        }
+    }
+    /// Whether this is the one that the window shows.
+    pub fn code_is(&self, d: &str) -> bool {
+        self.code.get().as_ref().is_some_and(|c| c.digits == d && c.until > Instant::now() && c.tries > 0)
+    }
+    /// Uses it up. False if somebody else was faster.
+    pub fn use_code(&self, d: &str) -> bool {
+        let right = self.code_is(d);
+        if right {
+            *self.code.get() = None;
+            self.windows_changed();
+        }
+        right
     }
     /// Whether the typed code is right. Then it is used up.
     pub fn try_code(&self, d: &str) -> bool {
