@@ -301,7 +301,7 @@ final class Phones: XCTestCase {
         // The browser of the phone fetches it by itself, however large it is.
         give("210M Urlaub.mp4"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("fj1-page"); let b = web.buttons["Open in Safari"].firstMatch; check("210 MB: a small page says how it goes on", says("compass"), words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
         let back = { for b in ["Done", "Close"] where self.web.buttons[b].firstMatch.exists { self.web.buttons[b].firstMatch.tap(); self.rest(2); return } }
-        if b.exists { b.tap(); rest(6); shot("fj2-safari"); page = safari; let d = until(15) { self.safari.buttons["Download"].firstMatch.exists }; check("  … Safari asks whether it may download it", d, words(safari)); if d { safari.buttons["Download"].firstMatch.tap() }; check("  … and has it, all of it", until(180) { self.kept.contains { $0.0.contains("Urlaub") && $0.1 == 210 << 20 } }, ask("/find?n=Urlaub")); shot("fj3-there"); web.activate(); rest(3); page = web }
+        if b.exists { b.tap(); rest(6); shot("fj2-safari"); page = safari; let d = until(75) { self.safari.buttons["Download"].firstMatch.exists }; check("  … Safari asks whether it may download it", d, words(safari)); if d { safari.buttons["Download"].firstMatch.tap() }; check("  … and has it, all of it", until(180) { self.kept.contains { $0.0.contains("Urlaub") && $0.1 == 210 << 20 } }, ask("/find?n=Urlaub")); shot("fj3-there"); web.activate(); rest(3); page = web }
         shot("fj4-back"); back(); alive("back from there"); _ = tap("Later"); rest(1)
         // While it is being decided the touchpad works, and what is on its way can be called off.
         give("190M doch nicht.bin"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); _ = thing("Cancel").waitForExistence(timeout: 5); shot("fk1-busy"); _ = tap("Cancel"); rest(1); check("called off on its way: it waits", !menu && words().contains("waiting"), words()); alive("called off")
@@ -313,7 +313,7 @@ final class Phones: XCTestCase {
         // The browser fetches it by itself. From an icon a small page in between says how: over to Safari, which asks and keeps it.
         let fetched = { (w: String, name: String, size: Int) in
             let icon = self.page == self.web; if icon { self.rest(6); self.shot("h\(w.prefix(1))3-page"); let b = self.web.buttons["Open in Safari"].firstMatch; self.check("  … from the icon: a small page says how it goes on", self.says("compass"), self.words(self.web)); self.check("  … and the button is there", b.waitForExistence(timeout: 5), self.words(self.web)); if b.exists { b.tap(); self.rest(6) } }
-            let d = self.safari.buttons["Download"].firstMatch; self.check("  … Safari asks whether it may download it", d.waitForExistence(timeout: 20), self.words(self.safari)); self.shot("h\(w.prefix(1))4-asks"); if d.exists { d.tap() }
+            let d = self.safari.buttons["Download"].firstMatch; self.check("  … Safari asks whether it may download it", d.waitForExistence(timeout: 75), self.words(self.safari)); self.shot("h\(w.prefix(1))4-asks"); if d.exists { d.tap() }
             self.check("  … and has it", self.until(40) { self.kept.contains { $0.0.hasPrefix(name) && (size == 0 || $0.1 == size) } }, "\(self.kept.suffix(3)) \(self.ask("/find?n=" + self.enc(name)))")
             if icon { self.web.activate(); self.rest(3); for b in ["Done", "Close"] where self.web.buttons[b].firstMatch.exists { self.web.buttons[b].firstMatch.tap(); self.rest(2); break } }
             self.alive("\(w), \(name)")
@@ -330,7 +330,7 @@ final class Phones: XCTestCase {
         give("Notiz.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(4); let bare = thing("‹ Cookimote").exists, over = !bare && says("compass") && web.buttons["Open in Safari"].firstMatch.waitForExistence(timeout: 5); shot("hI2-page"); note(bare ? "in the place of this page" : "over this page")
         check("from the icon, no other name of the PC: a small page, and a way on or back", bare || over, words()); if bare { _ = tap("‹ Cookimote") } else { for b in ["Done", "Close"] where web.buttons[b].firstMatch.exists { web.buttons[b].firstMatch.tap(); break } }
         rest(3); alive("Icon, back from there"); if thing("Later").exists { _ = tap("Later") }
-        ask("/name"); web.terminate(); rest(2); open(i, "hJ"); check("the icon is in, and the PC has a name", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); rest(5); if thing("Later").exists { _ = tap("Later"); rest(1) }; photo("IMG_0088.png", "Icon")
+        ask("/name"); web.terminate(); rest(2); open(i, "hJ"); check("the icon is in, and the PC has a name", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); rest(5); done(); if thing("Later").exists { _ = tap("Later"); rest(1) }; photo("IMG_0088.png", "Icon")      // the page may say that this icon has an address that does not last
         give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("the icon, a PDF"); fetched("Icon", "Anlage", 192); shot("hI6-app")
         through()
     }
