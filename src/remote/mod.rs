@@ -763,7 +763,7 @@ impl Remote {
                 false
             } else if wait > 0 || s.begs.len() >= 3 {
                 drop(s);
-                return self.say(&who, json!({"no": "late", "ms": wait.max(60_000)}));
+                return self.say(&who, json!({"no": "late", "ms": if wait > 0 { wait } else { 60_000 }}));
             } else {
                 s.begs.push(Beg { who: who.clone(), digits, name: name.clone(), tablet: gone.tablet, until: Instant::now() + BEG });
                 true

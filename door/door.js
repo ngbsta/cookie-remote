@@ -74,9 +74,11 @@
         return true;
       },
     });
-    const fail = async (w, more) => {
+    let misses = 0; const fail = async (w, more) => {
       if (mine !== way || inside) return; const why = { lost: 'away', old: more === 'pc' ? 'oldPc' : 'oldPhone' }[w] || w;
       if (spare && (why === 'gone' || why === 'away')) return visit({ ...spare, me: p.me, n: p.n, says: says(), carried: p.carried, name: p.name, used: p.used, home: p.home, addr: p.addr, ui: p.ui }, { code, was: { p, why } });
+      // An invitation out of a link lives for a few minutes, and after that the PC does not know it any more. So if nobody is there for it, and a moment later nobody either, it is too old.
+      if (why === 'away' && !p.slot && !p.its && !code && !was) { if (++misses > 2) { await forget(p); return show('used'); } show('wait'); setTimeout(() => { if (mine === way && !resting) first(); }, misses * misses * 1200); return; }
       if (!p.slot && (code || why === 'used' || why === 'refused')) { if (!was) await forget(p); }
       if (code && (why === 'away' || why === 'direct')) return show('pair', { back: known().length ? back : null, fault: 'codeFar' });
       if (was) { if (why === 'used' && was.why === 'gone' || why === 'away') { now = was.p; go = () => visit(was.p); } if (why === 'away' || why === 'used') return tell(why === 'used' && was.why === 'away' ? 'used' : was.why); }
@@ -101,7 +103,7 @@
     if (its && icon_ && known().length) return visit(latest()); if (its && !icon_) return old && old.slot ? visit(old) : show('used');
     if (old && old.slot) return visit(old, { spare: old.by === v.ticket.slot ? null : v, code });
     if (old && old.ticket.slot === v.ticket.slot) return visit(old, { code });
-    const p = { ...v, me: old ? old.me : await letters.pair(), n: old ? old.n : 0, made: Date.now(), says: says(), carried: kept, name }; await keepIt(p); visit(p, { code });
+    const p = { ...v, me: old ? old.me : await letters.pair(), n: old ? old.n : 0, made: Date.now(), its, says: says(), carried: kept, name }; await keepIt(p); visit(p, { code });
   }
 
   // An icon on an iPhone remembers nothing of this page. All it takes along is the address it was made from, and with a manifest not even that.

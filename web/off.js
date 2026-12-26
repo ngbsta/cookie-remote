@@ -64,7 +64,7 @@ const off = (() => {
     beg() {
       me.at.rest(); me.at.turn('wait'); let over = false; const end = f => (...a) => { if (!over) { over = true; f(...a); } }, stop = end(() => { back_(); me.at.turn('gone'); });
       const back_ = me.at.beg({ wait: n => { if (!over) me.at.turn('asks', { n, stop }); }, yes: end(() => { me.at.turn('wait'); me.at.again(); }),
-        no: end((why, ms) => { if (why === 'old') { was = 'gone'; me.at.turn('pair', { back: true }); } else if (why === 'late') me.at.turn('gone', { note: () => t('begLate', span(Math.max(60000, ms || 0))) }); else me.at.turn(why); }) });
+        no: end((why, ms) => { if (why === 'old') { was = 'gone'; me.at.turn('pair', { back: true }); } else if (why === 'late') me.at.turn('gone', { note: () => t('begLate', span(Math.max(1000, ms || 0))) }); else me.at.turn(why); }) });
     },
   };
 
