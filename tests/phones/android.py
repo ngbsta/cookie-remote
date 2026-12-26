@@ -68,12 +68,13 @@ class Page:
     def on(s, js, sec=10): return until(lambda: s.ev(js), sec)
     def origin(s):
         """Where the page begins on the glass, and how many pixels one of its own has."""
-        d = s.ev('devicePixelRatio'); w = until(lambda: next((n for n in nodes() if n[2] == 'android.webkit.WebView'), None), 3 if s.last == 0 else 10)
+        d = s.ev('devicePixelRatio')
+        if s.ev('!!document.fullscreenElement'): return 0, 0, d      # what the phone says of the page may be older than that
+        w = until(lambda: next((n for n in nodes() if n[2] == 'android.webkit.WebView'), None), 3 if s.last == 0 else 10)
         if w: s.last = w
         if s.last: return s.last[4][0], s.last[4][1], d
         # Newer ones keep the page to themselves as long as nobody reads it out. So a touch that the page itself does not get to hear of tells where it is.
         s.last = 0
-        if s.ev('!!document.fullscreenElement'): return 0, 0, d
         s.ev("if (!window.ears) { ears = 1; for (const n of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click']) addEventListener(n, e => { if (!window.probing) return; if (n === 'pointerdown') probed = [e.clientX, e.clientY]; e.stopImmediatePropagation(); e.preventDefault(); }, { capture: true, passive: false }); } probing = true; probed = null; 0")
         x, y = (int(v) // 2 for v in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]); p = None
         for _ in range(4):      # a slow emulator loses a touch now and then
@@ -112,6 +113,16 @@ g.tap('#ok'); g.on('!!document.fullscreenElement && innerHeight <= screen.height
 if g.ev("app.classList.contains('sheet')"): sh('input', 'keyevent', '4'); check('Back closes the sheet', gone() or [print('AGAIN Back'), sh('input', 'keyevent', '4')] and gone()); time.sleep(1.5); tap(*g.at('#pad')); time.sleep(3)
 fits('3-pad')
 
+# What the page hears of its whole screen, for when that does not come back.
+EARS = '''(() => { if (window.heard) return; window.heard = []; const h = n => heard.push([Math.round(performance.now()), n, Math.min(screen.width, screen.height), innerHeight, document.fullscreenElement ? 'whole' : '', document.hidden ? 'hidden' : '', document.hasFocus() ? '' : 'no focus'].join(' ').trim());
+    for (const n of ['fullscreenchange', 'fullscreenerror', 'visibilitychange', 'touchend']) document.addEventListener(n, () => h(n), true); for (const n of ['resize', 'focus', 'blur']) addEventListener(n, () => h(n), true); })()'''
+g.ev(EARS)
+def whole(n):
+    """Whatever has ended the whole screen: the next touch gives it back."""
+    is_ = lambda: g.ev('!!document.fullscreenElement')
+    if not is_(): tap(*g.at('#pad'))
+    check(f'{n}: the whole screen, at the latest after a touch', until(is_, 5), g.ev("(window.heard || []).slice(-40).join(' | ')")); g.ev('window.heard && (heard.length = 0)')
+
 # the touchpad
 pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); check('a finger moves the pointer', until(lambda: sum(m[0] for m in pc.log('move')) > 100, 6), pc.log()[-4:]); pc.clear(); tap(*g.at('#pad')); check('a tap is a click', until(lambda: pc.log('button'), 6), pc.log())
 
@@ -128,7 +139,7 @@ def back(n):
         if until(lambda: front() and g.ev('document.visibilityState') == 'visible', 6 if i else .5): break
         sh('input', 'keyevent', '4'); time.sleep(1)
     if not g.on('live', 8): g.attach()
-    check('  … and the page is still there, and connected', g.on("live && document.visibilityState === 'visible' && document.querySelector('#app.on') !== null", 15), n); return was
+    check('  … and the page is still there, and connected', g.on("live && document.visibilityState === 'visible' && document.querySelector('#app.on') !== null", 15), n); g.ev(EARS); whole('  …'); return was
 def take(n, name, files, sec=80):
     l = [make(x) for x in files]; pc.get('/test/send?j=' + urllib.parse.quote(json.dumps(l))); want = {os.path.basename(x): hashlib.sha256(open(x, 'rb').read()).hexdigest() for x in l}
     check(f'{name}: the notice', g.on("noteE.classList.contains('open')", 15)); time.sleep(1); shot(f'{TURN}{n}1-notice'); says = g.ev("$('notes').textContent"); g.tap('#noteg'); asked = []; e = time.time() + sec; time.sleep(1.5)
@@ -154,7 +165,7 @@ def files():
     most = g.ev('host.keep.most'); g.ev("host.keep.most = 1e6; store.set('addr', []); 0"); take('e', 'a large one', ['40M Film.mkv'], 90); g.ev(f'host.keep.most = {most}; 0')
     was = g.ev('inbox.length'); pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make('nicht jetzt.docx')]))); g.on("noteE.classList.contains('open')", 15); time.sleep(.5); g.tap('#notel'); time.sleep(.8)
     if g.ev("noteE.classList.contains('on') && notes[noteOf].at === 'new'"): print('AGAIN Later', flush=True); g.tap('#notel'); time.sleep(.8)      # a slow emulator loses a touch now and then
-    check('"Later": it waits, and nothing was loaded', g.ev(f"!noteE.classList.contains('on') && inbox.length === {was + 1}") and 'nicht jetzt.docx' not in there(), g.ev('JSON.stringify([was, inbox, notes])'.replace('was', str(was)))); g.ev("over(inbox.find(x => x.f[0][0].startsWith('nicht')).id, 'no')")
+    check('"Later": it waits, and nothing was loaded', g.ev(f"!noteE.classList.contains('on') && inbox.length === {was + 1}") and 'nicht jetzt.docx' not in there(), g.ev('JSON.stringify([was, inbox, notes])'.replace('was', str(was)))); g.ev("over(inbox.find(x => x.f[0][0].startsWith('nicht')).id, 'no')"); whole('"Later"')
 files()
 if '--files' in sys.argv:
     # The same as if the page had come over https. Then the browser does not warn.
@@ -216,11 +227,11 @@ def views(n):
     for v in ('pad', 'play', 'more', 'scr'):
         g.ev(f"go('{v}')"); time.sleep(1.6 if v != 'scr' else 3); fits(f'{n}-{v}')
         if v == 'scr': check(f'{n}: a picture of the screen comes', g.on("document.querySelector('#plane canvas, #plane img') !== null", 6), g.ev("$('smsgt').textContent")); g.ev("go('pad')"); time.sleep(.5)
-views('phone'); turn(1); views('phone-sideways'); turn(0)
+whole('typed and pasted'); views('phone'); turn(1); views('phone-sideways'); turn(0); whole('turned')
 for n, w, h, d in [('fold-closed', 904, 2316, 420), ('fold-open', 1812, 2176, 420), ('tablet', 1600, 2560, 320), ('small', 720, 1280, 320), ('qhd', 1440, 3120, 560)]:
     sh('wm', 'size', f'{w}x{h}'); sh('wm', 'density', str(d)); time.sleep(4)
     if not until(lambda: g.ev('1') == 1, 5): g.attach()
-    print(n, g.ev('JSON.stringify([innerWidth, innerHeight, devicePixelRatio, app.className])'), flush=True); views(n); tap(*g.at('#pad')); time.sleep(1.5); check(f'{n}: a touch gives it the whole screen again', g.ev('!!document.fullscreenElement'))
+    print(n, g.ev('JSON.stringify([innerWidth, innerHeight, devicePixelRatio, app.className])'), flush=True); views(n); whole(n)
     if n in ('fold-open', 'tablet'):
         sh('wm', 'size', f'{h}x{w}'); time.sleep(4); until(lambda: g.ev('1') == 1, 5) or g.attach(); print(g.ev('JSON.stringify([innerWidth, innerHeight])')); views(n + '-sideways')
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(5); g.attach(); same = g.ev('performance.timeOrigin') == born; print('SAME PAGE', same); check('the connection was never lost' if same else 'Android threw the page away, and it came back by itself', g.ev('visits') == visits if same else g.on("document.querySelector('#app.on') !== null", 15), [visits, g.ev('visits')])
