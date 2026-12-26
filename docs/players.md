@@ -1,31 +1,31 @@
 # Players
 
-How Cookimote controls whatever is playing on the PC, and how to teach it a new player.
+This document describes how Cookimote controls media playback on the PC and how support for a new player is added.
 
-## Three ways, in this order
+## Control methods, in order of priority
 
-1. **The player's own way.** Window messages, JSON-RPC, COM, a web page, a command line: whatever the player offers to other programs.
-   This is the only way that also reaches subtitles, languages and full screen.
-2. **Windows' own list** of what is playing (the one behind the media keys). Most music programs and all browsers are on it.
-   It knows title, artist, picture, time and speed. What it does not know, the player's card can add with a key of the player.
-3. **The general way**, for everything else. A program counts as a player if Windows' mixer knows a sound of it, and either Windows offers
-   it for opening films and music or its title is the name of such a file. A game or a chat program is neither. It gets play, pause and ten
-   seconds back and on, by the keys that nearly every player takes.
+1. **The interface of the player.** Window messages, JSON-RPC, COM, a web page or a command line, depending on what the player provides to other programs.
+   This is the only method that also covers subtitles, languages and full screen.
+2. **The Windows list** of active media (also used by the media keys). It includes most music programs and all browsers.
+   It provides title, artist, picture, time and speed. Functions it does not cover can be added in the player's card with a key of the player.
+3. **The generic method**, for all other programs. A program is treated as a player if it appears in the Windows volume mixer and either Windows offers
+   it for opening videos and music or its title is the name of such a file. Games and chat programs meet neither condition. The generic method provides play, pause and ten
+   seconds back and forward, using the keys that nearly every player supports.
 
-`src/win/media.rs` looks at them in this order and gives the phone one entry for each program. `src/media.rs` decides which one is chosen.
-Nothing is looked at while no phone is connected.
+`src/win/media.rs` checks these methods in this order and provides the phone with one entry for each program. `src/media.rs` determines which entry is active.
+No checks take place while no phone is connected.
 
 ## Rules
 
-- A command goes only to the player that the phone shows. It is never left for Windows to hand to someone else.
-- A key is the last resort. It is pressed only while that player is in front; otherwise the player is brought to the front first.
-- What a player cannot do is not offered. There is no button that does nothing.
-- Nothing is changed in a player's settings and nothing is installed into it. If one setting makes a clear difference, the phone says so once (`hint`).
-- Nothing waits for a player that hangs: every question has a limit well under a second.
+- A command is sent only to the player displayed on the phone. It is never left to Windows to select a recipient.
+- Simulated key presses are the last resort. A key is pressed only while the player is in the foreground; otherwise, the player is brought to the foreground first.
+- Functions that a player does not support are not offered. There are no buttons without a function.
+- The settings of a player are not modified, and nothing is installed into it. If a setting makes a significant difference, the phone displays a hint once (`hint`).
+- Unresponsive players do not block the program: every query has a time limit well below one second.
 
-## A new player
+## Adding a player
 
-Add one file to `src/win/players/`. The build finds it by itself; no other file changes.
+Add one file to `src/win/players/`. The build detects it automatically; no other file has to be changed.
 
 ```rust
 //! Some Player: is on Windows' list, but shows no subtitles there.
@@ -34,39 +34,39 @@ use super::*;
 pub static CARDS: &[Card] = &[Card { name: "Some Player", exes: &["someplayer"], films: true, keys: Keys { subs: Key::Type("s"), full: Key::Tap("", "enter"), ..NO_KEYS }, ..CARD }];
 ```
 
-`CARD` stands for everything that a card does not say:
+`CARD` supplies the default values for all fields that a card does not specify:
 
 | Field | Meaning |
 | --- | --- |
-| `name` | What people call it |
-| `exes` | Its programs, in small letters and without `.exe` |
-| `listed` | Parts of its name on Windows' list, if that is not the name of its program |
-| `films` | Its titles are names of files, so `Die.Hard.1988.1080p.mkv` is shown as `Die Hard (1988)` |
-| `browser` | It is a browser: subtitles and full screen are the keys C and F of the page |
-| `keys` | Keys for what neither Windows' list nor its own way can do |
-| `meet`, `window` | Its own way: begins a conversation, held with the window that `window` picks |
-| `by_ear` | It does not say whether it plays, so Windows' mixer is asked |
-| `inside` | Programs that it starts to do the work; they are not players of their own |
+| `name` | The common name of the player |
+| `exes` | Its programs, in lowercase letters and without `.exe` |
+| `listed` | Parts of its name in the Windows list, if it differs from the name of the program |
+| `films` | Its titles are file names, so `Die.Hard.1988.1080p.mkv` is shown as `Die Hard (1988)` |
+| `browser` | The program is a browser: subtitles and full screen are controlled with the keys C and F of the page |
+| `keys` | Keys for functions covered by neither the Windows list nor the interface of the player |
+| `meet`, `window` | The interface of the player: starts a conversation with the window selected by `window` |
+| `by_ear` | The player does not report its playback state, so the Windows volume mixer is queried |
+| `inside` | Auxiliary programs started by the player; they are not treated as separate players |
 
-A player with a way of its own also implements `Talk`: `look` says what is on, `act` does something and says whether it worked.
-`talk.rs` has what the conversations have in common: asking a window, pressing a menu item by its number, handing over a piece of memory, all of them
-with a limit. `mpc.rs` and `winamp.rs` are good ones to start from.
+A player with its own interface also implements `Talk`: `look` returns the current state, `act` executes a command and reports whether it succeeded.
+`talk.rs` contains the functions shared by these conversations: querying a window, selecting a menu item by its number, transferring a block of memory, all of them
+with a time limit. `mpc.rs` and `winamp.rs` are suitable starting points.
 
-`look` returns a `Show`. Its fields decide what the phone offers:
+`look` returns a `Show`. Its fields determine which functions the phone offers:
 
-| Field | The phone shows |
+| Field | Displayed on the phone |
 | --- | --- |
-| `dur`, `pos`, `can_seek` | The time and the bar |
-| `can_skip` | Ten seconds back and on |
-| `can_next`, `can_prev`, `can_rate` | These buttons |
-| `subs`, `langs` | `None`: nothing. `Switch`: on and off. `Step`: on, off and the next one. `List`: all of them by name |
+| `dur`, `pos`, `can_seek` | The time and the time bar |
+| `can_skip` | Ten seconds back and forward |
+| `can_next`, `can_prev`, `can_rate` | The corresponding buttons |
+| `subs`, `langs` | `None`: nothing. `Switch`: on and off. `Step`: on, off and next. `List`: all entries by name |
 | `full` | Full screen |
-| `hint` | A tip, once: the name of a text in `web/lang` |
+| `hint` | A hint, displayed once: the name of a text in `web/lang` |
 
-## Trying it
+## Testing
 
-`tests/windows/players.py` installs real players on a Windows machine, plays a film with two languages and two subtitles in them and presses
-everything that the phone offers. Add the player to the table at its top and run
+`tests/windows/players.py` installs actual players on a Windows machine, plays a video with two languages and two subtitle tracks in them and tests
+every function offered on the phone. Add the player to the table at the top of the file and run
 
 ```
 python tests/windows/pc.py cookimote.exe pictures someplayer

@@ -1,34 +1,34 @@
-name: Something does not work
-description: Tell me what happened. The log makes it a lot easier to find.
+name: Problem report
+description: Report a problem with Cookimote. Attaching the log makes the cause considerably easier to identify.
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
-      label: What happened?
-      description: What did you do, what did you expect, and what happened instead?
+      label: Description of the problem
+      description: Please describe the steps you took, the expected result and the actual result.
     validations: { required: true }
   - type: input
     id: phone
     attributes:
-      label: Which phone or tablet, and which browser?
+      label: Phone or tablet, and browser
       placeholder: iPhone 13 mini, iOS 26.1, from the home screen
     validations: { required: true }
   - type: dropdown
     id: where
     attributes:
-      label: Where was the phone?
-      options: ["At home, in the same Wi-Fi as the PC", "Somewhere else, over the internet", "It has nothing to do with that"]
+      label: Location of the phone
+      options: ["On the home network, on the same Wi-Fi as the PC", "At another location, over the internet", "Not relevant to the problem"]
   - type: textarea
     id: log
     attributes:
-      label: The log
+      label: Log file
       description: |
-        Right-click the cookie next to the clock and choose "Show the log file". A folder opens with `cookimote.log` in it. Drag it in here.
-        It says what happened when. What you type, copy, open or watch, names and addresses never get into it, but have a look before you post it: this page is public.
+        Right-click the cookie icon next to the clock and choose "Show the log file". A folder containing `cookimote.log` opens. Drag the file into this field.
+        The log records events and the time at which they occurred. It does not contain anything that was typed, copied, opened or viewed, nor any names or addresses. Please review it before submitting, as this page is public.
   - type: checkboxes
     id: secret
     attributes:
-      label: Is it about security?
-      description: Then please do not write it here. Use "Report a vulnerability" under the Security tab, which only I can read.
-      options: [{ label: "It is not about security", required: true }]
+      label: Security
+      description: Please do not report security issues here. Use "Report a vulnerability" under the Security tab, which is visible only to the maintainer.
+      options: [{ label: "This report does not concern a security issue", required: true }]

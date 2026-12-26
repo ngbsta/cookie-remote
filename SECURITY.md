@@ -1,15 +1,15 @@
 # Security
 
-## Reporting a hole
+## Reporting a vulnerability
 
-Please do not write it into a public issue. Use [Report a vulnerability](https://github.com/ngbsta/cookimote/security/advisories/new) under the repository's Security tab: only the maintainer sees what you write there.
+Please do not report vulnerabilities in a public issue. Use [Report a vulnerability](https://github.com/ngbsta/cookimote/security/advisories/new) under the Security tab of the repository. Reports submitted there are visible only to the maintainer.
 
-Helpful are the version (at the bottom of the phone's settings), what an attacker needs, and the steps. Try it only on your own PC and in your own network.
+Please include the version (displayed at the bottom of the settings on the phone), the conditions an attacker requires, and the steps to reproduce the issue. Conduct tests only on your own PC and in your own network.
 
-## Which version gets corrections
+## Supported versions
 
-The latest release. If an older one turns out to be unsafe for connections from outside, those can be switched off in it from afar, with a link to the new version. Use at home goes on, and nothing else can be done to a PC in this way.
+Only the latest release receives security fixes. If an older version is found to be unsafe for remote connections, these connections can be disabled for that version remotely, with a link to the new version. Local access is not affected, and this mechanism does not permit any other action on a PC.
 
-## What is protected, and what is not
+## Scope of protection
 
-[docs/remote.md](docs/remote.md) describes how a phone reaches the PC, at home and from anywhere, and what that protects against. The local address of the PC is plain HTTP and needs a Wi-Fi that you trust, see [Security in the README](README.md#security).
+[docs/remote.md](docs/remote.md) describes how a phone connects to the PC, locally and remotely, and which threats this design addresses. The local address of the PC uses plain HTTP and requires a trusted Wi-Fi network, see [Security in the README](README.md#security).
