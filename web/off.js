@@ -11,13 +11,14 @@
      again()          tries to connect now
      to(id)           connects to another PC
      meet(digits)     promises to connect to the PC that shows these, or fails with { why, s }
+     take(invitation) connects to the PC whose QR code says this. Only where a page may use the camera, see scan.js
      beg(tell)        asks the PC to let this phone in again, gives what takes that back. tell.wait(digits), tell.yes(), tell.no(why, ms)
      sized()          it has another size now
      alone            there is nothing else on the page. steady: it tries all the time. aside: a word of advice for a PC that is not there */
 const off = (() => {
   /* title, text, and what can be done, in the order in which it stands there. What comes first is the main thing. */
   const WHY = {
-    wait: ['wait', '', ''], late: ['wait', '', 'pcs new'], asks: ['askT', 'askB', 'stop'], pair: ['pairT', 'pairB', ''],
+    wait: ['wait', '', ''], late: ['wait', '', 'pcs new'], asks: ['askT', 'askB', 'stop'], pair: ['pairT', 'pairB', 'scan'],
     away: ['awayT', 'awayB', 'again:tryNow home pcs new'], ended: ['endedT', 'endedB', 'again:rejoin pcs new'], used: ['usedT', 'usedB', 'new pcs'],
     gone: ['goneT', 'goneB', 'beg new pcs'], refused: ['refusedT', 'refusedB', 'new pcs'],
     net: ['netT', 'netB', 'again home'], hub: ['hubT', 'hubB', 'again home'], busy: ['busyT', 'busyB', 'again home'], faroff: ['farOffT', 'farOffB', 'again home pcs new'],
@@ -39,8 +40,8 @@ const off = (() => {
 
   /* ---- all of it ---- */
   function show(why, m = {}) {
-    clearTimeout(slow); if (why !== is) note(''); const sleeps = SLEEPS[why]; is = why; more = m; let [title, text, does] = WHY[sleeps ? 'away' : why] || WHY.away; does = does.split(' ').filter(Boolean); const goesOn = why === 'away' || !!sleeps;
-    rows = does.includes('pcs') && me.at.pcs ? me.at.pcs().filter(p => why === 'used' || !p.me) : []; const can = { beg: !!me.at.beg, home: !!(me.at.home && me.at.home()), pcs: rows.length > 0, new: !!me.at.meet };
+    clearTimeout(slow); if (why !== 'pair') scan.close(); if (why !== is) note(''); const sleeps = SLEEPS[why]; is = why; more = m; let [title, text, does] = WHY[sleeps ? 'away' : why] || WHY.away; does = does.split(' ').filter(Boolean); const goesOn = why === 'away' || !!sleeps;
+    rows = does.includes('pcs') && me.at.pcs ? me.at.pcs().filter(p => why === 'used' || !p.me) : []; const can = { beg: !!me.at.beg, home: !!(me.at.home && me.at.home()), pcs: rows.length > 0, new: !!me.at.meet, scan: !!me.at.take };
     if (why === 'used' && !rows.length) text = 'usedNo'; if (why === 'gone' && !can.beg) text = 'goneNo';
     $('app').classList.toggle('out', why !== 'wait' || !!me.at.alone); $('lost').dataset.why = why; delete $('lost').dataset.hint;
     const calm = ['wait', 'late', 'asks', 'pair'].includes(why); if ($('lostc').dataset.c !== (calm ? 'ckl' : 'ckm')) $('lostc').innerHTML = cookie($('lostc').dataset.c = calm ? 'ckl' : 'ckm', 98);
@@ -50,7 +51,7 @@ const off = (() => {
     const html = list.map(([d, label], i) => {
       const main = d !== 'stop' && i === list.findIndex(x => x[0] !== 'tips') ? ' main' : '';
       return d === 'tips' ? tip('beside') + tip('else') : d === 'home' ? `<a class="btn" href="${esc(me.at.home())}">${esc(t('homeGo'))}</a>` : d === 'pcs' ? `<h2>${esc(t('pcs'))}</h2>` + rows.map(row).join('')
-        : button(d, { again: label || 'retry', beg: 'beg', new: 'pairT', stop: 'askStop' }[d], main || (d === 'new' && i === list.length - 1 ? ' ghost' : ''));
+        : button(d, { again: label || 'retry', beg: 'beg', new: 'pairT', stop: 'askStop', scan: 'qr' }[d], main || (d === 'new' && i === list.length - 1 ? ' ghost' : ''));
     }).join('') + (why === 'pair' && m.back ? button('back', 'goBack', ' ghost') : '') + (goesOn && me.at.aside ? `<div class="tip"><span>${esc(t(me.at.aside))}</span></div>` : '');
     if (html !== drawn) { drawn = html; $('losto').innerHTML = html; $$('[data-do]', $('losto')).forEach(e => { e.onclick = () => DO[e.dataset.do](e.dataset.n); }); }
     const field = why === 'pair'; if ($('codef').hidden === field) { $('codef').hidden = !field; $('code').value = ''; fault(''); } if (field && m.fault) fault(t(m.fault));
@@ -58,8 +59,10 @@ const off = (() => {
   }
   const DO = {
     again() { note(t('trying')); me.at.again(); }, to(i) { me.at.to(rows[i].id); }, stop() { more.stop(); },
-    /* The keyboard only comes for somebody who has just tapped, so the field is there at once. */
-    new() { was = is; me.at.rest(); me.at.turn('pair', { back: true }); $('code').focus({ preventScroll: true }); },
+    /* The keyboard only comes for somebody who has just tapped, so the field has it at once. Where there is the QR code to choose as well, it would only cover that. */
+    new() { was = is; me.at.rest(); me.at.turn('pair', { back: true }); if (!me.at.take) $('code').focus({ preventScroll: true }); },
+    /* What the QR code brings is an invitation, as if somebody had opened its link here. */
+    scan() { scan.open(i => { me.at.turn('wait'); me.at.take(i); }); },
     back() { busy++; if (more.back.call) return more.back(); me.at.turn(was); if (/^(late|away|sleep|shut|again|net|hub|busy|direct|faroff|ask)$/.test(was)) me.at.again(); },
     beg() {
       me.at.rest(); me.at.turn('wait'); let over = false; const end = f => (...a) => { if (!over) { over = true; f(...a); } }, stop = end(() => { back_(); me.at.turn('gone'); });
@@ -95,8 +98,8 @@ const off = (() => {
     /* What the browser may be asking right now, which nobody understands without a word about it. */
     hint(k) { if (is !== 'wait' && is !== 'late') return; $('lostb').textContent = t(k); $('lost').dataset.hint = k; },
     /* Somebody asked for the next attempt, or something has changed: no more waiting. */
-    soon() { tries = 0; clearTimeout(clock); }, stop() { clearTimeout(clock); clearTimeout(slow); busy++; rows = []; },
+    soon() { tries = 0; clearTimeout(clock); }, stop() { clearTimeout(clock); clearTimeout(slow); scan.close(); busy++; rows = []; },
     /* It gives way. With `on` there is a connection, and the next time everything is asked anew. */
-    hide(on) { clearTimeout(slow); is = drawn = ''; more = {}; $('app').classList.remove('out'); note(''); if (on) { clearTimeout(clock); tries = 0; seen = {}; } },
+    hide(on) { clearTimeout(slow); scan.close(); is = drawn = ''; more = {}; $('app').classList.remove('out'); note(''); if (on) { clearTimeout(clock); tries = 0; seen = {}; } },
   });
 })();

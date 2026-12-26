@@ -23,7 +23,10 @@ leaves it. That way there is one code, one page and one icon, and the phone does
 If the PC has no internet, or the introduction service does not answer, the address in the home network works as it always did: the window then shows a code for that, and the page on the phone leads there with one tap.
 That works at home only.
 
-*Use a code* in the window shows six digits. They are for a phone that cannot come by its camera, such as an icon on the home screen, and can be typed on the little page as well as at the address in the home network. The
+The camera of a phone opens the QR code in its browser, and an icon on the home screen hears nothing of that. So *New connection* on the little page reads the code itself: with the camera, or from a photo if the page gets none. What is in the code is
+treated like a link that somebody opens. The pictures stay on the phone, and the camera is only asked for when somebody presses *Scan the QR code*. The address in the home network has no https, and without that no browser gives a page the camera.
+
+*Use a code* in the window shows six digits. They are for a phone that cannot come by its camera, and can be typed on the little page as well as at the address in the home network. The
 phone has to be in the same house; from anywhere else the window asks, as it does with the QR code.
 
 ## What each part can see
@@ -124,14 +127,14 @@ day old. As soon as an icon has used one, the page gets another. All that a phon
 
 What came with such an invitation has to say first that it was opened from the home screen. Until then the PC listens to nothing else it says; if it was not, the entry is taken back and the invitation waits on for its icon.
 
-An icon that has no way to a PC, because its invitation is too old or the phone has cleared its memory, asks for the six digits and is paired where it stands. Nobody has to take it off the home screen. The instructions can be opened again in the settings of the page.
+An icon that has no way to a PC, because its invitation is too old or the phone has cleared its memory, reads the QR code or takes the six digits, and is paired where it stands. Nobody has to take it off the home screen. The instructions can be opened again in the settings of the page.
 
 An icon that was made from the address at home before 3.2 keeps working there, and only there: an iPhone lets nobody change where an icon leads. In its settings *Add to Home Screen* opens the page from which a new one can be made. A page in a
 browser goes there by itself.
 
 ## How far the free plans reach
 
-GitHub Pages: 100 GB a month. The page weighs about 80 KB once, and after that nothing unless it changes.
+GitHub Pages: 100 GB a month. The page weighs about 100 KB once, and after that nothing unless it changes.
 
 Cloudflare Workers, free: 100,000 requests a day. A PC makes one whenever its line begins, and one for each code of six digits. A phone makes one for each connection, at home as well, one for six digits that are typed, and one for each other PC it knows whenever it
 has to show the list of them: it asks once who is there, not again and again. A message on a line counts a twentieth, and as long as the window of the PC is

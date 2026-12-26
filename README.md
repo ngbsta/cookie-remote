@@ -110,7 +110,8 @@ The phone and the PC talk directly to each other, encrypted from end to end. At 
 
 Good to know:
 
-- **Use a code** in the window shows six digits. Type them on the phone under **New connection**: that also pairs an icon that is on the home screen already, where it stands. The phone has to be in the same network, anywhere else the window asks.
+- **New connection** on the phone reads the QR code in the window by itself: press **Scan the QR code** there. That also pairs an icon that is on the home screen already, where it stands. If the page gets no camera, take a photo of the code instead.
+- **Use a code** in the window shows six digits. Type them on the phone under **New connection**, with the same result. The phone has to be in the same network, anywhere else the window asks.
 - Tap **Connected** at the top of the page to disconnect for now, or to go to another PC that this phone knows. It stays paired.
 - Without internet at home the window shows another code, for the address in your own network. That one works at home only. The icon says when the internet is missing and leads there with one tap.
 - A PC that sleeps cannot be reached. Cookimote does not change Windows' power settings.

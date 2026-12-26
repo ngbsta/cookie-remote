@@ -34,6 +34,8 @@ off.at = {
   again() { host.tick(); resting = false; tries = 0; off.soon(); if (way.home) way.code(''); if (GIVEN_UP.includes(why)) state('slow'); connect(); },
   /* At home the digits go straight to the PC that this page came from. */
   meet: way.home ? d => new Promise((ok, no) => { coding = no; way.code(d); connect(); }) : way.meet,
+  /* The page is opened anew with the invitation in its address, as by a link: so it works with every little page, however old that is. */
+  take: !way.home && (i => { host.page.hold('i=' + i); host.page.anew(); }),
 };
 /* From these nobody comes back without having asked for it. */
 const GIVEN_UP = ['ended', 'gone', 'used', 'refused', 'key'];

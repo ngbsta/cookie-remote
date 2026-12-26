@@ -34,7 +34,7 @@
     async meet(d) { const { i, pc } = await meet(d); return inside ? leave(`i=${i}&c=1&n=${encodeURIComponent(pc)}`) : invited(i, { code: true, name: pc }); },
   };
   off.at = {
-    alone: true, name: () => now && now.name || '', home: () => now ? atHome(now) : '', turn: show, ...offers, rest() { resting = true; off.soon(); if (way) way.close(); },
+    alone: true, name: () => now && now.name || '', home: () => now ? atHome(now) : '', turn: show, ...offers, take: i => invited(i), rest() { resting = true; off.soon(); if (way) way.close(); },
     again() { resting = false; if (['box', 'oldPhone'].includes(off.why) || !go) return leave(''); if (off.why === 'direct' || !off.why) show('wait'); off.soon(); go(); },
   };
   const back = () => latest() ? visit(latest()) : show('pair');

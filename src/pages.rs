@@ -83,7 +83,7 @@ pub fn phone_alone() -> Arc<Page> {
 }
 fn phone_in(t: &Theme, alone: bool) -> Page {
     let css = [web!("base.css"), web!("off.css"), web!("phone.css"), web!("theme.css")];
-    let js = [web!("shared.js"), web!("words.js"), web!("store.js"), web!("host.js"), web!("crypto.js"), web!("way.js"), web!("off.js"), web!("link.js"), web!("oops.js"), web!("shape.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("clip.js"), web!("more.js"), web!("files.js"), web!("theme.js"), web!("theme-phone.js")];
+    let js = [web!("shared.js"), web!("words.js"), web!("store.js"), web!("host.js"), web!("crypto.js"), web!("way.js"), web!("qr.js"), web!("scan.js"), web!("off.js"), web!("link.js"), web!("oops.js"), web!("shape.js"), web!("pad.js"), web!("typing.js"), web!("player.js"), web!("screen.js"), web!("clip.js"), web!("more.js"), web!("files.js"), web!("theme.js"), web!("theme-phone.js")];
     build(web!("phone.html").replace("<!--OFF-->", web!("off.html").trim_end()), &css, &js, &web!("phone.js"), "phone", t, alone)
 }
 

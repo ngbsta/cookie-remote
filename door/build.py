@@ -2,7 +2,7 @@
 The addresses come from remote.json at the top of the repository. The screen itself, its texts and its cookies are those of the page that comes from the PC, in web/."""
 import hashlib, json, os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); TOP = os.path.dirname(HERE)
-SHARED = ('shared.js', 'words.js', 'off.js')      # what this page has in common with the one that comes from the PC
+SHARED = ('shared.js', 'words.js', 'scan.js', 'off.js')      # what this page has in common with the one that comes from the PC
 
 def text(*p):
     with open(os.path.join(TOP, *p), encoding='utf-8') as f: return f.read()
@@ -13,8 +13,8 @@ def build(out, signal='', stun=None, moved=''):
     named = {w for q in re.findall(r"'([^'\n]*)'|`([^`]*)`", re.sub(r'/\*.*?\*/', '', js, flags=re.S)) for w in re.findall(r'\w+', q[0] or q[1])}; says = {}
     for n in sorted(os.listdir(os.path.join(TOP, 'web', 'lang'))):
         l = json.loads(text('web', 'lang', n)); w = {**l['both'], **l['phone']}; says[n[:2]] = {'name': l['name'], 'w': {k: v for k, v in w.items() if re.sub('(_t|0)$', '', k) in named or (k[-1] in 'TB' and k[:-1] in named)}}
-    # All of it inside one function: the page that comes from the PC has names of its own.
-    js = "(() => {\n'use strict';\n" + js + '})();\n'
+    # All of it inside one function: the page that comes from the PC has names of its own. What reads a QR code comes in only here, as it has no texts.
+    js = "(() => {\n'use strict';\n" + text('web', 'qr.js') + js + '})();\n'
     js = js.replace('/*LANGS*/{}', json.dumps(says, ensure_ascii=False)).replace('/*STUN*/[]', json.dumps(['stun:' + s for s in stun])).replace('%SIGNAL%', signal).replace('%MOVED%', moved)
     # The cookies and icons that are drawn here. They borrow some of their colours from the others.
     icons = text('web', 'icons.svg'); mine = [re.search(rf'<symbol id="{i}".*?</symbol>', icons, re.S)[0] for i in ('ck', 'ckm', 'ckl', 'i-pc', 'i-right')]; look = ''.join(mine); have = set(re.findall(r' id="([^"]+)"', look))

@@ -5,6 +5,10 @@ Two files, take one of them:
 
 Both were made from this source by GitHub, see [release.yml](https://github.com/ngbsta/cookimote/blob/main/.github/workflows/release.yml).
 
+New in 3.2.1:
+
+- **The phone reads the QR code itself.** Under **New connection** press **Scan the QR code** and point the camera at the window. The page stays where it is, so an icon on the home screen is paired without a detour through the browser. If the page gets no camera, take a photo of the code. The pictures never leave the phone.
+
 New in 3.2:
 
 - **One code, one icon.** Scan the code in the window once and put the page on the home screen once. That icon works on your Wi-Fi and everywhere else, and it changes over by itself when you leave the house or come back. "Remote access", with its switch, its second page and its second icon, is gone.
