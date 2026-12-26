@@ -14,10 +14,10 @@ const bad = x => !['wait', 'go', 'there'].includes(x.s), waits = x => (x.s === '
 const nearby = () => way.home || info.road !== 'far';
 /* Which way it takes: into the phone's own menu ("hand"), among the downloads ("put"), photos that are kept with a long press ("show"), fetched by the browser from an address of the PC
    ("open"). Or it is too much for a page that is not at home ("far"). */
-const waysIn = x => { const k = host.keep, small = x.f.every(f => f[1] <= k.most); return (notes[x.id] || {}).only || (small && k.hand ? 'hand' : small && k.put && !(k.single && x.f.length > 3 && nearby()) ? 'put' : !nearby() ? 'far' : way.home && !k.put && x.f.every(isPic) ? 'show' : 'open'); };
+const waysIn = x => { const k = host.keep, small = x.f.every(f => f[1] <= k.most); return (notes[x.id] || {}).only || (small && k.hand ? 'hand' : small && k.put && !(k.single(x.f) && x.f.length > 3 && nearby()) ? 'put' : !nearby() ? 'far' : way.home && !k.put && x.f.every(isPic) ? 'show' : 'open'); };
 /* Where the part ends that begins with file i. What is put among the downloads leaves the page at once, so there one file after the other will do. */
-const partOf = (x, i) => { const from = i; let n = 0; for (; i < x.f.length && (i === from || (host.keep.put ? !host.keep.single : n + x.f[i][1] <= host.keep.most)); i++) n += x.f[i][1]; return i; };
-const partNo = (x, at) => { let n = 0, k = 0; for (let i = 0; i < x.f.length; i = partOf(x, i)) { n++; if (i <= at) k++; } return n > 1 && (!host.keep.put || host.keep.single) ? ` ${k}/${n}` : ''; };
+const partOf = (x, i) => { const from = i; let n = 0; for (; i < x.f.length && (i === from || (host.keep.put ? !host.keep.single(x.f) : n + x.f[i][1] <= host.keep.most)); i++) n += x.f[i][1]; return i; };
+const partNo = (x, at) => { let n = 0, k = 0; for (let i = 0; i < x.f.length; i = partOf(x, i)) { n++; if (i <= at) k++; } return n > 1 && (!host.keep.put || host.keep.single(x.f)) ? ` ${k}/${n}` : ''; };
 const warned = x => host.keep.warns(waysIn(x)) && !x.f.every(isPic);
 
 on.files = v => {
@@ -88,7 +88,7 @@ async function take(id) {
       n.files = l;
     }
     if (kind === 'put') {      // whoever taps once more meanwhile does not get everything twice
-      if (host.keep.single && !tapped) { n.at = 'here'; knock(); drawInbox(); return; }
+      if (host.keep.single(x.f) && !tapped) { n.at = 'here'; knock(); drawInbox(); return; }
       if (n.at !== 'take') { n.at = 'take'; n.p = 1; knock(); drawInbox(); }
       for (const f of n.files) { const next = host.keep.put(f); if (f === n.files.at(-1) && to >= x.f.length) break; await next; if (notes[id] !== n || n.at !== 'take') return; }
     }
