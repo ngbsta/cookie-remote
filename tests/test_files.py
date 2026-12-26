@@ -1,6 +1,6 @@
 """Files from the PC to a phone: who gets them, under which address, whole and in parts, what happens to a file in between, and what a stranger gets (nothing).
 test_files.py [part …]   parts: list fetch parts several wrong gone cloud choice clip zip huge page"""
-import hashlib, http.client, io, re, socket, threading, zipfile
+import glob, hashlib, http.client, io, re, socket, threading, zipfile
 from common import *
 from client import Ws, join
 NAMES=['Fotoğraf ığüşöç.jpg','写真 🍪.png','a & b %20 100%.txt','-dash.pdf','no ending','.hidden','ü'*110+'.mp4','two  spaces .txt','quote \' `$(x)`.txt']
@@ -162,7 +162,7 @@ def huge(s,f):
 # ---- on the page ----
 IPHONE,DROID=None,'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
 # The phone's own menu, as far as a page sees it. SAY: what it answers next, and nothing means that somebody has saved them.
-MENU="""window.SAY=[];window.GIVEN=[];navigator.canShare=d=>!d.files.some(f=>/\\.never$/.test(f.name));navigator.share=async d=>{const no=SAY.shift();if(no)throw new DOMException('',no);const l=[];for(const f of d.files)l.push([f.name,f.size,f.type,[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('')]);GIVEN.push(l)};"""
+MENU="""window.SAY=[];window.GIVEN=[];navigator.canShare=d=>!d.files.some(f=>/\\.never$/.test(f.name));navigator.share=async d=>{const no=SAY.shift();if(no==='hang')await new Promise(()=>{});if(no)throw new DOMException('what it says',no);const l=[];for(const f of d.files)l.push([f.name,f.size,f.type,[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('')]);GIVEN.push(l)};"""
 PLAIN="Object.defineProperty(window,'isSecureContext',{value:false});"      # as at an address without https
 def page(s,f):
     """What somebody sees and presses: the notice, the list among the shortcuts, and the ways into the phone's own places."""
@@ -205,7 +205,15 @@ def page(s,f):
         w=w.value; w.wait_for_load_state(); c('larger than a page can hold: a small page in a window of its own, and this one stays',w.evaluate("document.body.className")=='in' and 'sehr gross.mp4' in w.inner_text('h1') and p.ev('live'),w.evaluate('document.body.className')); c('  … it says how it goes on, and nothing on it loads anything from elsewhere',w.locator('li').count()==2 and w.locator('li').first.is_visible() and not w.locator('.saf1').is_visible(),w.inner_text('body')); w.close(); later(p); p.ev("host.keep.most=2e8;0")
         x=f.make('was ist das.never',700); send(s,x); p.until(shown); p.wait(1200); p.tap('#noteg'); p.until("$('noteg').textContent==='Get'&&notes[inbox[0].id].only==='open'"); c('the menu does not take such a file: the next tap goes the other way',True)
         with p.c.expect_page() as w: p.tap('#noteg')
-        w.value.close(); later(p); c('no page errors',not [e for e in p.errors if 'Failed to load resource' not in e],p.errors); p.c.close(); s.until(lambda x:not x['phones'])
+        w.value.close(); later(p)
+        # ---- a phone that never says that its menu is closed, and opens no other one after that ----
+        all_="[window,...[...document.querySelectorAll('iframe')].map(f=>f.contentWindow)]"; n=len(got(p)); asides=lambda: p.ev(all_+".slice(1).flatMap(w=>w.GIVEN).map(l=>l.map(g=>[g[0],g[1],g[3]]))")
+        p.ev("SAY=['InvalidStateError'];0"); send(s,one); p.until(shown); p.wait(1200); p.tap('#noteg'); p.until(all_+".slice(1).some(w=>w.GIVEN.length)",4000); c('this window gets no menu any more: the one beside it does, with the same tap',asides()==[what([one])] and len(got(p))==n and s.until(lambda x:x['sends'][0]['s']=='there'),(asides(),len(got(p))-n)); p.wait(500)
+        p.ev(all_+".slice(1).forEach(w=>{w.SAY=['hang']});0"); send(s,one); p.until(shown); p.wait(1200); p.tap('#noteg'); p.wait(900); p.tap('#pad'); p.wait(300); early=p.ev("notes[inbox[0].id].at"); p.wait(900); p.ev(all_+".at(-1).SAY=[]"); s.clear(); p.tap('#pad'); p.wait(300); c('the phone says nothing about its menu, and the page is touched: one tap more is needed',early!='here' and p.ev("notes[inbox[0].id].at")=='here' and p.ev("$('noteg').textContent")=='Save',(early,p.ev(says))); c('  … and that touch counts for what it was',s.until(lambda x:s.log('button')),s.log()); p.tap('#noteg'); c('  … which gives the next menu',s.until(lambda x:x['sends'][0]['s']=='there',5) and len(asides())==2 and p.ev('inbox.length')==0,(len(asides()),s.state['sends'][0])); p.wait(500)
+        p.ev(all_+".forEach(w=>{w.SAY=['hang']});0"); send(s,one); p.until(shown); p.wait(1200); p.tap('#noteg'); p.wait(1800); p.ev(all_+".forEach(w=>{w.SAY=[]});0"); p.tap('#noteg'); c('  … also if it is the button that is touched',s.until(lambda x:x['sends'][0]['s']=='there',5),s.state['sends'][0]); p.wait(500)
+        p.ev(all_+".forEach(w=>{w.SAY=['DataError']});0"); send(s,one); p.until(shown); p.wait(1200); p.tap('#noteg'); p.until("$('toast').textContent.includes('Try again')"); c('it does not want to: it says so, and the log on the PC knows what the phone has said',p.ev("notes[inbox[0].id].only")=='open' and until(lambda:'saving: DataError' in open(glob.glob(s.home+'/**/*.log',recursive=True)[0],encoding='utf-8').read(),5),[l for l in open(glob.glob(s.home+'/**/*.log',recursive=True)[0],encoding='utf-8').read().split('\n') if 'saving' in l])
+        with p.c.expect_page() as w: p.ev("go('more')"); p.wait(900); p.g.locator('#inbox .got1 .btn').click()
+        w=w.value; w.wait_for_load_state(); c('  … and the next tap goes the other way',w.inner_text('h1')==os.path.basename(one),w.inner_text('body')); w.close(); p.ev("go('pad')"); p.wait(500); later(p); c('no page errors',not [e for e in p.errors if 'Failed to load resource' not in e],p.errors); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- an iPhone by the address at home, as with icons from before 3.2 ----
         p=phone(more=PLAIN); l=[f.photo(f'foto {i}.jpg') for i in range(3)]; send(s,*l); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("$('sheetb').querySelectorAll('img.got').length===3"); p.wait(600); c('without https: photos are shown, to be kept with a long press',p.ev("[...document.querySelectorAll('img.got')].every(i=>i.src.includes('?see=1')&&i.src.startsWith(location.origin+'/get/')&&i.complete&&i.naturalWidth>0)")); p.g.locator('#ok').click(); p.wait(500); c('  … and "Done" is the end of it',p.ev('inbox.length')==0 and s.until(lambda x:x['sends'][0]['s']=='there'))
         x=f.make('ein Foto.jpg',30_000); send(s,x); p.until(shown); p.wait(700); p.tap('#noteg'); p.until("!!$('fall')"); p.wait(500)
