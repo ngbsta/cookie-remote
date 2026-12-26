@@ -12,8 +12,8 @@ const curve = (() => {
   function lift(half, odd = 0) { const x = num(half); if (x >= P) return null; const q = ((x ** 3n - 3n * x + B) % P + P) % P, y = pow(q, (P + 1n) / 4n); return y * y % P === q ? letters.join([4], half, bytes((y & 1n) === BigInt(odd) ? y : P - y)) : null; }
   return { lift };
 })();
-/* Promises { i, pc }: the invitation as it would stand in the QR code, and what the PC is called. Or fails with { why, s }: code (wrong, too old, or nobody there who shows it), wait for so
-   many seconds, or what is in the way of a call. */
+/* Promises { i, pc }: the invitation as it would stand in the QR code, and what the PC is called. Or fails with { why, s }: code (wrong or too old), empty (nobody
+   is there who shows it), wait for so many seconds, or what is in the way of a call. */
 async function meet(d) {
   const { raw, join, mac } = letters, hash = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', raw(s))), KIND = 'cookimote code 1', room = 'cookimote-code-' + d.slice(0, 2), fail = (why, s) => { throw { why, s }; };
   let start = null; for (let i = 0; !start; i++) start = curve.lift(await hash([KIND, d, i].join('\n')));
@@ -22,7 +22,7 @@ async function meet(d) {
   line.onopen = () => { open = true; stir(); }; line.onmessage = e => { said.push(JSON.parse(e.data)); stir(); }; line.onerror = line.onclose = () => { shut = true; stir(); };
   /* What the PC answers. If nobody is there who shows this code, the service says so at once. */
   const say = o => line.send(JSON.stringify({ t: 'letter', m: JSON.stringify(o) })), answer = async () => {
-    await until(() => said.length); const v = said.shift(); if (!v || v.t !== 'letter') fail(v && v.t === 'busy' ? 'busy' : 'code'); const a = JSON.parse(v.m); if (a.no) fail(a.no === 'wait' ? 'wait' : 'code', a.s); return a;
+    await until(() => said.length); const v = said.shift(); if (!v || v.t !== 'letter') fail(v ? { away: 'empty', busy: 'busy' }[v.t] || 'code' : 'code'); const a = JSON.parse(v.m); if (a.no) fail(a.no === 'wait' ? 'wait' : 'code', a.s); return a;
   };
   try {
     if (!await until(() => open)) fail(await missing());

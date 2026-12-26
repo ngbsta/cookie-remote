@@ -24,7 +24,7 @@ const off = (() => {
     direct: ['directT', '', 'tips again home pcs new'], oldPc: ['oldT', 'oldPc', 'again pcs new'], oldPhone: ['oldT', 'oldPhone', 'again pcs new'], fake: ['fakeT', 'fakeB', 'again pcs new'],
     key: ['keyT', 'keyB', 'new'], ask: ['netAskT', 'netAskB', 'again'], blocked: ['waitT', '', 'again'], box: ['boxT', 'boxB', 'again'],
   }, SLEEPS = { sleep: 'sleepT', shut: 'shutT', again: 'againT' };
-  let is = '', more = {}, was = '', drawn = '', seen = {}, rows = [], tries = 0, next = 0, clock = 0, slow = 0, busy = 0;
+  let is = '', more = {}, was = '', drawn = '', seen = {}, rows = [], tries = 0, next = 0, clock = 0, slow = 0, busy = 0, empty = 0;
   const me = { at: {}, get why() { return is; }, get more() { return more; } }, note = s => { $('lostw').textContent = s; $('lostw').hidden = !s; };
   /* With the name of the PC. As long as nobody knows that, some texts have another form. */
   const named = k => { const n = me.at.name ? me.at.name() : ''; return !n && t(k + '0') !== k + '0' ? t(k + '0') : t(k, n || 'PC'); };
@@ -81,7 +81,8 @@ const off = (() => {
     const mine = ++busy, over = () => mine !== busy || is !== 'pair', f = $('code'); f.blur(); f.readOnly = true; fault(t('trying'), true); let e = null;
     try { await me.at.meet(d); } catch (x) { e = x || {}; }
     if (mine === busy) f.readOnly = false; if (!e || over()) return;
-    if (e.why !== 'wait') return fault(t({ far: 'codeFar', net: 'netT', hub: 'hubT', busy: 'busyT' }[e.why] || 'codeNo'));
+    // Nobody is there who shows this code. Most likely it is a slip or too old. If the next one leads nowhere either, the PC cannot be found this way: it has no internet, or an older version.
+    empty = e.why === 'empty' ? empty + 1 : 0; if (e.why !== 'wait') return fault(t({ far: 'codeFar', net: 'netT', hub: 'hubT', busy: 'busyT' }[e.why] || (empty > 1 ? 'codeFar' : 'codeNo')));
     // Nobody has looked at these digits yet. So once the time is over they are tried by themselves.
     const end = Date.now() + e.s * 1000, step = first => { if (over() || f.value.replace(/\D/g, '') !== d) return; const s = Math.ceil((end - Date.now()) / 1000); if (s <= 0) return enter(d); fault(t('codeWait', s), false, !first); setTimeout(step, 1000); }; step(true);
   }

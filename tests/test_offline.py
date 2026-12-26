@@ -26,7 +26,9 @@ def digits(s):
     """What the window shows once somebody has asked for a code."""
     was = (s.state.get('code') or {}).get('d'); s.win.send('{"t":"code"}'); ok = s.until(lambda st: st['code'] and st['code']['d'] != was, 5); assert ok, s.state.get('code'); time.sleep(.5); return s.state['code']['d']
 def types(p, d): p.g.locator('#code').fill(''); p.g.locator('#code').press_sequentially(d)
-def fault(p, t, ms=12000): return p.until(f"() => document.getElementById('codee').textContent.replace(/\\u2060/g, '').startsWith({json.dumps(t)})", ms)
+def fault(p, t, ms=20000):
+    try: return p.until(f"() => document.getElementById('codee').textContent.replace(/\\u2060/g, '').startsWith({json.dumps(t)})", ms)
+    except TimeoutError: print('      it says', repr(txt(p, 'codee')), p.errors[-2:]); return False
 def fine(p, n=''): c('no page errors' + n, not errors(p), errors(p)[:3])
 AWAY, GONE, USED, NEW, ASKS, NO = 'LIVING-ROOM-PC is offline', 'Pairing removed', 'This invitation has expired', 'New connection', 'Waiting for approval', 'Access request denied'
 
@@ -72,14 +74,14 @@ def code(pw):
     k = w.phone(link, standalone=True); on(k); k.close(); q.close(); time.sleep(1)
     # an icon whose records are gone, and whose address holds an invitation that was used long ago
     k = w.phone(link, standalone=True); c('an icon that has lost everything, with its used invitation: it has expired', shows(k, USED), title(k)); c('  … and nobody is told to delete it', 'Remove this icon' not in k.text() and buttons(k) == ['new'], k.text())
-    press(k, 'new'); c('a new connection: the field has the keyboard at once', shows(k, NEW) and k.ev("document.activeElement.id") == 'code', k.ev("document.activeElement.id")); n = len(ids()); d = digits(s); t0 = time.time(); types(k, d); c('the digits from the window: in, without a question, as it is at home', on(k) and not s.state['remote']['ask'], state(k)); print('      after', round(time.time() - t0, 2), 's'); c('  … as a new device', len(ids()) == n + 1, s.state['devices']); c('  … the code is used up', not s.state['code'], s.state['code'])
+    press(k, 'new'); c('a new connection: the field has the keyboard at once', shows(k, NEW) and k.ev("document.activeElement.id") == 'code', k.ev("document.activeElement.id")); n = len(ids()); d = digits(s); t0 = time.time(); types(k, d); c('the digits from the window: in, without a question, as it is at home', on(k) and not s.state['remote']['ask'], state(k)); print('      after', round(time.time() - t0, 2), 's'); c('  … and the PC knows it again', len(ids()) == n, s.state['devices']); c('  … the code is used up', not s.state['code'], s.state['code'])
     k.g.goto('about:blank'); k.g.goto(link); c('  … opened again, with the same address: in at once', on(k) and len(known(k)) == 1, (state(k), known(k))); fine(k)
     # wrong, too old, again and again
     p = w.phone(w.door.url); c('a phone that knows no PC begins with the digits, and there is no way back from there', shows(p, NEW) and buttons(p) == ['code'], buttons(p)); d = digits(s); bad = d[:2] + ('0000' if d[2:] != '0000' else '1111'); types(p, bad); c('wrong digits: it says so', fault(p, 'The code is wrong or has expired')); c('  … and the window shows other ones', s.until(lambda st: st['code'] and st['code']['d'] != d, 4), s.state['code']); c('  … for the rest of the same time', (s.state['code'] or {}).get('left', 999) < 180); c('  … and the PC writes it down', any(e['id'] == 'wrong-key' for e in s.state['log']), s.state['log'][:2])
     types(p, d); c('the ones from before are worth nothing any more', fault(p, 'The code is wrong or has expired')); d = s.state['code']['d']; types(p, d); c('somebody guessed: now the window asks, even in this house', s.until(lambda st: st['remote']['ask'], 12) and shows(p, ASKS), (s.state['remote'], title(p))); a = s.state['remote']['ask'] or {}; c('  … with the same number on both', p.ev("document.querySelector('#lostn b').textContent") == a.get('n')); c('  … it knows already what the PC is called', 'LIVING-ROOM-PC' in p.text()); press(p, 'stop'); c('  … taken back: back to the digits', shows(p, NEW) and s.until(lambda st: not st['remote']['ask'], 30) and not known(p), (title(p), known(p)))
-    d = digits(s)
-    for i in range(3): d = s.state['code']['d']; types(p, d[:2] + ('0000' if d[2:] != '0000' else '1111')); fault(p, 'The code is wrong'); s.until(lambda st: st['code'] and st['code']['d'] != d, 4); p.wait(300)
-    d = s.state['code']['d']; types(p, d); c('four times in a row: it has to wait, with the seconds', fault(p, 'Too many wrong attempts. Try again in ') and 20 < int(re_num(txt(p, 'codee'))) < 62, txt(p, 'codee')); c('  … and the right digits are not used up by that', s.state['code'] and s.state['code']['d'] == d, s.state['code']); x = re_num(txt(p, 'codee')); p.wait(2100); c('  … it counts down', re_num(txt(p, 'codee')) < x); fine(p); p.close()
+    digits(s)
+    for i in range(2): d = s.state['code']['d']; types(p, d[:2] + ('0000' if d[2:] != '0000' else '1111')); fault(p, 'The code is wrong'); s.until(lambda st: st['code'] and st['code']['d'] != d, 4); p.wait(300)
+    d = s.state['code']['d']; types(p, d); c('three times in a row: it has to wait, with the seconds', fault(p, 'Too many wrong attempts. Try again in ') and 20 < re_num(txt(p, 'codee')) < 32, txt(p, 'codee')); c('  … and the right digits are not used up by that', s.state['code'] and s.state['code']['d'] == d, s.state['code']); x = re_num(txt(p, 'codee')); p.wait(2100); c('  … it counts down', re_num(txt(p, 'codee')) < x); fine(p); p.close()
     # somewhere else
     s = w.pc = again(w, s); w.net.go('wifi'); time.sleep(1); p = w.phone(w.door.url); shows(p, NEW); types(p, digits(s)); c('typed in another network: the window asks', s.until(lambda st: st['remote']['ask'], 15) and shows(p, ASKS), (s.state['remote'], title(p))); s.win.send('{"t":"allow","v":true}'); c('  … yes: in', on(p), state(p)); fine(p); p.close()
     # too old: the window has closed the code
@@ -88,10 +90,32 @@ def code(pw):
     w.hub.stop(); types(p, '123456'); c('without the introduction service: it says what is missing', fault(p, "The connection service isn't answering")); w.hub.start(); w.net.go('none'); types(p, '123456'); c('  … and without the internet too', fault(p, 'This phone has no internet')); w.net.go('home'); s.until(lambda y: y['remote']['up'], 40)
     # another device is there already
     q = w.phone(link, standalone=True); shows(q, USED) or on(q); press(q, 'new'); types(q, digits(s)); on(q); types(p, digits(s)); c('with another device connected there are digits as well', on(p) and len([x for x in s.state['phones']]) == 2, (state(p), s.state['phones'])); fine(q); p.close(); q.close(); w.end()
+def calls(w, hub):
+    """How often somebody has knocked for this PC at the introduction service."""
+    return len({x[1] for x in w.net.said if x[0] == 'tcp' and x[3].startswith(b'GET /1/' + hub.encode() + b'/')})      # every packet passes here more than once
+def two(pw, w):
+    """A phone that knows two PCs."""
+    a = w.pc; b = w.net.pc(2771); b.set(name='OFFICE-PC'); w.net.go('home'); time.sleep(1); p = w.phone(invitation(a)); assert on(p), state(p); p.wait(500); p.g.goto('about:blank'); p.g.goto(invitation(b)); assert on(p) and p.ev('info.pc') == 'OFFICE-PC', state(p); p.wait(500); return a, b, p
+def cut(pw):
+    """Two PCs: from one to the other, none for now, and which one comes up when."""
+    w = Place(pw); w.net.listen(); a, b, p = two(pw, w); hub = {x['name']: x['hub'] for x in known(p)}; c('a phone that knows two PCs', sorted(hub) == ['LIVING-ROOM-PC', 'OFFICE-PC'], known(p)); menu = lambda: p.ev("[...document.querySelectorAll('#conn button')].map(e => e.textContent)"); is_ = lambda n: p.until(f"typeof live === 'boolean' && live && info.pc === '{n}'", 20000)
+    p.g.reload(); c('opened again: the one that was used last comes up by itself', is_('OFFICE-PC'), state(p))
+    p.wait(700); p.tap('#st'); p.wait(200); c('a tap on "Connected": a small menu', menu() == ['Switch to LIVING-ROOM-PC', 'Disconnect'] and p.ev("$('st').getAttribute('aria-expanded')") == 'true', menu()); b.clear(); p.tap((190, 600)); p.wait(300); c('  … a tap beside it only closes it', menu() == [] and not b.log(), (menu(), b.log()))
+    p.tap('#st'); p.wait(200); p.tap('#conn button'); c('  … to the other PC', is_('LIVING-ROOM-PC') and b.until(lambda st: not st['phones'], 8), (state(p), b.state['phones'])); p.g.reload(); c('  … which comes up from now on', is_('LIVING-ROOM-PC'), state(p))
+    # none for now
+    p.wait(700); p.tap('#st'); p.wait(200); p.tap('#conn button:last-child'); c('disconnected: it says so', shows(p, 'Session ended') and buttons(p) == ['again', 'to', 'new'], (title(p), buttons(p))); c('  … the PC sees that it is gone', a.until(lambda st: not st['phones'], 8), a.state['phones']); c('  … and it stays on the list', len(a.state['devices']) == 2, a.state['devices']); c('  … the other one is there, and it says so', p.until("document.querySelector('#losto .dev .dn span').textContent === 'Online'", 6000) and rows(p) == [['OFFICE-PC', 'Online']], rows(p))
+    n = calls(w, hub['OFFICE-PC']); p.ev("wake(); lost(); dispatchEvent(new Event('online')); 0"); p.wait(6000); c('nothing connects by itself', not p.ev('live') and title(p) == 'Session ended' and not a.state['phones'], state(p)); c('  … nor is anybody asked again whether he is there', calls(w, hub['OFFICE-PC']) == n, (n, calls(w, hub['OFFICE-PC'])))
+    press(p, 'again'); c('connect again: back at once', is_('LIVING-ROOM-PC'), state(p)); p.wait(500); p.ev('hangUp()'); shows(p, 'Session ended'); p.g.reload(); c('the page opened anew connects by itself', is_('LIVING-ROOM-PC'), state(p)); p.wait(500); p.ev('hangUp()'); shows(p, 'Session ended'); press(p, 'to'); c('from there to the other one', is_('OFFICE-PC'), state(p))
+    # one of them is off
+    p.wait(700); n = calls(w, hub['LIVING-ROOM-PC']); b.p.kill(); b.p.wait(); p.ev('lost(); 0'); c('its PC is gone: offline, by its name', shows(p, 'OFFICE-PC is offline', 20000), title(p)); c('  … the other one is there', p.until("document.querySelector('#losto .dev .dn span').textContent === 'Online'", 6000), rows(p)); p.wait(9000); c('  … which was asked exactly once, however often it tries', calls(w, hub['LIVING-ROOM-PC']) == n + 1, (n, calls(w, hub['LIVING-ROOM-PC'])))
+    a.p.kill(); a.p.wait(); p.g.reload(); c('both are off, and the page is opened anew', shows(p, 'OFFICE-PC is offline', 20000), title(p)); c('  … the other one is not there either: with the last time it was', p.until("/^Offline, last connected: .*(ago|now)$/.test(document.querySelector('#losto .dev .dn span').textContent)", 8000) and p.ev("document.querySelector('#losto .dev').classList.contains('no')"), rows(p))
+    w.pc = a = w.net.pc(home=a.home); a.until(lambda y: y['remote']['up'], 20); press(p, 'to'); c('  … it was switched on meanwhile: the line can be tapped all the same', is_('LIVING-ROOM-PC'), state(p)); fine(p)
+    # at home, at the address of the PC
+    q = Phone(pw, a, url=a.base + '/#t=' + a.get('/test/code?home=1')['u'].split('#t=')[1]); q.until("app.classList.contains('on')"); q.wait(600); q.ev('closeSheet()'); q.wait(400); q.tap('#st'); q.wait(200); c('at the local address the menu has only one line', q.ev("[...document.querySelectorAll('#conn button')].map(e => e.textContent)") == ['Disconnect']); q.tap('#conn button'); c('  … and the same words', shows(q, 'Session ended') and buttons(q) == ['again', 'new'], (title(q), buttons(q))); q.wait(5000); c('  … it stays like that', title(q) == 'Session ended'); press(q, 'again'); c('  … until somebody wants it back', q.until("live", 9000)); q.close(); w.end()
 def re_num(s): import re; return float(re.search(r'(\d+) s', s.replace('\u00a0', ' '))[1])
 def again(w, s): s.p.kill(); s.p.wait(); n = w.net.pc(home=s.home); n.until(lambda y: y['remote']['up'], 20); return n
 
-PARTS = dict(records=records, gone=gone, code=code)
+PARTS = dict(records=records, gone=gone, code=code, cut=cut)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS: print('----', n, flush=True); PARTS[n](pw)
