@@ -80,6 +80,7 @@ const GO = {
   send: page_('send', () => title(t('sendT')) + sendHtml(), bindSend), got: page_('got', () => title(t('clipShow')) + '<div id="inbox"></div>', () => drawInbox()), all: page_('all', () => title(say('all')) + CUTS.map(([k, l]) => cutHtml(k, l)).join('') + keyHtml(), bindCuts),
   dial: page_('dial', () => `<div id="pwbox"></div>${title(t('pick'))}${dialHtml()}<div class="eats">${eatHtml('timer', '', 'hold')}</div>`, bindPower), hands: page_('hands', () => title(say('hands')) + HANDS().map(([a, b]) => `<div class="r"><span>${esc(a)}</span><em>${esc(b)}</em></div>`).join('')), rest: page_('rest', restHtml, b => { bindSets(b); if (live) { counting = true; ask({ t: 'devs' }); } }),
   sub: () => askSub('sub'), lang: () => askSub('lang'), rate: () => turnRate(), mix: () => turnMix(), loop: () => turnLoop(), prev: then(() => act('Pprev')), next: then(() => act('Pnext')), b10: then(() => skip(-10000)), f10: then(() => skip(10000)), outs: () => askOuts(), sources: () => askSource(),
+  conn: page_('conn', () => title(info.pc) + places().map((p, i) => `<button class="r" data-pc="${i}">${icon('pc', 25)}<span>${esc(sayPc(p))}</span></button>`).join('') + row('cut', t('cutOff'), '', 'x'), b => { bind(b); const l = places(); $$('[data-pc]', b).forEach(e => { e.onclick = then(() => { closeSheet(); way.to(l[e.dataset.pc].id); }); }); }), cut: then(() => { closeSheet(); hangUp(); }),
 };
 function bind(b) { $$('[data-go]', b).forEach(e => { e.onclick = () => { GO[e.dataset.go](); if (e.closest('#p-list')) moreNow(); }; }); }
 const HANDS = () => [['slide', t('asPad')], ['tap', t('left')], ['tap2', t('right')], ['tap3', say('middle')], ['slide2', say('scrolls')], ['hold', t('right')], ['hold2', say('drags')], ['spread', say('zooms')]].map(([k, v]) => [say(k), v]);
@@ -93,7 +94,7 @@ const soon = () => W ? t({ sleep: 'willSleep', restart: 'willAgain' }[W.do] || '
 /* On the live screen it is the menu of that screen. */
 const menuHtml = () => S.view === 'scr'
   ? rowSeg('touch', 'how', [[true, t('asTouch')], [false, t('asPad')]]) + rowSeg('quality', 'quality', [[0, t('q0')], [1, t('q1')], [2, t('q2')]]) + ((info.mons || []).length > 1 ? rowSeg('mon', 'monitor', info.mons.map((m, i) => [i, String(i + 1)]), info.mons.indexOf(mon())) : '') + row('cuts', t('more'), waiting ? filesWait(waiting) : '', 'keys', true) + row('pad', t('exit'), '', 'x')
-  : row('play', t('play'), '', 'film') + row('scr', t('scr'), '', 'tv') + row('cuts', t('more'), waiting ? filesWait(waiting) : '', 'keys', true) + row('power', t('pwT'), soon(), 'power', true) + row('settings', t('settings'), '', 'gear');
+  : row('play', t('play'), '', 'film') + row('scr', t('scr'), '', 'tv') + row('cuts', t('more'), waiting ? filesWait(waiting) : '', 'keys', true) + row('power', t('pwT'), soon(), 'power', true) + row('settings', t('settings'), '', 'gear') + (live && info.pc ? row('conn', info.pc, t('on'), 'pc') : '');
 const menu = () => sheet(menuHtml, b => { bindRows(b); bind(b); }, null, 'menu');
 
 /* ---- the four keys ---- */
@@ -143,7 +144,7 @@ function placed() {
 
 /* ---- on and off ---- */
 function size() {
-  if (LAY !== layout) return; if (app.classList.contains('off')) $('stt').textContent = t('wait');      // it goes on trying
+  if (LAY !== layout) return;
   const c = $('lostc').querySelector('use'); if (c) c.setAttribute('href', '#ck');
   tall(); keyNow(); placed(); fits();
 }
@@ -169,7 +170,7 @@ function off_() {
   const was = up() && trail.length ? trail[trail.length - 1].id : '', view = S.view; stops.forEach(f => f()); app.classList.remove('sheet'); sheetGone = null;
   LAY = null; for (const [e, p, n] of moved.reverse()) p.insertBefore(e, n); moved = []; [key, line, float, list, bare, acts, shed].forEach(e => e.remove()); listed(false);
   app.classList.remove('song', 'web', 'line', 'told'); app.style.removeProperty('--ph'); delete $('sheet').dataset.in; $('sheetb').textContent = ''; trail = [];
-  $('none').firstElementChild.innerHTML = cookie('ckl', 116); drawMore(); if (app.classList.contains('off')) $('stt').textContent = t('off');
+  $('none').firstElementChild.innerHTML = cookie('ckl', 116); drawMore();
   go(view === 'scr' ? 'scr' : ['cuts', 'all', 'send', 'got'].includes(was) ? 'more' : view); if (ANEW[was]) ANEW[was](); else if (view === 'scr' && was === 'cuts') on.moreSheet();
 }
 return { on: on_, off: off_, size, film: filmNow, time: timeNow, layout };

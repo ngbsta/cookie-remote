@@ -26,3 +26,9 @@ const SAID = {
   es: (c, h) => (h === 1 ? 'a la' : 'a las') + '\u00a0' + c,
 };
 const when = (k, d) => { const c = d.toTimeString().slice(0, 5); return t(k, c, SAID[LANG] ? SAID[LANG](c, d.getHours(), d.getMinutes()) : c); };
+/* "now", "5 minutes ago", "yesterday", "3 weeks ago", as the language puts it */
+const RTF = {};
+function ago(ms) {
+  const f = RTF[LANG] || (RTF[LANG] = new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' })), s = Math.max(0, (Date.now() - ms) / 1000), day = d => new Date(d).setHours(0, 0, 0, 0), days = Math.round((day(Date.now()) - day(ms)) / 864e5);
+  return s < 60 ? f.format(0, 'second') : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : days < 1 || s < 21600 ? f.format(-Math.floor(s / 3600), 'hour') : days < 7 ? f.format(-days, 'day') : days < 31 ? f.format(-Math.floor(days / 7), 'week') : days < 365 ? f.format(-Math.floor(days / 30.5), 'month') : f.format(-Math.floor(days / 365), 'year');
+}

@@ -50,7 +50,7 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 #hz{position:absolute;left:0;top:-16px;width:100%;height:30px;pointer-events:none}
 #deck>*:not(#hz){position:relative}
 /* Should that strip appear all the same, it has the colour of the keys, so they seem to reach the edge. */
-@media (orientation:portrait),(min-height:600px){html:has(#app:not(.v-scr):not(.pair)){background:var(--land)}html:has(#app.v-scr.on){background:#04071a}}
+@media (orientation:portrait),(min-height:600px){html:has(#app:not(.v-scr):not(.out)){background:var(--land)}html:has(#app.v-scr.on){background:#04071a}}
 .only-pad,.only-play{display:none!important}
 #app.v-pad .only-pad,#app.v-play .only-play{display:grid!important}
 #clicks{grid-template-columns:1.5fr 1px 1fr;align-items:center;height:56px;margin:0 0 -4px}
@@ -142,18 +142,9 @@ html.home{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}@media (o
 @media (max-width:350px){.dial{padding:2px 8px 16px}.dial .btn{width:50px;height:50px;font-size:15px}#pwring{--d:160px}#pwdur{gap:5px;font-size:13.5px}#pwdur b{font-size:23px}}
 .soon{display:flex;align-items:center;gap:15px;padding:12px 12px 12px 14px;border-radius:24px;background:var(--big);margin-bottom:14px}.soon .ck{width:54px;height:54px}.soon div{flex:1;min-width:0}.soon b{display:block;font-size:18.5px;line-height:1.2}.soon small{color:var(--moon);font-size:14.5px}.soon .btn{min-height:50px;border-radius:17px}
 
-/* ---- no connection, first pairing ---- */
-#lost{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 30px 26px;overflow-y:auto}
-#app.off #lost,#app.pair #lost,#app.slow #lost{display:flex}
-/* what does not fit can be scrolled to, from its beginning */
-#app.off #lost{justify-content:flex-start}#app.off #lost::before,#app.off #lost::after{content:"";margin:auto}#lost:has(.tip) h1{text-wrap:balance}@media (max-width:599.98px),(max-height:599.98px){#lost:has(.tip) #lostc{display:none}}
-#lostc{margin-bottom:18px}#app.slow #lostc .ck{animation:roll 1.5s linear infinite}
-#lost h1{font-size:23px;line-height:1.2}#lost p,#none p,#smsg p,#shint span{text-wrap:balance}#lost p{color:var(--moon);margin-top:8px;max-width:310px}
-#codef{margin-top:20px;display:grid;justify-items:center}#codef[hidden]{display:none}
-#code{width:210px;height:58px;margin-top:12px;border-radius:18px;background:var(--key);box-shadow:inset 0 0 0 1.5px var(--line);text-align:center;font-size:29px;font-weight:600;letter-spacing:7px;padding-left:7px;-webkit-user-select:text;user-select:text}
-#code:focus{box-shadow:inset 0 0 0 2px var(--milk)}#code::placeholder{color:#51639f;opacity:1}
-.err{color:var(--warn)!important;min-height:22px;font-size:15px}
-#app.pair #tabs,#app.pair #deck,#app.pair #bpw,#app.pair #moon{display:none}#app.pair #views{grid-row:tabs/-1}
+/* ---- no connection: the screen for it (off.css) has the page to itself, but for the bar ---- */
+#none p,#smsg p,#shint span{text-wrap:balance}
+#app.out :is(#tabs,#deck,#bpw,#pwc){display:none}#app.out #views{grid-row:tabs/-1}
 
 /* ---- live screen: nothing but the picture, with the keys in the space it leaves free ---- */
 #scr{display:none;position:absolute;inset:0;background:#04071a;z-index:4}
@@ -211,8 +202,6 @@ html.droid #tp{color:transparent;font-family:monospace;letter-spacing:-1ch}
 .sl .ck{position:absolute;top:7px;left:calc(var(--p)*(100% - 30px));width:30px;height:30px;transform:rotate(calc(var(--p)*300deg))}
 /* the way from afar: a small mark in the bar, advice when there is none, the devices that have it */
 #road{display:none;color:var(--far)}#app.on #road:not(:empty){display:block}#road .i{display:block}
-#lostx{display:flex;flex-direction:column;gap:10px;width:100%;max-width:330px;margin-top:18px}#lostx:empty{display:none}
-.tip{padding:12px 16px;border-radius:15px;background:var(--key);text-align:start;font-size:15px;line-height:1.35}.tip b,.tip span{display:block}.tip span{margin-top:3px;color:var(--moon)}
 a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(--ink)}
 .fars{margin:12px 0 18px}.fars .win{gap:12px}.fars .win span{flex:1}.fars .win .fd{flex:none;width:auto;color:var(--moon)}.fars .btn{flex:none;padding:0 14px;font-size:15px}.btn.sure{background:var(--warn-bg);color:#f6c9d1}
 .note.calm{background:var(--key);color:var(--moon)!important}.note+.eats,.note+.soon{margin-top:10px}
@@ -244,7 +233,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 
 /* ---- sideways: sky on the left, keys on the right ---- */
 @media (orientation:landscape) and (max-height:599.98px){
-  #app:not(.pair){grid-template:auto minmax(0,1fr)/minmax(0,1fr) calc(304px + var(--sr));grid-template-areas:"tabs bar" "views deck";padding-top:max(var(--st),4px)}
+  #app:not(.out){grid-template:auto minmax(0,1fr)/minmax(0,1fr) calc(304px + var(--sr));grid-template-areas:"tabs bar" "views deck";padding-top:max(var(--st),4px)}
   #bar{padding:0 calc(4px + var(--sr)) 0 14px}#tabs{margin-left:var(--sl);max-width:430px;width:calc(100% - var(--sl));height:46px;align-items:center}#tabs button{padding-bottom:0;height:46px}#mark{bottom:4px}
   #deck::before{inset:0;border-radius:26px 0 0 0}
   #deck{grid-template-rows:minmax(46px,112px);padding:6px calc(10px + max(var(--sr) - 10px,0px)) calc(max(var(--sb) - 6px,8px)) 10px;gap:6px;align-content:end}
@@ -257,8 +246,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
   #app.typing:not(.v-scr) #bar{display:none}
   #type{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);padding:6px calc(10px + var(--sr)) 6px calc(10px + var(--sl));align-items:center}#strip .k{height:38px}
   #sheet{left:50%;right:auto;width:min(480px,calc(100% - var(--sl) - var(--sr)));transform:translate(-50%,103%)}#app.sheet #sheet{transform:translate(-50%,var(--dy,0))}
-  #lost{padding:4px 24px 12px}#app:not(.pair) #lost h1{max-width:calc(100% - var(--sl)*2 + 40px)}#app.pair #bar{padding-left:calc(14px + var(--sl))}#app.pair #lost{display:grid;grid-template:1fr auto auto 1.15fr/1fr 1fr;column-gap:40px;justify-items:center;padding:0 calc(20px + var(--sr)) 0 calc(20px + var(--sl))}#app.pair #lostc{align-self:end}#app.pair #lostb{align-self:start}#app.pair #codef{grid-area:1/2/-1/3;align-self:center;margin:0 0 30px}
-  #lostc{margin-bottom:10px}#lostc .ck{width:88px;height:88px}#lostx{flex-flow:row wrap;max-width:min(400px,calc(100% - var(--sl)*2 + 48px));margin-top:14px}#lostx>*{flex:1 1 auto}#lostx>.tip{flex-basis:100%}
+  #app.out #bar{padding-left:calc(14px + var(--sl))}
   /* --sn is the strip with the notch in its middle, --so the other one: that is where the tools go */
   #vbox{inset:0}#sbar{top:0;bottom:var(--sb);right:0;width:var(--so,58px);flex-direction:column;padding:6px 0}#app.nr #sbar{right:auto;left:0}
   #side{display:block;top:0;bottom:calc(max(var(--sb) - 6px,8px));left:0;width:var(--sn,72px);pointer-events:none}#app.nr #side{left:auto;right:0}#side .t,#side .vol{position:absolute;left:9px;right:9px;height:62px;pointer-events:auto;font-size:16px;background:var(--key);color:var(--moon);border-radius:18px}#side #xesc{top:14px}#side #xplay{bottom:6px}
@@ -306,7 +294,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
   #none{padding:0 14px 20px}#none p,#hint span:last-child{display:none}#none .ck{width:72px;height:72px}#none h1{font-size:20px}#nonef .btn{min-height:40px;padding:0 13px;font-size:15px}
   .scroll{padding-left:11px;padding-right:11px}.fav{font-size:13.5px}.cut button{font-size:13px;padding:5px 3px}.cut.six{grid-template-columns:repeat(4,1fr)}.two .btn{font-size:14.5px;gap:6px}.note2 .btn{padding:0 11px;font-size:14px}
   #sheetb{padding-left:14px;padding-right:14px}.row{flex-wrap:wrap;row-gap:6px}.seg button{min-width:0;padding:0 10px}.sl{width:120px}.soon{flex-wrap:wrap}.soon .btn{flex:1 0 100%}.eat{gap:10px;height:auto;min-height:76px;padding:8px 10px}.eat b{font-size:16.5px}.eat small{font-size:13px;hyphens:auto;overflow-wrap:anywhere}#stt{overflow:hidden;text-overflow:ellipsis}.dial{padding-left:4px;padding-right:4px}.dial .btn{width:42px;height:42px;font-size:12.5px}#pwring{--d:132px}.fld2{grid-template-columns:minmax(0,1fr) 70px}.steps li{gap:10px}
-  #lost{padding:8px 16px 20px}#lost h1{font-size:20px}#code{width:190px;font-size:25px}#sbar{left:4px!important;right:4px!important}#sbar .ib{width:42px}#sbar #xmode{padding:0 10px;font-size:13px}
+  #sbar{left:4px!important;right:4px!important}#sbar .ib{width:42px}#sbar #xmode{padding:0 10px;font-size:13px}
 }
 @media (max-width:260px){#tabs button{font-size:12px}}
 /* sideways the keyboard leaves nothing but a slit: that belongs to the field that is being typed into */
@@ -344,7 +332,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 }
 /* wide enough for one line on top */
 @media (min-width:820px) and (min-height:600px){
-  #app:not(.pair){grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "views" "deck"}
+  #app:not(.out){grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "views" "deck"}
   #bar{height:56px}#tabs{grid-area:bar;width:min(470px,52%);align-self:center;z-index:3}#mark{bottom:2px}
   #app.on #bar:has(#pwc:not([hidden])) #ms{display:none}
 }
@@ -363,3 +351,9 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 @media (min-width:600px) and (min-height:600px) and (max-height:920px){#views{--share:48%}#app.idle #views{--share:42%}#app:not(.art) #ttl{font-size:27px;-webkit-line-clamp:2}}
 /* a low one gives up some of the height of its keys */
 @media (min-width:600px) and (min-height:600px) and (max-height:760px){#deck{grid-template-rows:48px auto auto auto;row-gap:6px}#clicks,#clicks button{height:48px}.k{height:40px}#keys{row-gap:6px}.t,#vol{height:60px}#bar{height:50px}}
+
+/* ---- the menu under "Connected". What lies around it only closes it ---- */
+#more_{display:none;margin-left:-5px;color:var(--far)}#app.on #more_{display:block}
+#conn{position:absolute;z-index:32;left:calc(14px + var(--sl));top:calc(var(--st) + var(--top,6px) + 44px);display:grid;gap:3px;max-width:min(330px,calc(100% - 28px));padding:7px;border-radius:17px;background:var(--big);box-shadow:0 10px 34px #050a20b0,0 0 0 1px #ffffff12}
+#conn::before{content:"";position:fixed;inset:0;z-index:-1}
+#conn button{position:relative;display:flex;align-items:center;gap:12px;min-height:46px;padding:6px 16px 6px 12px;border-radius:11px;font-size:16px;font-weight:600;text-align:start;overflow-wrap:anywhere}#conn button:active{background:var(--press)}#conn .i{color:var(--moon)}

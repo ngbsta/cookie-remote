@@ -130,7 +130,17 @@ on.me = v => {
 };
 $('bpw').addEventListener('click', () => { buzz(); powerSheet(); }); $('pwc').addEventListener('click', () => { buzz(); powerSheet(); });
 $('bset').addEventListener('click', () => { buzz(); settings(); });
-$('st').addEventListener('click', settings);
+
+/* ---- the small menu under "Connected": to another PC that this phone knows, or to none for now. A tap anywhere else only closes it ---- */
+const places = () => (way.pcs ? way.pcs() : []).filter(p => !p.me && !p.gone), sayPc = p => t('goPc', p.name || 'PC');
+function connMenu(is) {
+  const e = $('conn'); if (is !== e.hidden) return; e.hidden = !is; $('st').setAttribute('aria-expanded', is); if (!is) { if (e.contains(document.activeElement)) $('st').focus({ preventScroll: true }); e.textContent = ''; return; }
+  const l = places(), line = (i, s, n = '') => `<button role="menuitem" data-n="${n}">${icon(i, 20)}<span>${esc(s)}</span></button>`; e.innerHTML = l.map((p, i) => line('pc', sayPc(p), i)).join('') + line('x', t('cutOff'));
+  $$('button', e).forEach(b => { b.onclick = () => { const p = l[b.dataset.n]; buzz(); connMenu(false); if (p) way.to(p.id); else hangUp(); }; });
+}
+$('st').addEventListener('click', () => { buzz(); connMenu($('conn').hidden); }); $('conn').addEventListener('click', e => { if (e.target === $('conn')) connMenu(false); });
+$('conn').addEventListener('keydown', e => { const l = $$('button', $('conn')), n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (e.key === 'Escape') connMenu(false); else if (n) { e.preventDefault(); l[(l.indexOf(document.activeElement) + n + l.length) % l.length].focus(); } });
+after('state', () => { if (!live) connMenu(false); });
 
 /* ---- the paired devices, also from here: one of them may be lost ---- */
 after('no', closeSheet);      // nothing may lie on top of what is said then
@@ -166,7 +176,7 @@ function language() {
   LANG = [S.lang, store.get('pclang', ''), ...host.languages].find(l => LANGS[l]) || 'en';
   document.documentElement.lang = LANG; paint(); showCorr(); drawVol();
   const c = ['on', 'off', 'pair', 'slow', 'wait'].find(x => app.classList.contains(x)) || 'wait', m = $('ms').textContent;
-  state(c, why); $('ms').textContent = m; if (c === 'off' && why === 'blocked') showBlocked();
+  connMenu(false); state(c, why, off.more, off.why === 'late' ? 'late' : ''); $('ms').textContent = m; if (c === 'off' && why === 'blocked') showBlocked();
   if (P) on.now({ ...P, on: true, pos: playPos() });
   if (on.language) on.language();
   if (app.classList.contains('sheet')) sheetAnew();

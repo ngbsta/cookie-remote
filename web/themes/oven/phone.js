@@ -12,17 +12,17 @@ function on_() {
   card = el('#ov-card', $('pl')); photo = el('', card, 'img'); photo.alt = ''; el('', card, 'span');
   fire = new Burner($('vol')); hob = new Hob($('pad')); coverOf = ''; film(); vol(); size(); sheet_();
 }
-function off() { clearInterval(timer); timer = 0; if (ov) ov.remove(); if (card) card.remove(); if (fire) fire.off(); if (hob) hob.off(); ov = card = fire = hob = null; trays = []; $('ttl').classList.remove('lng'); document.querySelectorAll('.ov-num').forEach(e => e.remove()); }
+function off() { clearInterval(timer); timer = 0; if (ov) ov.remove(); if (card) card.remove(); if (fire) fire.off(); if (hob) hob.off(); ov = card = fire = hob = null; trays = []; $('ttl').classList.remove('lng'); document.querySelectorAll('.ov-num').forEach(e => e.remove()); app.classList.remove('ov-bare'); }
 /* the door takes the room between the tabs and the title */
 function size() {
   if (!ov) return;
-  const r = e => e.getBoundingClientRect(), pair = app.classList.contains('pair'), lost = !live && (pair || /\b(off|slow)\b/.test(app.className)), play = shows('play') && live, idle = !P || lost, top = (!pair && r($('tabs')).bottom || r($('bar')).bottom) + 3, pl = r($('pl'));      // without a PC the oven is off
+  const r = e => e.getBoundingClientRect(), full = app.classList.contains('out'), lost = !live && /\b(off|pair|slow)\b/.test(app.className), play = shows('play') && live, idle = !P || lost, top = (!full && r($('tabs')).bottom || r($('bar')).bottom) + 3, pl = r($('pl'));      // without a PC the oven is off
   const wide = innerWidth > innerHeight, side = (wide && !roomy() || roomy() && !wide) && play && P && r($('art'));      // sideways the door stands beside the title
   const pane = roomy() && play ? r($('v-play')) : { left: 0, right: innerWidth };      // on a tablet the player has only a part of the page
   let end = side ? side.bottom + 2 : lost ? r($('lost').querySelector('h1')).top - 14 : play && P ? r($('meta')).top - 12 : play ? r($('none').querySelector('h1')).top - 14 : 0; const h = end - top, show = (play || lost) && h > 76;
-  door.style.display = show ? '' : 'none'; card.classList.toggle('alone', !show); hob.show(shows('pad') && live);
+  door.style.display = show ? '' : 'none'; app.classList.toggle('ov-bare', lost && !show); card.classList.toggle('alone', !show); hob.show(shows('pad') && live);
   if (show) {
-    const mid = wide && !side ? r($(lost ? 'lost' : 'none').querySelector('h1')) : 0, dw = side ? side.width + 10 : wide && !(roomy() && play) ? Math.min(h * 2.1, (pair ? innerWidth * .46 : r($('deck')).left) - 12) : pane.right - pane.left - 12;
+    const mid = wide && !side ? r($(lost ? 'lost' : 'none').querySelector('h1')) : 0, dw = side ? side.width + 10 : wide && !(roomy() && play) ? Math.min(h * 2.1, (full ? innerWidth * .46 : r($('deck')).left) - 12) : pane.right - pane.left - 12;
     door.style.left = (side ? side.left - 6 : wide && !(roomy() && play) ? mid.left + mid.width / 2 - dw / 2 : pane.left + 6) + 'px'; door.style.width = dw + 'px'; door.style.top = top + 'px'; door.style.height = h + 'px'; const w = dw - 18, ih = h - 18, pw = Math.max(w, ih * ASPECT), ph = pw / ASPECT;
     pic.style.width = pw + 'px'; pic.style.height = ph + 'px'; pic.style.top = -clamp((ph - ih) * .34, 0, ph - ih) + 'px';      // the lamp above, the glowing element below
     door.className = 'ov-door' + (lost && app.classList.contains('slow') ? ' ov-cool ov-try' : idle ? ' ov-cool' : !P.play && !ended ? ' ov-rest' : '');

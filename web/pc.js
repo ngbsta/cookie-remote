@@ -47,12 +47,7 @@ const here = () => st.phones.length <= 4 ? st.phones : [...st.phones.slice(0, 3)
 
 /* ---- the devices: who is paired, who is here right now. Every line keeps its element, so a name that is being typed survives whatever the PC has to tell ---- */
 let devsOpen = false, renaming = '', sureOf = '';
-const lines = {}, RTF = {};
-/* "now", "5 minutes ago", "yesterday", "3 weeks ago", as the language puts it */
-function ago(ms) {
-  const f = RTF[LANG] || (RTF[LANG] = new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' })), s = Math.max(0, (Date.now() - ms) / 1000), day = d => new Date(d).setHours(0, 0, 0, 0), days = Math.round((day(Date.now()) - day(ms)) / 864e5);
-  return s < 60 ? f.format(0, 'second') : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : days < 1 || s < 21600 ? f.format(-Math.floor(s / 3600), 'hour') : days < 7 ? f.format(-days, 'day') : days < 31 ? f.format(-Math.floor(days / 7), 'week') : days < 365 ? f.format(-Math.floor(days / 30.5), 'month') : f.format(-Math.floor(days / 365), 'year');
-}
+const lines = {};
 function line(d) {
   const e = document.createElement('div'); e.className = 'dev'; e.dataset.d = d.id;
   e.innerHTML = `<i class="dk"></i><div class="dn"><b></b><span></span></div><button class="lk sq dr" data-a="rename">${icon('pen', 17)}</button><button class="lk sq dx" data-a="remove">${icon('bin', 18)}</button>`;
