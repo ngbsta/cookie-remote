@@ -1,4 +1,4 @@
-# The little page that remote access begins with (door/, see docs/remote.md) is at cookimote.github.io, and the repository of that name builds it from here.
+# The little page that a phone opens (door/, see docs/remote.md) is at cookimote.github.io, and the repository of that name builds it from here.
 # Until 3.0 its address was ngbsta.github.io/cookimote. This keeps a page there that takes its phones along to the new address, from the branch "pages".
 name: Old address of the little page
 on:

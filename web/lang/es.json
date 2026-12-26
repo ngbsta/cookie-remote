@@ -311,7 +311,7 @@
     "icon1": "Quita este icono de la pantalla de inicio.",
     "icon2": "Abre la página de Cookimote en Safari. Si tu PC tampoco se abre ahí, escanea el código QR del PC.",
     "icon3": "Cuando el PC esté conectado, toca Compartir.",
-    "icon4": "Elige \"Añadir a pantalla de inicio\" y abre el icono nuevo una vez en casa.",
+    "icon4": "Elige \"Añadir a pantalla de inicio\" y abre el icono nuevo una vez en el mismo día.",
     "devL": "Dispositivos vinculados",
     "linkT": "Este enlace es solo para un icono de la pantalla de inicio"
   },
@@ -396,7 +396,7 @@
     "e:far-none": "%1 no encontró un camino directo a distancia",
     "e:far-strict": "%1 no encontró un camino directo: el router de aquí da otra dirección a cada conexión",
     "e:far-failed": "Falló una conexión a distancia: %1",
-    "e:far-unsafe": "Acceso remoto desactivado: esta versión ya no es segura",
+    "e:far-unsafe": "Sin conexiones desde fuera: esta versión ya no es segura",
     "e:net-new": "Red nueva: los teléfonos esperan tu respuesta",
     "e:touch-failed": "Windows rechazó un toque (%1)",
     "e:no-touch": "Este PC no admite toques, se envían clics",

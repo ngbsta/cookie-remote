@@ -25,7 +25,7 @@ final class Phones: XCTestCase {
     var text: String { json("/get")["text"] as? String ?? "" }
     var devices: Int { ((json("/state")["devices"] as? [Any]) ?? []).count }
     func clear() { ask("/set?j=" + enc("{\"text\":\"\",\"clear\":1}")) }
-    func check(_ name: String, _ ok: Bool, _ info: String = "") { ask("/check?name=\(enc(name))&ok=\(ok ? 1 : 0)&info=\(enc(info))") }
+    func check(_ name: String, _ ok: Bool, _ info: @autoclosure () -> String = "") { ask("/check?name=\(enc(name))&ok=\(ok ? 1 : 0)&info=\(ok ? "" : enc(info()))") }
     func shot(_ name: String) { ask("/shot?n=\(name)", XCUIScreen.main.screenshot().pngRepresentation) }
     func rest(_ s: Double) { RunLoop.current.run(until: Date(timeIntervalSinceNow: s)) }
     func until(_ s: Double, _ f: () -> Bool) -> Bool { let e = Date(timeIntervalSinceNow: s); while Date() < e { if f() { return true }; rest(0.2) }; return f() }
@@ -35,8 +35,12 @@ final class Phones: XCTestCase {
     func tap(_ label: String) -> Bool { let e = thing(label); guard e.waitForExistence(timeout: 6) else { return false }; e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); rest(0.6); return true }
     func at(_ x: Double, _ y: Double) -> XCUICoordinate { page.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
     func drag(_ a: XCUICoordinate, _ b: XCUICoordinate) { a.press(forDuration: 0.03, thenDragTo: b, withVelocity: .default, thenHoldForDuration: 0.05) }
-    /// What stands on the page, or on whatever else, in one line.
-    func words(_ of: XCUIElement? = nil) -> String { (of ?? page.webViews.firstMatch).descendants(matching: .any).allElementsBoundByIndex.prefix(400).filter { $0.label != "" }.reduce(into: [String]()) { if $0.last != $1.label { $0.append($1.label) } }.joined(separator: " | ") }
+    /// What stands on the page, or on whatever else, in one line. Of one moment, as things may come and go while they are read.
+    func words(_ of: XCUIElement? = nil) -> String {
+        guard let all = try? (of ?? page.webViews.firstMatch).snapshot() else { return "nothing" }; var l = [String]()
+        func walk(_ e: XCUIElementSnapshot) { if !e.label.isEmpty && l.last != e.label { l.append(e.label) }; e.children.forEach(walk) }
+        walk(all); return l.joined(separator: " | ")
+    }
     func connected() -> Bool { until(12) { (self.json("/get")["phones"] as? Int ?? 0) > 0 } }
     func turn(_ o: UIDeviceOrientation) { XCUIDevice.shared.orientation = o; rest(2) }
 
@@ -61,7 +65,7 @@ final class Phones: XCTestCase {
     func testPhone() {
         continueAfterFailure = true; quiet()
         print("OPENED", ask("/open?u=" + enc(ask("/link"))))
-        check("connects", connected(), page.debugDescription); rest(2); shot("1-name")
+        check("connects", connected(), words()); rest(2); shot("1-name")
         check("is asked for a name", thing("Done").exists); print("PAGE", page.webViews.firstMatch.debugDescription)
         done(); rest(1); shot("3-pad"); check("one more on the list", devices >= 2, "\(devices)")
 

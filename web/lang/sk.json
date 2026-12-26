@@ -311,7 +311,7 @@
     "icon1": "Odstráňte túto ikonu z plochy.",
     "icon2": "V Safari otvorte stránku Cookimote. Ak sa počítač neotvorí ani tam, naskenujte QR kód na počítači.",
     "icon3": "Keď bude počítač pripojený, klepnite na Zdieľať.",
-    "icon4": "Vyberte „Pridať na plochu“ a novú ikonu raz otvorte doma.",
+    "icon4": "Vyberte „Pridať na plochu“ a novú ikonu do jedného dňa raz otvorte.",
     "devL": "Spárované zariadenia",
     "linkT": "Tento odkaz je len pre ikonu na ploche"
   },
@@ -396,7 +396,7 @@
     "e:far-none": "%1: priame spojenie na diaľku sa nenadviazalo",
     "e:far-strict": "%1: priame spojenie sa nenadviazalo, tunajší router dáva každému spojeniu inú adresu",
     "e:far-failed": "Spojenie na diaľku zlyhalo: %1",
-    "e:far-unsafe": "Vzdialený prístup je vypnutý: táto verzia už nie je bezpečná",
+    "e:far-unsafe": "Spojenia zvonka sú vypnuté: táto verzia už nie je bezpečná",
     "e:net-new": "Nová sieť: telefóny čakajú na vašu odpoveď",
     "e:touch-failed": "Windows odmietol dotyk (%1)",
     "e:no-touch": "Tento počítač neprijíma dotyk, posielajú sa kliknutia",

@@ -57,8 +57,8 @@ read along or change anything.
 
 **Keys that cannot be carried away.** On the phone the private key is made by the browser and never leaves it: no script can read it. On the PC it is locked with Windows' own protection for the user's account (DPAPI).
 
-**The little page is the weak spot.** Whoever can change it can use the PCs of those who open it. So it is small, loads nothing from anywhere else (its content security policy forbids it), and is built from this repository. The account that can
-write to this repository needs two-factor authentication. It has an address of its own, because other pages under the same one could not read the keys, but they could use them. Until 3.0 it was at
+**The little page is the weak spot.** Whoever can change it can use the PCs of those who open it. So it is small, loads nothing from anywhere else (its content security policy forbids it), and is built from this repository. So it is
+as safe as the account that can write to this repository. It has an address of its own, because other pages under the same one could not read the keys, but they could use them. Until 3.0 it was at
 `ngbsta.github.io/cookimote`. The page there takes its phones along to the new address, so nobody has to give permission again.
 
 **A lost phone.** Taken off the list it is out at once, everywhere, and so is what it had for an icon. Every other paired phone can do that too, from anywhere.

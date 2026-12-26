@@ -311,7 +311,7 @@
     "icon1": "Bu simgeyi ana ekrandan sil.",
     "icon2": "Safari'de Cookimote sayfasını aç. PC'n orada da açılmazsa PC'deki QR kodu okut.",
     "icon3": "PC'ne bağlanınca Paylaş'a dokun.",
-    "icon4": "\"Ana Ekrana Ekle\"yi seç, sonra yeni simgeyi evdeyken bir kez aç.",
+    "icon4": "\"Ana Ekrana Ekle\"yi seç, sonra yeni simgeyi bir gün içinde bir kez aç.",
     "devL": "Eşleşen cihazlar",
     "linkT": "Bu bağlantı sadece ana ekran simgesi için"
   },
@@ -396,7 +396,7 @@
     "e:far-none": "%1 uzaktan denedi, doğrudan bağlantı kurulamadı",
     "e:far-strict": "%1 doğrudan bağlanamadı: buradaki modem her bağlantıya ayrı adres veriyor",
     "e:far-failed": "Uzaktan bağlantı kurulamadı: %1",
-    "e:far-unsafe": "Uzaktan erişim kapatıldı: bu sürüm artık güvenli değil",
+    "e:far-unsafe": "Dışarıdan bağlantı kapatıldı: bu sürüm artık güvenli değil",
     "e:net-new": "Yeni ağ: telefonlar cevabını bekliyor",
     "e:touch-failed": "Windows bir dokunuşu kabul etmedi (%1)",
     "e:no-touch": "Bu PC dokunma kabul etmiyor, tıklama gönderiliyor",

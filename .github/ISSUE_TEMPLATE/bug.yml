@@ -18,7 +18,7 @@ body:
     id: where
     attributes:
       label: Where was the phone?
-      options: ["At home, in the same Wi-Fi as the PC", "Somewhere else, with remote access", "It has nothing to do with that"]
+      options: ["At home, in the same Wi-Fi as the PC", "Somewhere else, over the internet", "It has nothing to do with that"]
   - type: textarea
     id: log
     attributes:

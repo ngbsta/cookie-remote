@@ -311,7 +311,7 @@
     "icon1": "Entferne dieses Symbol vom Home-Bildschirm.",
     "icon2": "Öffne in Safari die Seite von Cookimote. Geht dein PC auch dort nicht auf, scanne den QR-Code am PC.",
     "icon3": "Sobald dein PC verbunden ist, tippe auf „Teilen“.",
-    "icon4": "Wähle „Zum Home-Bildschirm“ und öffne das neue Symbol einmal zu Hause.",
+    "icon4": "Wähle „Zum Home-Bildschirm“ und öffne das neue Symbol einmal, noch am selben Tag.",
     "devL": "Gekoppelte Geräte",
     "linkT": "Dieser Link ist nur für ein Symbol auf dem Home-Bildschirm"
   },
@@ -396,7 +396,7 @@
     "e:far-none": "%1 fand von unterwegs keinen direkten Weg",
     "e:far-strict": "%1 fand keinen direkten Weg: Der Router hier gibt jeder Verbindung eine andere Adresse",
     "e:far-failed": "Eine Verbindung von unterwegs schlug fehl: %1",
-    "e:far-unsafe": "Fernzugriff aus: Diese Version ist nicht mehr sicher",
+    "e:far-unsafe": "Verbindungen von außen sind aus: Diese Version ist nicht mehr sicher",
     "e:net-new": "Neues Netzwerk: Handys warten auf deine Antwort",
     "e:touch-failed": "Windows hat eine Berührung abgelehnt (%1)",
     "e:no-touch": "Dieser PC nimmt keine Berührungen an, es werden Klicks gesendet",
