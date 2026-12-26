@@ -113,8 +113,11 @@ pub fn main() {
 pub fn system_lang() -> &'static str {
     crate::lang::from_windows(crate::util::test_switch("COOKIMOTE_LANGID").and_then(|v| v.parse().ok()).unwrap_or(0x409))
 }
+/// Its name in the network. Nobody finds this one, so a test may give it one that is there.
+static NAME: Mutex<String> = Mutex::new(String::new());
 pub fn pc_name() -> String {
-    "LIVING-ROOM-PC".into()
+    let n = NAME.get();
+    if n.is_empty() { "LIVING-ROOM-PC".into() } else { n.clone() }
 }
 pub fn addresses() -> Vec<Ipv4Addr> {
     std::env::var("COOKIMOTE_IP").ok().map(|v| v.split(',').filter_map(|a| a.parse().ok()).collect()).unwrap_or_else(|| vec![Ipv4Addr::LOCALHOST])
@@ -580,6 +583,7 @@ pub fn test(path: &str, q: &Request) -> String {
                     *(match k.as_str() { "locked" => &mut p.locked, "cloud" => &mut p.cloud, _ => &mut p.picks }) = l;
                 }
                 "row" => p.row = x == true,
+                "name" => *NAME.get() = x.as_str().unwrap_or("").into(),
                 "seen" => p.seen = x == true,
                 "anim" | "shape" => set_screen(k, x.as_u64().unwrap_or(0) as u32),
                 "clear" => p.log.clear(),

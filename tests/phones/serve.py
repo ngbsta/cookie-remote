@@ -24,11 +24,11 @@ NEW = json.dumps(dark('NAME', '<p>the new one</p>')); ODD = dict(plain=dark('Pla
 # ---- files from the PC, and what the simulated phone keeps of them ----
 FILES = tempfile.mkdtemp(); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); PDF = b'%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
 def make(name):
-    """A file of that name. What is in it depends on the ending, and "210M film.mp4" is as large as it says."""
+    """A file of that name. What is in it depends on the ending, "210M film.mp4" is as large as it says, and "YouTube.mp4" is a film in VP9, which the photos of an iPhone refuse."""
     p = os.path.join(FILES, name); big = re.match(r'(\d+)M ', name)
     with open(p, 'wb') as f:
         if big: f.write(os.urandom(1 << 20)); f.truncate(int(big[1]) << 20)
-        elif name.startswith(('fetih', 'YouTube')): b = open(os.path.join(ROOT, 'lab.mp4'), 'rb').read(); f.write(b)
+        elif name.startswith('YouTube'): f.write(open(os.path.join(ROOT, 'tests', 'phones', 'vp9.mp4'), 'rb').read())
         else: f.write(PDF if name.endswith('.pdf') else open(os.path.join(ROOT, *(('web', 'wake.mp4') if name.endswith('.mp4') else ('assets', 'icons', 'phone-512.png'))), 'rb').read() if name.endswith(('.png', '.mp4')) else name.encode() * 500)
     return p
 def kept(phone):
@@ -75,7 +75,6 @@ if __name__ == '__main__':
             elif u.path == '/through': ways[0] = 1; s.say('')
             elif u.path == '/end':
                 if not ways[0]: bad.append(END); print('FAIL ', END, flush=True)
-                time.sleep(3); print('--- what the phone told'); [print('     ', x.rstrip()[:1100], flush=True) for x in open(os.path.join(pc.home, 'cookimote.log'), encoding='utf-8') if '  phone' in x or '  remote' in x]
                 s.say('\n'.join(bad)); print(f'{len(bad)} failed', flush=True); threading.Thread(target=lambda: (pc.stop(), hasattr(pc, 'hub') and pc.hub.stop(), os._exit(1 if bad else 0))).start()      # or the next test finds its place taken
             else: s.say('?')
         def do_POST(s):

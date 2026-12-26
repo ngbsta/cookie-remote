@@ -268,32 +268,6 @@ final class Phones: XCTestCase {
         for b in ["Allow", "Allow Full Access", "Allow Access to All Photos", "OK"] where home.alerts.buttons[b].firstMatch.exists { home.alerts.buttons[b].firstMatch.tap(); rest(2) }
         check("  … and the phone has kept it", until(20) { self.kept.count >= was + more }, "\(kept.suffix(5)) \(was)"); shot(tag + "4-after"); alive(what)
     }
-
-    /// What comes after a tap on "Get", for a while: the menu, or nothing.
-    func look(_ tag: String, _ what: String, _ files: [String], _ how: [String], early: Bool = false) {
-        let was = kept.count; give(files.joined(separator: "|")); let there = thing("Get").waitForExistence(timeout: 15); if !early { rest(2) }; shot(tag + "1"); let t0 = Date(); _ = tap("Get")
-        let came = until(25) { self.menu }; let t = -t0.timeIntervalSinceNow; rest(1.5); shot(tag + "2")
-        note("\(what): notice \(there), menu \(came) after \(String(format: "%.1f", t)) s; page: \(words(page).prefix(260))")
-        if came {
-            let w = pick(how); note("   picked '\(w)'"); rest(3); if w == "Save to Files" { save() }
-            for b in ["Allow", "Allow Full Access", "Allow Access to All Photos", "OK"] where home.alerts.buttons[b].firstMatch.exists { note("   alert: \(b)"); home.alerts.buttons[b].firstMatch.tap(); rest(2) }
-        }
-        _ = until(12) { self.kept.count > was }; rest(2); shot(tag + "3"); note("   kept \(kept.count - was); page now: \(words(page).prefix(260))")
-        check("\(what)", came && kept.count > was, words(page))
-        for b in ["Cancel", "Not now", "Close"] where thing(b).exists { note("   tap on \(b)"); _ = tap(b) }; rest(1)
-        note("   and then: \(words(page).prefix(200))")
-    }
-    func testTwice() {
-        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }; quiet()
-        ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(150) { self.far > 0 }, words()); rest(3); done(); rest(1)
-        let i = icon("Cookimote", "f"); check("there is an icon", i.exists, words(home)); guard i.exists else { return through() }; safari.terminate(); _ = until(30) { self.far == 0 }; open(i, "g0"); check("the icon is in", until(60) { self.far > 0 }, words(web)); page = web; rest(3); done(); _ = tap("Later"); rest(1)
-        look("ga", "1 a photo", ["IMG_0001.png"], ["Save Image"])
-        look("gb", "2 a film in VP9, into the photos", ["YouTube.mp4"], ["Save Video"])
-        look("gc", "3 another photo", ["IMG_0002.png"], ["Save Image"])
-        look("gd", "4 a film in VP9, into the files", ["YouTube 2.mp4"], ["Save to Files"])
-        look("ge", "5 another photo", ["IMG_0003.png"], ["Save Image"])
-        through()
-    }
     func testFiles() {
         continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }; quiet()
         ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(150) { self.far > 0 }, words()); rest(3); done(); rest(1)
@@ -308,6 +282,12 @@ final class Phones: XCTestCase {
         take("fd", "a photo, from the icon", ["IMG_0001.png"], ["Save Image"], 1)
         take("fe", "30 photos at once", (1...30).map { "Bild \($0).png" }, ["Save 30 Images", "Save 30 Items"], 30)
         take("ff", "a film", ["Film.mp4"], ["Save Video", "Save to Files"], 1)
+        // One that its photos refuse. The menu offers to put it there, nothing comes of it, and the phone may not even say so. That holds up neither the page nor the next file.
+        let had = kept.count; give("YouTube.mp4"); check("a film in VP9: it says that Photos refuses it", says("Photos refuses"), words()); rest(1); shot("fv1-notice"); _ = tap("Get"); _ = until(45) { self.menu }; rest(1.5); shot("fv2-menu"); let v = pick(["Save Video"]); note("the menu offered '\(v)'"); rest(4)
+        for b in ["OK", "Cancel", "Close"] where web.alerts.buttons[b].firstMatch.exists { note("the phone says: \(words(web.alerts.firstMatch))"); web.alerts.buttons[b].firstMatch.tap(); rest(1) }
+        if menu { note("its menu is still open"); shut() }; rest(1); shot("fv3-after"); let ask1 = thing("Done").exists, busy = thing("Cancel").exists; note("kept \(kept.count - had), asks how it was: \(ask1)"); check("  … and nobody is left waiting", !busy, words())
+        if ask1 { _ = tap("Save"); _ = until(20) { self.menu }; let w = pick(["Save to Files"]); check("  … once more, into the files", w != "", words(page)); rest(3); save(); check("  … and the phone has kept it", until(20) { self.kept.contains { $0.0.contains("YouTube") } }, "\(kept.suffix(3))"); rest(2); if thing("Done").exists { _ = tap("Done") } } else if thing("Later").exists { _ = tap("Later") }
+        take("fw", "a photo after it", ["IMG_0009.png"], ["Save Image"], 1)
         take("fg", "a document", ["-Vertrag & Anlage %20 (2).pdf"], ["Save to Files"], 1)
         take("fh", "a kind nobody knows", ["ohne Namen.xyzq"], ["Save to Files"], 1)
         // As much as the page takes into its hands, and then more than that.

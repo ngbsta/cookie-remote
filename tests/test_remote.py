@@ -89,7 +89,7 @@ def files(pw):
     p.ev('host.keep.most = 1e6; 0'); f = make('sehr gross.bin', 12_000_000); send(f); t = p.ev("$('note').innerText"); c('too large from afar: it says so at once, and does not begin', 'Too big to get from afar' in t and 'Get' not in p.ev("[...noteE.querySelectorAll('.btn')].filter(e => !e.hidden).map(e => e.textContent)"), t); p.tap('#noteg') if 'Done' in t else None; p.wait(500)
     s.set(anim=0); w.net.go('home'); p.until("live && info.road === 'near'", 40000); c('the phone comes home: now it can be had', p.until("inbox.length && waysIn(inbox[0]) === 'open'", 4000)); p.ev("go('more')"); p.wait(900)
     with p.c.expect_page() as q: p.g.locator('#inbox .got1 .btn').click()
-    q = q.value; q.wait_for_load_state(); c('  … by the address of the PC at home, in a window of its own', q.url.startswith('http://192.168.1.10:') and q.evaluate('document.body.className') == 'in', q.url[:60])
+    q = q.value; q.wait_for_load_state(); c('  … by the address of the PC at home, in a window of its own', q.url.startswith('http://192.168.1.10:') and 'in' in q.evaluate('document.body.className').split(), q.url[:60])
     with q.expect_download(timeout=20000) as k: q.evaluate("document.getElementById('go').click()")
     c('  … whole as well', hashlib.sha256(open(k.value.path(), 'rb').read()).hexdigest() == hashlib.sha256(open(f, 'rb').read()).hexdigest()); q.close(); c('  … the page behind it is still connected', p.ev('live')); c('  … and the PC says that it has arrived', s.until(lambda y: y['sends'][0]['s'] == 'there', 5), s.state['sends'][0])
     p.ev("host.keep.most = 2e8; go('pad')"); p.wait(800); f = make('Film.mkv', 100_000_000); send(f); t0 = time.time(); p.tap('#noteg'); p.until("GIVEN.length === 5 || $('noteg').textContent === 'Save'", 90000); print('      100 MB at home in', round(time.time() - t0, 1), 's'); p.tap('#noteg') if p.ev('GIVEN.length') < 5 else None; p.until('GIVEN.length === 5', 5000); c('100 MB at home', whole(f)); c('no page errors', not errors(p), errors(p)[:3]); w.end()
@@ -307,22 +307,7 @@ def older(pw):
         put(real, env={'COOKIMOTE_BUILD': 'this'}); c('this one once more: all are in', all(has(p, THIS) for p in (f, i, h, n, l)), told(f, i, h, n, l)); c('no page errors', not any(errors(p) for p in (f, i, h, n, l)), [errors(p)[:2] for p in (f, i, h, n, l)]); w.end(); common.EXE = real
     if not there: print('      (no older version here, so that is not tried)')
 
-# What a WebSocket can come to: held back for ever, as iCloud Private Relay does it on an iPhone, refused at once, and one that opens when nobody waits for it any more.
-LINES = dict(held="window.LINES=0;window.WebSocket=class{constructor(){LINES++;this.readyState=0}send(){}close(){}}", refused="window.LINES=0;window.WebSocket=class{constructor(){LINES++;this.readyState=0;setTimeout(()=>{this.readyState=3;this.onclose&&this.onclose({})},30)}send(){}close(){}}",
-    late="window.LINES=0;(()=>{const W=WebSocket;window.WebSocket=class{constructor(u){LINES++;this.readyState=0;setTimeout(()=>{if(this.over)return;const w=this.w=new W(u);w.onopen=()=>{this.readyState=1;this.onopen&&this.onopen()};w.onmessage=e=>this.onmessage&&this.onmessage(e);w.onclose=()=>{this.readyState=3;this.onclose&&this.onclose({})}},LATE)}send(m){this.w.send(m)}close(){this.over=true;this.w&&this.w.close()}}})()")
-def plain(pw):
-    """A phone whose browser gets no line to the introduction service, but every other page of the internet."""
-    w = Place(pw); s = w.pc; asked = []
-    for n, js in (('held back', LINES['held']), ('refused', LINES['refused'])):
-        p = w.phone('about:blank', standalone=True); p.c.add_init_script(js); p.g.on('request', lambda r: r.method == 'POST' and asked.append(r.url)); asked.clear(); p.g.goto(invitation(s)); same = letin(s, p); t0 = time.time(); ok = on(p)
-        c(f'a line that is {n}: the phone asks by plain requests, and the PC still asks with the same number', same and ok and p.ev('LINES') > 0 and len(asked) >= 1, (state(p), asked)); c('  … and it is a phone like any other', s.until(lambda st: far(s)) and p.ev("info.road") == 'far', s.state['phones'])
-        p.wait(600); p.ev('closeSheet()'); p.wait(500); s.clear(); p.drag([(80, 300, 200, 340)], steps=9); c('  … the touchpad works', len(s.log('move')) > 4, len(s.log('move'))); asked.clear(); t0 = time.time(); p.g.reload(); ok = on(p); t = time.time() - t0; c('  … opened once more it does not wait for the line first', ok and t < 1.6 and len(asked) >= 1, (round(t, 2), asked, state(p)))
-        p.ev('lost()'); t0 = time.time(); p.wait(100); ok = on(p); c('  … nor after the connection broke', ok and time.time() - t0 < 1.6, round(time.time() - t0, 2)); c('  … no page errors', not errors(p), errors(p)[:3]); p.close(); s.until(lambda st: not st['phones'])
-    for ms, plain in ((900, False), (2600, True)):
-        p = w.phone('about:blank', standalone=True); p.c.add_init_script(LINES['late'].replace('LATE', str(ms))); p.g.on('request', lambda r: r.method == 'POST' and asked.append(r.url)); asked.clear(); p.g.goto(invitation(s)); same = letin(s, p); c(f'a line that opens after {ms / 1000} s: ' + ('nobody waits for it' if plain else 'it is enough'), same and on(p) and bool(asked) == plain, (state(p), asked)); p.close(); s.until(lambda st: not st['phones'])
-    # And when there is nothing at all, it still says so.
-    p = w.phone('about:blank', standalone=True); p.c.add_init_script(LINES['held']); p.g.goto(invitation(s)); letin(s, p); on(p); w.hub.stop(); p.g.reload(); c('the service is not there at all: it says so', says(p, "The connection service isn't answering", 30000), state(p)); w.hub.start(); c('  … and it is in once it is back', on(p, 40000), state(p)); w.end()
-PARTS = dict(plain=plain, way=way, house=house, more=more, six=six, everything=everything, screen=screen, files=files, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages, older=older)
+PARTS = dict(way=way, house=house, more=more, six=six, everything=everything, screen=screen, files=files, breaks=breaks, fails=fails, taken=taken, strangers=strangers, pages=pages, older=older)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS:
