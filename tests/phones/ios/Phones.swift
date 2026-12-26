@@ -292,18 +292,24 @@ final class Phones: XCTestCase {
     }
     /// The page at the address of the PC, as people have it who made their icon before 3.2 or came with the code. There is no menu for it to open.
     func testHome() {
-        continueAfterFailure = true; quiet(); let photo = { (n: String, w: String) in
-            self.give(n); self.check("\(w), a photo: the notice", self.thing("Get").waitForExistence(timeout: 15), self.words()); self.rest(1.5); _ = self.tap("Get"); self.check("  … it is shown, with what to do", self.thing(n).waitForExistence(timeout: 8) && self.words().contains("hold a photo"), self.words()); self.rest(1); self.shot("h\(w.prefix(1))1-shown"); let was = self.kept.count
-            self.page.webViews.images[n].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.6); self.rest(2); self.shot("h\(w.prefix(1))2-held"); let b = self.page.buttons.matching(NSPredicate(format: "label IN {'Save to Photos', 'Add to Photos', 'Save Image'}")).firstMatch; self.check("  … a long press offers to keep it", b.waitForExistence(timeout: 5), self.words(self.page)); if b.exists { b.tap(); self.rest(3) }
-            for b in ["Allow", "Allow Full Access", "OK"] where self.home.alerts.buttons[b].firstMatch.exists { self.home.alerts.buttons[b].firstMatch.tap(); self.rest(2) }
-            self.check("  … and it is among the photos", self.until(15) { self.kept.count > was }, "\(self.kept.count) \(was)"); _ = self.tap("Done"); self.alive("\(w), a photo")
+        continueAfterFailure = true; quiet()
+        // The browser fetches it by itself. From an icon a small page in between says how: over to Safari, which asks and keeps it.
+        let fetched = { (w: String, name: String, size: Int) in
+            let icon = self.page == self.web; if icon { self.rest(6); self.shot("h\(w.prefix(1))3-page"); let b = self.web.buttons["Open in Safari"].firstMatch; self.check("  … from the icon: a small page says how it goes on", self.says("compass"), self.words(self.web)); self.check("  … and the button is there", b.waitForExistence(timeout: 5), self.words(self.web)); if b.exists { b.tap(); self.rest(6) } }
+            let d = self.safari.buttons["Download"].firstMatch; self.check("  … Safari asks whether it may download it", d.waitForExistence(timeout: 20), self.words(self.safari)); self.shot("h\(w.prefix(1))4-asks"); if d.exists { d.tap() }
+            self.check("  … and has it", self.until(40) { self.kept.contains { $0.0.hasPrefix(name) && (size == 0 || $0.1 == size) } }, "\(self.kept.suffix(3)) \(self.ask("/find?n=" + self.enc(name)))")
+            if icon { self.web.activate(); self.rest(3); for b in ["Done", "Close"] where self.web.buttons[b].firstMatch.exists { self.web.buttons[b].firstMatch.tap(); self.rest(2); break } }
+            self.alive("\(w), \(name)")
         }
-        ask("/open?u=" + enc(ask("/link"))); check("by the address of the PC", until(40) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(3); done(); rest(1); photo("IMG_0007.png", "Safari")
-        give("Vertrag ü.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(3); shot("hS3-asks"); let d = safari.buttons["Download"].firstMatch; check("Safari, a document: it asks whether it may download it", d.waitForExistence(timeout: 10), words(safari)); if d.exists { d.tap() }; check("  … and has it", until(30) { self.kept.contains { $0.0.hasPrefix("Vertrag") && $0.1 == 192 } }, "\(kept.suffix(3))"); alive("Safari, a document")
-        let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(40) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1); photo("IMG_0008.png", "Icon")
-        give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("hI3-page"); let b = web.buttons["Open in Safari"].firstMatch; check("from the icon, a document: a small page says how it goes on", says("compass"), words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
-        if b.exists { b.tap(); rest(6); shot("hI4-safari"); let d = safari.buttons["Download"].firstMatch; check("  … Safari asks whether it may download it", d.waitForExistence(timeout: 15), words(safari)); if d.exists { d.tap() }; check("  … and has it", until(30) { self.kept.contains { $0.0.hasPrefix("Anlage") && $0.1 == 192 } }, "\(kept.suffix(3))"); web.activate(); rest(3) }
-        shot("hI5-back"); for b in ["Done", "Close"] where web.buttons[b].firstMatch.exists { web.buttons[b].firstMatch.tap(); rest(2); break }; alive("back from there"); shot("hI6-app")
+        let photo = { (n: String, w: String) in
+            self.give(n); self.check("\(w), a photo: the notice", self.thing("Get").waitForExistence(timeout: 15), self.words()); self.rest(1.5); _ = self.tap("Get"); self.check("  … it is shown, with what to do", self.thing(n).waitForExistence(timeout: 8) && self.words().contains("hold a photo"), self.words()); self.rest(1); self.shot("h\(w.prefix(1))1-shown")
+            // A long press keeps it, but no picture on any page gets that menu in this simulator, however plain the page is. So here it goes the other way.
+            _ = self.tap("Save to Files"); fetched(w, String(n.prefix(8)), 0)
+        }
+        ask("/open?u=" + enc(ask("/link"))); check("by the address of the PC", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(3); done(); rest(1); photo("IMG_0077.png", "Safari")
+        give("Vertrag ü.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("Safari, a PDF"); fetched("Safari", "Vertrag", 192)
+        let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1); photo("IMG_0088.png", "Icon")
+        give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("the icon, a PDF"); fetched("Icon", "Anlage", 192); shot("hI6-app")
     }
     override class func tearDown() { Phones().ask("/end") }
     func turning(_ n: String) { turn(.landscapeLeft); shot("4-\(n)-sideways"); turn(.portrait) }

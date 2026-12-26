@@ -57,6 +57,7 @@ pub fn run(s: TcpStream, rest: Vec<u8>, ip: IpAddr, agent: &str) -> io::Result<(
     };
     let a = app();
     let ses = Session::new(out, &p.device, hmac(&p.secret, &format!("http:{}", p.nonce))[..32].to_string(), hmac(&p.secret, &format!("cover:{}", p.nonce)));
+    ses.set_at(Some(ip));
     if !p.device.is_empty() {
         a.seen(&p.device, &p.key, Some(ip));
     }
