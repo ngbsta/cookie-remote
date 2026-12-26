@@ -141,8 +141,8 @@ const host = (() => {
         wish = close();
       });
       // The same on a slow phone. And what ended while something else lay over the page is only heard of afterwards.
-      const free = () => setTimeout(() => { if (document.fullscreenElement) cover = false; }, 3000); addEventListener('focus', free); addEventListener('blur', () => { if (file()) wish = cover = true; });
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) return free(); cover = true; if (file()) wish = true; });
+      const clear = () => setTimeout(() => { if (document.fullscreenElement) cover = false; }, 3000); addEventListener('focus', clear); addEventListener('blur', () => { if (file()) wish = cover = true; });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) return clear(); cover = true; if (file()) wish = true; });
     },
     /* How much of the page a keyboard leaves free, if the browser says `h`. While the page has the whole screen Chrome on Android gets that wrong: it takes the phone's own bar at
        the bottom off the height of the keyboard, although the page reaches below that bar, and before version 159 it says nothing of the strip for passwords and cards that it lays
