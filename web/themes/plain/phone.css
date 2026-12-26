@@ -164,7 +164,7 @@ html.plain #app.kb:not(.typing) #deck{display:none}html.plain #app.kb:not(.typin
 }
 @media (max-width:299.98px){
   html.plain{--m:8px;--g:5px}html.plain #deck{grid-template-columns:44px 44px minmax(0,1fr) 48px}html.plain #vol .end{width:24px}html.plain #vol b{font-size:14px}html.plain #vol .end .i{width:18px;height:18px}html.plain #p-key>.ck{width:36px;height:36px}html.plain .favs,html.plain .cut{grid-template-columns:repeat(2,1fr)}html.plain .row:has(.sl){flex-wrap:wrap;gap:0 14px}html.plain .row:has(.sl)>span:first-child{flex:1 0 100%}html.plain .row .sl{flex:1 1 0;width:auto}html.plain #app:not(.song) #art{max-height:calc((100vw - 40px)*.5625)}html.plain .dial{grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;padding-left:0;padding-right:0}html.plain .dial .btn{width:44px}html.plain #pwring{--d:138px}
-  html.plain #note .btn{padding:4px;font-size:14px}html.plain .note2>div:not(.drop){grid-template-columns:1fr}html.plain #lost h1{font-size:19px;overflow-wrap:anywhere}html.plain .fars .btn{flex:0 1 auto;padding:4px 10px;font-size:14px;line-height:1.15;white-space:normal}
+  html.plain #note .btn{padding:4px;font-size:14px}html.plain .note2>div:not(.drop){grid-template-columns:1fr}html.plain #lost h1{font-size:19px;overflow-wrap:anywhere}html.plain .fars .btn{flex:0 1 auto;padding:4px 10px;font-size:14px;line-height:1.15;white-space:normal}html.plain #sheetb .seg button{padding:0 5px;font-size:13px}
 }
 
 /* ---- sideways, and on a tablet: one row of keys, and cards above them ---- */
