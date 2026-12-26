@@ -316,7 +316,13 @@ final class Phones: XCTestCase {
         }
         ask("/open?u=" + enc(ask("/link"))); check("by the address of the PC", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(3); done(); rest(1); photo("IMG_0077.png", "Safari")
         give("Vertrag ü.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("Safari, a PDF"); fetched("Safari", "Vertrag", 192)
-        let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1); photo("IMG_0088.png", "Icon")
+        let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1)
+        // Where the network knows no other name of the PC, iOS 26 puts the small page in the place of this one, without anything around it.
+        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion > 18 {
+            give("Notiz.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); let b = thing("‹ Cookimote"); check("from the icon, no other name of the PC: a small page with a way back", b.waitForExistence(timeout: 12) && !says("compass"), words()); shot("hI2-bare")
+            if b.exists { _ = tap("‹ Cookimote") }; rest(3); alive("Icon, back from there"); if thing("Later").exists { _ = tap("Later") }
+        }
+        ask("/name"); web.terminate(); rest(2); open(i, "hJ"); check("the icon is in, and the PC has a name", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); rest(5); if thing("Later").exists { _ = tap("Later"); rest(1) }; photo("IMG_0088.png", "Icon")
         give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("the icon, a PDF"); fetched("Icon", "Anlage", 192); shot("hI6-app")
         through()
     }

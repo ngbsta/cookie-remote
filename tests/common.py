@@ -64,9 +64,9 @@ class Server:
     def __exit__(s,*a): s.stop()
 class Phone:
     """A page with iPhone size, touch and safe areas."""
-    def __init__(s,pw,srv,size=MINI,safe=SAFE,lang='en-GB',url=None,scale=3,standalone=True,browser=None,ua=None):
+    def __init__(s,pw,srv,size=MINI,safe=SAFE,lang='en-GB',url=None,scale=3,standalone=True,browser=None,ua=None,screen=None):
         s.srv=srv; s.own=browser is None; s.b=browser or pw.chromium.launch(args=['--no-proxy-server','--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks'])
-        s.c=s.b.new_context(viewport=size,device_scale_factor=scale,is_mobile=True,has_touch=True,locale=lang,user_agent=ua or 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1')
+        s.c=s.b.new_context(viewport=size,screen=screen or size,device_scale_factor=scale,is_mobile=True,has_touch=True,locale=lang,user_agent=ua or 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1')
         if standalone: s.c.add_init_script("Object.defineProperty(navigator,'standalone',{value:true})")
         s.g=s.c.new_page(); s.errors=[]; s.g.on('pageerror',lambda e:s.errors.append(str(e))); s.g.on('console',lambda m:s.errors.append(m.text) if m.type=='error' else None)
         s.cdp=s.c.new_cdp_session(s.g)

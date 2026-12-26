@@ -58,6 +58,7 @@ if __name__ == '__main__':
             elif u.path[1:] in ODD: b = ODD[u.path[1:]].encode(); s.send_response(200); s.send_header('Content-Type', 'text/html'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
             elif u.path == '/invite': pc.wide(True); s.say(next((x for x in (pc.get('/test/code')['u'] for _ in range(40)) if '#i=' in x or time.sleep(.2)), '') if os.environ.get('MINIFLARE') else '')
             elif u.path == '/wide': pc.wide(True); s.say('')
+            elif u.path == '/name': pc.set(name=subprocess.run(['scutil', '--get', 'LocalHostName'], capture_output=True, text=True).stdout.strip()); s.say('')      # one that this network knows, as it knows that of a PC
             elif u.path == '/send': pc.get('/test/send?j=' + urllib.parse.quote(json.dumps([make(n) for n in q['l'].split('|')]))); s.say('')
             elif u.path == '/note': print('     ', q['s'], flush=True); s.say('')
             elif u.path == '/kept': s.say(dict(l=kept(phone), mem=memory()))

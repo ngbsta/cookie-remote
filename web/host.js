@@ -18,7 +18,7 @@ const host = (() => {
   if (droid) { let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(note, 500); }; document.body.append(probe); note(); soon(); addEventListener('resize', soon); }      // on the way into the whole screen and out of it nothing is right
   // Another link that is opened in the tab in which this page stands only changes what comes after the #, and no browser loads the page again for that. What this page writes there itself is not heard here.
   addEventListener('hashchange', () => { if (/^#[imtk]=/.test(location.hash)) location.reload(); });
-  let film = null, want = false, lock = null, gave = 0;      // gave: when a file was handed to the browser last
+  let film = null, want = false, lock = null, gave = 0, asked = null;      // gave: when a file was handed to the browser last. asked: the whole screen, until the browser has answered
   const play = () => film.play().catch(() => {});      // refused without a touch: the next one tries again
   for (const k of ['touchend', 'click']) document.addEventListener(k, () => { if (want && film && film.paused) play(); }, { passive: true });
   return {
@@ -102,26 +102,38 @@ const host = (() => {
       });
     },
     /* Files that came from the PC, into the place where this phone keeps such things. No page can put anything there by itself, and how it goes depends on the browser:
-         hand(files)   the phone's own menu with the files in it, as in any other app. An iPhone has that, on a page with https, for somebody who has just tapped.
-                       Promises "" if something was done with them, else "late" (the tap was too long ago), "no" (closed again), "never" (not with such files) or "failed"
+         hand(files, after)  the phone's own menu with the files in it, as in any other app. An iPhone has that, on a page with https, for somebody who has just tapped.
+                       Promises "" if something was done with them, else "late" (the tap was too long ago), "no" (closed again), "never" (not with such files), "lost" (it is not there,
+                       and the phone says nothing about it: if it does later on, and something was done with them, `after` is called) or what the browser calls it, if it does not want to
          put(file)     among the downloads. Everything but an iPhone does that. Promises when the next one may come: a browser that has something to ask forgets one while its question is up
          single(files) one at a time, each with a tap of its own, because the browser has a question for every one of them and loses a file when the next one begins meanwhile. Brave asks where
                        to put it and does not even take the focus away for that. Chrome without https asks whether to keep it, but for pictures, films and sound
-         open(at)      the browser fetches it by itself from this address, and the page stays where it is. aside: that needs a window of its own, and so an address that is not the one of this page
+         open(at)      the browser fetches it by itself from this address, and the page stays where it is. aside: that needs a window of its own, and so another name of the PC than the one of this page
          most          how many bytes a page may hold in its hands for one of the first two
          warns(way)    whether the browser may call it insecure, if it goes that way: "put", or "open", which never has https */
     keep: (() => {
       const safe = window.isSecureContext, apple = pad || kind === 'iPhone', aside = safe || (apple && home);
-      const press = (href, more) => { gave = Date.now(); const a = Object.assign(document.createElement('a'), { href, ...more }); document.body.append(a); a.click(); a.remove(); };
+      // What the browser asks about a file ends the whole screen. If that happens while the page is still getting it, the browser never gives it again. So one waits for the other.
+      const press = async (href, more) => { if (asked) await Promise.race([asked, new Promise(r => setTimeout(r, 2000))]); gave = Date.now(); const a = Object.assign(document.createElement('a'), { href, ...more }); document.body.append(a); a.click(); a.remove(); };
+      /* At times an iPhone never says that its menu is closed, or does not even open it, and from then on it opens none for the same window any more. An empty window beside this one still
+         gets one. It has to be there before the tap, so there is always one to spare. */
+      const windows = [window], spare = () => { if (windows.length > 1) return; const f = document.createElement('iframe'); f.className = 'aside'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); document.body.append(f); windows.push(f.contentWindow); };
+      async function menu(files, after, again) {
+        const t0 = Date.now(), its = (async w => { try { await w.navigator.share({ files }); return ''; } catch (e) { return e; } })(windows[0]); spare();
+        // While it is open nobody can touch the page.
+        let away; const gone = new Promise(r => { away = () => { if (Date.now() - t0 > 1500) r('lost'); }; });
+        addEventListener('pointerdown', away, true); const r = await Promise.race([its, gone]); removeEventListener('pointerdown', away, true);
+        if (r === 'lost') { windows.shift(); its.then(e => { if (!e && after) after(); }); return r; }
+        if (r && r.name === 'InvalidStateError' && !again) { windows.shift(); return menu(files, after, true); }
+        return r && ({ AbortError: 'no', NotAllowedError: 'late' }[r.name] || `${r.name}: ${r.message}`);
+      }
+      if (apple && safe && navigator.canShare) setTimeout(spare, 2500);
       return {
         aside, single: files => !apple && (!!navigator.brave || (chrome > 0 && !safe && files.some(f => !/^(image|video|audio)\//.test(f[2])))), most: apple ? 200 << 20 : 500 << 20, warns: way => !apple && chrome > 0 && (!safe || way === 'open'),
-        hand: apple && safe && navigator.canShare && (async files => {
-          if (!navigator.canShare({ files })) return 'never';
-          try { await navigator.share({ files }); return ''; } catch (e) { return { AbortError: 'no', NotAllowedError: 'late' }[e.name] || 'failed'; }
-        }),
+        hand: apple && safe && navigator.canShare && ((files, after) => navigator.canShare({ files }) ? menu(files, after) : Promise.resolve('never')),
         put: !apple && (async file => {
           // The page loses the focus while a question is up: from the second file on, whether there may be several at once.
-          const u = URL.createObjectURL(file), had = document.hasFocus(), t = Date.now(); let away = 0; press(u, { download: file.name }); setTimeout(() => URL.revokeObjectURL(u), 120000);
+          const u = URL.createObjectURL(file), had = document.hasFocus(), t = Date.now(); let away = 0; await press(u, { download: file.name }); setTimeout(() => URL.revokeObjectURL(u), 120000);
           do { await new Promise(r => setTimeout(r, 350)); if (had && !document.hasFocus()) away = Date.now(); } while (away && Date.now() - away < 1500 && Date.now() - t < 90000);
         }),
         open(at) { press(at + (aside ? '?page=1' : apple ? '?keep=1' : ''), aside ? { target: '_blank', rel: 'noopener' } : {}); },
@@ -133,12 +145,16 @@ const host = (() => {
     full(close) {
       const d = document.documentElement; if (!droid || home || !d.requestFullscreen) return;
       let wish = true, was = 0, cover = false, left = 0; const file = () => Date.now() - gave < 30000, size = () => Math.min(screen.width, screen.height);      // the longer side is not the same in every browser with and without the bars
-      document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); cover = false; }, () => {}); }, { passive: true });
+      // A moment later, when it is known whether this very touch has handed over a file. The next one will do then.
+      document.addEventListener('touchend', () => setTimeout(() => {
+        if (!wish || asked || document.fullscreenElement || Date.now() - gave < 2000) return;
+        asked = d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); cover = false; }, () => {}).finally(() => { asked = null; });
+      }, 250), { passive: true });
       document.addEventListener('fullscreenchange', async () => {
         // A browser that asks something about a file, or opens it in another app, ends it as well, and nobody wanted that. That comes at once, or the page has no focus a moment later.
         const over = () => !document.fullscreenElement && !document.hidden && size() === was; if (!over() || cover || (file() && (navigator.brave || Date.now() - gave < 4000))) return;
         if (file()) for (let i = 0; i < 4; i++) { await new Promise(r => setTimeout(r, 300)); if (!over() || !document.hasFocus()) return; }
-        wish = close(); left = Date.now();
+        wish = close() || file(); left = Date.now();      // a slow phone asks later than that
       });
       addEventListener('resize', () => { if (size() !== was && Date.now() - left < 3000) wish = true; });      // unfolded: some versions say that only afterwards
       // The same on a slow phone. And what ended while something else lay over the page is only heard of afterwards.
