@@ -44,6 +44,8 @@ final class Phones: XCTestCase {
         func walk(_ e: XCUIElementSnapshot) { if !e.label.isEmpty && l.last != e.label { l.append(e.label) }; e.children.forEach(walk) }
         walk(all); return l.joined(separator: " | ")
     }
+    /// The four digits on the page, as somebody hears them who cannot see them: one after the other.
+    func said(_ n: String) -> Bool { thing(n.map { String($0) }.joined(separator: " ")).waitForExistence(timeout: 8) }
     func connected() -> Bool { until(12) { (self.json("/get")["phones"] as? Int ?? 0) > 0 } }
     func turn(_ o: UIDeviceOrientation) { XCUIDevice.shared.orientation = o; rest(2) }
 
@@ -126,10 +128,10 @@ final class Phones: XCTestCase {
         continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }
         let has = { (s: String) in self.page.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch }; quiet()
         // Somebody got the link that is meant for an icon.
-        let first = devices; ask("/open?u=" + enc(ask("/iconlink"))); check("the link for an icon in Safari: it says what it is", has("only for a Home Screen icon").waitForExistence(timeout: 40), words()); shot("r0-link"); check("  … and lets nobody in", far == 0 && devices == first, "\(json("/state")["phones"] ?? "") \(devices) \(first)")
+        let first = devices; ask("/open?u=" + enc(ask("/iconlink"))); check("the link for an icon in Safari: it is worth nothing there, and there is a way on", has("This invitation has expired").waitForExistence(timeout: 40) && thing("New connection").exists, words()); shot("r0-link"); check("  … and lets nobody in", far == 0 && devices == first, "\(json("/state")["phones"] ?? "") \(devices) \(first)")
         // A network nobody has said anything about: one question.
         ask("/trust?v=0"); let u = ask("/invite"); ask("/open?u=" + enc(u)); var digits = ""
-        check("not on a trusted network: the PC asks", until(60) { digits = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return digits != "" }, "\(u.prefix(40)) \(json("/state")["remote"] ?? "") \(words())"); rest(1); shot("r1-number"); check("  … the same number on both", digits != "" && thing(digits).exists, digits); ask("/deny"); rest(2); ask("/trust?v=1"); rest(1)
+        check("not on a trusted network: the PC asks", until(60) { digits = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return digits != "" }, "\(u.prefix(40)) \(json("/state")["remote"] ?? "") \(words())"); rest(1); shot("r1-number"); check("  … the same number on both", digits != "" && said(digits), digits); ask("/deny"); rest(2); ask("/trust?v=1"); rest(1)
         // At home: the code is all.
         ask("/open?u=" + enc(ask("/invite"))); check("at home: in, without a question", until(40) { self.far > 0 }, words()); rest(3); shot("r2-in"); check("  … the way to an icon comes at once", thing("Add to Home Screen").exists, words()); let all = devices
         // With the instructions open.
@@ -154,6 +156,24 @@ final class Phones: XCTestCase {
         ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(60) { self.far > 0 }, words()); rest(3); done(); shot("s1-closed"); let all = devices, a = icon("Cookimote", "s"); check("there is an icon", a.exists, words(home)); guard a.exists else { return }
         safari.activate(); rest(1); let old = ask("/iconlink"), new = ask("/iconlink?h=13"); check("  … the invitation is a new one now", old != new && new != ""); ask("/open?u=" + enc(ask("/door"))); rest(6); safari.terminate(); _ = until(30) { self.far == 0 }
         opened(a, "without the instructions, after Safari got a new one", all, "sf"); web.terminate(); check("closed, and gone", until(30) { self.far == 0 }); open(a, "sg"); check("opened again it is in at once", until(20) { self.far > 0 }); _ = shows("sg")
+        through()
+    }
+    /// An icon that knows no PC, as one whose memory was emptied. The six digits let it in where it stands: nobody has to take it off the home screen and make it anew. Then it is taken off the list and asks
+    /// to come back, and somebody disconnects it for a while.
+    func testNew() {
+        continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }; quiet(); let field = { self.page.webViews.textFields.firstMatch }
+        ask("/open?u=" + enc(ask("/door"))); check("Safari knows no PC: a place for the digits", until(60) { self.thing("New connection").exists && field().exists }, words()); rest(1); shot("n0-new")
+        let i = icon("Cookimote", "n"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); let all = devices; open(i, "n1"); page = web
+        check("the icon knows none either", until(60) { self.thing("New connection").exists && field().exists }, words(web)); rest(2); shot("n1-new"); let d = ask("/digits"), keys = page.keyboards.firstMatch
+        for _ in 0..<3 where !keys.exists { field().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); _ = keys.waitForExistence(timeout: 8) }; check("the keyboard comes up", keys.exists); rest(1); shot("n2-keys"); let whole = home.frame, at = field().frame
+        check("  … and leaves the field in sight", at.minY > 40 && at.maxY < keys.frame.minY + 1, "\(at) \(keys.frame) \(whole)"); for c in d { let k = keys.keys[String(c)]; if k.exists { k.tap() } else { field().typeText(String(c)) } }
+        check("the digits let it in where it stands", d.count == 6 && until(40) { self.far > 0 }, "\(d) \(json("/state")["remote"] ?? "") \(words(web))"); check("  … without a question, as one more on the list", devices == all + 1, "\(devices) \(all)"); let t = shows("n3"); check("  … and the page is on the screen", t < 12, "\(t)"); rest(2); done(); shot("n3-in")
+        web.terminate(); check("closed, and gone", until(30) { self.far == 0 }); open(i, "n4"); check("opened again it is in at once", until(30) { self.far > 0 }, words(web)); _ = shows("n4"); rest(2)
+        ask("/remove"); check("taken off the list: it says so", until(20) { self.thing("Pairing removed").exists }, words(web)); rest(1); shot("n5-removed"); check("  … it asks for access", tap("Request access")); var n = ""
+        check("  … the window asks", until(20) { n = ((self.json("/state")["remote"] as? [String: Any])?["ask"] as? [String: Any])?["n"] as? String ?? ""; return n != "" }, words(web)); rest(1); shot("n6-asks"); check("  … the same number on both", n != "" && said(n), "\(n) \(words())"); ask("/allow"); check("  … yes: it is in again", until(30) { self.far > 0 }, words(web)); rest(2); done()
+        let on = { self.page.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Connected'")).firstMatch }; check("the word Connected can be touched", on().waitForExistence(timeout: 8), words(web)); on().coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap(); rest(1); shot("n7-menu")
+        check("  … a small menu", tap("Disconnect"), words(web)); check("  … it is disconnected", until(12) { self.thing("Session ended").exists } && until(12) { self.far == 0 }, words(web)); rest(5); check("  … and stays so", far == 0); shot("n8-ended")
+        web.terminate(); rest(1); open(i, "n9"); check("opened anew it connects by itself", until(30) { self.far > 0 }, words(web)); _ = shows("n9")
         through()
     }
     func opened(_ icon: XCUIElement, _ how: String, _ all: Int, _ tag: String) {

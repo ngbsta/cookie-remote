@@ -1,0 +1,36 @@
+/* ---- the screen while there is no connection, see off.js. In the page that comes from the PC and in the little one on the internet ---- */
+#lost{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;text-align:center;padding:6px 24px calc(22px + var(--sb,env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+/* what does not fit can be scrolled to, from its beginning */
+#lost::before,#lost::after{content:"";flex:1 0 0}
+#app:is(.off,.pair,.slow) #lost{display:flex}
+#app.out #lost{grid-row:1/-1}
+#losta,#lostx{width:100%;max-width:380px;flex:none}
+#losta{display:grid;justify-items:center}
+#lostc .ck{display:block;width:98px;height:98px}#app.slow #lostc .ck{animation:roll 1.5s linear infinite}
+#lost h1{margin-top:14px;font-size:23px;line-height:1.2;text-wrap:balance;overflow-wrap:anywhere}
+#lostb,#lostw{margin:8px auto 0;max-width:310px;color:var(--moon);text-wrap:balance;overflow-wrap:anywhere}#lostb:empty{display:none}
+#lostn{position:relative}#lostn b{display:block;margin:18px -9px 0 0;font-size:60px;line-height:1;font-weight:700;letter-spacing:9px;color:var(--milk)}
+#losto{display:grid;gap:10px;margin-top:20px}#losto:empty{display:none}
+:where(#losto a){color:inherit;text-decoration:none}#losto .btn{min-height:50px;padding:6px 16px;border-radius:15px;font-size:16px;line-height:1.25;text-align:center}#losto .btn.ghost{min-height:44px;margin-top:-6px}
+.tip{padding:12px 16px;border-radius:15px;background:var(--key);text-align:start;font-size:15px;line-height:1.35}.tip b,.tip span{display:block}.tip span{margin-top:3px;color:var(--moon)}
+/* the PCs. Those that are not there step back, but one of them may just have been switched on */
+#lost h2{margin:14px 0 -2px;font-size:14px;line-height:1.4;font-weight:600;color:var(--moon);text-align:start}
+#lost .dev{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;margin-bottom:-2px;padding:5px 14px 5px 11px;border-radius:17px;background:var(--key);text-align:start;color:var(--moon)}#lost .dev:active{background:var(--big)}#lost .dev.no{background:none;box-shadow:inset 0 0 0 1.5px var(--line)}
+#lost .dk{flex:none;display:grid;place-items:center;width:38px;height:38px;margin-right:4px;border-radius:12px;background:var(--night)}
+#lost .dn{flex:1;min-width:0;display:grid;gap:1px}#lost .dn b{font-size:16px;line-height:1.3;font-weight:600;color:var(--milk);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lost .dn span{font-size:14px;line-height:1.3}#lost .dn span:empty{display:none}
+/* the six digits */
+#codef[hidden]{display:none}
+#code{width:100%;height:64px;margin-top:20px;border-radius:17px;background:var(--night);box-shadow:inset 0 0 0 1.5px var(--press);text-align:center;font-size:34px;font-weight:650;letter-spacing:5px;padding-left:5px;-webkit-user-select:text;user-select:text}
+#code:focus{box-shadow:inset 0 0 0 2px var(--milk)}#code::placeholder{color:var(--far);font-weight:450;opacity:1}
+#codee{margin:10px auto -4px;max-width:310px;color:var(--warn);text-wrap:balance}#codee:empty{display:none}#codee.calm{color:var(--moon)}
+/* only to be heard */
+.hear{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* sideways: what is the matter on the left, what can be done on the right. Each side scrolls by itself, so that the one stays in sight while somebody looks for the other */
+@media (orientation:landscape) and (max-height:599.98px){
+  #lost{padding:4px 24px 12px}#lostc .ck{width:84px;height:84px}#lost h1{margin-top:10px}
+  #app.out #lost{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);gap:0 32px;align-items:center;justify-items:center;overflow:hidden;padding:0 calc(24px + var(--sr,env(safe-area-inset-right,0px))) 0 calc(24px + var(--sl,env(safe-area-inset-left,0px)))}#app.out #lost::before,#app.out #lost::after{content:none}
+  #app.out :is(#losta,#lostx){width:calc(100% + 8px);max-width:388px;max-height:100%;margin:0 -4px;padding:var(--lostt,14px) 4px max(14px,var(--sb,env(safe-area-inset-bottom,0px)));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+  #losto{margin-top:0}#code{margin-top:0;height:58px}#codef:not([hidden])+#losto{margin-top:12px}
+}
+@media (orientation:landscape) and (max-height:359.98px){#lostc .ck{width:56px;height:56px}#lost h1{margin-top:6px;font-size:20px}#lostb,#lostw{margin-top:5px}#lostn b{margin-top:10px;font-size:44px}}
+@media (max-width:319.98px){#lost{padding-left:14px;padding-right:14px}#lost h1{font-size:20px}#code{font-size:28px;letter-spacing:3px}#lostn b{font-size:48px}}

@@ -18,7 +18,7 @@ const letters = (() => {
   }
   async function pair() { const k = await S.generateKey(P, false, ['deriveBits']); return { k: k.privateKey, p: new Uint8Array(await S.exportKey('raw', k.publicKey)) }; }
   return {
-    pair, raw, join,
+    pair, raw, join, mac, meet,
     async seal(from, to, about, msg, once) {
       const e = once || await pair(), [how, key] = await cipher(await shared(await meet(e.k, to), await meet(from.k, to), e.p, to, from.p), about, 'encrypt');
       return join(e.p, new Uint8Array(await S.encrypt(how, key, msg)));

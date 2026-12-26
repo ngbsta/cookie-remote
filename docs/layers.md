@@ -21,7 +21,9 @@ Which part knows what. The point of the borders: a new way to the PC, a phone ap
 - **`way.js`** is the way to the PC: pairing, keys, the connection, requests. What a way has to offer stands at the top of that file, about a dozen functions. The page that is loaded from the internet
   brings another one along as `window.WAY` (`door/way.js`). No other file knows how a way works. One flag (`way.home`) says whether it only leads through the home network: `link.js` needs it to say what
   can be done when the PC does not answer, and themes that are not worn are only fetched in advance where that costs nobody anything.
-- **`link.js`** knows whether there is a connection, tries again, says why there is none, and hands messages to whoever has asked for them (`on.name = …`).
+- **`link.js`** knows whether there is a connection, tries again, and hands messages to whoever has asked for them (`on.name = …`).
+- **`off.js`**, with `off.html` and `off.css`, is the screen while there is no connection: what is the matter, what can be done, the PCs this phone knows, the six digits. It stands twice, in the page from the PC and in the little page on the internet (`door/`), which is there
+  before any PC has answered. Whoever uses it tells it in `off.at` what can be done from there. What a phone knows of its PCs is kept in `door/` alone.
 - **The screens** send messages and listen for them (`on`, `after`). They know neither addresses nor keys.
 - **Themes** are folders: colours, letters, scenery, drawings, the look of the window on the PC and the name in every language. `src/themes.rs` finds them when it is built. What a theme leaves out is taken
   from Milk. A theme may restyle what is there, and it may bring a layout of its own, which puts the page's own elements somewhere else; what they do stays the business of the screens. Neither can add

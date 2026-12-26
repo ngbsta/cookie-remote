@@ -4,21 +4,22 @@ let U = 2, cv = null, chase = null, pad = null, timer = 0, flat = false, lastP =
 function size() {
   if (!cv) return;
   U = unitNow(); page.style.setProperty('--u', U + 'px'); page.style.setProperty('--f', letterNow() + 'px');
-  const w = innerWidth, h = innerHeight, is = c => app.classList.contains(c), pair = is('pair'), out = !live && (pair || is('off') || is('slow')), pl = shows('play') && !out, idle = pl && !P, top = $(pair || is('typing') ? 'bar' : 'tabs').getBoundingClientRect().bottom;
+  const w = innerWidth, h = innerHeight, is = c => app.classList.contains(c), full = is('out'), out = !live && (is('pair') || is('off') || is('slow')), awake = is('pair') || $('lost').dataset.why === 'asks', pl = shows('play') && !out, idle = pl && !P, top = $(full || is('typing') ? 'bar' : 'tabs').getBoundingClientRect().bottom;
   chase.w = Math.ceil(w / U); chase.top = Math.floor(top / U); chase.h = Math.ceil(h / U);
   const r = e => e.getBoundingClientRect();
+  const mark = $('lostc').querySelector('use'); if (mark && mark.getAttribute('href') === '#ckm') mark.setAttribute('href', '#ckx');      // the large one that is bitten
   const wide = lying(), m = r($('pl')), side = broad() && !out; let y = pl && P ? wide ? (P.dur ? r($('seek')).top + 8 : r($('chips')).top - 6) : r($('meta')).top - 9 : 0;      // sideways the street runs just above the bar, and the title stands on the hoarding
-  chase.stage = side ? Math.floor(r($('v-pad')).left / U) : wide && !pair && S.view !== 'more' ? Math.floor(r($('deck')).left / U) : 0; chase.board = null;
-  if (pair && wide) y = h + 8; else if (out) y = r($('lost').querySelector('h1')).top - 13; else if (idle) y = r($('none').querySelector('h1')).top - 13; else if (shows('pad') && !pl && S.view !== 'more') y = wide ? h + (is('typing') ? 60 : 4) : r($(is('typing') ? 'type' : 'deck')).top; else if (S.view === 'more') y = h + 60;
-  road = Math.round(y / U) - 15; const sky = road - chase.top, bare = !pair && (out ? sky < 44 || !!$('lost').querySelector('.tip') : pl && !wide && sky < 26); if (bare) road = Math.ceil(h / U) + 15;      // long advice, or too low a screen: only the sky, so that no milk stands behind the words
+  chase.stage = side ? Math.floor(r($('v-pad')).left / U) : wide && !full && S.view !== 'more' ? Math.floor(r($('deck')).left / U) : 0; chase.board = null;
+  if (full && wide) y = h + 8; else if (out) y = r($('lost').querySelector('h1')).top - 13; else if (idle) y = r($('none').querySelector('h1')).top - 13; else if (shows('pad') && !pl && S.view !== 'more') y = wide ? h + (is('typing') ? 60 : 4) : r($(is('typing') ? 'type' : 'deck')).top; else if (S.view === 'more') y = h + 60;
+  road = Math.round(y / U) - 15; const sky = road - chase.top, bare = out ? sky < 44 || full && wide : pl && !wide && sky < 26; app.classList.toggle('px-bare', out && bare); if (bare) road = Math.ceil(h / U) + 15;      // long advice, or too low a screen: only the sky, so that no milk stands behind the words
   const hint = $('hint'); hint.classList.remove('px-short'); hint.classList.toggle('px-short', shows('pad') && !pl && !out && r(hint).bottom > (road - 34) * U);      // no words across the roofs
-  chase.road = road; const room = road - chase.top, tight = pl && !!P && (wide ? h < 340 : room < 62); chase.low = room < 56; chase.moon = pair && wide ? Math.round(chase.w * .25) : 0;
-  if (flat !== tight) { flat = tight; coverOf = ''; take(); } chase.free = S.view === 'pad' && !pl && !out; chase.sky = (S.view === 'more' || wide && is('typing')) && !out || bare; chase.window = pair; if (pl && P && (wide || flat)) {
+  chase.road = road; const room = road - chase.top, tight = pl && !!P && (wide ? h < 340 : room < 62); chase.low = room < 56; chase.moon = full && wide ? Math.round(chase.w * .25) : 0;
+  if (flat !== tight) { flat = tight; coverOf = ''; take(); } chase.free = S.view === 'pad' && !pl && !out; chase.sky = (S.view === 'more' || wide && is('typing')) && !out || bare; chase.window = out && awake; if (pl && P && (wide || flat)) {
     const X = Math.ceil((m.left + 16) / U), q = r($('meta')), c = cover ? cover.width : 60;      // where there is little room the screen stands in the town, without the airship and without the title
     chase.board = flat ? { x: wide ? X : Math.round((chase.w - c) / 2) - 3, y: wide ? Math.round(q.bottom / U) + 5 : chase.top + 5, w: c + 6, h: (cover ? cover.height : 24) + 2 } : { x: X, y: Math.round(q.top / U), w: Math.floor((m.right - 26) / U) - X, h: Math.round(q.height / U), near: true }; page.style.setProperty('--bc', c);
-  } chase.dark = out && !pair; chase.asleep = out && !pair;
+  } chase.dark = chase.asleep = out && !awake;
   cv.style.width = chase.w * U + 'px'; cv.style.height = chase.h * U + 'px';
-  const box = r($('hint')), bar = [$('bpw'), $('bset')].map(r), a = r($('st')); chase.calm = [{ left: 18, top: 0, right: 96, bottom: 44 }, { left: w - 104, top: 0, right: w - 14, bottom: 44 }, ...bar, ...pair ? ['lostt', 'lostb', 'codef'].map(i => r($(i))) : [], { left: a.left, top: a.top, right: a.right + 70, bottom: a.bottom }, S.view === 'pad' && !roomy() ? box : r($('tabs')), S.view === 'more' && !out ? { left: 0, top: top - 34, right: w, bottom: h } : r($('tabs'))].map(b => [b.left / U - 3, b.top / U - 3, b.right / U + 3, b.bottom / U + 3]);
+  const box = r($('hint')), bar = [$('bpw'), $('bset')].map(r), a = r($('st')); chase.calm = [{ left: 18, top: 0, right: 96, bottom: 44 }, { left: w - 104, top: 0, right: w - 14, bottom: 44 }, ...bar, ...full ? ['losts', 'lostw', 'lostx'].map(i => r($(i))) : [], { left: a.left, top: a.top, right: a.right + 70, bottom: a.bottom }, S.view === 'pad' && !roomy() ? box : r($('tabs')), S.view === 'more' && !out ? { left: 0, top: top - 34, right: w, bottom: h } : r($('tabs'))].map(b => [b.left / U - 3, b.top / U - 3, b.right / U + 3, b.bottom / U + 3]);
   if (pad) pad.size(); if (vols.length) vol(); ring();
   wake2();
 }
@@ -71,7 +72,7 @@ function on_() {
   const sky = $('sky'); cv = document.createElement('canvas'); cv.id = 'px-sky'; sky.appendChild(cv); chase = new Chase(cv); coverOf = ''; cover = null;
   pad = new Yard($('pad'), () => U, () => chase); size(); film(); vol(); sheet_();
 }
-function off() { $('ttl').classList.remove('px-far'); clearTimeout(timer); timer = 0; if (cv) cv.remove(); cv = chase = null; if (pad) pad.off(); pad = null; vols.splice(0).forEach(c => c.remove()); if (dial) dial.disconnect(); dial = null; const q = document.getElementById('px-ring'); if (q) q.remove(); for (const k of ['--u', '--f']) page.style.removeProperty(k); }
+function off() { $('ttl').classList.remove('px-far'); app.classList.remove('px-bare'); clearTimeout(timer); timer = 0; if (cv) cv.remove(); cv = chase = null; if (pad) pad.off(); pad = null; vols.splice(0).forEach(c => c.remove()); if (dial) dial.disconnect(); dial = null; const q = document.getElementById('px-ring'); if (q) q.remove(); for (const k of ['--u', '--f']) page.style.removeProperty(k); }
 /* ---- the timer: one stone for each minute, every fifth a little larger ---- */
 let dial = null, ring = () => {};
 function sheet_() {

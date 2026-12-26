@@ -10,34 +10,21 @@
 <meta name="theme-color" content="#152151">
 <link rel="icon" href="icon-48.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<style>
-:root{--night:#0b1230;--milk:#e9eef9;--moon:#aab8de;--big:#26376f;--ink:#101a40;--milk-big:#d5def2}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
-body{background:radial-gradient(120% 74% at 74% 2%,#22356c 0,#152151 40%,var(--night) 80%) var(--night) fixed;color:var(--milk);font:450 17px/1.4 ui-rounded,system-ui,sans-serif;-webkit-text-size-adjust:100%}
-main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:max(28px,env(safe-area-inset-top)) 28px max(36px,env(safe-area-inset-bottom));text-wrap:balance}
-#c{width:132px;height:132px;margin-bottom:20px}
-#c.calm{animation:roll 1.5s linear infinite}
-@keyframes roll{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){#c.calm{animation:none}}
-h1{font-size:23px;line-height:1.2;font-weight:650}
-p{color:var(--moon);margin-top:8px;max-width:330px}
-#x{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:22px;width:100%;max-width:330px}
-#x:empty{display:none}
-.n{font-size:52px;line-height:1;letter-spacing:.12em;margin-right:-.12em;font-weight:650;font-variant-numeric:tabular-nums}
-button,a{font:inherit;font-weight:600;color:var(--milk);background:var(--big);border:0;border-radius:15px;min-height:48px;padding:12px 20px;width:100%;text-decoration:none;cursor:pointer}
-button#a{background:var(--milk-big);color:var(--ink)}
-:focus-visible{outline:2px solid var(--milk);outline-offset:2px}
-details{width:100%;text-align:start;background:#1c2958;border-radius:15px;padding:12px 16px}
-summary{font-weight:600;cursor:pointer}
-details p{margin-top:4px;text-wrap:pretty}
-ol{list-style:none;counter-reset:n;padding:0;margin:0;width:100%;display:grid;gap:12px;text-align:start;text-wrap:pretty}
-li{counter-increment:n;display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center}
-li::before{content:counter(n);display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--big);font-weight:650}
+<!-- The same screen as in the page that comes from the PC: web/base.css, web/off.css and web/off.html. -->
+<style>/*CSS*/
+body{position:fixed;inset:0}
+#app{position:absolute;inset:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding-top:calc(env(safe-area-inset-top,0px) + 6px)}
+#bar{display:flex;align-items:center;gap:9px;height:46px;padding:0 calc(14px + env(safe-area-inset-right,0px)) 0 calc(14px + env(safe-area-inset-left,0px));font-size:16px;font-weight:600}
+#moon{width:32px;height:32px}#app.wait #moon .ck{animation:roll 1.5s linear infinite}
+#views{position:relative;min-height:0}
 </style>
 </head>
 <body>
-<main><svg id="c" class="calm" viewBox="-108 -102 216 216" aria-hidden="true"><!--COOKIE--></svg><h1 id="t" role="status">Cookimote</h1><p id="b"></p><div id="x"></div></main>
+<!--ICONS-->
+<div id="app" class="sky out slow">
+  <header id="bar"><span id="moon"></span><span id="stt"></span></header>
+  <main id="views"><!--OFF--></main>
+</div>
 <script src="door.js"></script>
 </body>
 </html>

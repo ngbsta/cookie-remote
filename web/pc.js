@@ -21,13 +21,13 @@ function render() {
   if (n > had) codeOn = showQr = false;       // someone just connected: that is what they came for
   had = n;
   const q = question(), old = !!(st.remote && st.remote.old); $('answer').hidden = !q; $('acts').hidden = !!q; if (q) [$('yes').textContent, $('no').textContent] = [q.yes || '', q.no]; $('yes').hidden = !(q && q.yes);
-  pc.className = (on ? 'on' : 'off') + (q ? ' asks' + (q.n ? ' code' : q.qr ? ' qr' : '') : (codeOn ? ' code' : '') + (showQr ? ' qr' : '')) + (devsOpen ? ' devs' : '') + (q && q.to ? ' whom' : filesOpen ? ' files' : '');
+  pc.className = (on ? 'on' : 'off') + (q ? ' asks' + (q.n ? ' code' : q.qr ? ' qr' : '') : (codeOn ? ' code' : showQr ? ' qr' : '')) + (devsOpen ? ' devs' : '') + (q && q.to ? ' whom' : filesOpen ? ' files' : '');
   $('head').textContent = q ? q.head : on ? t('on') : t(st.paired ? 'idle' : 'first'); $('head').classList.toggle('long', !!q && q.head.length > 40);
   const where = (st.host || (st.addr.find(a => !/\.local/.test(a)) || '').replace('http://', '')) + (st.ports[0] === 80 || !st.host ? '' : ':' + st.ports[0]);
   $('sub').innerHTML = q ? esc(q.sub) : codeOn ? esc(t('codeB', '\u0001')).replace('\u0001', `<b>${esc(where)}</b>`)
     : on ? here().map(p => `<span class="who"><i>${esc(who(p.name))}</i>` + (p.more ? '' : `<span class="ms">${p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p.live ? `, ${t('looks')}` : '')) + '</span>').join('') : esc(t(old ? 'farOld' : st.local ? 'localB' : st.paired ? 'idleB' : 'firstB'));
   $('copy').textContent = t('copy'); $('copy').hidden = on && !showQr;
-  $('code').textContent = codeOn ? t('codeoff') : on ? t(showQr ? 'hide' : 'another') : t('code'); $('code').className = on && !showQr && !codeOn ? 'btn' : 'btn ghost';
+  $('code').textContent = codeOn ? t('codeoff') : on ? t(showQr ? 'hide' : 'another') : t('code'); $('code').className = on && !showQr && !codeOn ? 'btn' : 'btn ghost'; $('typed').hidden = !on || !showQr || codeOn;
   const code = st.qr, key = JSON.stringify(code); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(code); }
   if (q && q.n) { $('dig').textContent = q.n; $('digt').textContent = ''; } else if (st.code) $('dig').textContent = st.code.d.slice(0, 3) + ' ' + st.code.d.slice(3);
   const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, out = st.net === 'no', ip = !st.host && st.local && !on && !codeOn && st.seq > 0 && performance.now() > 4000, a = $('alert');      // which address it is only matters while that is where the code leads to
@@ -47,12 +47,7 @@ const here = () => st.phones.length <= 4 ? st.phones : [...st.phones.slice(0, 3)
 
 /* ---- the devices: who is paired, who is here right now. Every line keeps its element, so a name that is being typed survives whatever the PC has to tell ---- */
 let devsOpen = false, renaming = '', sureOf = '';
-const lines = {}, RTF = {};
-/* "now", "5 minutes ago", "yesterday", "3 weeks ago", as the language puts it */
-function ago(ms) {
-  const f = RTF[LANG] || (RTF[LANG] = new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' })), s = Math.max(0, (Date.now() - ms) / 1000), day = d => new Date(d).setHours(0, 0, 0, 0), days = Math.round((day(Date.now()) - day(ms)) / 864e5);
-  return s < 60 ? f.format(0, 'second') : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : days < 1 || s < 21600 ? f.format(-Math.floor(s / 3600), 'hour') : days < 7 ? f.format(-days, 'day') : days < 31 ? f.format(-Math.floor(days / 7), 'week') : days < 365 ? f.format(-Math.floor(days / 30.5), 'month') : f.format(-Math.floor(days / 365), 'year');
-}
+const lines = {};
 function line(d) {
   const e = document.createElement('div'); e.className = 'dev'; e.dataset.d = d.id;
   e.innerHTML = `<i class="dk"></i><div class="dn"><b></b><span></span></div><button class="lk sq dr" data-a="rename">${icon('pen', 17)}</button><button class="lk sq dx" data-a="remove">${icon('bin', 18)}</button>`;
@@ -99,7 +94,8 @@ setInterval(() => { if (devsOpen && st && !document.hidden) devices(); }, 20000)
 const inShort = (s, n) => { const l = [...s]; return l.length > n ? l.slice(0, n - 14).join('') + '…' + l.slice(-13).join('') : s; };      // the end of a name says what kind of file it is
 function question() {
   const f = st.remote || {};
-  if (f.ask) return { head: t('farAsk', who(f.ask.name)), sub: t('farAskB'), n: f.ask.n, yes: t('allow'), no: t('deny'), go: v => tell({ t: 'allow', v, n: f.ask.n }) };
+  // Somebody comes for the first time, or was taken off the list and asks to come back.
+  if (f.ask) return { head: t(f.ask.back ? 'begT' : 'farAsk', who(f.ask.name)), sub: t(f.ask.back ? 'begB' : 'farAskB'), n: f.ask.n, yes: t('allow'), no: t(f.ask.back ? 'begNo' : 'deny'), go: v => tell({ t: 'allow', v, n: f.ask.n }) };
   if (st.ask && !f.ask && st.net !== 'ask') { const a = st.ask, go = () => tell({ t: 'to', id: null }); return a.to.length ? { head: t('to'), sub: a.n > 1 ? t('more', inShort(a.name, 34), a.n - 1) : inShort(a.name, 60), to: a.to, no: t('unsend'), go } : { head: t('first'), sub: t('toNone'), qr: st.qr, no: t('unsend'), go }; }
   if (st.net === 'ask') return { head: t('netT'), sub: t('netB'), yes: t('yes'), no: t('no'), go: v => tell({ t: 'net', v }) };
   return null;
@@ -166,7 +162,8 @@ function connect() {
   ws.onclose = () => { if (ok) setTimeout(connect, 400); else document.body.innerHTML = `<div id="gone" class="sky">${cookie('ckl', 120)}${esc(t('gone'))}</div>`; };
 }
 $('copy').onclick = () => tell({ t: 'copy' });
-$('code').onclick = () => { const on = st.phones.length > 0; if (codeOn) codeOn = false; else if (on) showQr = !showQr; else { codeOn = true; asked = performance.now(); tell({ t: 'code' }); } render(); };
+const digits = () => { codeOn = true; asked = performance.now(); tell({ t: 'code' }); render(); };
+$('code').onclick = () => { if (codeOn) codeOn = false; else if (st.phones.length) showQr = !showQr; else return digits(); render(); }; $('typed').onclick = digits;
 $('auto').onclick = () => tell({ t: 'auto', v: !st.auto });
 $('inbox').onclick = () => tell({ t: 'inbox' });
 $('alertb').onclick = () => tell(st.power ? { t: 'cancel' } : st.net === 'no' && $('alertb').textContent === t('netYes') ? { t: 'net', v: true } : { t: $('alertb').textContent === t('farGet') ? 'get' : 'wall' });

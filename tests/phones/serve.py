@@ -67,6 +67,8 @@ if __name__ == '__main__':
             elif u.path == '/iconlink': pc.wide(True); s.say(pc.get('/test/icon?h=' + q.get('h', '0'))['u'])
             elif u.path == '/door': s.say(pc.door.url)
             elif u.path == '/trust': pc.set(nets=[[address, 'aabbccddee01']] if q['v'] == '1' else [[address, 'aabbccddee02']]); s.say('')
+            elif u.path == '/digits': was = (pc.state.get('code') or {}).get('d'); pc.wide(True); pc.win.send('{"t":"code"}'); pc.until(lambda st: st['code'] and st['code']['d'] != was, 8); time.sleep(1); s.say((pc.state['code'] or {}).get('d', ''))      # what the window shows once somebody has asked for a code
+            elif u.path == '/remove': [pc.win.send(json.dumps({'t': 'remove', 'id': d['id']})) for d in pc.state['devices'] if d['on']]; s.say('')
             elif u.path == '/allow': pc.win.send('{"t":"allow","v":true}'); s.say('')
             elif u.path == '/deny': pc.win.send('{"t":"allow","v":false}'); s.say('')
             elif u.path == '/open': r = sim('openurl', q['u']); s.say((r.stdout + r.stderr).decode())

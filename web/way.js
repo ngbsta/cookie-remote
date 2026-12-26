@@ -10,7 +10,7 @@
      post(path, body)        hands something in under a path, as a promise that fails with { why }
      put(file, name, how)    sends a file, how(0…1) hears how far it is; promises the name it got, or fails with { why }
      paired()                whether there is a key to come in with
-     code(digits)            the next attempt pairs with the six digits
+     code(digits)            the next attempt pairs with the six digits. "" takes them back
      carried                 what a page at another address has kept and sent along, as text
      settle(kept)            moves a page that stands at a passing address to a lasting one, with what it keeps. Promises "name", "ip" or "icon", see on.settled, or "" if it goes
      where()                 { at, lasts }: the address in the settings, and whether it stays (left out if there is nothing to say about that)
@@ -18,6 +18,12 @@
    Only at home:   wider(v, kept)    the address that makes this phone one from afar as well, out of the invitation the PC has sent
                    given(k, n, aside) where the browser itself finds what the PC has for this phone. aside: under another name of the PC than the one of this page
    Only from afar: local()           the PC's address at home
+                   name              what the PC is called, as far as that is known without a connection
+                   pcs()             all PCs that this phone knows, the one that was used last first: [{ id, name, used, gone, me }]. gone: it took this phone off its list
+                   look(id)          promises whether one of them is there: true, false, or null if that cannot be found out. Costs a call
+                   to(id)            goes to another one of them
+                   meet(digits)      promises to pair with the PC that shows these six digits, wherever that is, or fails with { why, s }
+                   beg(tell)         asks the PC to let this phone in again after it was taken off the list, gives what takes that back. tell.wait(digits), tell.yes(), tell.no(why, ms)
    A page that comes from the internet brings a way of its own, see door/. tests/test_code.py compares this list with what the page uses. */
 const way = window.WAY || (() => {
   const { at: from, own: ours } = host.page, frag = new URLSearchParams(host.page.link), given = frag.get('k') || '', split = k => { const [d, s] = (k || '').split('.'); return s ? { d, s } : null; };
@@ -108,7 +114,7 @@ const way = window.WAY || (() => {
     home: true, open, close: drop,
     send(m) { if (ws) ws.send(m); },
     paired: () => keys.length > 0,
-    code(d) { keys = [{ code: d }, ...keys.filter(k => !k.code)]; },
+    code(d) { keys = [...(d ? [{ code: d }] : []), ...keys.filter(k => !k.code)]; },
     src: p => Promise.resolve(url(p)),
     keep: p => Promise.resolve(base + p + '?v=%BUILD%'),
     get: p => fetch(url(p)).then(r => r.ok ? r.arrayBuffer() : Promise.reject({ why: r.status })),

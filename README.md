@@ -100,17 +100,19 @@ On the phone a notice comes up at the top with **Get** and **Later**. It comes w
 | iPhone, iPad | The phone's own menu opens. **Save Image** or **Save Video** puts it into Photos, **Save to Files** into a folder. Photos refuses films in VP9 or AV1, as YouTube often has them, without a word about it. So Cookimote says it, and such a film goes to Files. |
 | Android | It lands among the downloads. From the second file on, Chrome may ask once whether it may load several. |
 | More than 200 MB on an iPhone or iPad, more than 500 MB on Android | Only at home. The browser loads it by itself, whatever its size, and can go on where it stopped if the connection breaks. On an iPhone that takes a detour through Safari, and the page says how. |
-| By the address in the home network (**Use a code**, icons from before 3.2) | An iPhone shows a photo, to be held and saved to Photos or taken as a file, and loads everything else through Safari. Chrome says that a document cannot be loaded securely: tap **Keep**. There several documents come one by one, with a tap each. |
+| By the address in the home network (no internet, icons from before 3.2) | An iPhone shows a photo, to be held and saved to Photos or taken as a file, and loads everything else through Safari. Chrome says that a document cannot be loaded securely: tap **Keep**. There several documents come one by one, with a tap each. |
 
 ## At home and away
 
-**A paired device can use the PC from anywhere: on your Wi-Fi, on mobile data, in another country.** There is nothing to switch on. If a phone is lost, or somebody should not have access any more, take it off the list under **Paired devices** in the window on the PC, or in the settings of any other paired phone. It is out at once and gets in from nowhere.
+**A paired device can use the PC from anywhere: on your Wi-Fi, on mobile data, in another country.** There is nothing to switch on. If a phone is lost, or somebody should not have access any more, take it off the list under **Paired devices** in the window on the PC, or in the settings of any other paired phone. It is out at once and gets in from nowhere. On that phone somebody can press **Request access**; then the window asks you, and a no is for good.
 
 The phone and the PC talk directly to each other, encrypted from end to end. At home that stays within your network. There is no server in between that could read along. Two small free services help them find each other, **at home as well**: a page on GitHub, and one on Cloudflare that passes on a few sealed letters. They see your internet addresses and when the two look for each other, but no names, no keys and nothing of what you do. [How it works, and what it protects against](docs/remote.md).
 
 Good to know:
 
-- Without internet at home the window shows another code, for the address in your own network. **Use a code** shows that address with six digits. Both work at home only. The icon says when the internet is missing and leads there with one tap.
+- **Use a code** in the window shows six digits. Type them on the phone under **New connection**: that also pairs an icon that is on the home screen already, where it stands. The phone has to be in the same network, anywhere else the window asks.
+- Tap **Connected** at the top of the page to disconnect for now, or to go to another PC that this phone knows. It stays paired.
+- Without internet at home the window shows another code, for the address in your own network. That one works at home only. The icon says when the internet is missing and leads there with one tap.
 - A PC that sleeps cannot be reached. Cookimote does not change Windows' power settings.
 - A few networks do not let two devices find each other directly. The phone says so then, and what you can try.
 - An icon from before version 3.2 goes on working at home. For one that works everywhere, tap **Add to Home Screen** in its settings.
@@ -132,7 +134,8 @@ A key goes only to the player that the phone shows, never to another program. Ho
 ## If something does not work
 
 - **The phone can't reach the PC:** Is the PC on and awake, and does it have internet? At home without internet both have to be on the same Wi-Fi. Guest networks keep devices apart. If the window shows a firewall warning, press **Fix**. If the phone says "Approve this network on the PC", answer the question in the window.
-- **The camera won't open the QR code:** Press **Use a code** in the window, open the address it shows in the phone's browser and type the 6 digits.
+- **The camera won't open the QR code:** Press **Use a code** in the window, open [cookimote.github.io](https://cookimote.github.io) or the address it shows in the phone's browser and type the 6 digits.
+- **The icon says that the pairing was removed, or asks for a code:** Nothing has to be deleted. **Request access** asks the PC, and **New connection** takes the 6 digits.
 - **An old shortcut stops working one day:** One from before version 3.2 leads to the address in your network. If your network does not allow `cookimote.local`, it uses the PC's IP address and breaks when that changes. Remove it and add a new one from the QR code.
 - **A film is black on the phone:** Sites like Netflix protect their picture, so it can be black in the live view. It plays normally on the PC and the player buttons keep working.
 - **While the PC is locked or shows a permission prompt**, Windows lets no program see the screen or type. It also blocks clicks from outside in windows opened as administrator, such as Task Manager. The phone says so and offers another window.
@@ -143,7 +146,7 @@ New versions are announced on the [releases page](https://github.com/ngbsta/cook
 ## Security
 
 - A device pairs only with the QR code or with a 6-digit code that lives for 3 minutes. Each gets a key of its own that never crosses the network in readable form; both sides prove that they know it.
-- The connection is encrypted from end to end, at home as well. Only by the address in the home network (**Use a code**, no internet, icons from before 3.2) it is plain HTTP: whoever is in the same Wi-Fi and records everything can read what you type there. The same goes for files that are too large for a page, see [above](#files-from-the-pc).
+- The connection is encrypted from end to end, at home as well. Only by the address in the home network (no internet, icons from before 3.2) it is plain HTTP: whoever is in the same Wi-Fi and records everything can read what you type there. The same goes for files that are too large for a page, see [above](#files-from-the-pc).
 - The PC opens no port to the internet, and its web server accepts only devices in the same network. A stranger gets no answer that would tell him there is a PC.
 - If a version turns out to have a serious hole, the service on Cloudflare can say so. Then nobody gets in from outside any more until you update; at home it keeps working.
 - A file from the PC goes only to the device you choose, and only its name goes with it, not its folder. Its address cannot be guessed, works for this one device and ends when the file is there, when you call it off, or after a day. No phone can look into the folders of the PC.
