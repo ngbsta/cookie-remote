@@ -100,7 +100,7 @@ const inShort = (s, n) => { const l = [...s]; return l.length > n ? l.slice(0, n
 function question() {
   const f = st.remote || {};
   if (f.ask) return { head: t('farAsk', who(f.ask.name)), sub: t('farAskB'), n: f.ask.n, yes: t('allow'), no: t('deny'), go: v => tell({ t: 'allow', v, n: f.ask.n }) };
-  if (st.ask && !f.ask && st.net !== 'ask') { const a = st.ask, go = () => tell({ t: 'to', id: null }); return a.to.length ? { head: t('to'), sub: a.n > 1 ? t('more', inShort(a.name, 34), a.n - 1) : inShort(a.name, 60), to: a.to, no: t('cancel'), go } : { head: t('first'), sub: t('toNone'), qr: st.qr, no: t('cancel'), go }; }
+  if (st.ask && !f.ask && st.net !== 'ask') { const a = st.ask, go = () => tell({ t: 'to', id: null }); return a.to.length ? { head: t('to'), sub: a.n > 1 ? t('more', inShort(a.name, 34), a.n - 1) : inShort(a.name, 60), to: a.to, no: t('unsend'), go } : { head: t('first'), sub: t('toNone'), qr: st.qr, no: t('unsend'), go }; }
   if (st.net === 'ask') return { head: t('netT'), sub: t('netB'), yes: t('yes'), no: t('no'), go: v => tell({ t: 'net', v }) };
   return null;
 }
@@ -116,11 +116,11 @@ function files() {
   for (const k in sent) if (!l.some(x => x.id === k)) { sent[k].remove(); delete sent[k]; }
   l.forEach((x, i) => {
     let e = sent[x.id]; if (!e) {
-      e = sent[x.id] = document.createElement('div'); e.className = 'dev'; e.innerHTML = `<i class="dk">${icon('file', 21)}</i><div class="dn"><b></b><span></span></div><button class="lk sq">${icon('x', 17)}</button>`;
+      e = sent[x.id] = document.createElement('div'); e.className = 'dev'; e.innerHTML = `<i class="dk">${icon(/\.(jpe?g|png|gif|webp|hei[cf]|avif|bmp|tiff?)$/i.test(x.name) ? 'photo' : 'file', 21)}</i><div class="dn"><b></b><span></span></div><button class="lk sq">${icon('x', 17)}</button>`;
       e.querySelector('button').onclick = () => tell({ t: 'unsend', id: x.id });
     }
-    const live = ALIVE.includes(x.s), b = e.querySelector('button'), who = x.to || t('phone'), k = live ? 'cancel' : 'remove';
-    e.classList.toggle('on', x.s === 'go'); e.classList.toggle('bad', !live && x.s !== 'there'); e.style.setProperty('--p', x.s === 'go' ? x.p : 0);
+    const live = ALIVE.includes(x.s), b = e.querySelector('button'), who = x.to || t('phone'), k = live ? 'unsend' : 'remove';
+    e.classList.toggle('on', x.s === 'go'); e.classList.toggle('live', live); e.classList.toggle('bad', !live && x.s !== 'there'); e.style.setProperty('--p', x.s === 'go' ? x.p : 0);
     e.querySelector('b').textContent = x.n > 1 ? t('more', x.name, x.n - 1) : x.name; e.querySelector('.dn span').textContent = t('s-' + (x.s === 'wait' && !x.on ? 'later' : x.s), who, pct(Math.floor(x.p * 100)));
     b.title = t(k); b.setAttribute('aria-label', t(k)); if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
   });
@@ -131,7 +131,7 @@ $('filb').onclick = () => showFiles(true); $('filx').onclick = () => showFiles(f
 let chosen = '';
 function choices(q) {
   const is = q && q.to ? JSON.stringify([st.ask.name, st.ask.n, q.to.map(d => [d.id, d.name, d.on])]) : ''; if (is === chosen) return; chosen = is; if (!is) return;
-  $('tol').innerHTML = q.to.map(d => `<button class="dev${d.on ? ' on' : ''}" data-d="${esc(d.id)}"><i class="dk">${icon(d.tablet ? 'tablet' : 'phone', 22)}</i><span class="dn"><b>${esc(d.name)}</b><span>${esc(d.on ? t('on') : t('lastOn', ago(d.seen)))}</span></span></button>`).join('');
+  $('tol').innerHTML = q.to.map(d => `<button class="dev${d.on ? ' on' : ''}" data-d="${esc(d.id)}"><i class="dk">${icon(d.tablet ? 'tablet' : 'phone', 22)}</i><span class="dn"><b>${esc(d.name)}</b><span>${esc(d.on ? t('on') : t('s-later', d.name))}</span></span></button>`).join('');
   const l = $$('#tol button'); l.forEach((b, i) => { b.onclick = () => tell({ t: 'to', id: b.dataset.d }); b.onkeydown = e => { const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (n) { e.preventDefault(); (l[i + n] || b).focus(); } }; });
   setTimeout(() => l[0].focus({ focusVisible: true }), 0);
 }

@@ -1,0 +1,7 @@
+/* Plain: one dark look. Yellow is what moves on, what is chosen and what waits; green is only the dot that says "connected". */
+html.plain{
+  --bg:#262626; --pad1:#383838; --pad2:#1b1b1b; --key:#3d3d3d; --down:#575757; --line:#414141; --dim:#ababab; --yel:#cebf45; --grn:#99d846;
+  --night:#1b1b1b; --land:#262626; --big:#3d3d3d; --press:#575757; --milk:#f3f3f3; --milk-big:#f3f3f3; --moon:#ababab; --far:#ababab; --ink:#1b1b1b; --warn:#f2a89d; --warn-bg:#4b2f2b;
+}
+html.plain .sw{width:58px;height:34px;background:var(--line);box-shadow:none}html.plain .sw.on{background:var(--down)}html.plain .sw::before{display:none}
+html.plain .sw .ck{opacity:1;transform:none;filter:grayscale(1) brightness(.7);transition:transform .16s}html.plain .sw.on .ck{transform:translateX(24px);filter:none}

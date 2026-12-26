@@ -395,6 +395,7 @@
     "sleeps": "El PC se suspenderá en %1.",
     "restarts": "El PC se reiniciará en %1.",
     "cancel": "Cancelar",
+    "unsend": "Cancelar",
     "ip": "La red no permite la dirección permanente: si cambia la IP del PC, el icono del teléfono dejará de funcionar.",
     "phone": "Teléfono",
     "gone": "Cookimote se ha cerrado.",

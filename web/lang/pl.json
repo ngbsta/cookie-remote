@@ -395,6 +395,7 @@
     "sleeps": "Komputer zaśnie za %1.",
     "restarts": "Komputer uruchomi się ponownie za %1.",
     "cancel": "Anuluj",
+    "unsend": "Anuluj",
     "ip": "Sieć nie pozwala na stały adres: gdy zmieni się IP komputera, ikona w telefonie przestanie działać.",
     "phone": "Telefon",
     "gone": "Cookimote zostało zamknięte.",

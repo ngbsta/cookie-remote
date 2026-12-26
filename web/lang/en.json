@@ -395,6 +395,7 @@
     "sleeps": "This PC goes to sleep in %1.",
     "restarts": "This PC restarts in %1.",
     "cancel": "Cancel",
+    "unsend": "Cancel",
     "ip": "The network does not allow the lasting address: if the PC's IP changes, the shortcut on the phone stops working.",
     "phone": "Phone",
     "gone": "Cookimote has closed.",

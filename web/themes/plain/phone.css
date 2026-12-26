@@ -1,7 +1,5 @@
 /* Plain: two surfaces, the touchpad and the panel below it. Everything is where the approved draft has it. */
 html.plain{
-  --bg:#262626; --pad1:#383838; --pad2:#1b1b1b; --key:#3d3d3d; --down:#575757; --line:#414141; --dim:#ababab; --yel:#cebf45; --grn:#99d846;
-  --night:#1b1b1b; --land:#262626; --big:#3d3d3d; --press:#575757; --milk:#f3f3f3; --milk-big:#f3f3f3; --moon:#ababab; --far:#ababab; --ink:#1b1b1b; --warn:#f2a89d; --warn-bg:#4b2f2b;
   --m:12px; --g:8px; --h:64px; --r:20px; --R:32px; --row:52px; --ease:cubic-bezier(.2,.8,.2,1);
   font-size:calc(17px*env(preferred-text-scale,1));
 }
@@ -76,7 +74,6 @@ html.plain .note{margin:0 0 12px;padding:12px 14px;border-radius:14px;font-size:
 
 /* ---- things that are set ---- */
 html.plain .sl{flex:0 0 150px;width:150px;height:44px}html.plain .sl::before,html.plain .sl i{top:20px;height:4px;border-radius:2px;background:var(--line)}html.plain .sl i{background:var(--dim)}html.plain .sl .ck{top:7px;padding:2px}
-html.plain .sw{width:58px;height:34px;background:var(--line);box-shadow:none}html.plain .sw.on{background:var(--down)}html.plain .sw::before{display:none}html.plain .sw .ck{opacity:1;transform:none;filter:grayscale(1) brightness(.7);transition:transform .16s}html.plain .sw.on .ck{transform:translateX(24px);filter:none}
 html.plain .seg{background:var(--bg);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);padding:3px}html.plain .seg button{min-width:0;height:auto;padding:8px 9px;border-radius:9px;font-size:.882em;font-weight:400;line-height:1.3;color:var(--dim)}html.plain .seg button.on{background:var(--down);color:var(--milk);font-weight:600}
 html.plain .btn{min-height:44px;padding:0 16px;border-radius:14px;background:var(--down);font-size:.941em;font-weight:600;color:var(--milk)}html.plain .btn.main{background:var(--milk);color:#1b1b1b}html.plain .btn:active{background:#6b6b6b}html.plain .btn.main:active{background:#fff}
 html.plain .btn.sure,html.plain .btn.bad{background:var(--warn-bg);color:#ffd2ca}
@@ -92,8 +89,8 @@ html.plain #p-bare{display:none;place-items:center;height:100%;max-width:100%;as
 html.plain #app :is(#meta,#seek,#times){width:auto;justify-self:auto}html.plain #app #meta{flex:none;margin:0;padding:0 12px}html.plain #app #ttl{font-size:23px;font-weight:700;line-height:1.2;letter-spacing:0;padding:0;margin:0;-webkit-line-clamp:2}html.plain #app #by{font-size:15px;color:var(--dim);margin-top:4px}
 html.plain #seek{height:44px;margin:8px 12px 0}html.plain #seek i{top:20px;height:4px;border-radius:2px}html.plain #seek .tr{background:var(--line)}html.plain #seek .fi{background:var(--yel)}html.plain #seek .kn{top:8px}
 html.plain #bub{border-radius:12px;background:var(--down);color:var(--milk);font-weight:600}
-html.plain #times{padding:0 12px;margin-top:-2px;font-size:14px;font-weight:400;color:var(--dim)}html.plain #tleft{height:auto;font-weight:400;color:var(--dim);padding:8px 0 8px 24px;margin:-8px 0}
-html.plain #none{position:static;padding:20px 24px 36px;gap:8px}html.plain #none span .ck{width:84px;height:84px}html.plain #none h1{font-size:22px;font-weight:700;margin:8px 0 0}html.plain #none p{margin:0;max-width:none;text-wrap:wrap;color:var(--dim);font-size:17px}html.plain #nonef{display:none}
+html.plain #times{padding:0 12px;margin-top:-2px;font-size:14px;font-weight:400;color:var(--dim)}html.plain #tleft{height:auto;font-weight:400;color:var(--dim);padding:0 0 14px 24px;margin:0 0 -14px}
+html.plain #none{position:static;padding:20px 24px 36px;gap:8px}html.plain #none .ck{display:block;width:84px;height:84px}html.plain #none h1{font-size:22px;font-weight:700;margin:8px 0 0}html.plain #none p{margin:0;max-width:none;text-wrap:wrap;color:var(--dim);font-size:17px}html.plain #nonef{display:none}
 html.plain #p-acts{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--g);height:var(--h);margin:16px 0 0}
 html.plain #p-acts>button{position:relative;display:grid;place-items:center;height:100%;border-radius:var(--r);background:var(--key);color:var(--milk);font-size:16px;font-weight:600}html.plain #p-acts>button:is(.dn,:active,.on){background:var(--down)}html.plain #p-acts>button.on::after{display:none}
 html.plain #p-acts :is(button:disabled,[hidden]){display:none!important}html.plain #app.song #p-acts :is(#bb10,#bf10,#bfull),html.plain #app:not(.song) #p-acts :is(#bprev,#bnext){display:none}
@@ -103,7 +100,7 @@ html.plain #p-list{display:none;flex:0 1 auto;min-height:0;overflow-y:auto;overs
 html.plain #v-play.listed #p-list{display:block}html.plain #app #v-play.listed :is(#art,#meta,#none){display:none}
 html.plain #v-play.listed:has(~*) #pl{min-height:0}
 html.plain #app.idle #v-play.listed #pl{display:flex}html.plain #app.idle #v-play.listed :is(#seek,#times){display:none}
-html.plain .row.app>span:first-child{font-size:1em}html.plain .app .ib{margin:0 -8px 0 0;color:var(--milk)}
+html.plain .row.app>span:first-child{font-size:1em}html.plain .app .ib{margin:0 -8px 0 0;color:var(--milk)}html.plain .app .sl{flex-basis:120px;width:120px}
 
 /* ---- shortcuts and what goes to and fro ---- */
 html.plain .favs{gap:var(--g);margin-bottom:10px}html.plain .fav{display:grid;grid-template-rows:auto auto;place-items:center;align-content:center;gap:8px;height:84px;padding:0 6px;border-radius:var(--r);background:var(--key);font-size:14px;font-weight:500}html.plain .fav:active{background:var(--down)}html.plain .fav.add{background:var(--key);box-shadow:none;color:var(--milk)}html.plain .fav b{font-size:28px;line-height:32px;height:32px}
@@ -119,7 +116,7 @@ html.plain .got{border-radius:var(--r);margin:0 0 10px}html.plain .names{margin:
 html.plain .win{min-height:60px;border:0;padding:0 0 0 12px;border-radius:14px}html.plain .win b{font-size:1em;font-weight:400}html.plain .win.on b{font-weight:600}html.plain .win small{color:var(--dim);font-size:.824em}html.plain .win .ib{color:var(--milk)}html.plain .win .ib:last-child{margin:0}
 html.plain .fars{margin:0}html.plain .fars .win{gap:14px;padding:6px 12px}html.plain .fars .win .fd{position:static;width:auto;height:auto;opacity:1;background:none;color:var(--milk)}html.plain .fars .btn{padding:0 16px;font-size:16px}
 html.plain .steps{display:block;margin:0}html.plain .steps li{align-items:center}html.plain .steps li{min-height:60px;gap:14px;padding:6px 12px;font-weight:400}html.plain .steps span{width:27px;height:27px;background:none;border-radius:0}html.plain .steps small{display:block;color:var(--dim);font-size:.824em}
-html.plain .look i{border-radius:9px;width:58px;height:38px;box-shadow:none}html.plain .pick.look{min-height:56px}html.plain .tongues{display:block}
+html.plain .look i{border-radius:9px;width:58px;height:38px;box-shadow:none}html.plain .pick.look{min-height:56px}html.plain .tongues{display:block}html.plain #sheetb .tongues .pick{justify-content:space-between}
 html.plain .pics.n{margin:0 0 10px}
 
 /* ---- the computer ---- */
@@ -155,7 +152,7 @@ html.plain #note div{align-self:start}html.plain #note .th{width:48px;height:48p
 
 /* ---- nobody is there, and the first time ---- */
 html.plain #lost{inset:0 0 max(120px,var(--dk));padding:0 32px;gap:0;justify-content:flex-start}html.plain #app.slow #lost{display:none}html.plain #app.slow #lost:not(:has(#lostb:empty)){display:flex}
-html.plain #app #lost::before,html.plain #app #lost::after{content:"";margin:0;flex:1 1 0;min-height:calc(var(--st) + 34px)}html.plain #app #lost::after{min-height:8px}html.plain #lostc{margin-bottom:16px}html.plain #lostc .ck{width:96px;height:96px}html.plain #lost h1{font-size:22px;font-weight:700}html.plain #lost p{color:var(--dim);font-size:16px;line-height:1.4;margin-top:10px;max-width:330px}
+html.plain #app #lost::before,html.plain #app #lost::after{content:"";margin:0;flex:1 1 0;min-height:calc(var(--st) + 34px)}html.plain #app #lost::after{min-height:8px}html.plain #lostc{margin-bottom:16px}html.plain #app:not(.pair) #lost{-webkit-mask-image:linear-gradient(#0000 calc(var(--st) + 26px),#000 calc(var(--st) + 38px));mask-image:linear-gradient(#0000 calc(var(--st) + 26px),#000 calc(var(--st) + 38px))}html.plain #lostc .ck{width:96px;height:96px}html.plain #lost h1{font-size:22px;font-weight:700}html.plain #lost p{color:var(--dim);font-size:16px;line-height:1.4;margin-top:10px;max-width:330px}
 html.plain #lostx{align-items:center;margin-top:18px}html.plain #lostx .btn{min-height:48px;padding:0 22px;display:inline-grid;border-radius:16px;background:var(--key);color:var(--milk);font-size:16px}html.plain .tip{border-radius:var(--r);background:var(--key)}html.plain .tip span{color:var(--dim)}
 html.plain #app.pair :is(#deck,#views){display:grid;grid-row:auto}html.plain #app.pair #views{display:block}html.plain #code{height:60px;border-radius:var(--r);background:var(--key);box-shadow:none;font-weight:700}html.plain #code:focus{box-shadow:inset 0 0 0 2px var(--down)}html.plain #code::placeholder{color:#7c7c7c}
 html.plain #app.kb:not(.typing) #deck{display:none}html.plain #app.kb:not(.typing){--dk:14px}
@@ -190,6 +187,7 @@ html.plain #app.kb:not(.typing) #deck{display:none}html.plain #app.kb:not(.typin
   html.plain #app:not(.idle) :is(#art,#v-play.listed #p-list){grid-area:1/1/-1/2;margin:8px 12px 18px;align-self:center}html.plain #app #art{height:186px;max-height:none}
   html.plain #app:not(.idle) #v-play :is(#meta,#seek,#times,#p-acts){grid-column:2}html.plain #app:not(.idle) #v-play.listed #meta{display:block}html.plain #meta{grid-row:2}html.plain #seek{grid-row:3}html.plain #times{grid-row:4}html.plain #p-acts{grid-row:5;margin:10px 0 0;height:56px}
   html.plain #app:not(.idle) #v-play.listed #p-list{margin:0;align-self:stretch;height:210px}
+  html.plain #app.idle.web #sheet[data-in=play] #v-play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:0 16px}html.plain #app.idle.web #none{padding:8px 12px 18px}html.plain #app.idle.web #sheet #p-acts{grid-area:1/2;margin:0}html.plain #app.idle.web #v-play.listed #pl{height:210px}
   html.plain #lost{padding:0 60px}html.plain #app #lost::before{min-height:32px}html.plain #lostc{margin-bottom:8px}html.plain #lostc .ck{width:72px;height:72px}
 }
 /* a tablet: the player stands on the right and may stay there, the touchpad works beside it */

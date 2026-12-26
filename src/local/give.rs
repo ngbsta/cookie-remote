@@ -79,6 +79,7 @@ pub fn give(s: &mut TcpStream, q: &Request) -> io::Result<()> {
         while s.read(&mut [0u8; 512])? > 0 {}
         Ok(())
     });
+    eprintln!("GIVE {} {from}-{to} of {all} part {part} {:?}", q.h("user-agent").len(), r);
     x.ends(one, r.is_ok());
     r
 }

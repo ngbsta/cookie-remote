@@ -395,6 +395,7 @@
     "sleeps": "Počítač zaspí o %1.",
     "restarts": "Počítač sa reštartuje o %1.",
     "cancel": "Zrušiť",
+    "unsend": "Zrušiť",
     "ip": "Sieť nepovoľuje trvalú adresu: keď sa zmení IP počítača, ikona v telefóne prestane fungovať.",
     "phone": "Telefón",
     "gone": "Cookimote bol ukončený.",

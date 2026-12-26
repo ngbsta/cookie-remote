@@ -395,6 +395,7 @@
     "sleeps": "Der PC geht in %1 in den Energiesparmodus.",
     "restarts": "Der PC startet in %1 neu.",
     "cancel": "Abbrechen",
+    "unsend": "Abbrechen",
     "ip": "Keine dauerhafte Adresse in diesem Netzwerk: Ändert sich die IP des PCs, geht das Symbol auf dem Handy nicht mehr.",
     "phone": "Handy",
     "gone": "Cookimote wurde beendet.",

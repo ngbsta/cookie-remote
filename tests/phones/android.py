@@ -127,7 +127,9 @@ def back(n):
     check('  … and the page is still there, and connected', g.on("live && document.visibilityState === 'visible' && document.querySelector('#app.on') !== null", 15), n); return was
 def take(n, name, files, sec=75):
     l = [make(x) for x in files]; pc.get('/test/send?j=' + urllib.parse.quote(json.dumps(l))); want = {os.path.basename(x): hashlib.sha256(open(x, 'rb').read()).hexdigest() for x in l}
-    check(f'{name}: the notice', g.on("noteE.classList.contains('open')", 15)); time.sleep(1); shot(f'{TURN}{n}1-notice'); says = g.ev("$('notes').textContent"); g.tap('#noteg'); asked = []; e = time.time() + sec; time.sleep(1.5); shot(f'{TURN}{n}2-taken')
+    check(f'{name}: the notice', g.on("noteE.classList.contains('open')", 15)); time.sleep(1); shot(f'{TURN}{n}1-notice'); says = g.ev("$('notes').textContent"); g.tap('#noteg'); asked = []; e = time.time() + sec; time.sleep(1.5)
+    if g.ev("noteE.classList.contains('open') && notes[noteOf].at === 'new'") and front(): print('AGAIN', name, flush=True); g.tap('#noteg'); time.sleep(1.5)      # a slow emulator loses a touch now and then
+    shot(f'{TURN}{n}2-taken')
     while time.time() < e and any(there().get(k) != v for k, v in want.items()):
         for w in ('Keep', 'Allow', 'Download anyway', 'Download', 'Continue', 'OK'):
             if front(): looks = g.ev('document.hasFocus()')
@@ -136,6 +138,7 @@ def take(n, name, files, sec=75):
     h = there(); ok = all(h.get(k) == v for k, v in want.items()); check(f'{name}: among the downloads, whole and under its own name', ok, (list(want), h)); print('      the notice said:', repr(says), ' the browser asked:', asked, flush=True)
     if not ok: print('      ', g.ev('JSON.stringify([inbox, notes])'), sh('ls', '-la', DOWN), sh('content', 'query', '--uri', 'content://media/external/downloads', '--projection', '_display_name:_size:is_pending'), flush=True)
     check('  … said beforehand if the browser is going to warn', not any(w in ('Keep', 'Download anyway') for w, _ in asked) or '. ' in says, says); shot(f'{TURN}{n}4-after')
+    print('      still with the PC:', g.ev('JSON.stringify(inbox.map(x => [x.f[0][0], x.s, notes[x.id].at]))'), flush=True)
     if back(f'{TURN}{n}'): print('      the browser had opened something over the page', flush=True)
 TURN = 'fh'
 def files():

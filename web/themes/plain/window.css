@@ -1,0 +1,48 @@
+/* ---- Plain in the window on the PC: the same things in the same order, and nothing around them ---- */
+html.plain body{font:400 15.5px/1.35 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;background:var(--bg)}
+html.plain #pc{background:var(--bg);grid-template-rows:minmax(0,1fr) auto}html.plain :is(#stars,#hz){display:none}
+html.plain #top{grid-template-columns:minmax(0,330px) 228px;justify-content:space-between;gap:18px;padding:0 52px 0 44px;background:none}
+html.plain #say h1{font-size:36px;font-weight:700;line-height:1.1;letter-spacing:0;text-wrap:balance}html.plain #pc #head{animation:none}
+html.plain #pc.on:not(.asks) #head{display:flex;align-items:center;gap:13px}html.plain #pc.on:not(.asks) #head::before{content:"";flex:none;width:11px;height:11px;border-radius:50%;background:var(--grn)}
+html.plain #sub{margin-top:9px;color:var(--dim);font-size:16.5px;line-height:1.45;max-width:none;text-wrap:wrap}html.plain #sub b{color:var(--milk);font-weight:600}
+html.plain #pc.asks #say h1{font-size:29px;line-height:1.15}html.plain #pc.asks #say h1.long{font-size:23px;line-height:1.2}html.plain #pc.whom #say h1{font-size:36px;line-height:1.1}
+html.plain :is(#acts,#answer){gap:8px;margin:18px 0 0}html.plain #send{margin:0}
+html.plain .btn{min-height:40px;padding:0 16px;border-radius:13px;background:var(--key);color:var(--milk);font-size:15px;font-weight:600}html.plain .btn:hover{background:#484848}html.plain .btn:active{background:var(--down)}
+html.plain .btn.main{background:var(--milk);color:#1b1b1b}html.plain .btn.main:hover{background:#fff}
+html.plain #alert{margin-top:14px;border-radius:14px;color:#ffd2ca}html.plain #alert .btn{min-height:34px;border-radius:11px;font-size:14px;background:#6d4640;color:#fff}html.plain #alert.calm{background:var(--key);color:var(--milk)}html.plain #alert.calm .btn{background:var(--down)}html.plain #alert.bare .btn{min-height:40px;border-radius:13px;font-size:15px;background:var(--key)}
+/* what there is to see: the cookie, the code, the digits */
+html.plain #show{width:228px;height:226px}html.plain #show>*{transition:opacity .16s}html.plain :is(#moon,#pc.on.qr #moon){transform:none}
+html.plain #qr>div{padding:15px;border-radius:26px;background:var(--milk)}html.plain #qr path{fill:#1b1b1b}
+html.plain #dig{font-size:50px;letter-spacing:3px;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}html.plain #digits{gap:6px}html.plain #digt{color:var(--dim)}html.plain #pc.asks.code #dig{font-size:62px;letter-spacing:9px;margin-right:-9px}
+/* the rows, and what has happened */
+html.plain #land{height:297px;padding:13px 44px;grid-template-columns:356px minmax(0,1fr);background:var(--bg);border-top:1px solid var(--line)}html.plain #rows{align-content:start}
+html.plain .r{height:54px;gap:8px;border:0;color:var(--milk);font-size:15.5px}
+html.plain .lk{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:33px;margin:0;padding:0 13px;border-radius:11px;background:var(--key);color:var(--milk);font-size:14px;font-weight:600}html.plain .lk .i{color:var(--dim)}html.plain .lk:hover{background:#484848}html.plain .lk:active{background:var(--down)}html.plain .lk.sq{width:36px;padding:0}
+html.plain .lk.sure{width:auto;padding:0 13px;background:var(--warn-bg);color:#ffd2ca}html.plain #filb:has(span:empty){width:36px;padding:0}html.plain #filb span:empty{display:none}html.plain #filr{gap:8px}
+html.plain .sw{width:50px;height:29px}html.plain .sw .ck{top:2.5px;left:2.5px;width:24px;height:24px}html.plain .sw.on .ck{transform:translateX(20.5px)}html.plain :is(.r,#menur) .sw{transform:none}
+html.plain #log{padding:13px 0 0;color:var(--milk);line-height:19px}html.plain #log div{grid-template-columns:48px minmax(0,1fr)}html.plain #log time{color:var(--dim)}
+html.plain :is(#log,.dl,#skins){scrollbar-color:#5d5d5d transparent}
+html.plain .list{padding:6px;border-radius:16px;background:var(--key);box-shadow:0 10px 30px #0006}html.plain .list button{border-radius:10px;font-weight:500}html.plain .list button:is(:hover,:focus-visible){background:#4a4a4a}html.plain .list button:is([aria-selected=true],[aria-checked=true]){background:var(--down);color:var(--milk);font-weight:600}html.plain #skins .i{color:var(--yel)}
+/* what opens takes the place of the lower half */
+html.plain .drawer{padding:13px 44px 0;background:var(--bg);transform:none;transition:opacity .16s,visibility 0s .16s}html.plain #pc.devs #devs,html.plain #pc.files #fild,html.plain #pc.whom #tod{transition:opacity .16s}
+html.plain .dh{gap:12px;height:44px;margin:-4px 0 2px -6px}html.plain .dh h2{font-size:19px;font-weight:700}html.plain #devn{padding:0 0 8px 42px;color:#ffd2ca}
+html.plain .dl{margin:0 -12px;padding:0 0 16px}
+html.plain .dev,html.plain #tol .dev{gap:8px;width:auto;height:55px;margin:0;padding:0 12px;border:0;border-radius:14px;background:none;color:var(--milk)}html.plain #tol{padding-top:0}html.plain #tol .dev{display:flex;width:100%}
+html.plain .dev .dk,html.plain #tol .dev:not(.on) .dk{width:24px;height:24px;margin:0 6px 0 0;border-radius:0;background:none;color:var(--dim)}html.plain .dk .i{width:24px;height:24px}
+html.plain .dn{gap:0}html.plain .dn b{font-size:15.5px;font-weight:400;line-height:1.35}html.plain .dn span{font-size:14px;line-height:1.35;color:var(--dim)}html.plain .dn input{margin-left:-9px;background:var(--night);font-size:15.5px;font-weight:400}
+html.plain #menur{min-height:54px;padding:3px 0}html.plain #menur>div{gap:0}html.plain #menur b{font-size:15.5px;font-weight:400;line-height:1.35}html.plain #menur span{color:var(--dim);font-size:14px;line-height:1.3}
+html.plain #fild .dev::after{display:none}html.plain #fild .dev.on .dn span{color:var(--yel)}html.plain #fild .dev.live .lk{width:auto;padding:0 13px}html.plain #fild .dev.live .lk .i{display:none}html.plain #fild .dev.live .lk::after{content:attr(aria-label)}
+html.plain #tol .dev:is(:hover,:focus){outline:0;background:var(--key)}html.plain #tol .dev::after{content:var(--send);display:none;flex:none;height:33px;padding:0 13px;border-radius:11px;background:var(--down);font-size:14px;font-weight:600;line-height:33px}html.plain #tol .dev:focus::after{display:block}
+html.plain :is(#devo,#filo){padding:14px 0 0;color:var(--dim)}html.plain #devo{padding-left:12px}html.plain #filo{padding-left:12px}
+html.plain #dropz::before{background:var(--bg);opacity:.94}html.plain #dropz>div{border:2px dashed #7c7c7c;border-radius:24px}
+html.plain #pc :is(button,#log,input):focus-visible{outline:2px solid var(--milk);outline-offset:-2px}html.plain #pc #tol .dev:focus-visible{outline:0}
+/* a TV at 200% leaves less room than the window wants */
+@media (max-height:565px){
+  html.plain #land{height:264px;padding-top:9px;padding-bottom:9px}html.plain .r{height:49px}html.plain #log{padding-top:9px}html.plain .drawer{padding-top:9px}
+  html.plain :is(#qr>div,#moon .ck){transform:none}html.plain #say h1,html.plain #pc.whom #say h1{font-size:34px}html.plain #sub{font-size:16px;margin-top:7px}html.plain :is(#acts,#answer){margin-top:14px}html.plain #alert{margin-top:12px}
+}
+@media (max-height:493px){
+  html.plain #land{height:213px;padding-top:6px;padding-bottom:6px}html.plain .r{height:40px}html.plain #log{padding-top:5px}html.plain .drawer{padding-top:6px}html.plain :is(#qr>div,#moon .ck){transform:scale(.88)}
+  html.plain .dh{height:38px}html.plain .dev,html.plain #tol .dev{height:49px}html.plain #menur{min-height:46px}html.plain #say h1,html.plain #pc.whom #say h1{font-size:31px}
+}
+@media (max-height:455px){html.plain #land{height:196px;padding-top:5px;padding-bottom:5px}html.plain .r{height:37px}html.plain :is(#qr>div,#moon .ck){transform:scale(.84)}html.plain .lk{height:30px}}

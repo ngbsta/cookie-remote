@@ -5,6 +5,7 @@
   "frame": ["#262626", "#414141", "#f3f3f3"],
   "layout": true,
   "words": {
+    "send": {"cs": "Odeslat", "de": "Senden", "en": "Send", "es": "Enviar", "fr": "Envoyer", "pl": "Wyślij", "sk": "Odoslať", "tr": "Gönder"},
     "more": {"cs": "Více", "de": "Mehr", "en": "More", "es": "Más", "fr": "Plus", "pl": "Więcej", "sk": "Viac", "tr": "Diğer"},
     "all": {"cs": "Všechny zkratky", "de": "Alle Kürzel", "en": "All shortcuts", "es": "Todos los atajos", "fr": "Tous les raccourcis", "pl": "Wszystkie skróty", "sk": "Všetky skratky", "tr": "Bütün kısayollar"},
     "rest": {"cs": "Další nastavení", "de": "Weitere Einstellungen", "en": "More settings", "es": "Más ajustes", "fr": "Autres réglages", "pl": "Więcej ustawień", "sk": "Ďalšie nastavenia", "tr": "Diğer ayarlar"},
