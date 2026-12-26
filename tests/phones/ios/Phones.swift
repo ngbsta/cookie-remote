@@ -255,7 +255,7 @@ final class Phones: XCTestCase {
     }
     /// One tap on "Get", one in the menu, and it is where it belongs.
     func take(_ tag: String, _ what: String, _ files: [String], _ how: [String], _ more: Int) {
-        let was = kept.count; ask("/send?l=" + enc(files.joined(separator: "|"))); check("\(what): the notice", thing("Get").waitForExistence(timeout: 12), words()); rest(1.5); shot(tag + "1-notice"); _ = tap("Get"); rest(4); shot(tag + "2-menu")
+        let was = kept.count; ask("/send?l=" + enc(files.joined(separator: "|"))); check("\(what): the notice", thing("Get").waitForExistence(timeout: 12), words()); rest(1.5); shot(tag + "1-notice"); _ = tap("Get"); _ = until(45) { self.menu }; rest(1.5); shot(tag + "2-menu")      // the first one takes long on a slow machine
         let w = pick(how); check("  … one tap, and the menu has \(how[0])", w != "", words(page)); rest(3)
         if w == "Save to Files" { shot(tag + "3-where"); save() }
         for b in ["Allow", "Allow Full Access", "Allow Access to All Photos", "OK"] where home.alerts.buttons[b].firstMatch.exists { home.alerts.buttons[b].firstMatch.tap(); rest(2) }
