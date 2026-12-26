@@ -79,7 +79,7 @@ pub fn give(s: &mut TcpStream, q: &Request) -> io::Result<()> {
         while s.read(&mut [0u8; 512])? > 0 {}
         Ok(())
     });
-    eprintln!("GIVE {} {from}-{to} of {all} part {part} {:?}", q.h("user-agent").len(), r);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/give.txt") { let _ = writeln!(f, "GIVE {from}-{to} of {all} part {part} {:?} {r:?}", std::time::SystemTime::now()); }
     x.ends(one, r.is_ok());
     r
 }

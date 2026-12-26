@@ -139,6 +139,7 @@ def take(n, name, files, sec=75):
     if not ok: print('      ', g.ev('JSON.stringify([inbox, notes])'), sh('ls', '-la', DOWN), sh('content', 'query', '--uri', 'content://media/external/downloads', '--projection', '_display_name:_size:is_pending'), flush=True)
     check('  … said beforehand if the browser is going to warn', not any(w in ('Keep', 'Download anyway') for w, _ in asked) or '. ' in says, says); shot(f'{TURN}{n}4-after')
     print('      still with the PC:', g.ev('JSON.stringify(inbox.map(x => [x.f[0][0], x.s, notes[x.id].at]))'), flush=True)
+    if os.path.exists('/tmp/give.txt'): print(open('/tmp/give.txt').read(), flush=True)
     if back(f'{TURN}{n}'): print('      the browser had opened something over the page', flush=True)
 TURN = 'fh'
 def files():
