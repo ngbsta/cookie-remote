@@ -135,8 +135,15 @@ one, it only reaches this repository.
 
 He said on 26 December, 16:40: no more trying with 3.0 and 3.1 or the way back, he is the only one who uses it; only once from the pre-release that is online to the new one. (`updating` and `moving` in check.yml are left out therefore, the others are run one by one.)
 
-State (26 December, 17:00): all of it works from one end to the other. `tests/test_offline.py` has every (a button for everything), records, gone, code, cut, doors. On iOS 26 and 27 an icon that knows no PC gets in by the digits where it stands. Still to do: the last runs with the final code,
-`v3.2`, both zips, the report.
+State (26 December, 18:25): 3.2.0 is out. The owner said so at 18:13 ("pushla bunları github a, 3.2 yi realse et") and wanted the runs that were still going left out. `main` = `v3.2` = tag `v3.2.0` = 792080c, the files are those of the pre-release and were not built again.
+The introduction service went online again with it and a real Windows still connects through it. cookimote.github.io takes the new `door/` in its next nightly run, or when he presses "Run workflow" on `page.yml` there.
+
+Left for 3.3:
+- This branch has three small commits that `main` does not have: a number in `docs/remote.md`, two tests that were in too much of a hurry.
+- Oven, on the smallest phone or sideways, from afar, with a delay of three digits and a long word for "Connected": the number reaches 6 to 9 points into the edge of the power button. Nothing is covered. The small arrow took that room (`tests/test_layout.py oven`, "does not fit its button").
+- The runs that were left out: five iPhone jobs that never got a machine (the parts for the new screen passed on iOS 26 and 27 the same day), Brave on Android 16, whose emulator broke off.
+- Not possible yet: taking a PC off the phone's own list.
+- The other texts of 3.2 in the formal tone: the owner wants that in 3.3.
 
 ## How to run things
 - `cargo build --release --locked`, then `COOKIMOTE_EXE=<the exe> python3 tests/test_X.py`. Pages are read from `web/` as they are, the program is not: build after every change in `src/`. The Linux jobs in check.yml show what has to be installed.
