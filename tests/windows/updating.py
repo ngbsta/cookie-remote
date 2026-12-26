@@ -38,6 +38,8 @@ if __name__ == '__main__':
             was = kept(); names = sorted(x['name'] for x in was['devices']); print('      ', names, flush=True); check('two phones are on the list', len(names) >= 2, names)
             # this version
             put(True); shot('2-this'); back(f, 'the phone from the internet', this); back(h, 'the phone at home', this); check('nobody was asked anything', 'Allow' not in text() and '#i=' not in f.g.url, text()[:300])
+            # After a break the page tries the addresses of the PC in turn. If it finds it by another one than its own it stays as it is, the page of the older version, until somebody opens it anew.
+            if not h.ev("typeof goes === 'function'"): print('      still the page of the older version: opened anew', flush=True); h.g.reload(); h.until(IN, 25)
             check('  … and the one from the address at home goes to the page that works everywhere', until(lambda: h.g.wait_for_timeout(100) or h.g.url.startswith('https://'), 60), h.g.url); check('  … where it is in', h.until(f"{IN} && live && info.road !== 'home'", 40), h.text()[:300]); shot('3-both'); h.g.wait_for_timeout(1500)
             now = kept(); check('the same phones, no more and no fewer', sorted(x['name'] for x in now['devices']) == names, [x['name'] for x in now['devices']]); check('language, theme and favourites as before', all(now[k] == was[k] for k in ('lang', 'skin', 'favs')), {k: now.get(k) for k in ('lang', 'skin', 'favs')})
             check('one copy runs', len(runs()) == 1, runs())

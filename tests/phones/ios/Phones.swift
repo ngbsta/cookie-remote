@@ -154,8 +154,15 @@ final class Phones: XCTestCase {
     }
     // ---- icons on the home screen ----
     lazy var web = XCUIApplication(bundleIdentifier: "com.apple.webapp")
-    /// Safari's own way to an icon for the page it shows.
+    /// Safari's own way to an icon for the page it shows. On a slow Mac one of its menus may close again under the finger, so it is tried more than once.
     func icon(_ name: String, _ tag: String) -> XCUIElement {
+        for n in 0..<3 where !home.icons[name].firstMatch.exists {
+            if n > 0 { print("  once more:", words().prefix(400)); shot("\(tag)-again\(n)"); XCUIDevice.shared.press(.home); rest(2); safari.activate(); rest(3) }
+            add(name, tag)
+        }
+        return home.icons[name].firstMatch
+    }
+    func add(_ name: String, _ tag: String) {
         let bar = safari.buttons["More"].firstMatch.exists ? safari.buttons["More"].firstMatch : safari.buttons["MoreMenuButton"].firstMatch
         if bar.exists { bar.tap(); rest(1.5) }
         let share = safari.descendants(matching: .any).matching(NSPredicate(format: "label == 'Share' OR identifier == 'ShareButton'")).firstMatch
@@ -177,7 +184,7 @@ final class Phones: XCTestCase {
             _ = until(5) { yes().exists }; shot(tag + "6-add")
         }
         if yes().exists { _ = until(45) { yes().isEnabled }; yes().tap() }      // a slow Mac takes its time to fill that sheet
-        rest(3); _ = home.icons[name].firstMatch.waitForExistence(timeout: 20); return home.icons[name].firstMatch
+        rest(3); _ = home.icons[name].firstMatch.waitForExistence(timeout: 20)
     }
     func open(_ icon: XCUIElement, _ tag: String) {
         XCUIDevice.shared.press(.home); rest(2); for _ in 0..<5 where !icon.isHittable { home.swipeLeft(); rest(1) }; for _ in 0..<5 where !icon.isHittable { home.swipeRight(); rest(1) }
