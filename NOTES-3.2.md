@@ -120,14 +120,22 @@ Decided:
 - Several PCs: the one that was used last is opened at once, the others stand in the list and in the menu under "Connected".
 - "Online" in the list: one call to the service for each PC when the screen opens. It answers "away" at once if the PC is not there, so nobody has to be woken and `signal/` stays as it is.
 - The six digits from anywhere: the first two say where to meet (one of 100 rooms at the introduction service: hub = hash of "cookimote code NN", which anybody can take, so it proves nothing). The four others, with the first two, are the secret of a CPace exchange (P-256, x only): whoever listens, runs the service or sits in the room as a false PC or phone gets one guess in 10,000 for each try, and none afterwards. What comes out is sealed: an ordinary invitation, as in the QR code. From there on everything is as with the QR code: in this house no question, elsewhere the four digits.
-- One try for each code: if it fails the window shows a new one, which is what the phone tells people anyway. After five in a row it has to wait, longer each time.
+- One guess for each code: if it is wrong the window shows a new one, which is what the phone tells people anyway. After three within an hour nobody may try for 30 seconds, then a minute and so on up to an hour. Who only begins and does not go on has learned nothing, so that is no guess, and up to 16 may be about it at once.
 - Two PCs in the same room: the later one takes it, the other shows a new code from another room.
 - Asking for access: a letter through the old slot with `beg`. The PC keeps the name and the kind of a removed device for as long as its key (90 days). A no ends it for good (`shut` in `Gone`).
 - An empty room says "wrong or expired" the first time and "computer not found" the second time in a row.
 - An invitation out of a link that nobody answers is called expired after about six seconds, as it only lives for minutes anyway. That of an icon lives for a day, so there the PC is offline.
 
-State (26 December, 16:40): all five pieces work from one end to the other (`tests/test_offline.py`: records, gone, code, cut). Still to do: adapt the older tests to the new words, a test for every
-state and size, older PCs with the new page and the new PC with the older page, the iPhone simulator, docs, the look of a separate agent at the code and at "ask for access", then check-all,
+The look of a separate agent at the digits and at "ask for access" (a stranger in the same Wi-Fi, one on the internet, a phone that was taken off): nobody gets in, no list of codes can be tried, a no is final. What it found is repaired: somebody who only began with a
+code used it up and made everybody wait (now it is no guess), and one phone could fill the window's three questions from three places (now one question for each phone). What stays: whoever sits in the hundred rooms can be in the way there; the QR code does not need them.
+
+Before the approval the little page online is still the one of 3.1. With it a PC of this version already has the menu under "Connected", disconnecting and the new words; the list, the digits outside the address at home and asking for access come with the new page. The
+owner can try them at an address of his own: a public repository of his with the files of `python3 door/build.py FOLDER` in it and Pages switched on. Its address begins with https://ngbsta.github.io, which the introduction service already lets in. This session cannot make
+one, it only reaches this repository.
+
+He said on 26 December, 16:40: no more trying with 3.0 and 3.1 or the way back, he is the only one who uses it; only once from the pre-release that is online to the new one. (`updating` and `moving` in check.yml are left out therefore, the others are run one by one.)
+
+State (26 December, 17:00): all of it works from one end to the other. `tests/test_offline.py` has every (a button for everything), records, gone, code, cut, doors. On iOS 26 and 27 an icon that knows no PC gets in by the digits where it stands. Still to do: the last runs with the final code,
 `v3.2`, both zips, the report.
 
 ## How to run things
