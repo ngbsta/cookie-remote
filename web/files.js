@@ -26,7 +26,7 @@ on.files = v => {
   for (const id in notes) if (!inbox.some(x => x.id === id)) { notes[id].run = 0; delete notes[id]; }
   for (const x of inbox) {
     const n = notes[x.id]; if (!n) { notes[x.id] = { at: off.includes(x.id) ? 'later' : 'new', run: 0, p: 0, files: null, from: 0 }; if (x.id === fetchId) takeNow(x); continue; }
-    if (bad(x) && (n.at === 'take' || n.at === 'here' || now() - n.fell < 4000)) { n.run = 0; n.files = null; n.at = 'new'; awakeAgain(); }      // it was wanted just now, so it is said why nothing comes
+    if (bad(x) && (n.at === 'take' || n.at === 'here' || now() - n.fell < 4000)) { n.run = n.asked = 0; n.files = null; n.at = 'new'; awakeAgain(); }      // it was wanted just now, so it is said why nothing comes
     if (n.at === 'out') { if (x.s === 'go') n.went = true; else if (x.s === 'wait' && n.went) { n.at = 'later'; n.went = false; } }      // the browser has given up
   }
   store.set('put', off); knock(); drawInbox();
@@ -66,11 +66,14 @@ async function fetched(x, from, to, look, how, run) {
 /* Quietly in advance, while it is still being decided. */
 function ahead(x) {
   const n = notes[x.id]; if (n.run || n.files || !['hand', 'put'].includes(waysIn(x)) || x.size > (nearby() ? HAND : LIGHT) || partOf(x, 0) < x.f.length) return;
-  const run = n.run = ++turns; n.early = fetched(x, 0, x.f.length, true, p => { n.p = p; if (n.at === 'take') { knock(); drawInbox(); } }, () => n.run === run && live).catch(() => null).then(l => { if (n.run === run) { n.run = 0; n.files = l; } n.early = null; return l; });
+  const run = n.run = ++turns; n.early = fetched(x, 0, x.f.length, true, p => { n.p = p; if (n.at === 'take') { knock(); drawInbox(); } }, () => n.run === run && live).catch(() => null).then(l => { if (n.run === run) { n.run = 0; hold(n, l); } n.early = null; return l; });
 }
 let turns = 0;
 async function take(id) {
-  const x = find(id), n = notes[id]; if (!x || !n || n.at === 'take') return; const kind = waysIn(x);
+  const x = find(id), n = notes[id]; if (!x || !n || n.at === 'take' || (n.asked && n.at !== 'here')) return;      // the menu is on its way
+  // The phone has said nothing about its menu, twice now, and it was no help: then the browser fetches it by itself.
+  if (n.asked) { unheard(); n.mute = (n.mute || 0) + 1; if (n.mute > 1 && nearby()) { n.only = 'open'; n.files = null; } n.asked = 0; }
+  const kind = waysIn(x);
   if (kind === 'far') return putOff(id);
   if (kind === 'show') { putOff(id); return pictures(x); }
   if (kind === 'open') { n.at = 'out'; n.p = 0; host.keep.open(address(x, many(x) ? 'all' : 0, host.keep.aside)); store.set('put', [...store.get('put', []), id].slice(-40)); knock(); drawInbox(); return; }
@@ -85,7 +88,7 @@ async function take(id) {
         awakeAgain(); if (n.run !== run) return; n.run = 0;
       }
       if (!l) { if (notes[id] === n) { n.at = 'later'; n.fell = now(); if (n.why) toast(t(n.why), true, 5000); putOff(id); } return; }
-      n.files = l;
+      hold(n, l);
     }
     if (kind === 'put') {      // whoever taps once more meanwhile does not get everything twice
       if (host.keep.single(x.f) && !tapped) { n.at = 'here'; knock(); drawInbox(); return; }
@@ -93,10 +96,13 @@ async function take(id) {
       for (const f of n.files) { const next = host.keep.put(f); if (f === n.files.at(-1) && to >= x.f.length) break; await next; if (notes[id] !== n || n.at !== 'take') return; }
     }
     else {
-      // The menu only opens with a tap. The one that asked for it still counts for a few seconds, and if that was too long ago another one is needed.
-      // An iPhone that has said nothing about its menu may still do so later on.
-      const no = await host.keep.hand(n.files, () => { if (notes[id] === n && to >= x.f.length) over(id, 'got'); }); if (no && notes[id] !== n) return; n.late = no === 'late' ? (n.late || 0) + 1 : 0;
-      if (no === 'lost' || (no === 'late' && n.late < 4)) { if (no === 'lost') oops.add('saving: nothing was heard of the menu'); n.at = 'here'; knock(); drawInbox(); return; }
+      /* The menu only opens with a tap. The one that asked for it still counts for a few seconds, and if that was too long ago another one is needed. What was done in there the phone may keep to
+         itself, or say much later. So once the menu had its time to open the files count as being here: whoever has saved them says so with "Done", and whoever has not gets the menu again. */
+      const mine = n.asked = ++turns; n.back = false; setTimeout(() => { if (notes[id] === n && n.asked === mine) { n.at = 'here'; knock(); drawInbox(); } }, 1500 + Math.min(x.size, host.keep.most) / 5e4);
+      const no = await Promise.race([host.keep.hand(n.files), new Promise(r => { n.have = () => { unheard(); r(''); }; })]);
+      if (notes[id] !== n || (n.asked !== mine && (no || to < x.f.length))) return;
+      n.asked = 0; n.late = no === 'late' ? (n.late || 0) + 1 : 0;
+      if (no === 'late' && n.late < 4) { n.at = 'here'; knock(); drawInbox(); return; }
       if (no === 'never' && nearby()) { n.only = 'open'; n.files = null; n.at = 'new'; ask({ t: 'file', id, do: 'back' }); knock(); drawInbox(); return; }      // not for this kind of file: then the browser fetches it by itself
       if (no) { if (x.size > HAND) n.files = null; n.at = 'later'; ask({ t: 'file', id, do: 'back' }); putOff(id); if (no !== 'no') { oops.add('saving: ' + no); if (nearby()) { n.only = 'open'; n.files = null; } toast(t('clipNo'), true); } return; }      // then the next tap goes the other way
     }
@@ -104,8 +110,13 @@ async function take(id) {
     if (notes[id] !== n) return;
   }
 }
+/* They are here. An iPhone's photos do not take every film, and it is said before somebody has tried in vain. */
+function hold(n, l) { n.files = l; if (host.keep.odd && l) for (const f of l) host.keep.odd(f).then(v => { if (v && !n.odd) { n.odd = true; knock(); drawInbox(); } }, () => {}); }
+const unheard = () => oops.add('saving: nothing was heard of the menu');
+/* A touch arrives here, so the menu is gone. If nothing was heard of it, it is asked at the top how it was, also where the list is on the screen. */
+document.addEventListener('pointerdown', () => { for (const x of inbox) { const n = notes[x.id]; if (n.asked && n.at === 'here' && !n.back) { n.back = true; setTimeout(knock, 0); } } }, true);
 const awakeAgain = () => host.awake(S.view === 'scr' || Object.values(notes).some(n => n.at === 'take' && n.run));
-function giveUp(id) { const n = notes[id]; if (!n) return; n.run = 0; n.p = 0; n.at = 'later'; ask({ t: 'file', id, do: 'back' }); awakeAgain(); putOff(id); }
+function giveUp(id) { const n = notes[id]; if (!n) return; n.run = n.asked = 0; n.p = 0; n.at = 'later'; ask({ t: 'file', id, do: 'back' }); awakeAgain(); putOff(id); }
 /* The address under which the browser itself can fetch it from the PC. Only this phone can read it. A page that did not come from the PC is told where that is at home. aside: for a window of its own. */
 const address = (x, what, aside) => `${way.given ? way.given(x.k, x.n, aside) : x.at + '/get/' + x.k}/${what}/${encodeURIComponent(what === 'all' ? 'Cookimote.zip' : x.f[what][0])}`;
 
@@ -117,7 +128,7 @@ function preview(e, x) {
 /* What stands below its name. */
 function fileSays(x) {
   const n = notes[x.id] || {};
-  return bad(x) ? t('file-' + x.s) : n.at === 'take' || (n.at === 'out' && x.s === 'go') ? pct(Math.floor((n.p || 0) * 100)) : waysIn(x) === 'far' ? `${weight(x.size)}. ${t('fileHome')}` : weight(x.size);
+  return bad(x) ? t('file-' + x.s) : n.at === 'take' || (n.at === 'out' && x.s === 'go') ? pct(Math.floor((n.p || 0) * 100)) : waysIn(x) === 'far' ? `${weight(x.size)}. ${t('fileHome')}` : weight(x.size) + (n.odd ? '. ' + t('filmOdd') : '');
 }
 
 /* ---- at the top of the page ---- */
@@ -126,7 +137,7 @@ for (const k of ['touchstart', 'touchend', 'touchcancel']) document.addEventList
 const rowSeen = () => LAY ? LAY.sees('got') : live && S.view === 'more' && !app.classList.contains('sheet') && !app.classList.contains('kb');
 /* Whose turn it is: what was begun up there, then whatever nobody has seen yet. */
 function knocks() {
-  const l = inbox.filter(x => { const n = notes[x.id]; return n.at === 'take' || n.at === 'here'; }).filter(x => x.id === noteOf || !rowSeen());
+  const l = inbox.filter(x => { const n = notes[x.id]; return n.at === 'take' || n.at === 'here'; }).filter(x => x.id === noteOf || !rowSeen() || notes[x.id].back);
   return l.find(x => x.id === noteOf) || l[0] || (live && inbox.find(x => notes[x.id].at === 'new' && x.s !== 'there'));
 }
 /* It comes when no finger is on the glass and nothing is pushed aside for it. For a moment after it has come it takes no touch: whoever was about to press something there still gets what was there. */
@@ -142,17 +153,17 @@ function knock() {
 }
 function drawNote(x) {
   const n = notes[x.id], far = waysIn(x) === 'far', b = $('notel'), g = $('noteg'), busy = n.at === 'take'; preview($('notep'), x);
-  $('notet').textContent = fileTitle(x); $('notes').textContent = bad(x) || busy || far ? fileSays(x) : t('fromS', weight(x.size)) + (warned(x) ? '. ' + t('fileWarn') : ''); noteE.classList.toggle('busy', busy); noteE.classList.toggle('bad', bad(x)); noteE.style.setProperty('--p', busy ? n.p : 0);
-  b.hidden = bad(x) || far; b.textContent = t(busy ? 'cancel' : 'notNow'); g.hidden = busy; g.textContent = n.at === 'here' ? t('saveF') + partNo(x, n.from) : t(bad(x) || far ? 'done' : 'take');
+  $('notet').textContent = fileTitle(x); $('notes').textContent = bad(x) || busy || far ? fileSays(x) : t('fromS', weight(x.size)) + (warned(x) ? '. ' + t('fileWarn') : n.odd ? '. ' + t('filmOdd') : ''); noteE.classList.toggle('busy', busy); noteE.classList.toggle('bad', bad(x)); noteE.style.setProperty('--p', busy ? n.p : 0);
+  b.hidden = bad(x) || far; b.textContent = t(busy ? 'cancel' : n.asked && n.at === 'here' ? 'done' : 'notNow'); g.hidden = busy; g.textContent = n.at === 'here' ? t('saveF') + partNo(x, n.from) : t(bad(x) || far ? 'done' : 'take');
 }
 for (const e of [$('notel'), $('noteg')]) e.addEventListener('mousedown', v => v.preventDefault());      // or the keyboard would go down
-$('notel').onclick = () => { const id = noteOf, n = notes[id]; buzz(); if (!n) return; if (n.at === 'take') giveUp(id); else { if (n.at === 'here') n.at = 'later'; putOff(id); } };
+$('notel').onclick = () => { const id = noteOf, n = notes[id]; buzz(); if (!n) return; if (n.at === 'take') giveUp(id); else if (n.asked && n.at === 'here') n.have(); else { if (n.at === 'here') n.at = 'later'; putOff(id); } };
 $('noteg').onclick = () => { const x = find(noteOf); buzz(); if (!x) return; if (bad(x)) over(x.id, 'no'); else take(x.id); };
 (() => {      // pushed out at the top it is put off as well
   let y = 0, d = 0;
   noteE.addEventListener('touchstart', e => { y = e.touches[0].clientY; d = 0; noteE.classList.add('pull'); }, { passive: true });
   noteE.addEventListener('touchmove', e => { e.preventDefault(); d = Math.min(0, e.touches[0].clientY - y); noteE.style.setProperty('--dy', d + 'px'); }, { passive: false });
-  const up = () => { noteE.classList.remove('pull'); const n = notes[noteOf]; if (d < -26 && n && n.at !== 'take') { if (n.at === 'here') n.at = 'later'; putOff(noteOf); } else noteE.style.setProperty('--dy', '0px'); };
+  const up = () => { noteE.classList.remove('pull'); const n = notes[noteOf]; if (d < -26 && n && n.at !== 'take') { n.asked = 0; if (n.at === 'here') n.at = 'later'; putOff(noteOf); } else noteE.style.setProperty('--dy', '0px'); };
   noteE.addEventListener('touchend', up); noteE.addEventListener('touchcancel', up);
 })();
 for (const k of ['fit', 'view', 'state', 'typed']) after(k, () => setTimeout(knock, 0)); after('gone', () => setTimeout(knock, 0));

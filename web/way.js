@@ -28,7 +28,7 @@ const way = window.WAY || (() => {
   if (old && !store.get('key', '')) store.set('key', old);
   const number = a => /^\d+(\.\d+){3}(:|$)/.test(a), pack = o => encodeURIComponent(JSON.stringify(o));
   const proof = (key, who, a, b) => hmac(key, who + ':' + a + ':' + b), word = () => hex(crypto.getRandomValues(new Uint8Array(12)));
-  let ws = null, turn = 0, token = '', base = '', tries = 0, covers = '', ports = [], beside = '';
+  let ws = null, turn = 0, token = '', base = '', tries = 0, covers = '', beside = '';
 
   /* Where to knock: at the address that worked last, and in between at all the others. Some of those may lead nowhere, a PC with
      a VPN has such, and each one costs seconds. So the good one gets every other turn. */
@@ -93,7 +93,7 @@ const way = window.WAY || (() => {
         const build = v.build || v.ver;
         if (build !== '%BUILD%' && here && store.get('ver', '') !== build) { store.set('ver', build); if (store.get('ver', '') === build) return host.page.anew(); }
         token = hmac(key.s, 'http:' + nonce).slice(0, 32); covers = hmac(key.s, 'cover:' + nonce); in_ = true; good = to; base = here ? '' : 'http://' + to; tries = 1;      // the next attempt comes after a loss: it already knows that something is wrong
-        if (v.addr) store.set('addr', v.addr); ports = v.ports || []; if (ours && host.keep.aside) around(v);
+        if (v.addr) store.set('addr', v.addr); if (ours && host.keep.aside) around(v);
         tell.ready(v, !!(v.new && (how.ticket || how.code)));
       } else if (v.t === 'no') {
         if (v.why === 'wait') over('wait', v.s); else if (v.why === 'ask') over('ask'); else if (v.why === 'old') over('old', v.who);
@@ -131,11 +131,8 @@ const way = window.WAY || (() => {
     where() { const at = ours ? from : good, l = store.get('addr', []).map(a => a.replace('http://', '')).find(a => /\.local(:|$)/.test(a)); return { at: number(at) ? at : l || at, lasts: !number(at) }; },
     /* The invitation is covered, so that nobody else on this network can read it. */
     wider: (v, kept) => v.u + '#i=' + unmask(v.i, covers, 'invite:' + v.n) + '&s=' + pack(kept),
-    /* An icon opens what has the address of its own page in the place of that page, and from iOS 26 on everything under the same name, whatever its port. So a window of its own gets
-       another name of the PC. In a network where none is found, the other port, which is there wherever this one is: that is enough for iOS 18, and get.html has a way back. */
-    given(k, n, aside) {
-      const [h, p] = (base ? good : from).split(':'), q = ports.find(x => x !== +(p || 80));
-      return ((aside && (beside || (q && 'http://' + h + (q === 80 ? '' : ':' + q)))) || base) + '/get/' + unmask(k, covers, 'files:' + n);
-    },
+    /* A window of its own gets another name of the PC, as an icon on an iPhone may open whatever is under its own name in the place of its page: iOS 26 does so with every port but its own.
+       In a network where no other name is found it stays with this one, and if there is nothing around the small page then, that has a way back. */
+    given: (k, n, aside) => ((aside && beside) || base) + '/get/' + unmask(k, covers, 'files:' + n),
   };
 })();

@@ -282,6 +282,12 @@ final class Phones: XCTestCase {
         take("fd", "a photo, from the icon", ["IMG_0001.png"], ["Save Image"], 1)
         take("fe", "30 photos at once", (1...30).map { "Bild \($0).png" }, ["Save 30 Images", "Save 30 Items"], 30)
         take("ff", "a film", ["Film.mp4"], ["Save Video", "Save to Files"], 1)
+        // One that its photos refuse. The menu offers to put it there, nothing comes of it, and the phone may not even say so. That holds up neither the page nor the next file.
+        let had = kept.count; give("YouTube.mp4"); check("a film in VP9: it says that Photos refuses it", says("Photos refuses"), words()); rest(1); shot("fv1-notice"); _ = tap("Get"); _ = until(45) { self.menu }; rest(1.5); shot("fv2-menu"); let v = pick(["Save Video"]); note("the menu offered '\(v)'"); rest(4)
+        for b in ["OK", "Cancel", "Close"] where web.alerts.buttons[b].firstMatch.exists { note("the phone says: \(words(web.alerts.firstMatch))"); web.alerts.buttons[b].firstMatch.tap(); rest(1) }
+        if menu { note("its menu is still open"); shut() }; rest(1); shot("fv3-after"); let ask1 = thing("Done").exists, busy = thing("Cancel").exists; note("kept \(kept.count - had), asks how it was: \(ask1)"); check("  … and nobody is left waiting", !busy, words())
+        if ask1 { _ = tap("Save"); _ = until(20) { self.menu }; let w = pick(["Save to Files"]); check("  … once more, into the files", w != "", words(page)); rest(3); save(); check("  … and the phone has kept it", until(20) { self.kept.contains { $0.0.contains("YouTube") } }, "\(kept.suffix(3))"); rest(2); if thing("Done").exists { _ = tap("Done") } } else if thing("Later").exists { _ = tap("Later") }
+        take("fw", "a photo after it", ["IMG_0009.png"], ["Save Image"], 1)
         take("fg", "a document", ["-Vertrag & Anlage %20 (2).pdf"], ["Save to Files"], 1)
         take("fh", "a kind nobody knows", ["ohne Namen.xyzq"], ["Save to Files"], 1)
         // As much as the page takes into its hands, and then more than that.
@@ -317,11 +323,10 @@ final class Phones: XCTestCase {
         ask("/open?u=" + enc(ask("/link"))); check("by the address of the PC", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(3); done(); rest(1); photo("IMG_0077.png", "Safari")
         give("Vertrag ü.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("Safari, a PDF"); fetched("Safari", "Vertrag", 192)
         let i = icon("Cookimote", "h"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); rest(8); open(i, "hI"); check("the icon is in", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); page = web; rest(3); done(); rest(1)
-        // Where the network knows no other name of the PC, iOS 26 puts the small page in the place of this one, without anything around it.
-        if ProcessInfo.processInfo.operatingSystemVersion.majorVersion > 18 {
-            give("Notiz.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); let b = thing("‹ Cookimote"); check("from the icon, no other name of the PC: a small page with a way back", b.waitForExistence(timeout: 12) && !says("compass"), words()); shot("hI2-bare")
-            if b.exists { _ = tap("‹ Cookimote") }; rest(3); alive("Icon, back from there"); if thing("Later").exists { _ = tap("Later") }
-        }
+        // A network that knows no other name of the PC. If the phone puts the small page in the place of this one, that has a way back of its own.
+        give("Notiz.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(4); let bare = thing("‹ Cookimote").exists, over = !bare && says("compass") && web.buttons["Open in Safari"].firstMatch.waitForExistence(timeout: 5); shot("hI2-page"); note(bare ? "in the place of this page" : "over this page")
+        check("from the icon, no other name of the PC: a small page, and a way on or back", bare || over, words()); if bare { _ = tap("‹ Cookimote") } else { for b in ["Done", "Close"] where web.buttons[b].firstMatch.exists { web.buttons[b].firstMatch.tap(); break } }
+        rest(3); alive("Icon, back from there"); if thing("Later").exists { _ = tap("Later") }
         ask("/name"); web.terminate(); rest(2); open(i, "hJ"); check("the icon is in, and the PC has a name", until(60) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(web)); rest(5); if thing("Later").exists { _ = tap("Later"); rest(1) }; photo("IMG_0088.png", "Icon")
         give("Anlage & %20.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); note("the icon, a PDF"); fetched("Icon", "Anlage", 192); shot("hI6-app")
         through()
