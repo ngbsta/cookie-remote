@@ -89,7 +89,7 @@ def code(pw):
     # a PC that knows nothing of rooms, as those until 3.1: its digits only work at its address
     w.hub.stop(); types(p, '123456'); c('without the introduction service: it says what is missing', fault(p, "The connection service isn't answering")); w.hub.start(); w.net.go('none'); types(p, '123456'); c('  … and without the internet too', fault(p, 'This phone has no internet')); w.net.go('home'); s.until(lambda y: y['remote']['up'], 40)
     # another device is there already
-    q = w.phone(link, standalone=True); shows(q, USED) or on(q); press(q, 'new'); types(q, digits(s)); on(q); types(p, digits(s)); c('with another device connected there are digits as well', on(p) and len([x for x in s.state['phones']]) == 2, (state(p), s.state['phones'])); fine(q); p.close(); q.close(); w.end()
+    q = w.phone(link, standalone=True); shows(q, USED) or on(q); press(q, 'new'); types(q, digits(s)); on(q); types(p, digits(s)); c('with another device connected there are digits as well', on(p) and s.until(lambda st: len(st['phones']) == 2, 30), (state(p), s.state['phones'])); fine(q); p.close(); q.close(); w.end()
 def calls(w, hub):
     """How often somebody has knocked for this PC at the introduction service."""
     return len({x[1] for x in w.net.said if x[0] == 'tcp' and x[3].startswith(b'GET /1/' + hub.encode() + b'/')})      # every packet passes here more than once

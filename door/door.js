@@ -24,7 +24,7 @@
   const forget = async p => { if (p.slot || !all.includes(p)) return; all = all.filter(q => q !== p); await box.drop(p.hub); };
 
   function show(why, more) {
-    const busy = why === 'wait' || why === 'late'; $('app').className = `out ${busy ? 'wait slow' : why === 'pair' ? 'pair' : 'off'}`; $('moon').innerHTML = cookie(busy ? 'ck' : 'ckm', 32); $('stt').textContent = t(busy ? 'wait' : 'off'); off.show(why, more);
+    const busy = why === 'wait' || why === 'late'; $('app').className = `sky out ${busy ? 'wait slow' : why === 'pair' ? 'pair' : 'off'}`; $('moon').innerHTML = cookie(busy ? 'ck' : 'ckm', 32); $('stt').textContent = t(busy ? 'wait' : 'off'); off.show(why, more);
   }
   /* To another PC, to an invitation, or to the start again. From inside the page of a PC only by way of the address, as there is no way back out of it. */
   const leave = to => { history.replaceState(null, '', location.pathname + (to ? '#' + to : '')); location.reload(); return new Promise(() => {}); };
