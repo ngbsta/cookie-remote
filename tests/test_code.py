@@ -1,5 +1,5 @@
 """The code itself, without running it: borders that are easily crossed without anybody noticing. See docs/layers.md."""
-import re, subprocess
+import re, shutil, subprocess, tempfile
 from common import *
 def read(p): return open(os.path.join(ROOT,p),encoding='utf-8').read()
 def files(*ends): return [f for f in subprocess.check_output(['git','-C',ROOT,'ls-files','-co','--exclude-standard'],text=True).split('\n') if f.endswith(ends) and os.path.exists(os.path.join(ROOT,f))]
@@ -16,6 +16,9 @@ def main():
     for f in page:
         for n in re.findall(r'(?m)^(?:async )?(?:function\*?|const|let) (\w+)',read('web/'+f)): names.setdefault(n,[]).append(f)
     c('no name is used twice on the page',len(names)>150 and not (l:={n:f for n,f in names.items() if len(f)>1}),l)
+    # That sees the first name of a line. Node sees all of them once a page is one piece, as it is for a browser. One name too many, and nothing on the page works.
+    for what in ('phone_in','pc') if shutil.which('node') else ():
+        f=os.path.join(tempfile.mkdtemp(),'page.js'); open(f,'w',encoding='utf-8').write('\n'.join(read('web/'+n) for n in re.findall(r'web!\("([\w-]+\.js)"\)',re.split(rf'fn {what}\(',read('src/pages.rs'))[1].split('\n}')[0]))); r=subprocess.run(['node','--check',f],capture_output=True,text=True); c(f'  … the page of {"the phone" if what=="phone_in" else "the window"} as one piece can be read',r.returncode==0,r.stderr[:400])
     # what a way to the PC has to offer
     listed={x for l in re.findall(r'(?m)^   (?:  |Only at home:\s+|Only from afar: |\s{16})([a-z]\S.*?)(?:  .*)?$',head) for x in re.findall(r'(?:^|, )([a-z]+)(?=\(|$)',re.sub(r'\([^)]*\)','()',l))}; used={x for s in screens.values() for x in re.findall(r'\bway\.([a-z]+)\b',s)}; c('everything the page wants from a way stands on its list',used and used<=listed,used-listed); c('  … and nothing else does',listed<=used,listed-used)
     tell={x for x in re.findall(r'\btell\.([a-z]+)\(',bare(way))}|{'hint'}; link=js['web/link.js']; got=link[link.index('way.open({'):]; c('  … the same for what a way tells',all(re.search(rf'(?m)^    {t}(\(|,|:)',got) and f'tell.{t}(' in head for t in tell),tell)
