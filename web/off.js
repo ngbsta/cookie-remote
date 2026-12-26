@@ -46,7 +46,7 @@ const off = (() => {
     const calm = ['wait', 'late', 'asks', 'pair'].includes(why); if ($('lostc').dataset.c !== (calm ? 'ckl' : 'ckm')) $('lostc').innerHTML = cookie($('lostc').dataset.c = calm ? 'ckl' : 'ckm', 98);
     const say = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; }; say('lostt', named(title)); say('lostb', (sleeps ? t(sleeps) + '. ' : '') + (m.text || (text ? named(text) : ['wait', 'late'].includes(why) && me.at.name ? me.at.name() : '')));
     $('lostn').hidden = !m.n; $('lostn').innerHTML = m.n ? `<b aria-hidden="true">${esc(m.n)}</b><span class="hear">${esc([...m.n].join(' '))}</span>` : ''; if (m.note) note(m.note()); else if (goesOn && me.at.steady) note(t('trying'));
-    const list = does.map(d => d.split(':')).filter(([d]) => can[d] !== false); if (!list.length && !calm) list.push(['again']);
+    const list = does.map(d => d.split(':')).filter(([d]) => can[d] !== false); if (!list.length && (!calm || why === 'late')) list.push(['again']);
     const html = list.map(([d, label], i) => {
       const main = d !== 'stop' && i === list.findIndex(x => x[0] !== 'tips') ? ' main' : '';
       return d === 'tips' ? tip('beside') + tip('else') : d === 'home' ? `<a class="btn" href="${esc(me.at.home())}">${esc(t('homeGo'))}</a>` : d === 'pcs' ? `<h2>${esc(t('pcs'))}</h2>` + rows.map(row).join('')
