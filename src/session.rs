@@ -131,7 +131,7 @@ impl Session {
     pub fn set_road(&self, r: Road) -> bool {
         self.road.swap(r as u8, Ordering::Relaxed) != r as u8
     }
-    /// Hands this phone an invitation to remote access: "https://…#i=" and what only it may read.
+    /// Hands this phone an invitation to the page that works everywhere: "https://…#i=" and what only it may read.
     pub fn invite(&self, address: &str) {
         let Some((page, text)) = address.split_once("#i=") else { return };
         let n = hex(&random::<12>());

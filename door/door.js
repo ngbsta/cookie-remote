@@ -88,6 +88,8 @@
   const frag = new URLSearchParams(location.hash.slice(1)), given = frag.get('i') || frag.get('m');
   // Nothing that is worth anything stays in the address.
   if (location.hash) history.replaceState(null, '', location.pathname);
+  // Another link that is opened in this same tab only changes what stands behind the #, and no browser loads a page again for that.
+  addEventListener('hashchange', () => { if (/^#[im]=/.test(location.hash)) location.reload(); });
   let all; try { all = await box.all(); } catch (e) { return show(says('boxT'), says('boxB'), '', false); }
   if (given) {
     // An invitation that stands in the address for an icon is of no use to anybody else, a browser that got the link for example. It stays as it is.

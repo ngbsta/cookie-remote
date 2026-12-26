@@ -36,6 +36,7 @@ if __name__ == '__main__':
             elif u.path == '/icons': s.say('yes' if os.environ.get('ICONS') else '')
             elif u.path[1:] in ODD: b = ODD[u.path[1:]].encode(); s.send_response(200); s.send_header('Content-Type', 'text/html'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
             elif u.path == '/invite': pc.wide(True); s.say(next((x for x in (pc.get('/test/code')['u'] for _ in range(40)) if '#i=' in x or time.sleep(.2)), '') if os.environ.get('MINIFLARE') else '')
+            elif u.path == '/wide': pc.wide(True); s.say('')
             elif u.path == '/iconlink': pc.wide(True); s.say(pc.get('/test/icon?h=' + q.get('h', '0'))['u'])
             elif u.path == '/door': s.say(pc.door.url)
             elif u.path == '/trust': pc.set(nets=[[address, 'aabbccddee01']] if q['v'] == '1' else [[address, 'aabbccddee02']]); s.say('')
@@ -43,7 +44,7 @@ if __name__ == '__main__':
             elif u.path == '/deny': pc.win.send('{"t":"allow","v":false}'); s.say('')
             elif u.path == '/open': r = sim('openurl', q['u']); s.say((r.stdout + r.stderr).decode())
             elif u.path == '/clip': s.say(sim('pbpaste').stdout.decode()) if 't' not in q else s.say(str(sim('pbcopy', input=q['t'].encode()).returncode))      # the clipboard of the phone
-            elif u.path == '/check': bad.append(q['name']) if q['ok'] == '0' else None; print('ok   ' if q['ok'] == '1' else 'FAIL ', q['name'], q.get('info', '')[:600], flush=True); s.say('')
+            elif u.path == '/check': bad.append(q['name']) if q['ok'] == '0' else None; print('ok   ' if q['ok'] == '1' else 'FAIL ', q['name'], ' '.join(q.get('info', '').split())[:200 if q['ok'] == '1' else 3000], flush=True); s.say('')
             elif u.path == '/end': s.say('\n'.join(bad)); print(f'{len(bad)} failed', flush=True); threading.Thread(target=lambda: (pc.stop(), os._exit(1 if bad else 0))).start()
             else: s.say('?')
         def do_POST(s):

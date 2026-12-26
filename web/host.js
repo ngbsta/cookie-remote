@@ -16,6 +16,8 @@ const host = (() => {
   const note = () => { if (document.fullscreenElement || !px('height')) return; kept[wide()] = [screen.height - px('height'), px('marginBottom')]; glass = [screen.width, screen.height].sort((a, b) => a - b); };
   probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);margin-bottom:env(safe-area-max-inset-bottom,0px)';
   if (droid) { let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(note, 500); }; document.body.append(probe); note(); soon(); addEventListener('resize', soon); }      // on the way into the whole screen and out of it nothing is right
+  // Another link that is opened in the tab in which this page stands only changes what comes after the #, and no browser loads the page again for that. What this page writes there itself is not heard here.
+  addEventListener('hashchange', () => { if (/^#[imtk]=/.test(location.hash)) location.reload(); });
   let film = null, want = false, lock = null;
   const play = () => film.play().catch(() => {});      // refused without a touch: the next one tries again
   for (const k of ['touchend', 'click']) document.addEventListener(k, () => { if (want && film && film.paused) play(); }, { passive: true });

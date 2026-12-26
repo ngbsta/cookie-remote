@@ -1,4 +1,4 @@
-//! Remote access: a phone reaches this PC from another network, and strangers do not.
+//! The way over the internet: a phone reaches this PC from wherever it is, and strangers do not.
 //!
 //! `hub.rs` holds the line to the introduction service, through which letters come. `post.rs` says what stands on them, `hpke.rs` how they are
 //! sealed. Once a letter has proved where it comes from, `peer.rs` opens a direct connection, and from there on it is a phone like any other.
@@ -54,7 +54,7 @@ pub struct Places {
     /// through which hardly anybody gets.
     pub stun: Vec<String>,
 }
-/// None as long as one of them is missing. Then there is no remote access, and nothing on the screen speaks of it.
+/// None as long as one of them is missing. Then there is only the address at home, and nothing on the screen speaks of another way.
 pub fn places() -> Option<&'static Places> {
     static P: OnceLock<Option<Places>> = OnceLock::new();
     P.get_or_init(|| {

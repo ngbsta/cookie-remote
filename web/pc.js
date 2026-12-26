@@ -20,21 +20,21 @@ function render() {
   if (!st.code && performance.now() - asked > 1500) codeOn = false;
   if (n > had) codeOn = showQr = false;       // someone just connected: that is what they came for
   had = n;
-  const q = question(); $('answer').hidden = !q; $('acts').hidden = !!q; if (q) [$('yes').textContent, $('no').textContent] = [q.yes || '', q.no]; $('yes').hidden = !(q && q.yes);
+  const q = question(), old = !!(st.remote && st.remote.old); $('answer').hidden = !q; $('acts').hidden = !!q; if (q) [$('yes').textContent, $('no').textContent] = [q.yes || '', q.no]; $('yes').hidden = !(q && q.yes);
   pc.className = (on ? 'on' : 'off') + (q ? ' asks' + (q.n ? ' code' : '') : (codeOn ? ' code' : '') + (showQr ? ' qr' : '')) + (devsOpen ? ' devs' : '');
   $('head').textContent = q ? q.head : on ? t('on') : t(st.paired ? 'idle' : 'first'); $('head').classList.toggle('long', !!q && q.head.length > 40);
   const where = (st.host || (st.addr.find(a => !/\.local/.test(a)) || '').replace('http://', '')) + (st.ports[0] === 80 || !st.host ? '' : ':' + st.ports[0]);
   $('sub').innerHTML = q ? esc(q.sub) : codeOn ? esc(t('codeB', '\u0001')).replace('\u0001', `<b>${esc(where)}</b>`)
-    : on ? here().map(p => `<span class="who"><i>${esc(who(p.name))}</i>` + (p.more ? '' : `<span class="ms">${p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p.live ? `, ${t('looks')}` : '')) + '</span>').join('') : esc(t(st.local ? 'localB' : st.paired ? 'idleB' : 'firstB'));
+    : on ? here().map(p => `<span class="who"><i>${esc(who(p.name))}</i>` + (p.more ? '' : `<span class="ms">${p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p.live ? `, ${t('looks')}` : '')) + '</span>').join('') : esc(t(old ? 'farOld' : st.local ? 'localB' : st.paired ? 'idleB' : 'firstB'));
   $('copy').textContent = t('copy'); $('copy').hidden = on && !showQr;
   $('code').textContent = codeOn ? t('codeoff') : on ? t(showQr ? 'hide' : 'another') : t('code'); $('code').className = on && !showQr && !codeOn ? 'btn' : 'btn ghost';
   const code = st.qr, key = JSON.stringify(code); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(code); }
   if (q && q.n) { $('dig').textContent = q.n; $('digt').textContent = ''; } else if (st.code) $('dig').textContent = st.code.d.slice(0, 3) + ' ' + st.code.d.slice(3);
-  const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, out = st.net === 'no', old = !!(st.remote && st.remote.old), a = $('alert');
-  a.hidden = !(pow || (!q && (wall || out || old || (!st.host && !on && st.seq > 0 && performance.now() > 4000))));      // one thing at a time, but what ends the session can always be stopped
-  a.className = pow ? 'calm' : '';
+  const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, out = st.net === 'no', ip = !st.host && st.local && !on && !codeOn && st.seq > 0 && performance.now() > 4000, a = $('alert');      // which address it is only matters while that is where the code leads to
+  a.hidden = !(pow || (!q && (wall || out || old || ip)));      // one thing at a time, but what ends the session can always be stopped
+  a.className = pow ? 'calm' : old && !on && !wall && !out ? 'bare' : '';      // what is the matter stands right above it then
   $('alertb').hidden = !(pow || wall || out || old); $('alertb').textContent = t(pow ? 'cancel' : wall ? 'fix' : out ? 'netYes' : 'farGet');
-  $('alertt').textContent = pow ? '' : t(wall ? 'wall' : out ? 'netNo' : old ? 'farOld' : 'ip');
+  $('alertt').textContent = pow || a.className ? '' : t(wall ? 'wall' : out ? 'netNo' : old ? 'farOld' : 'ip');
   devices();
   $('langn').textContent = LANGS[LANG].name; $$('#langs button').forEach(b => b.setAttribute('aria-selected', b.dataset.l === LANG));
   $('auto').classList.toggle('on', st.auto); $('auto').setAttribute('aria-checked', st.auto);
