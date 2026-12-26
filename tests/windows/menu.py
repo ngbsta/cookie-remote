@@ -84,7 +84,7 @@ def explorer(f):
     if value(KEY, 'MUIVerb') is None: low(f'"{exe}" --menu-on')
     for p in ('UserOOBEBroker.exe', 'WWAHost.exe', 'CloudExperienceHostBroker.exe', 'msoobe.exe', 'explorer.exe'): subprocess.run(['taskkill', '/f', '/im', p], capture_output=True)
     subprocess.Popen(['explorer.exe']); time.sleep(5); subprocess.Popen(['explorer.exe', MANY]); time.sleep(6)
-    away = lambda: [U.ShowWindow(P(w), 0) for k in ('Shell_OOBEProxy', 'Windows Security', 'Shell_Dialog', '#32770') for w in tops(k)]; away()      # also what the machine itself wants to say
+    away = lambda: [U.ShowWindow(P(w), 0) for k in ('Shell_OOBEProxy', 'Windows Security', 'Shell_Dialog', '#32770', 'CASCADIA_HOSTING_WINDOW_CLASS', 'ConsoleWindowClass') for w in tops(k)]; away()      # also what the machine itself has on its screen
     h = next(iter(tops('CabinetWClass')), 0); U.SetWindowPos(P(h), P(-1), 20, 20, 1000, 640, 0); time.sleep(1); r = uia('f000.txt') or uia('f000'); shot('menu-1-explorer'); check('the Explorer is there', r)
     if not r: return
     x, y = r[0] + 40, r[1] + r[3] // 2; click(x, y); click(x, y, True); time.sleep(3); shot('menu-2-right-click'); key(0x1b); time.sleep(.8)
