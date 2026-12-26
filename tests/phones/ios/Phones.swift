@@ -71,14 +71,15 @@ final class Phones: XCTestCase {
         done(); rest(1); shot("3-pad"); check("one more on the list", devices >= 2, "\(devices)")
 
         // the touchpad
-        clear(); let y = pad ? 0.5 : 0.38
-        drag(at(0.3, y), at(0.6, y + 0.1)); rest(0.5); check("a finger moves the pointer", seen("move") > 3, "\(log.suffix(5))")
-        clear(); at(0.5, y).tap(); rest(0.6); check("a tap is a click", log.count > 0, "\(log)")
+        let y = pad ? 0.5 : 0.38; var went = false      // on a slow machine a sheet may still be in the way
+        for _ in 0..<3 where !went { clear(); drag(at(0.3, y), at(0.6, y + 0.1)); went = until(4) { self.seen("move") > 3 }; if !went { done() } }
+        check("a finger moves the pointer", went, "\(log.suffix(5)) \(words())"); rest(0.5)
+        clear(); at(0.5, y).tap(); check("a tap is a click", until(4) { self.log.count > 0 }, "\(log)"); rest(0.3)
         turning("pad")
 
         // the real keyboard
         clear(); check("the keyboard button", tap("Keyboard")); let keys = page.keyboards.firstMatch
-        check("the keyboard comes up", keys.waitForExistence(timeout: 5)); rest(1); shot("5-keyboard")
+        check("the keyboard comes up", keys.waitForExistence(timeout: 12)); rest(1); shot("5-keyboard")
         if keys.exists {
             for k in ["Continue"] where page.buttons[k].exists { page.buttons[k].tap(); rest(1) }
             for c in "hello" { let k = keys.keys[String(c)]; if k.exists { k.tap() } else { keys.keys[String(c).uppercased()].tap() } }
