@@ -61,6 +61,9 @@ read along or change anything.
 as safe as the account that can write to this repository. It has an address of its own, because other pages under the same one could not read the keys, but they could use them. Until 3.0 it was at
 `ngbsta.github.io/cookimote`. The page there takes its phones along to the new address, so nobody has to give permission again.
 
+**Files from the PC.** A file goes only to the device it was chosen for on the PC. A phone hears its name, its size and a small picture, never its folder, and it cannot ask for anything else: there is no list of files, and no request takes a path. From
+outside, and at home by the little page, a file travels inside the encrypted connection. What a page cannot hold in its hands goes another way, at home only, see below. The names are neither in the log nor written down anywhere.
+
 **A lost phone.** Taken off the list it is out at once, everywhere, and so is what it had for an icon. Every other paired phone can do that too, from anywhere.
 
 **A hole in Cookimote.** The introduction service can say that a version is no longer safe (`OLDEST_SAFE` in `signal/wrangler.toml`). Such a PC gives up its line to the internet, lets nobody in from there any more, and says where the new version is. That is all it can do:
@@ -81,7 +84,8 @@ it cannot send commands, and nothing is downloaded. At home everything goes on.
 - The introduction service can be swamped from many addresses at once. Then nobody finds his PC until that is over, or until the next day if the free daily limit is used up. Everything at home goes on.
 - Two networks that both give every partner another address do not let each other through. Many mobile networks do that, but few routers at home.
 - By its address in the home network the PC speaks plain HTTP. Anybody in the same Wi-Fi who records everything can see what is typed there. That is why the PC asks once in a new network whether it can be trusted.
-  By the little page everything is encrypted at home as well.
+  By the little page everything is encrypted at home as well, with one exception: a file of more than 200 MB on an iPhone or iPad (500 MB elsewhere) is fetched by the browser itself, over plain HTTP. Its address cannot be guessed, comes over the encrypted connection,
+  works for this device alone and ends when the file has arrived, is called off, or after a day. But who records the Wi-Fi while it goes by can read it.
 
 ## How a connection comes about
 

@@ -143,7 +143,7 @@ New versions are announced on the [releases page](https://github.com/ngbsta/cook
 ## Security
 
 - A device pairs only with the QR code or with a 6-digit code that lives for 3 minutes. Each gets a key of its own that never crosses the network in readable form; both sides prove that they know it.
-- The connection is encrypted from end to end, at home as well. Only by the address in the home network (**Use a code**, no internet, icons from before 3.2) it is plain HTTP: whoever is in the same Wi-Fi and records everything can read what you type there.
+- The connection is encrypted from end to end, at home as well. Only by the address in the home network (**Use a code**, no internet, icons from before 3.2) it is plain HTTP: whoever is in the same Wi-Fi and records everything can read what you type there. The same goes for files that are too large for a page, see [above](#files-from-the-pc).
 - The PC opens no port to the internet, and its web server accepts only devices in the same network. A stranger gets no answer that would tell him there is a PC.
 - If a version turns out to have a serious hole, the service on Cloudflare can say so. Then nobody gets in from outside any more until you update; at home it keeps working.
 - A file from the PC goes only to the device you choose, and only its name goes with it, not its folder. Its address cannot be guessed, works for this one device and ends when the file is there, when you call it off, or after a day. No phone can look into the folders of the PC.
