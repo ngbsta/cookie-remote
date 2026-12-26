@@ -4,18 +4,19 @@ For whoever goes on with this. Read README, docs/ and web/themes/README.md first
 This file belongs on the work branches only. Take it out on `v3.2`, it is not part of a release.
 
 ## Where things are
-- `work-c`: the two small jobs and C (one code, one icon), on top of 3.1.0, without anything about files. Finished, and published from `v3.2` as the pre-release 3.2.0. Nothing goes on here.
+- `work-c`: the two small jobs and C (one code, one icon), on top of 3.1.0, without anything about files. Finished. Nothing goes on here.
 - `work-3.2`: all of that and A (files from the PC to the phone), then B. **Go on here.**
 - `check-phones`: starts the simulators (`git push -f origin work-c:check-phones`). The same goes for `check-window`, `check-setup`, `check-moving`, `check-pages`, `check-all`, see `.github/workflows/check.yml`.
 - `lab-hello`: experiments (`lab.yml`; words in the commit message choose the jobs: `probe` iPhones, `droid` Android, `shell` Windows; leave its job `cloud` alone). Never merged.
-- `v3.2`: what is published. It is `work-c` (later `work-3.2`) without this file, as one commit on top; every push builds the files of the same 3.2.0 again.
+- `v3.2`: what is published, as the pre-release 3.2.0. It is `work-3.2` without this file, one commit on top for each time; every push builds the files of the same 3.2.0 again.
 - `main`, `v3.1` and everything that was published before are untouched.
 
 ## Order
 1. The two small jobs: done.
 2. C, and version 3.2.0 on the branch `v3.2`: done, the owner has its setup.
 3. A: done. 4. B: done, the owner has the picture with the draft and the app side by side.
-5. **Here now:** a separate look at the security of A (and what changed in C since the first one), all tests once with the final code (`check-all`), README, pictures and release notes (written, pictures by `tests/readme.py`), then `v3.2` = this branch without this file, both files and the report to the owner. Then stop until the owner says "Onaylıyorum"; only then `main`.
+5. Security of A: done. README, pictures (`tests/readme.py`) and release notes: done. The owner has had the files since 26 December, 09:59, and tried them on his iPhone (see "What the owner found").
+6. **Here now:** all tests once with the final code (`check-all`), then `v3.2` = this branch without this file, both files and the report to the owner. Then stop until the owner says "Onaylıyorum"; only then `main`.
 
 ## Rules that are easily broken
 - `main` and `v3.1` stay untouched until 3.2 is approved. No branch whose name begins with "v" before something is meant to be published: release.yml publishes from it.
@@ -44,12 +45,6 @@ What was tried, and with which code (all with those fixes, 70aba93 to 194d25e an
 - Simulators: `testPhone` and `testRemote` each begin with a phone that knows nothing. iPad (run 51868247175 on lab-hello): the link for an icon lets nobody in when it is opened in Safari; the question in a network that is not trusted; in without a question at home; the icon gets in without a question, as the same phone, on the whole screen; closed and opened again too.
 - `check-window`: built and started; `pc.py` good, `remote.py` had one bad one. GitHub's network card is one of Hyper-V, and those do not count as home (`adapters()` in src/win/sys.rs), so the window asks there. The test expects that now.
 - The free service: counted again, docs/remote.md has the new numbers.
-
-Open:
-- [ ] The rest of `testRemote` on the iPad (taking the icon away, a second one, by the address at home), all of it on the iPhone.
-- [ ] `check-window` and `check-moving` with the tests as they are now. `tests/windows/updating.py` is new: from the published 3.0.0 and 3.1.0 to this one and back.
-- [ ] Android 16 with Brave connected anew once. Looks like an emulator that stood still for more than five seconds, not proven.
-- [ ] Release notes (`.github/release-notes.md`), pictures (`tests/readme.py`), version 3.2.0 in Cargo.toml and Cargo.lock.
 
 Speed at home against the plain way of 3.1, in simulated networks and without the delay of the real service: connecting about 280 ms against 165 ms, touchpad 4.2 ms both, also during a film, a film 44 pictures a second against 43.
 
@@ -94,9 +89,15 @@ The separate look at security (26 December, at dbc42db): the six rules of the ow
 - The address of a file ended five minutes after the file had arrived. That is still so when a browser has fetched it by itself, because Safari asks twice; when the page says that it has it, the address ends at once.
 Left as it is: a paired device can hold 30 of the 90 seats of the web server with slow downloads; a program of the same Windows user with fewer rights can hand in a path, and the file then goes to the owner's own phone.
 
-An old icon by the plain address at home opens what has its own origin in the place of the page. So a window of its own gets the PC's other port (`given` in way.js, `ports` in the greeting). No simulator shows the menu of a long press on a picture, on the plainest page either, so "Save to Files" stands below a shown photo.
+An old icon by the plain address at home: iOS 26 opens every other port of its own host in the place of the page, without anything around it, but not its own port and no other name. So a window of its own gets another name of the PC (`around` in way.js), and without one its own; the small page has a way back if there is nothing around it (`bare` in get.html). No simulator shows the menu of a long press on a picture, on the plainest page either, so "Save to Files" stands below a shown photo.
 
 Android without https: Chrome asks about every document and loses one if the next begins meanwhile, so there it is one with each tap (`single`). Its questions also end the whole screen, which then comes back with the next touch (`full`).
+
+What the owner found (26 December, his iPhone with iOS 27.2.1):
+- "No connection from outside": his mobile data had been used up. The connection is as it was, he does not want it touched.
+- "A film cannot be saved, it stays at 100 %, and the next file does not come either": the film was VP9 in an mp4, which Photos refuses without a word, and then `navigator.share` never answers. WebKit opens no second menu for a window whose first one has not answered. Now the files count as being here once the menu had its time to open ("Done", "Save"), each menu gets a window that is free (`menu` in host.js), and such a film is named (`odd` in host.js, `filmOdd`).
+- Photos, films in H.264 and documents are saved from the icon on iOS 27.2 in the simulator, with the version he had, too (run 51935077692).
+- GitHub has iOS 27: `runs-on: xcode-27`, runtimes 27.0 to 27.2.
 
 ## 4. B: the theme "Plain" ("Sade"): done
 - The draft is one page: `?ekran=NAME&en=375&boy=812` shows a single screen, `?ekran=pencere` the window at 720x585. The names are in its lists SCREENS and WIDE.

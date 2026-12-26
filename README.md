@@ -97,7 +97,7 @@ On the phone a notice comes up at the top with **Get** and **Later**. It comes w
 
 | | |
 | --- | --- |
-| iPhone, iPad | The phone's own menu opens. **Save Image** or **Save Video** puts it into Photos, **Save to Files** into a folder. |
+| iPhone, iPad | The phone's own menu opens. **Save Image** or **Save Video** puts it into Photos, **Save to Files** into a folder. Photos refuses films in VP9 or AV1, as YouTube often has them, without a word about it. So Cookimote says it, and such a film goes to Files. |
 | Android | It lands among the downloads. From the second file on, Chrome may ask once whether it may load several. |
 | More than 200 MB on an iPhone or iPad, more than 500 MB on Android | Only at home. The browser loads it by itself, whatever its size, and can go on where it stopped if the connection breaks. On an iPhone that takes a detour through Safari, and the page says how. |
 | By the address in the home network (**Use a code**, icons from before 3.2) | An iPhone shows a photo, to be held and saved to Photos or taken as a file, and loads everything else through Safari. Chrome says that a document cannot be loaded securely: tap **Keep**. There several documents come one by one, with a tap each. |
