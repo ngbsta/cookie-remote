@@ -135,8 +135,8 @@ const host = (() => {
       let wish = true, was = 0, seen = 0; const file = () => Date.now() - gave < 30000, size = () => Math.min(screen.width, screen.height);      // the longer side is not the same in every browser with and without the bars
       document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); }, () => {}); }, { passive: true });
       document.addEventListener('fullscreenchange', async () => {
-        const over = () => !document.fullscreenElement && !document.hidden && size() === was; if (!over() || Date.now() - seen < 2000) return;
-        // A browser that asks something about a file, or opens it in another app, ends it as well, and nobody wanted that. A moment later the page has no focus then.
+        // A browser that asks something about a file, or opens it in another app, ends it as well, and nobody wanted that. That comes at once, or the page has no focus a moment later.
+        const over = () => !document.fullscreenElement && !document.hidden && size() === was; if (!over() || Date.now() - seen < 2000 || Date.now() - gave < 4000) return;
         if (file()) for (let i = 0; i < 4; i++) { await new Promise(r => setTimeout(r, 300)); if (!over() || !document.hasFocus()) return; }
         wish = close();
       });
