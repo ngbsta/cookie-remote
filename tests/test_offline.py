@@ -115,7 +115,46 @@ def cut(pw):
 def re_num(s): import re; return float(re.search(r'(\d+) s', s.replace('\u00a0', ' '))[1])
 def again(w, s): s.p.kill(); s.p.wait(); n = w.net.pc(home=s.home); n.until(lambda y: y['remote']['up'], 20); return n
 
-PARTS = dict(records=records, gone=gone, code=code, cut=cut)
+def doors(pw):
+    """The little page on the internet changes at a time of its own, and so does every PC. Phones that were paired with an older version of the one or the other stay paired, whichever is renewed first, and nobody
+    is left without a button. COOKIMOTE_OLDER is a folder with cookimote-3.1.0 and others in it, and in src-3.1.0 what that one was made of; without it this is left out."""
+    import common, glob; base = os.environ.get('COOKIMOTE_OLDER', '-'); real = common.EXE; was = base + '/src-3.1.0/door'; FRESH = "() => typeof WAY !== 'undefined' && !!WAY.meet"
+    if not os.path.isdir(was): print('      (no older version here, so that is not tried)'); return
+    for exe in (real, *sorted(glob.glob(base + '/cookimote-3*'))):
+        mine = exe == real; v = 'this PC' if mine else 'a PC of ' + exe.rsplit('-', 1)[1]; common.EXE = exe; w = Place(pw, on=False, live=False, page=was); s = w.pc
+        def link():
+            if mine: return invitation(s)
+            s.win.send('{"t":"invite","id":""}'); s.until(lambda st: st['remote'].get('invite')); time.sleep(.3); return s.get('/test/invite')['u']
+        if not mine: s.win.send('{"t":"remote","v":true}')
+        s.until(lambda st: st['remote']['up'], 10); f = w.phone(link()); letin(s, f); c(f'{v} and the little page of 3.1: a phone pairs', on(f) and not f.ev(FRESH), state(f)); f.wait(700); f.ev('closeSheet()'); f.wait(600); f.ev('closeSheet()')
+        f.ev("store.set('add', 1); addSheet(''); 0"); f.until("location.hash.startsWith('#m=')", 16000); i = w.phone(f.g.url, standalone=True); c('  … and its icon', on(i), state(i)); f.ev('closeSheet()'); f.wait(500); ids = lambda: sorted(d['id'] for d in s.state['devices']); n = ids(); slot = [known(p)[0]['slot'] for p in (f, i)]
+        if mine:      # what is new on the page works there too, as far as the little page can do it
+            f.tap('#st'); f.wait(200); c('  … the menu under "Connected" can disconnect', f.ev("[...document.querySelectorAll('#conn button')].map(e => e.textContent)") == ['Disconnect']); f.tap('#conn button'); c('  … then there is a way back, and none that this page does not know', shows(f, 'Session ended') and buttons(f) == ['again'], buttons(f)); press(f, 'again'); on(f)
+            s.p.send_signal(19); c('  … the PC sleeps: a button', shows(f, AWAY, 40000) and buttons(f)[0] == 'again', (title(f), buttons(f))); s.p.send_signal(18); press(f, 'again'); c('  … and back', on(f, 30000), state(f))
+        # the little page is renewed. What a phone has kept of it is shown once more, the new one counts from then on
+        w.door.stop(); w.door = w.net.door()
+        def fresh(p):
+            for _ in range(5):
+                p.g.reload(); on(p); p.wait(1500)
+                if p.ev(FRESH): return True
+            return False
+        c(f'{v} and the new little page: the phone is in by itself', fresh(f) and on(f), state(f)); c('  … and the icon', fresh(i) and on(i), state(i)); c('  … nobody was asked, and they are the same', ids() == n and not s.state['remote']['ask'] and [known(p)[0]['slot'] for p in (f, i)] == slot, (s.state['devices'], known(f)))
+        for p in (f, i): p.g.goto('about:blank'); p.g.goto(w.door.url)
+        c('  … also from its bare address', on(f) and on(i), (state(f), state(i))); me = f.ev('info.me')
+        # off the list, and what can be done then
+        s.win.send(json.dumps({'t': 'remove', 'id': me['id']})); c('taken off the list: both say so', shows(f, GONE) and shows(i, GONE), (title(f), title(i), state(f))); c('  … and know their PC all the same', [known(p)[0]['slot'] for p in (f, i)] == slot and buttons(f) == buttons(i) == ['beg', 'new'], (known(f), buttons(f), buttons(i)))
+        press(i, 'beg')
+        if mine: s.until(lambda st: st['remote']['ask'], 10); s.win.send('{"t":"allow","v":true}'); c('  … it asks for access, and is in again', on(i) and me['name'] in [d['name'] for d in s.state['devices']], (state(i), s.state['devices']))
+        else:
+            c('  … such a PC knows nothing of a request: so it leads to a new connection', shows(i, NEW) and buttons(i) == ['code', 'back'], (title(i), buttons(i))); types(i, digits(s)); c('  … nor of digits from anywhere', fault(i, 'The code is wrong or has expired'), txt(i, 'codee')); types(i, digits(s)); c('  … and at the second try it says that it cannot be found', fault(i, 'Computer not found'), txt(i, 'codee')); press(i, 'back'); c('  … and back', shows(i, GONE))
+        f.g.goto('about:blank'); f.g.goto(link()); letin(s, f); c('  … a new code, and it is in', on(f) and len(known(f)) == 1 and not known(f)[0]['gone'], (state(f), known(f)))
+        # and the PC is renewed as well
+        if not mine:
+            s.p.kill(); s.p.wait(); common.EXE = real; s = w.pc = w.net.pc(on=False, home=s.home, live=False, env={'COOKIMOTE_BUILD': 'this'}); c(f'then the PC is renewed too: {v[2:]} → this one', f.until("typeof live !== 'undefined' && live && info.build === 'this'", 60000) and not s.state['remote']['ask'], state(f))
+            c('  … whoever was taken off by the old one is told so', shows(i, GONE), title(i)); press(i, 'beg'); ok = s.until(lambda st: st['remote']['ask'], 10); q = s.state['remote']['ask'] or {}; c('  … it asks', ok and q.get('back') is True, q); s.win.send('{"t":"allow","v":true}'); c('  … and is in', on(i), state(i))
+        c('no page errors', not errors(f) and not errors(i), (errors(f)[:2], errors(i)[:2])); w.end(); common.EXE = real
+
+PARTS = dict(records=records, gone=gone, code=code, cut=cut, doors=doors)
 if __name__ == '__main__':
     with sync_playwright() as pw:
         for n in sys.argv[1:] or PARTS: print('----', n, flush=True); PARTS[n](pw)

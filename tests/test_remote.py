@@ -20,8 +20,8 @@ def far(s): return [x for x in s.state['phones'] if x['road'] == 'far']
 def errors(p): return [e for e in p.errors if 'net::ERR' not in e and 'WebSocket connection' not in e]
 class Place:
     """Networks, both parts on the internet, a PC and a browser."""
-    def __init__(s, pw, on=True, hub={}, env={}, live=True, **net):
-        s.net = Net(**net); s.hub = s.net.hub(**hub); s.door = s.net.door(); s.pc = s.net.pc(on=on, env=env, live=live); s.b = s.net.browser(pw); s.pw = pw
+    def __init__(s, pw, on=True, hub={}, env={}, live=True, page=None, **net):
+        s.net = Net(**net); s.hub = s.net.hub(**hub); s.door = s.net.door(of=page); s.pc = s.net.pc(on=on, env=env, live=live); s.b = s.net.browser(pw); s.pw = pw
     def phone(s, url, **k): return Far(s.pw, s.pc, url, browser=s.b, **k)
     def let(s, **k): p = s.phone(invitation(s.pc), **k); same = letin(s.pc, p); assert on(p), state(p); return p, same
     def end(s): s.b.close(); s.pc.stop(); s.hub.stop(); s.door.stop(); s.net.close()
