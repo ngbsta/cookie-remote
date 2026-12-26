@@ -1,4 +1,4 @@
-# Cookimote
+# 🍪 Cookimote
 
 Turns your phone or tablet into the touchpad, keyboard, player remote and live touch screen of your Windows 11 PC, at home and from anywhere. Files go both ways.
 
