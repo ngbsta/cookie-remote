@@ -10,7 +10,7 @@ Which part knows what. The point of the borders: a new way to the PC, a phone ap
   conversation  link.js                                conversation  session.rs, asks.rs
   ─────────────────────────────── docs/protocol.md ───────────────────────────────
   way         way.js  (at home)                        way         local/   (at home)
-              door/way.js  (from afar)                             remote/  (from afar)
+              core/far.js  (from afar)                             remote/  (from afar)
   browser     host.js, store.js                        Windows     win/  (mock/ in the tests)
 ```
 
@@ -19,7 +19,7 @@ Which part knows what. The point of the borders: a new way to the PC, a phone ap
 - **`host.js`** and the few lines of **`store.js`** are the only files that ask the browser for anything special: where the page stands and what the link carried, keeping things, the tick under
   the finger, staying awake, the clipboard, choosing files, the home screen, the full screen, faults. An app that shows the same page brings its own version of these two. The camera is the one exception, see `scan.js`.
 - **`way.js`** is the way to the PC: pairing, keys, the connection, requests. What a way has to offer stands at the top of that file, about a dozen functions. The page that is loaded from the internet
-  brings another one along as `window.WAY` (`door/way.js`). No other file knows how a way works. One flag (`way.home`) says whether it only leads through the home network: `link.js` needs it to say what
+  brings another one along as `window.WAY` (`web/core/far.js`). No other file knows how a way works. One flag (`way.home`) says whether it only leads through the home network: `link.js` needs it to say what
   can be done when the PC does not answer, and themes that are not worn are only fetched in advance where that costs nobody anything.
 - **`link.js`** knows whether there is a connection, tries again, and hands messages to whoever has asked for them (`on.name = …`).
 - **`off.js`**, with `off.html` and `off.css`, is the screen while there is no connection: what is the matter, what can be done, the PCs this phone knows, the six digits. It stands twice, in the page from the PC and in the little page on the internet (`door/`), which is there

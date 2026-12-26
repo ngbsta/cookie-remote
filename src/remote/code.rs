@@ -7,7 +7,7 @@
 //! point, as that is what browsers give out. Both make the same starting point out of the digits, each multiplies it with a number of its own, and what both get out of the two results is
 //! their key. Whoever listens learns nothing on which a list of all codes could be tried. Whoever takes the place of one of the two, the service included, has one guess, and then the window
 //! shows another code. After three wrong ones in a row it has to wait, longer each time, and after a single one nobody gets in without the question any more, not even in this house.
-//! The other end is door/code.js.
+//! The other end is web/core/code.js.
 use super::curve::lift;
 use super::hpke::{Pair, Public};
 use super::{places, post, Remote, Tell};
@@ -173,7 +173,7 @@ impl Remote {
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// What the phone does, see door/code.js.
+    /// What the phone does, see web/core/code.js.
     fn phone(code: &str) -> (Pair, [u8; 32]) {
         let me = Pair::new().unwrap();
         let mine = p256_meet(&me.private, &me.public, &start(code)).unwrap();
