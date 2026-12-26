@@ -107,7 +107,7 @@ final class Probe: XCTestCase {
         }
         if part == "X" {
             for n in 0..<3 { ask("/open?u=" + enc("http://\(ip):2702/app?n=Plainly")); rest(5); let i = icon("Plainly"); note("icon Plainly \(i.exists)"); if i.exists { break }; XCUIDevice.shared.press(.home); rest(2); safari.terminate(); rest(2); _ = n }
-            for k in ["XL", "XG", "XB", "XP", "V6", "NM", "WO", "HT"] {
+            for k in ["HJ", "HD", "HN", "PJ", "NJ", "ND", "HT", "PT"] {
                 safari.terminate(); web.terminate(); rest(1); guard open("Plainly") else { note("The icon did not open for \(k)"); shot("closed-\(k)"); continue }
                 let e = thing(web, k); for _ in 0..<4 where !(e.exists && e.isHittable) { at(web, 0.5, 0.7).press(forDuration: 0.05, thenDragTo: at(web, 0.5, 0.35)); rest(0.8) }
                 note("\(k) ----"); mid(e); rest(6); shot("X-\(k)-1"); note("\(k) app \(web.state.rawValue) safari \(safari.state.rawValue) home alerts: \(home.alerts.firstMatch.exists ? words(home) : "none")")
