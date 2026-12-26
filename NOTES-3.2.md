@@ -16,7 +16,7 @@ This file belongs on the work branches only. Take it out on `v3.2`, it is not pa
 2. C, and version 3.2.0 on the branch `v3.2`: done, the owner has its setup.
 3. A: done. 4. B: done, the owner has the picture with the draft and the app side by side.
 5. Security of A: done. README, pictures (`tests/readme.py`) and release notes: done. The owner has had the files since 26 December, 09:59, and tried them on his iPhone (see "What the owner found").
-6. **Here now:** all tests once with the final code (`check-all`), then `v3.2` = this branch without this file, both files and the report to the owner. Then stop until the owner says "Onaylıyorum"; only then `main`.
+6. **Here now:** all tests once with the final code (`check-all` 51939104450; what failed there were tests, repaired and run again), then `v3.2` = this branch without this file, both files and the report to the owner. Then stop until the owner says "Onaylıyorum"; only then `main`.
 
 ## Rules that are easily broken
 - `main` and `v3.1` stay untouched until 3.2 is approved. No branch whose name begins with "v" before something is meant to be published: release.yml publishes from it.
@@ -97,6 +97,8 @@ What the owner found (26 December, his iPhone with iOS 27.2.1):
 - "No connection from outside": his mobile data had been used up. From another network (eduroam of a university) the icon connects, he has tried it. The connection is as it was, he does not want it touched.
 - "A film cannot be saved, it stays at 100 %, and the next file does not come either": the film was VP9 in an mp4, which Photos refuses without a word, and then `navigator.share` never answers. WebKit opens no second menu for a window whose first one has not answered. Now the files count as being here once the menu had its time to open ("Done", "Save"), each menu gets a window that is free (`menu` in host.js), and such a film is named (`odd` in host.js, `filmOdd`).
 - Photos, films in H.264 and documents are saved from the icon on iOS 27.2 in the simulator, with the version he had, too (run 51935077692).
+- The film in VP9 (`tests/phones/vp9.mp4`): "Save Video" is there, nothing is kept and nothing is said, on iOS 18, 26, 27 and on the iPad alike. With the change: runs 51947940324 (iOS 18, 26, iPad) and 51939104450 (iOS 27).
+- On iOS 27 an icon by the plain address opens its own origin in the place of the page (iOS 26 does not); the way back in get.html is there for that.
 - GitHub has iOS 27: `runs-on: xcode-27`, runtimes 27.0 to 27.2.
 
 ## 4. B: the theme "Plain" ("Sade"): done

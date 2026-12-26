@@ -269,7 +269,7 @@ final class Phones: XCTestCase {
         let w = pick(how); check("  … one tap, and the menu has \(how[0])", w != "", words(page)); rest(3)
         if w == "Save to Files" { shot(tag + "3-where"); save() }
         for b in ["Allow", "Allow Full Access", "Allow Access to All Photos", "OK"] where home.alerts.buttons[b].firstMatch.exists { home.alerts.buttons[b].firstMatch.tap(); rest(2) }
-        check("  … and the phone has kept it", until(20) { self.kept.count >= was + more }, "\(kept.suffix(5)) \(was)"); shot(tag + "4-after"); alive(what)
+        check("  … and the phone has kept it", until(20) { self.kept.count >= was + more }, "\(kept.suffix(5)) \(was)"); shot(tag + "4-after"); if menu { note("its menu is still open"); shut(); if thing("Done").exists { _ = tap("Done") } }; alive(what)
     }
     func testFiles() {
         continueAfterFailure = true; guard ask("/invite").hasPrefix("http") else { return through() }; quiet()
