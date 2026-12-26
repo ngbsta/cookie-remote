@@ -94,7 +94,7 @@ An old icon by the plain address at home: iOS 26 opens every other port of its o
 Android without https: Chrome asks about every document and loses one if the next begins meanwhile, so there it is one with each tap (`single`). Its questions also end the whole screen, which then comes back with the next touch (`full`).
 
 What the owner found (26 December, his iPhone with iOS 27.2.1):
-- "No connection from outside": his mobile data had been used up. The connection is as it was, he does not want it touched.
+- "No connection from outside": his mobile data had been used up. From another network (eduroam of a university) the icon connects, he has tried it. The connection is as it was, he does not want it touched.
 - "A film cannot be saved, it stays at 100 %, and the next file does not come either": the film was VP9 in an mp4, which Photos refuses without a word, and then `navigator.share` never answers. WebKit opens no second menu for a window whose first one has not answered. Now the files count as being here once the menu had its time to open ("Done", "Save"), each menu gets a window that is free (`menu` in host.js), and such a film is named (`odd` in host.js, `filmOdd`).
 - Photos, films in H.264 and documents are saved from the icon on iOS 27.2 in the simulator, with the version he had, too (run 51935077692).
 - GitHub has iOS 27: `runs-on: xcode-27`, runtimes 27.0 to 27.2.
