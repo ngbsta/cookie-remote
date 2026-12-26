@@ -176,7 +176,7 @@ impl App {
         if let (Some(i), Value::Object(ok)) = (i.as_object_mut(), ok) {
             i.extend(ok);
         }
-        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name, "far": !d.far.is_empty()})).into();
+        i["me"] = self.device(&s.device).map(|d| json!({"id": d.id, "name": d.name})).into();
         i["files"] = crate::send::list(s).into();
         s.out.json(&i);
         true
@@ -242,7 +242,7 @@ impl App {
             "id": self.run, "pc": crate::plat::pc_name(), "ver": VERSION, "build": build(), "addr": self.addresses(), "mons": self.monitors(),
             "touch": crate::plat::touch_ready(), "favs": self.cfg.get().favs, "power": self.power.json(), "boot": crate::plat::boot(),
             // Empty until somebody chose one. As long as that is so, every device speaks its own.
-            "lang": self.cfg.get().lang, "skin": self.skin(),
+            "lang": self.cfg.get().lang, "skin": self.skin(), "wide": self.remote.up(),
         })
     }
     pub fn new_code(&self) -> String {

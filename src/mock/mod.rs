@@ -104,7 +104,7 @@ pub fn main() {
             format!("{}.{}", j.key, j.secret)
         }
     };
-    println!("{}", json!({"ports": ports, "pc": app().pc_token, "key": key, "link": crate::pcui::link()}));
+    println!("{}", json!({"ports": ports, "pc": app().pc_token, "key": key, "link": crate::pcui::link(false).0}));
     loop {
         std::thread::park();
     }
@@ -514,9 +514,16 @@ impl Desk {
 }
 
 pub fn test(path: &str, q: &Request) -> String {
-    if path == "/test/invite" {
+    if path == "/test/code" {
         // What a camera would read off the window.
-        return json!({"u": app().remote.code()}).to_string();
+        return json!({"u": if q.q("home") == "1" { crate::pcui::home_link() } else { crate::pcui::link(false).0 }}).to_string();
+    }
+    if path == "/test/icon" {
+        // The link for an icon of the first phone on the list, as it stands in Safari's address. `h`: all of them get that much older before.
+        app().remote.age(q.q("h").parse().unwrap_or(0));
+        let d = app().cfg.get().devices.first().map(|d| d.id.clone()).unwrap_or_default();
+        let door = crate::remote::places().map(|p| p.door.clone()).unwrap_or_default();
+        return json!({"u": format!("{door}#{}", app().remote.moving(&d, false).unwrap_or_default().replacen("i=", "m=", 1))}).to_string();
     }
     if path == "/test/send" {
         // Chosen in the Explorer.

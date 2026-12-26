@@ -172,7 +172,7 @@ def afar():
     while time.time()<stop:
         try: x,_=srv.accept(); threading.Thread(target=lie,args=(x,),daemon=True).start()
         except OSError: pass
-    srv.close(); print('     ',n[0],'lies'); time.sleep(6); h.start(); s.until(lambda st:st['remote']['up'],60); c('an introduction service that lies: remote access is still on',s.state['remote']['on'] and not s.state['remote']['old'],s.state['remote']); well(s,'its lies',before,back); d.stop(); h.stop(); s.stop()
+    srv.close(); print('     ',n[0],'lies'); time.sleep(6); h.start(); s.until(lambda st:st['remote']['up'],60); c('an introduction service that lies: afterwards the line stands again',s.state['remote']['up'] and not s.state['remote']['old'],s.state['remote']); well(s,'its lies',before,back); d.stop(); h.stop(); s.stop()
 import threading
 PARTS=dict(home=home,afar=afar)
 if __name__=='__main__': [PARTS[x]() for x in sys.argv[3:] or PARTS]; c.end()

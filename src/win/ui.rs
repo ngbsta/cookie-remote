@@ -349,7 +349,7 @@ unsafe fn menu(h: HWND) {
         match c {
             1 => show(),
             2 => {
-                sys::copy(&crate::pcui::link());
+                sys::copy(&crate::pcui::link(true).0);
             }
             3 => app().power.cancel(),
             4 => PostQuitMessage(0),

@@ -4,7 +4,7 @@ const SPEAKS = 3;      // the language both ends speak, see docs/protocol.md
 const S = Object.assign({ view: 'pad', speed: 1.8, scroll: 4, natural: true, glide: true, buzz: true, corr: true, quality: 1, touch: true, mon: 0 }, store.get('s', {}));
 /* Before 1.1 a finger sliding over Aa was enough to switch autocorrect off for good, without a word about it. So it starts out on again, once. */
 if (!(S.v >= 2)) { S.v = 2; S.corr = true; }
-const save = () => store.set('s', S);
+const save = () => { store.set('s', S); if (on.saved) on.saved(); };
 onTablet = host.tablet;
 const app = $('app');
 
@@ -23,16 +23,16 @@ function state(s, reason) {
   $('ms').textContent = '';
   if (on.state) queueMicrotask(on.state);
   if (s === 'on' || s === 'wait') return;
-  const said = { away: ['awayT', 'awayB'], net: ['netT', 'netB'], hub: ['hubT', 'hubB'], busy: ['busyT', 'busyB'], direct: ['directT', ''], fargone: ['farGoneT', 'farGoneB'], faroff: ['farOffT', 'farOffB'], ask: ['netAskT', 'netAskB'],
+  const said = { away: ['awayT', 'awayB'], net: ['netT', 'netB'], hub: ['hubT', 'hubB'], busy: ['busyT', 'busyB'], direct: ['directT', ''], fargone: ['farGoneT', 'farGoneB'], link: ['linkT', 'emptyB'], faroff: ['farOffT', 'farOffB'], ask: ['netAskT', 'netAskB'],
     sleep: ['sleepT', 'sleepB'], shut: ['shutT', 'shutB'], again: ['againT', 'againB'], key: ['keyT', 'keyB'], gone: ['goneT', 'keyB'], ticket: ['ticketT', 'ticketB'], fake: ['fakeT', 'fakeB'], blocked: ['waitT', ''], oldPc: ['oldT', 'oldPc'], oldPhone: ['oldT', 'oldPhone'] };
-  const [a, b] = s === 'slow' ? ['wait', ''] : said[why] || (s === 'pair' ? ['pairT', 'pairB'] : way.home ? ['offT', 'offB'] : ['awayT', 'awayB']);
+  const [a, b] = s === 'slow' ? ['wait', ''] : said[why] || (s === 'pair' ? ['pairT', 'pairB'] : way.home ? ['offT', host.home ? 'offIcon' : 'offB'] : ['awayT', 'awayB']);
   $('lostc').innerHTML = cookie(s === 'slow' || s === 'pair' ? 'ckl' : 'ckx', 132); $('lostt').textContent = t(a); $('lostb').textContent = b && t(b);
   $('codef').hidden = s !== 'pair' || why === 'blocked'; advise(s);
 }
 /* What can be done when a PC cannot be reached from afar: two pieces of advice if only the direct way is missing, the PC's address at home, another try. */
 function advise(s) {
-  const tip = k => `<div class="tip"><b>${esc(t(k + 'T'))}</b><span>${esc(t(k + 'B'))}</span></div>`, home = !way.home && way.local(), over = ['fargone', 'oldPc', 'oldPhone'].includes(why);
-  $('lostx').innerHTML = s !== 'off' || way.home ? '' : (why === 'direct' ? tip('beside') + tip('else') : '') + (over ? '' : `<button class="btn main" id="lostr">${esc(t('retry'))}</button>`) + (home && !over && why !== 'faroff' ? `<a class="btn" href="${esc(home)}">${esc(t('homeGo'))}</a>` : '');
+  const tip = k => `<div class="tip"><b>${esc(t(k + 'T'))}</b><span>${esc(t(k + 'B'))}</span></div>`, home = !way.home && way.local(), over = ['fargone', 'link', 'oldPc', 'oldPhone'].includes(why);
+  $('lostx').innerHTML = s !== 'off' || way.home ? '' : (why === 'direct' ? tip('beside') + tip('else') : '') + (over ? '' : `<button class="btn main" id="lostr">${esc(t('retry'))}</button>`) + (home && !over ? `<a class="btn" href="${esc(home)}">${esc(t('homeGo'))}</a>` : '');
   if ($('lostr')) $('lostr').onclick = () => { host.tick(); pause = 0; tries = 0; why = ''; state('wait'); connect(); };
 }
 /* From afar every attempt costs somebody a call. So they come less and less often, until something changes or somebody asks for one. The first comes
@@ -63,10 +63,12 @@ function connect() {
   way.open({
     ready(v, fresh) {
       info = v; live = true; visits++; heard = since = now(); tries = 0; rtt = 0; sent = {};
-      clearTimeout(slow); label($('codee')); state('on'); road(v.road); pause = 0; ping();
+      clearTimeout(slow); label($('codee')); state('on'); road(v.road); pause = 0; ask({ t: 'agent', v: host.agent, home: host.home }); ping();
+      // The link for an icon, opened in a browser: the PC lets nobody in with that.
+      if (v.icon && !host.home) { unasked = true; return; }
       if (on.live) on.live(v);
-      ask({ t: 'agent', v: host.agent, home: host.home }); oops.say();
-      if (fresh && on.joined) on.joined(v.me);
+      oops.say();
+      if (fresh && v.new !== false && on.joined) on.joined(v.me); else if (fresh && !way.home) addHint();
     },
     text(m) {
       heard = now();
@@ -106,12 +108,13 @@ setInterval(() => {
 function wake() {            // back from the lock screen: the old connection may be dead without anyone having noticed
   if (document.hidden) { if (on.away) on.away(); return; }
   if (!way.paired() || app.classList.contains('pair')) return;
-  if (!live) { if (why === 'fargone') return; tries = pause = 0; if (!way.home) seen(); connect(); return; }
+  if (!live) { if (why === 'fargone' || why === 'link') return; tries = pause = 0; if (!way.home) seen(); connect(); return; }
   const h = heard; ping();
   setTimeout(() => { if (live && heard === h) lost(); }, 1300);
 }
 document.addEventListener('visibilitychange', wake); addEventListener('pageshow', e => { if (e.persisted) wake(); }); host.moved(wake); addEventListener('pagehide', () => { if (on.away) on.away(); });
-on.no = v => { drop(); if (!way.home) { state('off', v.why === 'faroff' ? 'faroff' : 'fargone'); return; } state('pair', v.why === 'gone' ? 'gone' : 'key'); };
+let unasked = false;
+on.no = v => { drop(); if (!way.home) { state('off', unasked ? 'link' : v.why === 'faroff' ? 'faroff' : 'fargone'); return; } state('pair', v.why === 'gone' ? 'gone' : 'key'); };
 on.road = v => road(v.v);
 let byeT = 0;
 on.bye = v => { clearTimeout(byeT); if (v.why === 'failed') { why = ''; return; } why = { sleep: 'sleep', restart: 'again' }[v.why] || 'shut'; byeT = setTimeout(() => { if (live) lost(); }, 1500); };

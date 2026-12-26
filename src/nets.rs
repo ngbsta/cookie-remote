@@ -127,6 +127,18 @@ impl Nets {
             Some(Some(id)) => app().cfg.get().networks.as_ref().map_or(Verdict::Yes, |k| judge(k, &id)),
         }
     }
+    /// Whether somebody really is in this house: in a network that was said to be one's own, on the same cable or Wi-Fi as this PC (or on it), and not behind the router, which speaks for all
+    /// the world outside. Whatever is not certain counts as no.
+    pub fn house(&self, ours: IpAddr, who: IpAddr) -> bool {
+        let (IpAddr::V4(o), IpAddr::V4(w)) = (ours, who) else { return false };
+        // A router that never says who it is cannot be told from the others.
+        let Some(Some(router)) = self.at(ours).filter(|_| w.is_private()) else { return false };
+        if router.starts_with("at ") {
+            return false;
+        }
+        let ours = app().cfg.get().networks.as_ref().is_some_and(|k| judge(k, &router) == Verdict::Yes);
+        ours && (o == w || plat::card_of(who).is_some_and(|c| c != router))
+    }
     /// A phone stands at the door and nobody has answered yet. The notice comes once for every network.
     pub fn knock(&self, ours: IpAddr) {
         let Some(Some(id)) = self.at(ours) else { return };

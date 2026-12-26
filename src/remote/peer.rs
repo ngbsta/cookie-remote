@@ -8,7 +8,7 @@ use crate::link::{In, Msg, Out, Road};
 use crate::local::is_local;
 use crate::log;
 use crate::session::{self, Session};
-use crate::util::{hex, pairs, random, Lock};
+use crate::util::{hex, pairs, random, unix_ms, Lock};
 use crate::{pages, plat};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -26,8 +26,14 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig}
 const PIECE: usize = 16_000;
 /// So long may it take until the first word. After that a phone has given up.
 const PATIENCE: Duration = Duration::from_secs(18);
-/// Our own address is worth waiting for, but not longer than this.
-const LOOK: Duration = Duration::from_millis(450);
+/// What we look like from outside goes after our answer, in one letter if it is known within this time.
+const GATHER: Duration = Duration::from_millis(150);
+/// A phone in this house has shown within this time that it is. After that somebody has to be asked.
+const GRACE: Duration = Duration::from_millis(1200);
+/// So long may it take until the last words have arrived.
+const LAST_WORDS: Duration = Duration::from_millis(1500);
+/// So long the question in the window counts. A browser does not go on trying for much longer.
+const QUESTION: Duration = Duration::from_secs(150);
 
 pub enum Do {
     /// Something arrived: at which of our addresses, from where, and what.
@@ -36,12 +42,17 @@ pub enum Do {
     Wake,
     /// Further addresses of the phone.
     Also(Vec<String>),
+    /// Somebody at the PC said yes: it is this phone.
+    Open(String),
 }
 
 pub struct Job {
     pub sdp: String,
+    /// Empty as long as it is not decided who it is.
     pub device: String,
     pub slot: String,
+    /// It came with an invitation that is only enough within this house. So first it has to be seen where it is.
+    pub look: bool,
     /// Says something to the phone as long as there is no direct connection.
     pub reply: Box<dyn Fn(Value) + Send>,
 }
@@ -52,8 +63,11 @@ pub struct Handle {
     tell: mpsc::Sender<Do>,
 }
 impl Handle {
-    pub fn also(&self, l: Vec<String>) {
-        let _ = self.tell.send(Do::Also(l));
+    pub fn is_way_of(&self, s: &Session) -> bool {
+        std::ptr::addr_eq(Arc::as_ptr(&self.line), Arc::as_ptr(&s.out))
+    }
+    pub fn tell(&self, d: Do) {
+        let _ = self.tell.send(d);
     }
 }
 
@@ -66,7 +80,8 @@ struct Queue {
     gone: usize,
     /// Whose turn it is of the two that can wait.
     turn: bool,
-    closing: bool,
+    /// Since when it is to end, once the last words have arrived.
+    closing: Option<Instant>,
     dead: bool,
 }
 /// What waits to go out. Small things always go first.
@@ -78,7 +93,7 @@ pub struct Line {
 impl Line {
     fn put(&self, f: impl FnOnce(&mut Queue)) {
         let mut q = self.q.get();
-        if q.dead || q.closing || q.small.len() > 4000 {
+        if q.dead || q.closing.is_some() || q.small.len() > 4000 {
             return;
         }
         f(&mut q);
@@ -117,7 +132,7 @@ impl Out for Line {
         q.pictures.truncate(keep);
     }
     fn close(&self) {
-        self.q.get().closing = true;
+        self.q.get().closing.get_or_insert_with(Instant::now);
         self.wake();
     }
     fn kill(&self) {
@@ -126,7 +141,7 @@ impl Out for Line {
     }
     fn dead(&self) -> bool {
         let q = self.q.get();
-        q.dead || q.closing
+        q.dead || q.closing.is_some()
     }
 }
 
@@ -197,6 +212,11 @@ struct Peer {
     /// Our addresses as seen from outside, by the socket.
     seen: Vec<(usize, SocketAddr)>,
     asked: Vec<stun::Id>,
+    /// Those of them the phone has not heard of yet, and since when we ask.
+    news: Vec<String>,
+    since: Instant,
+    /// Closed as long as it is not decided whether this phone may come in: the way to it is looked for, but its first word waits here.
+    gate: Option<Gate>,
     channels: [Option<ChannelId>; 3],
     session: Option<Arc<Session>>,
     heard: Option<mpsc::Sender<Msg>>,
@@ -210,6 +230,19 @@ struct Peer {
     faults: u32,
     flow: Flow,
     notes: Notes,
+}
+
+struct Gate {
+    /// The names and the password of the way that is being looked for. Only who can read our letters knows them.
+    names: String,
+    password: String,
+    /// What we asked at addresses in this house.
+    checks: Vec<(stun::Id, usize, SocketAddr)>,
+    /// Since when there is a way.
+    way: Option<Instant>,
+    /// Since when the window asks.
+    asking: Option<Instant>,
+    waiting: VecDeque<(usize, SocketAddr, Vec<u8>)>,
 }
 
 /// How much may be on its way at once: what the network takes in about a twentieth of a second, so that nothing small ever stands behind a long queue.
@@ -306,12 +339,15 @@ fn run(job: Job, line: Arc<Line>, tell: mpsc::Sender<Do>, rx: mpsc::Receiver<Do>
     // What a phone sends has been through somebody's hands. Whatever is wrong with it ends here.
     let rtc = RtcConfig::new().clear_codecs().set_sctp_max_message_size(65_536).set_sctp_max_buffered_amount(512 << 10).build(Instant::now());
     let socks = sockets(&tell, &line);
-    let mut p = Peer { rtc, socks, line, job, seen: Vec::new(), asked: Vec::new(), channels: [None; 3], session: None, heard: None, bodies: HashMap::new(), from: None, known: Vec::new(), word: Vec::new(), faults: 0, flow: Flow::new(), notes: Notes::default() };
-    if let Err(e) = p.answer(&rx) {
+    let mut p = Peer { rtc, socks, line, job, seen: Vec::new(), asked: Vec::new(), news: Vec::new(), since: Instant::now(), gate: None, channels: [None; 3], session: None, heard: None, bodies: HashMap::new(), from: None, known: Vec::new(), word: Vec::new(), faults: 0, flow: Flow::new(), notes: Notes::default() };
+    if let Err(e) = p.answer() {
         app().event("far-failed", &[&e]);
         return;
     }
     p.live(&rx);
+    if p.gate.is_some() {
+        app().remote.left(&p.job.slot);
+    }
     // Whoever still listens at the other end hears that it is over, instead of waiting for a silence.
     let _ = p.rtc.close();
     for _ in 0..8 {
@@ -324,8 +360,8 @@ fn run(job: Job, line: Arc<Line>, tell: mpsc::Sender<Do>, rx: mpsc::Receiver<Do>
 }
 
 impl Peer {
-    /// Looks up our own addresses and answers the phone.
-    fn answer(&mut self, rx: &mpsc::Receiver<Do>) -> Result<(), String> {
+    /// Answers the phone at once with our addresses here. What they are from outside is asked at the same time, and told as soon as it is known: at home nobody has to wait for that.
+    fn answer(&mut self) -> Result<(), String> {
         for (at, _) in &self.socks {
             Candidate::host(*at, "udp").ok().map(|c| self.rtc.add_local_candidate(c).is_some());
         }
@@ -337,21 +373,23 @@ impl Peer {
                 let _ = s.send_to(&stun::question(&id), to);
             }
         }
-        // Whoever looks at this from outside sees only one address for each socket, unless the router is a strict one.
-        let (end, mut wait) = (Instant::now() + LOOK, self.asked.len());
-        while let Some(left) = end.checked_duration_since(Instant::now()).filter(|_| wait > 0) {
-            if let Ok(Do::Packet(i, _, b)) = rx.recv_timeout(left) {
-                wait -= self.outside(i, &b) as usize;
-            }
-        }
         let offer = SdpOffer::from_sdp_string(&self.job.sdp).map_err(|e| format!("offer: {e}"))?;
         self.notes.theirs = kinds(self.job.sdp.lines());
         let answer = self.rtc.sdp_api().accept_offer(offer).map_err(|e| format!("answer: {e}"))?.to_sdp_string();
         self.notes.mine = kinds(answer.lines());
-        self.word = answer.lines().find_map(|l| l.strip_prefix("a=ice-ufrag:")).map(|u| format!("{u}:")).unwrap_or_default().into_bytes();
+        let line = |s: &str, k: &str| s.lines().find_map(|l| l.trim().strip_prefix(k)).unwrap_or_default().to_string();
+        let mine = line(&answer, "a=ice-ufrag:");
+        self.word = if mine.is_empty() { Vec::new() } else { format!("{mine}:").into_bytes() };
+        if self.job.look {
+            let names = format!("{}:{mine}", line(&self.job.sdp, "a=ice-ufrag:"));
+            self.gate = Some(Gate { names, password: line(&self.job.sdp, "a=ice-pwd:"), checks: Vec::new(), way: None, asking: None, waiting: VecDeque::new() });
+        }
         (self.job.reply)(json!({"sdp": answer}));
-        log::line("remote", &format!("{} wants in: addresses here {}, there {}{}", log::who(&self.job.device), self.notes.mine, self.notes.theirs, if self.notes.strict { ", behind a strict router here" } else { "" }));
+        log::line("remote", &format!("{} wants in: addresses here {}, there {}", self.who(), self.notes.mine, self.notes.theirs));
         Ok(())
+    }
+    fn who(&self) -> String {
+        if self.gate.is_some() { "a new phone".into() } else { log::who(&self.job.device) }
     }
     /// Whether this was the answer to one of our questions about our address.
     fn outside(&mut self, i: usize, b: &[u8]) -> bool {
@@ -363,10 +401,8 @@ impl Peer {
         if at != base && !self.seen.contains(&(i, at)) {
             self.seen.push((i, at));
             if let Some(c) = Candidate::server_reflexive(at, base, "udp").ok().and_then(|c| self.rtc.add_local_candidate(c).map(Candidate::to_sdp_string)) {
-                // Before the answer it stands in there, afterwards it goes after it.
-                if !self.notes.mine.is_empty() {
-                    (self.job.reply)(json!({"also": [c]}));
-                }
+                self.notes.mine += &kinds([c.as_str()].into_iter());
+                self.news.push(c);
             }
         }
         true
@@ -376,11 +412,17 @@ impl Peer {
         let mut found = false;
         loop {
             let Some(until) = self.settle() else { return };
+            if !self.news.is_empty() && (self.asked.is_empty() || self.since.elapsed() > GATHER) {
+                (self.job.reply)(json!({"also": std::mem::take(&mut self.news)}));
+            }
+            if !self.watch() {
+                return;
+            }
             if !found && self.session.is_some() {
                 found = true;
-                log::line("remote", &format!("{}: the two found each other after {} ms", log::who(&self.job.device), t0.elapsed().as_millis()));
+                log::line("remote", &format!("{}: the two found each other after {} ms", self.who(), t0.elapsed().as_millis()));
             }
-            if self.session.is_none() && t0.elapsed() > PATIENCE {
+            if self.session.is_none() && t0.elapsed() > PATIENCE && self.gate.as_ref().is_none_or(|g| g.asking.is_none()) {
                 // The phone says why on its screen, this is for the PC.
                 let name = app().device(&self.job.device).map_or(String::new(), |d| d.name);
                 app().event(if self.notes.strict { "far-strict" } else { "far-none" }, &[&name]);
@@ -439,29 +481,92 @@ impl Peer {
                 if self.outside(i, &b) {
                     return;
                 }
+                if self.proof(i, from, &b) {
+                    return;
+                }
+                if b.is_empty() || (b[0] > 3 && !self.known.contains(&from)) {
+                    return;
+                }
+                if let Some(g) = self.gate.as_mut().filter(|_| b[0] > 3) {
+                    // It wants to speak already. What it says is kept, and answered once it is in.
+                    if g.waiting.len() > 24 {
+                        g.waiting.pop_front();
+                    }
+                    g.waiting.push_back((i, from, b));
+                    return;
+                }
                 let Ok(contents) = b.as_slice().try_into() else { return };
                 if b[0] > 3 {
                     // Everything but the search for a way is only heard from where somebody knew the word that stands in our letter. Whoever else finds this
                     // address cannot even disturb.
-                    if !self.known.contains(&from) {
-                        return;
-                    }
                     if self.from != Some(from) {
                         self.from = Some(from);
                         self.moved();
                     }
                 } else if self.known.len() < 40 && !self.known.contains(&from) && !self.word.is_empty() && b.windows(self.word.len()).any(|w| w == self.word) {
                     self.known.push(from);
+                    self.question(i, from);
                 }
                 let r = Receive { proto: Protocol::Udp, source: from, destination: self.socks[i].0, contents };
                 self.faults += self.rtc.handle_input(Input::Receive(Instant::now(), r)).is_err() as u32;
             }
             Do::Wake => {}
+            Do::Open(d) => self.open(d),
             Do::Also(l) => {
                 self.notes.theirs += &kinds(l.iter().map(String::as_str));
                 l.iter().filter_map(|c| Candidate::from_sdp_string(c).ok()).for_each(|c| self.rtc.add_remote_candidate(c));
             }
         }
+    }
+    /// Somebody knocked who knows our letter, from what looks like an address in this house. So we ask there, and only who really is there can answer.
+    fn question(&mut self, i: usize, at: SocketAddr) {
+        let Some(g) = self.gate.as_mut().filter(|_| at.is_ipv4() && is_local(at.ip())) else { return };
+        let id: stun::Id = random();
+        g.checks.push((id, i, at));
+        let _ = self.socks[i].1.send_to(&stun::check(&id, &g.names, &g.password), at);
+    }
+    /// Whether this was the answer to that.
+    fn proof(&mut self, i: usize, from: SocketAddr, b: &[u8]) -> bool {
+        let Some(g) = &self.gate else { return false };
+        let Some((id, _)) = stun::answer(b) else { return false };
+        if !g.checks.contains(&(id, i, from)) || !stun::is_signed(b, &g.password) {
+            return false;
+        }
+        // The network it came through is the one that counts: this PC may be in others as well, a VPN for example.
+        if app().nets.house(self.socks[i].0.ip(), from.ip()) {
+            if let Some(d) = app().remote.proven(&self.job.slot, from.ip()) {
+                log::line("remote", "it is in this house: no question");
+                self.open(d);
+            }
+        }
+        true
+    }
+    /// Looks after the gate. False if nobody has answered the question in time.
+    fn watch(&mut self) -> bool {
+        let Some(g) = &mut self.gate else { return true };
+        if let Some(t) = g.asking {
+            if t.elapsed() > QUESTION {
+                (self.job.reply)(json!({"no": "used"}));
+                return false;
+            }
+            return true;
+        }
+        // It wants to speak, so there is a way.
+        if g.way.is_none() && !g.waiting.is_empty() {
+            g.way = Some(Instant::now());
+        }
+        if g.way.is_none_or(|t| t.elapsed() <= GRACE) {
+            return true;
+        }
+        g.asking = Some(Instant::now());
+        app().remote.unsure(&self.job.slot);
+        true
+    }
+    /// It may come in, as this device: now its words are heard.
+    fn open(&mut self, device: String) {
+        let Some(g) = self.gate.take() else { return };
+        self.job.device = device;
+        g.waiting.into_iter().for_each(|(i, from, b)| self.take(Do::Packet(i, from, b)));
     }
     /// Whether the phone is at home: at an address of our own network, or behind the same router as we are.
     fn road(&self) -> Road {
@@ -512,16 +617,19 @@ impl Peer {
         let ses = Session::new(self.line.clone(), &self.job.device, hex(&random::<16>()), String::new());
         ses.set_road(self.road());
         ses.set_at(self.from.map(|a| a.ip()));
+        ses.untried(app().remote.untried(&self.job.slot).then(|| self.job.slot.clone()));
         (self.session, self.heard) = (Some(ses.clone()), Some(tx));
+        let new = app().device(&self.job.device).is_some_and(|d| d.made + 60_000 > unix_ms() && d.keys.is_empty() && d.far.len() < 2);
+        let icon = app().remote.untried(&self.job.slot);
         let (device, slot, road) = (self.job.device.clone(), self.job.slot.clone(), self.road().name());
         let _ = std::thread::Builder::new().name("far".into()).stack_size(512 << 10).spawn(move || {
             let last = || super::may(&device, &slot);
-            let _ = session::serve(ses, &mut Ear { heard, patience: Duration::from_secs(10) }, last, json!({"road": road, "v": crate::link::SPOKEN, "min": crate::link::OLDEST}));
+            let _ = session::serve(ses, &mut Ear { heard, patience: Duration::from_secs(10) }, last, json!({"road": road, "new": new, "icon": icon, "v": crate::link::SPOKEN, "min": crate::link::OLDEST}));
         });
     }
     /// A request: its number, what this piece of it is, and the piece.
     fn ask(&mut self, b: &[u8]) {
-        let (Some(ses), Some((id, rest))) = (self.session.clone(), b.split_first_chunk::<4>()) else { return };
+        let (Some(ses), Some((id, rest))) = (self.session.clone().filter(|s| !s.out.dead()), b.split_first_chunk::<4>()) else { return };
         let (id, Some((kind, b))) = (u32::from_be_bytes(*id), rest.split_first()) else { return };
         match kind {
             0 if self.bodies.len() < 24 => {
@@ -550,8 +658,12 @@ impl Peer {
     /// Puts into the channels what they take without delay. Some(true) if it did anything, None once it is over.
     fn pump(&mut self) -> Option<bool> {
         self.line.told.store(false, Relaxed);
-        if self.line.q.get().dead {
-            return None;
+        {
+            // The other end may not want to hear that it is over. It does not get to decide that.
+            let q = self.line.q.get();
+            if q.dead || q.closing.is_some_and(|t| t.elapsed() > LAST_WORDS) {
+                return None;
+            }
         }
         let [Some(talk), Some(screen), Some(asks)] = self.channels else { return Some(false) };
         let mut did = false;
@@ -570,7 +682,7 @@ impl Peer {
                 }
                 q.small.pop_front();
                 n
-            } else if q.closing {
+            } else if q.closing.is_some() {
                 // The last words have arrived, then it is over.
                 return if waiting == 0 { None } else { Some(did) };
             } else if waiting > self.flow.room() || (q.answers.is_empty() && q.pictures.is_empty()) {
@@ -616,6 +728,14 @@ fn kinds<'a>(l: impl Iterator<Item = &'a str>) -> String {
 fn reply(from: &Arc<Session>, path: &str, size: Option<u64>, body: &mut Body) -> Answer {
     let (path, query) = path.split_once('?').unwrap_or((path, ""));
     let query = pairs(query);
+    // The word that it is an icon comes through another channel and may be a moment behind.
+    let end = Instant::now() + Duration::from_secs(3);
+    while path != "/" && from.is_untried() && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(15));
+    }
+    if path != "/" && from.is_untried() {
+        return Answer::no(404, "");
+    }
     if path == "/" {
         // The page itself, for the little one that stands on the internet.
         let p = pages::phone_alone();

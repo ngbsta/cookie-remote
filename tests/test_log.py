@@ -13,7 +13,7 @@ def main():
                 if re.search(t,log()): return True
                 time.sleep(.03)
             return False
-        c('it begins with the version and the system',said(r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}  start    3\.0\.0-\d+ on a pretend PC, \d+ processors'),log()[:300]); c('  … and with the ports',said(r'network  ports \[2798\]'))
+        c('it begins with the version and the system',said(r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}  start    \d+\.\d+\.\d+-\d+ on a pretend PC, \d+ processors'),log()[:300]); c('  … and with the ports',said(r'network  ports \[2798\]'))
         # why somebody does not get in
         p=Phone(pw,s).on(); p.wait(600); c('a phone: which kind, which browser, from where',said(r'phone    device \w{4} is in, home') and said(r'is iPhone, iOS 26\.1, Safari 26\.1, from its home screen'),log())
         t=s.link().split('#t=')[1]; w,a,_=join('127.0.0.1',s.port,'Second',ticket=t[:-3]+'xyz'); w.close(); c('a QR code that was used',said('was not let in: the QR code was used or too old'),log()[-600:])

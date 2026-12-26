@@ -1,5 +1,5 @@
 //! What a session needs from a way to the phone. Nothing beyond this knows how the way works, or whether a browser or an app is at the other end.
-//! Only which road it is can be asked, for the few things that depend on it: how much of the screen goes out, and who may switch remote access off.
+//! Only which road it is can be asked, for the few things that depend on it: how much of the screen goes out, and what a phone may be handed.
 use serde_json::Value;
 use std::io;
 use std::time::Duration;

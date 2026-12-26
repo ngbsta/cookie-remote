@@ -28,6 +28,8 @@ pub struct Session {
     at: Mutex<Option<IpAddr>>,
     /// When it did something on this PC last.
     used: AtomicU64,
+    /// It came with the invitation for an icon and has not said yet that it is one: the slot it came through. Until then nothing it says counts.
+    icon: Mutex<Option<String>>,
     pub ms: AtomicU32,
     pub mon: AtomicUsize,
     held: Mutex<Vec<char>>,
@@ -116,7 +118,7 @@ impl Session {
         self.out.close();
     }
     pub fn new(out: Arc<dyn Out>, device: &str, token: String, cover: String) -> Arc<Session> {
-        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), at: Mutex::default(), used: AtomicU64::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
+        Arc::new(Session { id: app().id(), out, device: device.into(), token, cover, road: AtomicU8::new(0), icon: Mutex::default(), at: Mutex::default(), used: AtomicU64::new(0), ms: AtomicU32::new(0), mon: AtomicUsize::new(0), held: Mutex::default(), barred: Mutex::default(), since: Instant::now(), shut: Mutex::default(), view: Default::default() })
     }
     /// What it is called right now: names can change while it is connected.
     pub fn name(&self) -> String {
@@ -124,6 +126,12 @@ impl Session {
     }
     pub fn road(&self) -> Road {
         [Road::Home, Road::Near, Road::Far][self.road.load(Ordering::Relaxed) as usize]
+    }
+    pub fn untried(&self, slot: Option<String>) {
+        *self.icon.get() = slot;
+    }
+    pub fn is_untried(&self) -> bool {
+        self.icon.get().is_some()
     }
     /// True if that is something new.
     pub fn set_road(&self, r: Road) -> bool {
@@ -146,7 +154,7 @@ impl Session {
         let n = hex(&random::<12>());
         (cover(what.as_bytes(), &self.cover, &format!("{about}:{n}")), n)
     }
-    /// Hands this phone an invitation to remote access: "https://…#i=" and what only it may read.
+    /// Hands this phone an invitation to the page that works everywhere: "https://…#i=" and what only it may read.
     pub fn invite(&self, address: &str) {
         let Some((page, text)) = address.split_once("#i=") else { return };
         let (i, n) = self.covered(text, "invite");
@@ -180,7 +188,14 @@ impl Session {
         plat::button(b, down);
     }
     fn handle(&self, t: &str) {
+        // It has to go: whatever it still says, before it has noticed or because it does not want to, does not count.
+        if self.out.dead() {
+            return;
+        }
         let Some(op) = t.chars().next() else { return };
+        if self.is_untried() && !matches!(op, 'p' | '{') {
+            return;
+        }
         let a = &t[op.len_utf8()..];
         if !matches!(op, 'p' | 'f' | '{') {
             self.used.store(crate::util::unix_ms(), Ordering::Relaxed);
@@ -340,6 +355,16 @@ impl Session {
     }
     fn command(&self, v: &Value) {
         let text = |k: &str| v[k].as_str().unwrap_or("");
+        if self.is_untried() {
+            if text("t") != "agent" {
+                return;
+            }
+            let slot = self.icon.get().clone().unwrap_or_default();
+            if !app().remote.tried(&slot, v["home"] == true) {
+                return self.dismiss("gone");
+            }
+            self.untried(None);
+        }
         match text("t") {
             "mon" => {
                 self.release();
@@ -373,17 +398,18 @@ impl Session {
                 app().event(if ok { "link" } else { "open-failed" }, &[clip(u.split('/').nth(2).unwrap_or(u), 60), &self.name()]);
                 self.out.json(&json!({"t": "opened", "ok": ok, "name": ""}));
             }
-            // What a phone with remote access can do about the others that have it: one of them may be lost or stolen.
-            "fars" | "fargone" | "faroff" if app().device(&self.device).is_some_and(|d| !d.far.is_empty()) => {
-                match text("t") {
-                    "fargone" => app().forget(text("id")),
-                    "faroff" => return app().remote.switch_off(&self.name()),
-                    _ => {}
+            // The list of paired devices, also on a phone: another one may be lost or stolen.
+            "devs" | "remove" if app().device(&self.device).is_some() => {
+                if text("t") == "remove" {
+                    app().forget(text("id"));
                 }
-                self.out.json(&json!({"t": "fars", "l": app().far_list(&self.device)}));
+                self.out.json(&json!({"t": "devs", "l": app().device_list(), "me": self.device}));
             }
+            // It uses the address in this network, and wants to go on where it works from everywhere.
+            "wider" if self.road() == Road::Home => app().remote.hand(self),
             "home" if self.road() != Road::Home => self.out.json(&json!({"t": "home", "k": app().home_key(&self.device)})),
-            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device)})),
+            "move" if self.road() != Road::Home => self.out.json(&json!({"t": "move", "i": app().remote.moving(&self.device, true)})),
+            "icon" if self.road() != Road::Home => self.out.json(&json!({"t": "icon", "i": app().remote.moving(&self.device, false)})),
             // What the phone says about itself, and what went wrong on it, also while there was no connection.
             "agent" => log::line("phone", &format!("{} is {}{}", log::who(&self.device), log::browser(text("v")), if v["home"] == true { ", from its home screen" } else { "" })),
             "oops" => {

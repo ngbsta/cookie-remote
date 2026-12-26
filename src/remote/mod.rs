@@ -1,41 +1,47 @@
-//! Remote access: a phone reaches this PC from another network, and strangers do not.
+//! The way over the internet: a phone reaches this PC from wherever it is, and strangers do not.
 //!
 //! `hub.rs` holds the line to the introduction service, through which letters come. `post.rs` says what stands on them, `hpke.rs` how they are
 //! sealed. Once a letter has proved where it comes from, `peer.rs` opens a direct connection, and from there on it is a phone like any other.
-//! This file decides who may: which phones have the permission, how they get it and how they lose it. See docs/remote.md.
+//! At home it is the same way, only that nothing leaves the house then.
+//! This file decides who may: which phones are let in, from where, how they get there and how they lose it. See docs/remote.md.
 mod hpke;
 mod hub;
 mod peer;
 mod post;
 mod stun;
 
-use crate::app::{app, App, VERSION};
+use crate::app::{app, VERSION};
 use crate::devices::{Device, Secret};
 use crate::link::{self, too_old, Out, Road};
 use crate::log;
 use crate::plat;
+use crate::session::Session;
 use crate::util::{base64url, clip, hex, random, unbase64url, unhex, unix_ms, Lock};
 use hpke::{Pair, Public};
 use post::{Place, Ticket};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::Sender;
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const DAY: u64 = 24 * 3600 * 1000;
-/// Without anybody using it, remote access switches itself off after this time.
-const IDLE: u64 = 30 * DAY;
-/// So long an invitation from the window can be used.
+/// So long an invitation can be used.
 const INVITE: u64 = 5 * 60 * 1000;
-/// The icon on the home screen of an iPhone starts with an invitation of its own, which is used up when it is opened for the first time. Nobody at the
-/// PC is asked about that one, so it does not live long, and the window tells that it was used.
+/// A code that has been on the screen for this long gives way to a new one. The old one still counts for whoever has just scanned it.
+const FRESH: u64 = 3 * 60 * 1000;
+/// The icon on the home screen of an iPhone starts with an invitation of its own, which is used up when it is opened for the first time. Nobody is asked about that one, so it does not
+/// live long, only an icon can use it, and the window tells that it was used. The address of the page always carries one, and it is replaced by a new one after half of that time.
 const MOVE: u64 = DAY;
-/// Phones that lost the permission still hear why, for a while.
+/// Whoever comes with one that is used up or too old hears so for this long.
+const SPENT: u64 = 30 * DAY;
+/// Phones that were taken off the list still hear why, for a while.
 const BURIED: u64 = 90 * DAY;
 /// Connections at the same time, in all and for each place on a phone.
 const PEERS: usize = 12;
+/// Places on one phone.
+const PLACES: usize = 6;
 
 /// The two small parts on the internet. Both addresses stand in one file at the top of the repository, and nowhere else.
 #[derive(Deserialize)]
@@ -48,7 +54,7 @@ pub struct Places {
     /// through which hardly anybody gets.
     pub stun: Vec<String>,
 }
-/// None as long as one of them is missing. Then there is no remote access, and nothing on the screen speaks of it.
+/// None as long as one of them is missing. Then there is only the address at home, and nothing on the screen speaks of another way.
 pub fn places() -> Option<&'static Places> {
     static P: OnceLock<Option<Places>> = OnceLock::new();
     P.get_or_init(|| {
@@ -57,7 +63,7 @@ pub fn places() -> Option<&'static Places> {
     }).as_ref()
 }
 
-/// The permission of one place on a phone: its browser, or the icon on its home screen. An iPhone keeps the two apart.
+/// One place on a phone that comes through the page: its browser, or the icon on its home screen. An iPhone keeps the two apart.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Far {
     pub slot: String,
@@ -67,6 +73,9 @@ pub struct Far {
     /// The number of its last letter. An old letter that somebody kept is worth nothing.
     #[serde(default)]
     pub last: u64,
+    /// It came with the invitation for an icon and still has to say that it is one.
+    #[serde(default)]
+    pub untried: bool,
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Gone {
@@ -74,11 +83,15 @@ struct Gone {
     key: String,
     until: u64,
 }
+/// An invitation from one place on a phone to another one on it.
 #[derive(Clone, Serialize, Deserialize)]
 struct Move {
     ticket: Secret,
     device: String,
     until: u64,
+    /// Not for an icon, but for the same page at another address.
+    #[serde(default)]
+    page: bool,
 }
 impl Move {
     fn ticket(&self) -> Option<Ticket> {
@@ -93,8 +106,9 @@ impl Move {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub on: bool,
-    /// Why it switched itself off: "idle", or "phone" and which one.
+    /// Until 3.1 this could be switched off. Now every paired phone may come from anywhere, and this only stands here for a way back to an older version.
+    on: bool,
+    /// And why it was off: "phone" and which one, if somebody did it from a phone.
     off: Vec<String>,
     /// The version that was told that it is no longer safe.
     unsafe_version: String,
@@ -105,6 +119,8 @@ pub struct Settings {
     used: u64,
     gone: Vec<Gone>,
     moves: Vec<Move>,
+    /// Those that are worth nothing any more.
+    spent: Vec<Move>,
 }
 fn public(s: &str) -> Option<Public> {
     unbase64url(s)?.try_into().ok()
@@ -118,18 +134,59 @@ impl Settings {
     fn hub(&self) -> Option<String> {
         self.hub.as_ref().map(|h| h.get().to_string()).filter(|h| h.len() > 20)
     }
-    /// Keys that only this PC can read are the first thing that remote access needs. Without them, and after a move to another PC, all begins anew.
+    /// Keys that only this PC can read are the first thing that this way needs. Without them, and after a move to another PC, all begins anew.
     pub fn repaired(mut self, devices: &mut [Device]) -> Settings {
         if self.pair().is_none() || self.hub().is_none() {
-            self = Settings { off: self.off, ..Default::default() };
+            self = Settings { off: self.off, unsafe_version: self.unsafe_version, ..Default::default() };
             devices.iter_mut().for_each(|d| d.far.clear());
         }
+        // Whoever switched it off from a phone did so because another one was lost. That one must not get in again by itself, and nobody knows which it was.
+        if !self.on && self.off.first().is_some_and(|w| w == "phone") {
+            devices.iter_mut().for_each(|d| self.bury(&std::mem::take(&mut d.far)));
+            self.uninvite(None);
+        }
+        self.off.clear();
+        self.on = self.equip();
         let now = unix_ms();
         self.gone.retain(|g| g.until > now);
-        self.moves.retain(|m| m.until > now && m.ticket().is_some());
+        self.tidy();
         self
     }
-    /// A phone lost its permission. When it comes once more, it hears so.
+    /// The keys of this PC, if it has none yet.
+    fn equip(&mut self) -> bool {
+        if self.pair().is_none() || self.hub().is_none() {
+            let Some(p) = Pair::new() else { return false };
+            self.pair = Some(Secret::new(hex(&p.private) + &hex(&p.public)));
+            self.hub = Some(Secret::new(base64url(&random::<32>())));
+        }
+        true
+    }
+    fn tidy(&mut self) {
+        let now = unix_ms();
+        self.moves.retain(|m| m.ticket().is_some());
+        let old: Vec<Move> = self.moves.extract_if(.., |m| m.until <= now).collect();
+        self.bin(old);
+        self.spent.retain(|m| m.until + SPENT > now && m.ticket().is_some());
+    }
+    fn bin(&mut self, l: Vec<Move>) {
+        self.spent.extend(l);
+        let n = self.spent.len().saturating_sub(40);
+        self.spent.drain(..n);
+    }
+    /// A phone is off the list, or all of them: what it had for an icon is worth nothing any more either.
+    pub fn uninvite(&mut self, device: Option<&str>) {
+        let l = self.moves.extract_if(.., |m| device.is_none_or(|d| m.device == d)).collect();
+        self.bin(l);
+    }
+    /// One phone turned out to be the same as another.
+    pub fn hand_on(&mut self, from: &str, to: &str) {
+        self.moves.iter_mut().filter(|m| m.device == from).for_each(|m| m.device = to.into());
+    }
+    fn take(&mut self, ticket: &Ticket) -> Option<Move> {
+        let i = self.moves.iter().position(|m| m.ticket().is_some_and(|t| t == *ticket))?;
+        Some(self.moves.remove(i))
+    }
+    /// A phone is off the list. When it comes once more, it hears so.
     pub fn bury(&mut self, l: &[Far]) {
         self.gone.extend(l.iter().map(|f| Gone { slot: f.slot.clone(), key: f.key.clone(), until: unix_ms() + BURIED }));
         let n = self.gone.len().saturating_sub(60);
@@ -137,22 +194,40 @@ impl Settings {
     }
 }
 
-/// An open invitation from the window.
+/// An open invitation, and what it is good for.
 struct Invite {
     ticket: Ticket,
+    kind: Kind,
+    made: u64,
     until: u64,
-    /// The phone it is meant for, if that is on the list already.
-    device: Option<String>,
-    /// It was handed to that phone over its own connection. A code on the screen can be read by anybody in the room, so there the window asks.
-    sure: bool,
     asked: Option<Asked>,
+}
+#[derive(Clone, PartialEq)]
+enum Kind {
+    /// It stands in the window, as a QR code, and in the copied link. Anybody in the room can read it, and a link can get into other hands: so whoever comes with it has to be in
+    /// this house, or somebody at the PC has to say yes.
+    Window,
+    /// It was handed to this phone over its own connection at home. That is enough.
+    Phone(String),
+    /// For the icon of this phone.
+    Icon(String),
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    /// Its connection is being looked at: whether it is in this house.
+    Look,
+    /// The window asks.
+    Ask,
+    In,
 }
 /// Somebody came with it.
 struct Asked {
     who: Caller,
     v: Value,
     digits: String,
-    let_in: bool,
+    /// The slot it gets for itself. The answer to its letter names it already, but it is worth nothing before the phone is let in.
+    slot: String,
+    stage: Stage,
 }
 /// Who wrote: under which number the introduction service knows it, through which slot it came, its key, and the number of its letter.
 #[derive(Clone)]
@@ -176,9 +251,12 @@ pub enum Tell {
 struct State {
     /// To the thread that holds the line.
     hub: Option<Sender<Tell>>,
-    /// Whether the line stands.
+    /// Whether the line stands, and since when somebody tries to get one.
     up: bool,
+    trying: Option<Instant>,
     invites: Vec<Invite>,
+    /// Places that came with the invitation for an icon and have not shown yet that they are one.
+    icons: Vec<(String, Move)>,
     /// Connections, by the number under which the introduction service knows the phone.
     peers: Vec<(String, peer::Handle)>,
     /// Where the servers are that tell us our own address.
@@ -194,33 +272,49 @@ pub struct Remote {
 pub fn may(device: &str, slot: &str) -> bool {
     app().remote.is_on() && app().device(device).is_some_and(|d| d.far.iter().any(|f| f.slot == slot))
 }
+/// Nobody waits for this: the names are looked up in time, and what is known already has to do until then.
 fn servers() -> Vec<SocketAddr> {
     let r = &app().remote;
-    if r.s.get().servers.0.is_none_or(|t| t.elapsed() > Duration::from_secs(1800)) {
-        let l = places().map(|p| stun::servers(&p.stun)).unwrap_or_default();
-        r.s.get().servers = ((!l.is_empty()).then(Instant::now), l);
+    let mut s = r.s.get();
+    if s.servers.0.is_none_or(|t| t.elapsed() > Duration::from_secs(1800)) {
+        s.servers.0 = Some(Instant::now());
+        let _ = std::thread::Builder::new().name("names".into()).stack_size(256 << 10).spawn(|| {
+            let l = places().map(|p| stun::servers(&p.stun)).unwrap_or_default();
+            let mut s = app().remote.s.get();
+            if l.is_empty() { s.servers.0 = None } else { s.servers.1 = l }
+        });
     }
-    r.s.get().servers.1.clone()
+    s.servers.1.clone()
+}
+fn save_soon() {
+    // Whoever waits for an answer does not wait for the disk as well.
+    let _ = std::thread::Builder::new().name("save".into()).stack_size(256 << 10).spawn(|| app().save());
 }
 
 impl Remote {
     // ---- the line ----
 
     pub fn is_on(&self) -> bool {
-        let c = app().cfg.get();
-        places().is_some() && c.remote.on && c.remote.unsafe_version != VERSION
+        places().is_some() && app().cfg.get().remote.unsafe_version != VERSION
     }
     fn until_on(&self) {
         while !self.is_on() {
             let s = self.s.get();
             let _ = self.change.wait_timeout(s, Duration::from_secs(3600));
-            self.idle();
         }
+        self.s.get().trying.get_or_insert_with(Instant::now);
     }
-    /// Waits before the next attempt, unless something changes.
+    /// Waits before the next attempt, unless the network changes. While somebody looks at the window it does not take long.
     fn rest(&self, d: Duration) {
-        let s = self.s.get();
-        let _ = self.change.wait_timeout(s, d);
+        let (t, net) = (Instant::now(), plat::addresses());
+        while t.elapsed() < if app().windows.get().is_empty() { d } else { d.min(Duration::from_secs(12)) } {
+            let s = self.s.get();
+            let left = d.saturating_sub(t.elapsed()).clamp(Duration::from_millis(50), Duration::from_secs(3));
+            let _ = self.change.wait_timeout(s, left);
+            if plat::addresses() != net {
+                break;
+            }
+        }
     }
     fn where_to(&self) -> Option<(&'static Places, String, String)> {
         let key = app().cfg.get().remote.hub()?;
@@ -235,12 +329,21 @@ impl Remote {
         }
     }
     fn line(&self, up: bool) {
-        if std::mem::replace(&mut self.s.get().up, up) != up {
-            app().windows_changed();
-        }
-        self.idle();
+        let changed = {
+            let mut s = self.s.get();
+            if !up {
+                s.trying.get_or_insert_with(Instant::now);
+            } else {
+                s.trying = None;
+            }
+            std::mem::replace(&mut s.up, up) != up
+        };
         if up {
             servers();
+        }
+        if changed {
+            app().windows_changed();
+            app().phones_json(&json!({"t": "wide", "v": up}));
         }
     }
     fn tell(&self, t: Tell) {
@@ -249,10 +352,11 @@ impl Remote {
         }
     }
     fn slots(&self) -> Vec<String> {
-        let mut v: Vec<String> = self.s.get().invites.iter().map(|i| i.ticket.slot()).collect();
+        let now = unix_ms();
+        let mut v: Vec<String> = self.s.get().invites.iter().filter(|i| i.until > now || i.asked.is_some()).map(|i| i.ticket.slot()).collect();
         let c = app().cfg.get();
         v.extend(c.devices.iter().flat_map(|d| d.far.iter().map(|f| f.slot.clone())));
-        v.extend(c.remote.moves.iter().filter_map(Move::slot));
+        v.extend(c.remote.moves.iter().chain(&c.remote.spent).filter_map(Move::slot));
         v.extend(c.remote.gone.iter().map(|g| g.slot.clone()));
         v
     }
@@ -273,12 +377,13 @@ impl Remote {
     /// Somebody wrote. Whoever cannot show a key that we know gets no answer, and nothing else happens either.
     fn letter(&self, from: &str, slot: &str, m: &str) {
         let Some(letter) = unbase64url(m) else { return };
-        let (pair, hub, known, gone, moved) = {
+        let (pair, hub, known, gone, moved, spent) = {
             let c = app().cfg.get();
             let known = c.devices.iter().find_map(|d| d.far.iter().find(|f| f.slot == slot).map(|f| (d.id.clone(), f.clone())));
             let gone = c.remote.gone.iter().find(|g| g.slot == slot).cloned();
-            let moved = c.remote.moves.iter().find(|m| m.slot().as_deref() == Some(slot)).and_then(|m| Some((m.ticket()?, m.device.clone())));
-            (c.remote.pair(), c.remote.hub().map(|k| post::hub_of(&k)), known, gone, moved)
+            let of = |l: &[Move]| l.iter().find(|m| m.slot().as_deref() == Some(slot)).cloned();
+            let (moved, spent) = (of(&c.remote.moves), of(&c.remote.spent));
+            (c.remote.pair(), c.remote.hub().map(|k| post::hub_of(&k)), known, gone, moved, spent)
         };
         let (Some(me), Some(hub)) = (pair, hub) else { return };
         let place = Place { hub: &hub, slot };
@@ -288,7 +393,7 @@ impl Remote {
             if let Some(v) = place.read("offer", &me, &key, None, &letter) {
                 let c = caller(key, &v);
                 if c.n > far.last {
-                    self.offer(c, slot, &device, &v, json!({}));
+                    self.offer(c, slot, &device, &v, json!({}), false);
                 }
             } else if let Some(v) = place.read("more", &me, &key, None, &letter) {
                 self.more(from, &v);
@@ -300,14 +405,21 @@ impl Remote {
             }
         } else {
             // An invitation: the phone brings its key along, and shows that it holds both that and the invitation.
-            let ticket = moved.as_ref().map(|m| m.0.clone()).or_else(|| self.s.get().invites.iter().find(|i| i.ticket.slot() == slot).map(|i| i.ticket.clone()));
+            let ticket = self.s.get().invites.iter().find(|i| i.ticket.slot() == slot).map(|i| i.ticket.clone()).or_else(|| moved.as_ref().or(spent.as_ref())?.ticket());
             let (Some(ticket), Some((key, rest))) = (ticket, letter.split_first_chunk::<65>()) else { return };
             if let Some(v) = place.read("join", &me, key, Some(&ticket), rest) {
-                let c = caller(*key, &v);
-                match moved {
-                    Some((_, device)) => self.move_in(c, &v, &device),
-                    None => self.join(c, v, post::digits(&letter)),
+                let mut s = self.s.get();
+                if !s.invites.iter().any(|i| i.ticket == ticket) {
+                    let Some(m) = moved.filter(|m| m.until > unix_ms()) else {
+                        drop(s);
+                        log::line("remote", "an icon came with an invitation that was used or too old");
+                        return self.say(&caller(*key, &v), json!({"no": "used"}));
+                    };
+                    let kind = if m.page { Kind::Phone(m.device) } else { Kind::Icon(m.device) };
+                    s.invites.push(Invite { ticket, kind, made: unix_ms(), until: m.until, asked: None });
                 }
+                drop(s);
+                self.join(caller(*key, &v), v, post::digits(&letter));
             } else if let Some(v) = place.read("more", &me, key, None, rest) {
                 self.more(from, &v);
             }
@@ -316,11 +428,11 @@ impl Remote {
     fn more(&self, from: &str, v: &Value) {
         let l: Vec<String> = v["also"].as_array().into_iter().flatten().filter_map(|c| c.as_str().map(String::from)).take(20).collect();
         if let Some((_, p)) = self.s.get().peers.iter().find(|p| p.0 == from) {
-            p.also(l);
+            p.tell(peer::Do::Also(l));
         }
     }
-    /// Begins a direct connection for the place on a phone that has this slot. `also` goes into the answer.
-    fn offer(&self, who: Caller, slot: &str, device: &str, v: &Value, also: Value) {
+    /// Begins a direct connection for the place on a phone that has this slot. `also` goes into the answer. `look`: first it has to be seen whether it is in this house.
+    fn offer(&self, who: Caller, slot: &str, device: &str, v: &Value, also: Value, look: bool) {
         let n = |v: &Value, k: &str, or: u64| v[k].as_u64().unwrap_or(or);
         // The letters have a language of their own. The conversation only matters to an app: a page comes from this PC and speaks as it does.
         let talk = &v["talk"];
@@ -339,7 +451,6 @@ impl Remote {
             }
             c.remote.used = now;
         }
-        app().save();
         let from = who.from.clone();
         let reply = Box::new(move |mut v: Value| {
             if let (Some(o), Value::Object(a)) = (v.as_object_mut().filter(|o| o.contains_key("sdp")), also.clone()) {
@@ -347,39 +458,77 @@ impl Remote {
             }
             app().remote.say(&who, v);
         });
-        let job = peer::Job { sdp: v["sdp"].as_str().unwrap_or_default().into(), device: device.into(), slot: slot.into(), reply };
-        let mut s = self.s.get();
-        s.peers.retain(|p| !p.1.line.dead());
-        // The same place on the same phone comes again because its old connection is dead, whether we know that already or not.
-        s.peers.retain(|p| {
-            if p.1.slot == slot {
-                p.1.line.kill();
+        let job = peer::Job { sdp: v["sdp"].as_str().unwrap_or_default().into(), device: device.into(), slot: slot.into(), look, reply };
+        {
+            let mut s = self.s.get();
+            s.peers.retain(|p| !p.1.line.dead());
+            // The same place on the same phone comes again because its old connection is dead, whether we know that already or not.
+            s.peers.retain(|p| {
+                if p.1.slot == slot {
+                    p.1.line.kill();
+                }
+                p.1.slot != slot
+            });
+            if s.peers.len() < PEERS {
+                s.peers.extend(peer::start(job).map(|h| (from, h)));
             }
-            p.1.slot != slot
-        });
-        if s.peers.len() < PEERS {
-            s.peers.extend(peer::start(job).map(|h| (from, h)));
         }
+        save_soon();
     }
 
     // ---- invitations ----
 
-    /// Opens an invitation and shows it in the window. A phone that is connected right now gets one directly as well.
-    pub fn invite(&self, device: &str) {
-        let d = app().device(device).map(|d| d.id);
-        let new = |sure| Invite { ticket: Ticket::new(), until: unix_ms() + INVITE, device: d.clone(), sure, asked: None };
-        let (code, direct) = (new(false), new(true));
-        let here = app().phones().into_iter().filter(|s| d.as_deref() == Some(s.device.as_str())).find_map(|s| Some((s.clone(), self.address(&direct.ticket)?)));
-        if let Some((s, a)) = here {
-            s.invite(&a);
+    /// What the QR code in the window and the copied link lead to: the little page, which finds this PC from anywhere. None if there is no way over the internet right now: then
+    /// the address in this network has to do. `new`: one that has not been shown for long.
+    pub fn link(&self, new: bool) -> Option<String> {
+        if !self.is_on() || !self.s.get().up {
+            return None;
         }
-        self.s.get().invites = vec![code, direct];
-        self.slots_changed();
+        let (ticket, made) = {
+            let (mut s, now) = (self.s.get(), unix_ms());
+            s.invites.retain(|i| i.until > now || i.asked.as_ref().is_some_and(|a| a.stage == Stage::Ask));
+            match s.invites.iter().rfind(|i| i.kind == Kind::Window && i.asked.is_none() && i.made + if new { FRESH / 6 } else { FRESH } > now) {
+                Some(i) => (i.ticket.clone(), false),
+                None => {
+                    let t = Ticket::new();
+                    s.invites.push(Invite { ticket: t.clone(), kind: Kind::Window, made: now, until: now + INVITE, asked: None });
+                    (t, true)
+                }
+            }
+        };
+        if made {
+            self.tell(Tell::Slots);
+        }
+        self.address(&ticket)
     }
-    pub fn uninvite(&self) {
-        // One that was let in stays for its time: the answer may get lost, and the phone comes once more.
-        self.s.get().invites.retain(|i| i.asked.as_ref().is_some_and(|a| a.let_in));
-        self.slots_changed();
+    /// Whether the code on the screen has had its time. None while there is no such code.
+    pub fn stale(&self) -> Option<bool> {
+        let (s, now) = (self.s.get(), unix_ms());
+        s.up.then(|| !s.invites.iter().any(|i| i.kind == Kind::Window && i.asked.is_none() && i.made + FRESH > now))
+    }
+    pub fn up(&self) -> bool {
+        self.s.get().up && self.is_on()
+    }
+    /// Whether a line is still being looked for that was there a moment ago, or never yet: no reason to show another code.
+    pub fn soon(&self) -> bool {
+        self.is_on() && self.s.get().trying.is_some_and(|t| t.elapsed() < Duration::from_secs(6))
+    }
+    /// Hands a phone that is connected at home by its address there the way to the page that works everywhere, over its own connection.
+    pub fn hand(&self, to: &Session) {
+        if to.device.is_empty() || !self.is_on() || !self.s.get().up {
+            return;
+        }
+        let t = Ticket::new();
+        {
+            let (mut s, now) = (self.s.get(), unix_ms());
+            let kind = Kind::Phone(to.device.clone());
+            s.invites.retain(|i| i.kind != kind || i.asked.is_some());
+            s.invites.push(Invite { ticket: t.clone(), kind, made: now, until: now + INVITE, asked: None });
+        }
+        self.tell(Tell::Slots);
+        if let Some(a) = self.address(&t) {
+            to.invite(&a);
+        }
     }
     fn slots_changed(&self) {
         self.tell(Tell::Slots);
@@ -389,215 +538,263 @@ impl Remote {
         let c = app().cfg.get();
         Some(format!("{}#i={}", places()?.door, t.text(&post::hub_of(&c.remote.hub()?), &c.remote.pair()?.public)))
     }
+    /// Somebody came with an invitation. If that is not enough by itself, the connection begins all the same, but only as far as it takes to see where the phone is.
     fn join(&self, who: Caller, v: Value, digits: String) {
-        let mut s = self.s.get();
-        let Some(i) = s.invites.iter_mut().find(|i| i.ticket.slot() == who.slot) else { return };
-        // Somebody else was faster, or it is too old. The same phone may come again: its page was loaded anew, or our answer got lost.
-        if i.asked.as_ref().map_or(i.until < unix_ms(), |a| a.who.key != who.key) {
-            drop(s);
-            log::line("remote", "a phone came with an invitation that was used or too old");
-            return self.say(&who, json!({"no": "used"}));
+        // It has a place here already, and only scanned the code once more.
+        let known = self.holder(&who.key);
+        let seen = known.as_ref().map_or(0, |k| k.2);
+        let (slot, enough) = {
+            let mut s = self.s.get();
+            let Some(i) = s.invites.iter_mut().find(|i| i.ticket.slot() == who.slot) else { return };
+            // Somebody else was faster, or it is too old. The same phone may come again: its page was loaded anew, or our answer got lost.
+            // The same letter once more is nobody's: somebody has kept it.
+            if who.n <= i.asked.as_ref().filter(|a| a.who.key == who.key).map_or(seen, |a| a.who.n.max(seen)) {
+                return;
+            }
+            if i.until < unix_ms() || i.asked.as_ref().is_some_and(|a| a.who.key != who.key) {
+                drop(s);
+                log::line("remote", "a phone came with an invitation that was used or too old");
+                return self.say(&who, json!({"no": "used"}));
+            }
+            let old = i.asked.take();
+            let slot = known.as_ref().map(|k| k.1.clone()).or(old.as_ref().map(|a| a.slot.clone())).unwrap_or_else(|| base64url(&random::<16>()));
+            let enough = known.is_some() || matches!(i.kind, Kind::Phone(_) | Kind::Icon(_)) || old.is_some_and(|a| a.stage == Stage::In);
+            i.asked = Some(Asked { who: who.clone(), v: v.clone(), digits, slot: slot.clone(), stage: Stage::Look });
+            (slot, enough)
+        };
+        let also = json!({"slot": slot, "new": true});
+        if enough {
+            if let Some(device) = self.admit(&slot, None) {
+                self.offer(who, &slot, &device, &v, also, false);
+            } else {
+                self.say(&who, json!({"no": "used"}));
+            }
+        } else {
+            // The code in the window belongs to this one now. The next phone needs another.
+            self.offer(who, &slot, "", &v, also, true);
+            self.slots_changed();
         }
-        let let_in = i.sure || i.asked.as_ref().is_some_and(|a| a.let_in);
-        i.asked = Some(Asked { who: who.clone(), v: v.clone(), digits, let_in });
-        drop(s);
-        if let_in {
-            return self.admit(&who.slot);
-        }
+    }
+    /// A connection that is being looked at, by its slot, shows that the phone is in this house. Gives the device it is.
+    pub fn proven(&self, slot: &str, at: IpAddr) -> Option<String> {
+        self.admit(slot, Some(at))
+    }
+    /// It does not, so the window has to ask.
+    pub fn unsure(&self, slot: &str) {
+        let (who, name) = {
+            let mut s = self.s.get();
+            let Some(a) = s.invites.iter_mut().filter_map(|i| i.asked.as_mut()).find(|a| a.slot == slot) else { return };
+            a.stage = Stage::Ask;
+            (a.who.clone(), name_in(&a.v))
+        };
         self.say(&who, json!({"wait": true}));
         app().windows_changed();
-        plat::notify("far-asks", &[&name_in(&v)]);
+        plat::notify("far-asks", &[&name]);
     }
-    /// The answer to "is this your phone?".
-    pub fn allow(&self, yes: bool) {
-        let slot = {
+    /// Its connection has come to an end before that was settled.
+    pub fn left(&self, slot: &str) {
+        let asked = {
             let mut s = self.s.get();
-            let Some(i) = s.invites.iter_mut().find(|i| i.asked.as_ref().is_some_and(|a| !a.let_in)) else { return };
-            let (slot, a) = (i.ticket.slot(), i.asked.as_mut().expect("asked"));
-            a.let_in = yes;
-            if !yes {
-                let who = a.who.clone();
-                s.invites.clear();
-                drop(s);
-                log::line("remote", "somebody at the PC did not let a phone in");
-                self.say(&who, json!({"no": "refused"}));
-                return self.slots_changed();
-            }
-            slot
+            let Some(a) = s.invites.iter_mut().filter_map(|i| i.asked.as_mut()).find(|a| a.slot == slot && a.stage == Stage::Ask) else { return };
+            a.stage = Stage::Look;
+            true
         };
-        self.admit(&slot);
-    }
-    /// Gives the phone its permission and answers its letter.
-    fn admit(&self, slot: &str) {
-        let Some((who, v, device)) = self.s.get().invites.iter().find(|i| i.ticket.slot() == slot).and_then(|i| i.asked.as_ref().map(|a| (a.who.clone(), a.v.clone(), i.device.clone()))) else { return };
-        // One that is not on the list yet gets its place and its name there now.
-        let known = self.holder(&who.key);
-        let id = known.clone().or(device.filter(|d| app().device(d).is_some()));
-        let new = id.is_none();
-        let id = id.unwrap_or_else(|| app().add(&name_in(&v), v["tablet"] == true));
-        self.settle(who, &v, &id, new);
-        if known.is_none() {
-            app().event("far-new", &[&app().device(&id).map(|d| d.name).unwrap_or_default()]);
+        if asked {
+            app().windows_changed();
         }
     }
-    /// Which phone has this key already.
-    fn holder(&self, key: &Public) -> Option<String> {
-        let k = base64url(key);
-        app().cfg.get().devices.iter().find(|d| d.far.iter().any(|f| f.key == k)).map(|d| d.id.clone())
+    /// A phone is off the list, or all of them: what it came with or was handed is worth nothing any more, and no connection that is still on its way gets there.
+    pub fn shut(&self, who: Option<(&str, &[Far])>) {
+        let gone = |slot: &str| who.is_none_or(|w| w.1.iter().any(|f| f.slot == slot));
+        let mut s = self.s.get();
+        s.invites.retain(|i| {
+            let its = matches!((&i.kind, who), (Kind::Phone(d) | Kind::Icon(d), Some(w)) if d == w.0);
+            who.is_some() && !its && !i.asked.as_ref().is_some_and(|a| gone(&a.slot))
+        });
+        s.icons.retain(|i| !gone(&i.0) && who.is_some_and(|w| i.1.device != w.0));
+        let here = app().phones();
+        for p in s.peers.iter().filter(|p| gone(&p.1.slot)) {
+            // Whoever is in already hears why first, see `dismiss`.
+            if !here.iter().any(|x| p.1.is_way_of(x)) {
+                p.1.line.kill();
+            }
+        }
+        drop(s);
+        self.tell(Tell::Slots);
     }
-    /// Keeps the key of a phone, under a slot of its own, and connects it.
-    fn settle(&self, who: Caller, v: &Value, device: &str, new: bool) {
-        let slot = {
+    /// The answer to "is this your phone?", for the one with these digits: another one may have come meanwhile.
+    pub fn allow(&self, yes: bool, digits: Option<&str>) {
+        let (who, slot, ticket) = {
+            let s = self.s.get();
+            let Some((i, a)) = s.invites.iter().find_map(|i| i.asked.as_ref().filter(|a| a.stage == Stage::Ask && digits.is_none_or(|d| d == a.digits)).map(|a| (i, a))) else { return };
+            (a.who.clone(), a.slot.clone(), i.ticket.clone())
+        };
+        let device = if yes { self.admit(&slot, None) } else { None };
+        let mut s = self.s.get();
+        if let Some(d) = device {
+            if let Some(p) = s.peers.iter().find(|p| p.1.slot == slot) {
+                p.1.tell(peer::Do::Open(d));
+            }
+            return;
+        }
+        // One that was turned away does not get another try with it.
+        s.invites.retain(|i| i.ticket != ticket);
+        drop(s);
+        log::line("remote", "somebody at the PC did not let a phone in");
+        self.say(&who, json!({"no": "refused"}));
+        self.s.get().peers.iter().filter(|p| p.1.slot == slot).for_each(|p| p.1.line.kill());
+        self.slots_changed();
+    }
+    /// Lets the phone in whose connection has this slot: it gets its place and its name on the list. `here`: where it is in this house. Gives the device it is.
+    fn admit(&self, slot: &str, here: Option<IpAddr>) -> Option<String> {
+        // One after the other: somebody may say yes at the very moment in which it shows that it is at home.
+        static TURN: Mutex<()> = Mutex::new(());
+        let _turn = TURN.get();
+        let (who, v, kind, ticket, first) = {
+            let mut s = self.s.get();
+            let i = s.invites.iter_mut().find(|i| i.asked.as_ref().is_some_and(|a| a.slot == slot))?;
+            let a = i.asked.as_mut()?;
+            let first = std::mem::replace(&mut a.stage, Stage::In) != Stage::In;
+            (a.who.clone(), a.v.clone(), i.kind.clone(), i.ticket.clone(), first)
+        };
+        let meant = match &kind {
+            Kind::Window => None,
+            // It was taken off the list in the meantime: then this is worth nothing either.
+            Kind::Phone(d) | Kind::Icon(d) => Some(app().device(d)?.id),
+        };
+        let id = self.holder(&who.key).map(|h| h.0).or(meant).unwrap_or_else(|| app().add(&name_in(&v), v["tablet"] == true, here).0);
+        {
             let key = base64url(&who.key);
             let mut c = app().cfg.get();
-            let Some(d) = c.devices.iter_mut().find(|d| d.id == device) else { return };
-            match d.far.iter().find(|x| x.key == key) {
-                Some(x) => x.slot.clone(),
+            let now = unix_ms();
+            let l = &mut c.devices.iter_mut().find(|d| d.id == id)?.far;
+            if !l.iter().any(|x| x.key == key) {
+                l.push(Far { slot: slot.into(), key, used: now, last: who.n, untried: matches!(kind, Kind::Icon(_)) });
+                // The one that was not used for the longest time gives way.
+                l.sort_by_key(|x| std::cmp::Reverse(x.used));
+                l.truncate(PLACES);
+            }
+            if let Some(m) = c.remote.take(&ticket) {
+                if m.page {
+                    c.remote.bin(vec![m]);
+                } else {
+                    drop(c);
+                    self.s.get().icons.push((slot.into(), m));
+                }
+            }
+        }
+        save_soon();
+        self.slots_changed();
+        if first {
+            let name = app().device(&id).map(|d| d.name).unwrap_or_default();
+            match kind {
+                Kind::Window if here.is_none() => app().event("far-new", &[&name]),
+                // Its key came over the home network, where somebody could have been listening. So it does not happen without a trace.
+                Kind::Phone(_) => app().event("far-wide", &[&name]),
+                _ => {}
+            }
+        }
+        Some(id)
+    }
+    /// Which phone has this key already, and in which slot, and the number of its last letter.
+    fn holder(&self, key: &Public) -> Option<(String, String, u64)> {
+        let k = base64url(key);
+        app().cfg.get().devices.iter().find_map(|d| d.far.iter().find(|f| f.key == k).map(|f| (d.id.clone(), f.slot.clone(), f.last)))
+    }
+    /// Whether the place in this slot still has to show that it is an icon.
+    pub fn untried(&self, slot: &str) -> bool {
+        app().cfg.get().devices.iter().flat_map(|d| &d.far).any(|f| f.slot == slot && f.untried)
+    }
+    /// It says what it is. If it is not an icon, somebody has opened the link in a browser: then all is as if that had not happened, and the invitation still waits for its icon. False then.
+    pub fn tried(&self, slot: &str, icon: bool) -> bool {
+        let m = {
+            let mut s = self.s.get();
+            // None if the PC was started anew in between. Then the invitation is lost, and nothing else.
+            let m = s.icons.iter().position(|i| i.0 == slot).map(|i| s.icons.remove(i).1);
+            if let Some(t) = m.as_ref().filter(|_| !icon).and_then(Move::ticket) {
+                s.invites.retain(|i| i.ticket != t);
+            }
+            m
+        };
+        let id = {
+            let mut c = app().cfg.get();
+            let Some(d) = c.devices.iter_mut().find(|d| d.far.iter().any(|f| f.slot == slot)) else { return false };
+            let id = d.id.clone();
+            if icon {
+                d.far.iter_mut().filter(|f| f.slot == slot).for_each(|f| f.untried = false);
+                c.remote.bin(m.into_iter().collect());
+            } else {
+                let l: Vec<Far> = d.far.extract_if(.., |f| f.slot == slot).collect();
+                c.remote.bury(&l);
+                c.remote.moves.extend(m);
+                c.remote.tidy();
+            }
+            id
+        };
+        save_soon();
+        self.slots_changed();
+        if icon {
+            let name = app().device(&id).map(|d| d.name).unwrap_or_default();
+            app().event("far-icon", &[&name]);
+            // The page it came from needs another one in its address now.
+            app().phones().iter().filter(|s| s.device == id).for_each(|s| s.out.json(&json!({"t": "iconed"})));
+        } else {
+            log::line("remote", "the link for an icon was opened in a browser: not let in");
+        }
+        icon
+    }
+    /// An address that takes this phone along to another place on it, once: to an icon, or with `page` to the same page somewhere else. An icon may have been made with an earlier one and
+    /// not been opened yet, so those stay. The same one is handed out for half a day, so there are never more than a few.
+    pub fn moving(&self, device: &str, page: bool) -> Option<String> {
+        let (t, new) = {
+            let mut c = app().cfg.get();
+            c.remote.tidy();
+            let now = unix_ms();
+            match c.remote.moves.iter().rfind(|m| m.device == device && m.page == page && m.until > now + MOVE / 2).and_then(Move::ticket) {
+                Some(t) => (t, false),
                 None => {
-                    let slot = base64url(&random::<16>());
-                    d.far.push(Far { slot: slot.clone(), key, used: unix_ms(), last: 0 });
-                    // The one that was not used for the longest time gives way.
-                    d.far.sort_by_key(|x| std::cmp::Reverse(x.used));
-                    d.far.truncate(6);
-                    slot
+                    let t = Ticket::new();
+                    c.remote.moves.push(Move { ticket: Secret::new(hex(&t.0)), device: device.into(), until: now + MOVE, page });
+                    (t, true)
                 }
             }
         };
-        app().save();
-        self.slots_changed();
-        self.offer(who, &slot, device, v, json!({"slot": slot, "new": new}));
-    }
-    /// The icon on the home screen of a phone that is let in already, or the same phone at a new address of the page.
-    fn move_in(&self, who: Caller, v: &Value, device: &str) {
-        app().cfg.get().remote.moves.retain(|m| m.slot().as_deref() != Some(&who.slot));
-        self.settle(who, v, device, false);
-        app().event("far-icon", &[&app().device(device).map(|d| d.name).unwrap_or_default()]);
-    }
-    /// An address that carries the permission of this phone to another place on it, once.
-    pub fn moving(&self, device: &str) -> Option<String> {
-        let t = Ticket::new();
-        {
-            let mut c = app().cfg.get();
-            let now = unix_ms();
-            c.remote.moves.retain(|m| m.until > now);
-            // An icon may have been made with an earlier one and not been opened yet. So the last few of each phone count.
-            let mut n = c.remote.moves.iter().filter(|m| m.device == device).count();
-            c.remote.moves.retain(|m| {
-                let old = m.device == device && n > 3;
-                n -= old as usize;
-                !old
-            });
-            c.remote.moves.push(Move { ticket: Secret::new(hex(&t.0)), device: device.into(), until: now + MOVE });
+        if new {
+            save_soon();
+            self.tell(Tell::Slots);
         }
-        app().save();
-        self.tell(Tell::Slots);
         self.address(&t).and_then(|a| a.split_once('#').map(|a| a.1.to_string()))
     }
 
-    // ---- on and off ----
-
-    pub fn switch(&self, on: bool) {
-        {
-            let mut c = app().cfg.get();
-            let r = &mut c.remote;
-            if on && (r.pair().is_none() || r.hub().is_none()) {
-                let Some(p) = Pair::new() else { return };
-                r.pair = Some(Secret::new(hex(&p.private) + &hex(&p.public)));
-                r.hub = Some(Secret::new(base64url(&random::<32>())));
-            }
-            r.on = on;
-            r.off.clear();
-            if on {
-                r.used = unix_ms();
-            }
-        }
-        app().save();
-        if !on {
-            self.cut();
-        }
-        self.change.notify_all();
-        app().windows_changed();
+    #[cfg(not(windows))]
+    pub fn age(&self, hours: u64) {
+        app().cfg.get().remote.moves.iter_mut().for_each(|m| m.until -= hours * 3600 * 1000);
     }
-    /// Switched off from a phone that has the permission: another one may be lost or stolen.
-    pub fn switch_off(&self, by: &str) {
-        app().cfg.get().remote.off = vec!["phone".into(), by.into()];
-        self.stop("far-off", &[by]);
-    }
-    fn stop(&self, id: &str, args: &[&str]) {
-        app().cfg.get().remote.on = false;
-        app().save();
-        self.cut();
-        app().event(id, args);
-    }
-    /// Everybody who came this way has to go, and nobody new gets in.
-    fn cut(&self) {
-        app().phones().iter().filter(|s| s.road() != Road::Home).for_each(|s| s.dismiss("faroff"));
-        let mut s = self.s.get();
-        s.invites.clear();
-        s.up = false;
-        drop(s);
-        self.tell(Tell::Off);
-    }
+    /// This version turned out not to be safe: everybody who came this way has to go, and nobody new gets in. The network at home is not touched.
     fn unsafe_now(&self) {
         app().cfg.get().remote.unsafe_version = VERSION.into();
         app().save();
-        self.cut();
-        app().event("far-unsafe", &[]);
-    }
-    /// Whether nobody has used it for so long that it switches itself off.
-    fn idle(&self) {
-        let long = {
-            let mut c = app().cfg.get();
-            let long = c.remote.on && c.remote.used + IDLE < unix_ms();
-            if long {
-                c.remote.off = vec!["idle".into()];
-            }
-            long
-        };
-        if long {
-            self.stop("far-idle", &[]);
-        }
-    }
-    /// Takes the permission from one phone. It stays on the list and works at home as before.
-    pub fn take_back(&self, device: &str) {
+        app().phones().iter().filter(|s| s.road() != Road::Home).for_each(|s| s.dismiss("faroff"));
         {
-            let _turn = app().turn();
-            let mut c = app().cfg.get();
-            let Some(l) = c.devices.iter_mut().find(|d| d.id == device).map(|d| std::mem::take(&mut d.far)) else { return };
-            c.remote.bury(&l);
-            c.remote.moves.retain(|m| m.device != device);
+            let mut s = self.s.get();
+            s.invites.clear();
+            (s.up, s.trying) = (false, None);
         }
-        app().save();
-        app().phones().iter().filter(|s| s.device == device && s.road() != Road::Home).for_each(|s| s.dismiss("gone"));
-        self.slots_changed();
+        self.tell(Tell::Off);
+        app().event("far-unsafe", &[]);
     }
 
     // ---- what the window shows ----
-
-    /// What stands in the QR code of the open invitation.
-    #[cfg(not(windows))]
-    pub fn code(&self) -> Option<String> {
-        let t = self.s.get().invites.iter().find(|i| !i.sure).map(|i| i.ticket.clone())?;
-        self.address(&t)
-    }
 
     pub fn state(&self) -> Value {
         if places().is_none() {
             return Value::Null;
         }
-        let (on, off, old) = {
-            let c = app().cfg.get();
-            (c.remote.on, c.remote.off.clone(), c.remote.unsafe_version == VERSION)
-        };
+        let old = app().cfg.get().remote.unsafe_version == VERSION;
+        let soon = self.soon();
         let s = self.s.get();
-        let now = unix_ms();
-        let open = s.invites.iter().find(|i| !i.sure && i.asked.is_none() && i.until > now).map(|i| (i.ticket.clone(), i.device.clone(), i.until - now));
-        let sent = s.invites.iter().any(|i| i.sure && i.device.is_some());
-        let ask = s.invites.iter().filter_map(|i| i.asked.as_ref()).find(|a| !a.let_in).map(|a| json!({"name": name_in(&a.v), "tablet": a.v["tablet"] == true, "n": a.digits}));
-        let up = s.up;
-        drop(s);
-        let invite = open.and_then(|(t, d, left)| Some(json!({"qr": crate::pcui::qr(&self.address(&t)?), "id": d, "left": left / 1000, "sent": sent})));
-        json!({"on": on && !old, "up": up, "off": off, "old": old, "invite": invite, "ask": ask})
+        let ask = s.invites.iter().filter_map(|i| i.asked.as_ref()).find(|a| a.stage == Stage::Ask).map(|a| json!({"name": name_in(&a.v), "tablet": a.v["tablet"] == true, "n": a.digits}));
+        json!({"up": s.up, "soon": soon, "old": old, "ask": ask})
     }
 }
 
@@ -606,15 +803,7 @@ fn name_in(v: &Value) -> String {
     clip(v["name"].as_str().unwrap_or("").trim(), crate::devices::MAX_NAME).to_string()
 }
 
-impl App {
-    /// The phones with the permission, as one of them sees them.
-    pub fn far_list(&self, me: &str) -> Value {
-        let here = self.phones();
-        self.cfg.get().devices.iter().filter(|d| !d.far.is_empty()).map(|d| json!({"id": d.id, "name": d.name, "tablet": d.tablet, "me": d.id == me, "on": here.iter().any(|s| s.device == d.id), "seen": d.seen})).collect()
-    }
-}
-
-/// Starts the thread that holds the line. It sleeps until remote access is switched on.
+/// Starts the thread that holds the line.
 pub fn start() -> std::io::Result<()> {
     if places().is_none() {
         return Ok(());

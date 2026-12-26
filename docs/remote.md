@@ -1,6 +1,9 @@
-# Remote access
+# From anywhere
 
-How a phone reaches the PC from another network, and what keeps everybody else out.
+How a phone reaches the PC, at home and from another network, and what keeps everybody else out.
+
+**A device that is paired can use the PC from anywhere, with everything it can do.** There is no switch for that and no permission of its own. Whoever should not have it any more is taken off the list
+*Paired devices*, in the window on the PC or on any other paired phone. It is out at that moment, and gets in from nowhere. So: if a phone is lost, take it off the list.
 
 ## The idea
 
@@ -13,13 +16,17 @@ and both can be had for nothing:
 Two public STUN servers tell the PC and the phone their own address as others see it. There is no relay (TURN): if two networks do not let a direct connection through, there is none, and the phone says
 what can be done about it.
 
-At home nothing of this is needed. The address in the home network works without the internet, as it always did.
+It is the same at home: the code in the window leads to the little page, and the introduction service brings the two together there as well. Then they talk directly within the house, and nothing of that
+leaves it. That way there is one code, one page and one icon, and the phone does not have to notice where it is.
+
+If the PC has no internet, or the introduction service does not answer, the address in the home network works as it always did: the window then shows a code for that, and the page on the phone leads there with one tap.
+*Use a code* in the window shows the same address with six digits. Both work at home only.
 
 ## What each part can see
 
 | | sees | does not see |
 | --- | --- | --- |
-| Introduction service | the internet addresses of both, when they look for each other, how long the letters are, a random name for the PC and for each phone | names, keys, addresses in the home network, what is typed, clicked, copied or shown |
+| Introduction service | the internet addresses of both, when they look for each other (at home as well), how long the letters are, a random name for the PC and for each phone | names, keys, addresses in the home network, what is typed, clicked, copied or shown |
 | Little page (GitHub) | that somebody with this internet address loaded a page | which PC, and everything else |
 | STUN servers | the internet addresses | everything else |
 | Internet providers in between | that the two exchange encrypted data, and how much | what it is |
@@ -30,27 +37,33 @@ Nothing is counted, measured or kept.
 
 People who are not in the house. Phones that were let in are trusted, and so is whoever sits at the PC.
 
-**No open door.** The PC opens no port and asks no router to do so. It holds one outgoing connection to the introduction service, and only while remote access is switched on. Sockets for the direct connection
+**No open door.** The PC opens no port and asks no router to do so. It holds one outgoing connection to the introduction service. Sockets for the direct connection
 exist only while a phone that has proved itself is looking for the way or using it, and what does not come from there is dropped unread.
 
 **No answer to strangers.** Everything begins with a letter that is sealed for this PC and shows which key wrote it (HPKE, RFC 9180, in its authenticated mode). A letter that does not open, comes from an unknown key
 or was seen before gets no answer, nothing else happens, and no WebRTC code runs. The introduction service gives a stranger the same reply whether there is a PC or not.
 
-**Permission by hand.** It is given to one device at a time, in the window on the PC: a QR code that works once and for five minutes, and then a question that shows four digits, the same as on the phone. The key for the home
-network and the six digits are of no use here. A phone that is connected at home gets the invitation over that connection, covered with its own key, and is not asked about.
+**One question, and only when it is needed.** The code in the window works once and for five minutes. It stands in the room for all to see, and a copied link can get into other hands, so it is only enough by itself for a phone that is
+in the house. Otherwise the window asks and shows four digits, the same as on the phone.
+
+Whether it is in the house is not something the phone may say. The PC looks: at least one packet has to come from an address on the same cable or Wi-Fi, on a network that was said to be one's own, and not from the router (which speaks
+for all the world outside). Then the PC asks at exactly that address, with the password from the sealed letter, and only an answer from there that is signed with it counts. A VPN, a common internet address or a common range of IPv6 addresses are not enough: then
+it asks. Until that is decided, what the phone says is kept unread, not even the encryption begins.
+
+A phone that is connected at home by its address there gets the invitation over that connection, covered with its own key.
 
 **The one in the middle.** The keys for the direct connection (the fingerprints of DTLS) travel in the sealed letters. Whoever runs or takes over the introduction service can keep the two apart, but cannot get between them,
 read along or change anything.
 
 **Keys that cannot be carried away.** On the phone the private key is made by the browser and never leaves it: no script can read it. On the PC it is locked with Windows' own protection for the user's account (DPAPI).
 
-**The little page is the weak spot.** Whoever can change it can use the PCs of those who open it. So it is small, loads nothing from anywhere else (its content security policy forbids it), and is built from this repository. The account that can
-write to this repository needs two-factor authentication. It has an address of its own, because other pages under the same one could not read the keys, but they could use them. Until 3.0 it was at
+**The little page is the weak spot.** Whoever can change it can use the PCs of those who open it. So it is small, loads nothing from anywhere else (its content security policy forbids it), and is built from this repository. So it is
+as safe as the account that can write to this repository. It has an address of its own, because other pages under the same one could not read the keys, but they could use them. Until 3.0 it was at
 `ngbsta.github.io/cookimote`. The page there takes its phones along to the new address, so nobody has to give permission again.
 
-**A lost phone.** Every other phone with remote access can take it off the list or switch remote access off altogether, from anywhere. At the PC it can be switched on again. After 30 days without use it switches itself off.
+**A lost phone.** Taken off the list it is out at once, everywhere, and so is what it had for an icon. Every other paired phone can do that too, from anywhere.
 
-**A hole in Cookimote.** The introduction service can say that a version is no longer safe (`OLDEST_SAFE` in `signal/wrangler.toml`). Such a PC switches its remote access off and says where the new version is. That is all it can do:
+**A hole in Cookimote.** The introduction service can say that a version is no longer safe (`OLDEST_SAFE` in `signal/wrangler.toml`). Such a PC gives up its line to the internet, lets nobody in from there any more, and says where the new version is. That is all it can do:
 it cannot send commands, and nothing is downloaded. At home everything goes on.
 
 **Abuse.** One home may make 40 calls a minute, a call may carry 12 letters of at most 16,000 characters, and only the little page's own address may use the service from a browser.
@@ -58,18 +71,23 @@ it cannot send commands, and nothing is downloaded. At home everything goes on.
 ### What remains
 
 - Whoever unlocks a phone that has the permission can use the PC. That is true at home as well.
-- While the instructions for the icon on an iPhone are open, the address of the page carries an invitation nobody at the PC is asked about. Who photographs the whole address in that moment, and is faster
-  than the icon, is in. It would show: in the events of the window, and because the icon then asks for a new QR code.
+- **The link in Safari's address.** On an iPhone the address of the page always carries an invitation for an icon, see below. It works once, for one day, from anywhere, and nobody is asked. Who gets that link and opens it in a browser is not
+  let in: the page says it is only for an icon, the PC takes it back, and the icon can still use it. But whether a page was opened from an icon only the phone itself can say. Somebody who knows how, and gets the link within that day, can
+  pretend it, and is in as this phone. It would show: the window notes every use, and the real icon then says that it does not know the PC. Taking the phone off the list puts both out. So do not pass on the address while it carries
+  something behind `#`. This is the price for an icon that never asks.
+- A phone that comes by the plain address at home is handed the way to the encrypted page over that same connection. Somebody on the Wi-Fi at home who does not only listen but changes what passes by could take that way himself at that moment,
+  and would then get in from anywhere as this phone. The window notes when a phone has gone over ("can now connect from anywhere"). It happens once for each browser, and never with a phone that was paired by the code in the window.
+- Whoever is on the Wi-Fi at home, sees the code in the window and scans it, is paired. That was so before, too. The window lists every device.
 - The introduction service can be swamped from many addresses at once. Then nobody finds his PC until that is over, or until the next day if the free daily limit is used up. Everything at home goes on.
 - Two networks that both give every partner another address do not let each other through. Many mobile networks do that, but few routers at home.
-- The home network itself is plain HTTP. Anybody in the same Wi-Fi who records everything can see what is typed there. That is why the PC asks once in a new network whether it can be trusted.
-  A phone with remote access can use the encrypted way at home as well: it opens the little page there too and goes directly to the PC.
+- By its address in the home network the PC speaks plain HTTP. Anybody in the same Wi-Fi who records everything can see what is typed there. That is why the PC asks once in a new network whether it can be trusted.
+  By the little page everything is encrypted at home as well.
 
 ## How a connection comes about
 
-1. The PC says to the introduction service which slots it listens for: one for each phone with the permission, one for each open invitation.
+1. The PC says to the introduction service which slots it listens for: one for each place on a phone (its browser, its icon), one for each open invitation.
 2. The little page opens a line to its slot and sends an *offer*, sealed for the PC, with its possible addresses.
-3. The PC opens it, checks the key and that it is newer than the last one, opens its sockets, asks the STUN servers for its own address and answers, sealed for the phone.
+3. The PC opens it, checks the key and that it is newer than the last one, opens its sockets and answers at once with its addresses in the house. What it looks like from outside it asks the STUN servers meanwhile, and says it a moment later.
 4. Both knock at each other's addresses until one pair works. In the same house that is a local one, and then nothing leaves the house.
 5. Three channels open: talk, pictures, requests. From here on it is the same conversation as at home ([protocol.md](protocol.md)).
 
@@ -79,16 +97,27 @@ If the network changes or the phone wakes up, a new connection is made in the sa
 
 ### The icon on an iPhone
 
-An iPhone keeps what a page knows apart for Safari and for the icon on the home screen. So while the page shows how to make an icon, its address carries an invitation for this same phone, good for one time and for one day. The icon starts with
-it, gets a key of its own under the same entry on the PC's list, and never needs it again. In Safari it disappears from the address as soon as the instructions are closed, and the window on the PC notes when it was used.
+An iPhone keeps what a page knows apart for Safari and for the icon on the home screen, and all that an icon takes along is the address it was made from. So in Safari the address always carries an invitation for this same phone, good for
+one time and for one day. The icon starts with it, gets a key of its own under the same entry on the PC's list, and never needs it again. The key that lasts never stands in the address.
+
+It is there whether the instructions are open or not. The PC hands out the same one for half a day and then a new one, so there are never more than a few for one phone, and an icon that was made with an older one still opens until that is a
+day old. As soon as an icon has used one, the page gets another. All that a phone has given out is worth nothing at the moment it is taken off the list.
+
+What came with such an invitation has to say first that it was opened from the home screen. Until then the PC listens to nothing else it says; if it was not, the entry is taken back and the invitation waits on for its icon.
+
+An icon that has no way to a PC says so, and how to make one that has. The instructions can be opened again in the settings of the page.
+
+An icon that was made from the address at home before 3.2 keeps working there, and only there: an iPhone lets nobody change where an icon leads. In its settings *Add to Home Screen* opens the page from which a new one can be made. A page in a
+browser goes there by itself.
 
 ## How far the free plans reach
 
 GitHub Pages: 100 GB a month. The page weighs about 80 KB once, and after that nothing unless it changes.
 
-Cloudflare Workers, free: 100,000 requests a day. A PC makes one whenever its line begins, a phone one for each connection; a message on a line counts a twentieth. Counted (`tests/measure_service.py`): a connection
-takes one request and two messages, a few more if addresses are found late. A PC that is on all day with a phone that connects 30 times needs about 40 requests, so one day is enough for roughly 2,000 such PCs. If it is used
-up, new connections wait until midnight UTC. Nobody pays anything: there is no card on file.
+Cloudflare Workers, free: 100,000 requests a day. A PC makes one whenever its line begins, a phone one for each connection, at home as well. A message on a line counts a twentieth, and as long as the window of the PC is
+open it sends one every three minutes, because its code is a new one then. A line on which nobody says anything costs nothing. Counted (`tests/measure_service.py`): a connection takes one request and two messages, a few
+more if addresses are found late. A PC that is on all day, whose phone is opened 50 times and whose window is open for an hour, needs about 60 requests, so one day is enough for roughly 1,600 such PCs. With 150 times it
+is enough for about 600. If it is used up, new connections by the little page wait until midnight UTC, and the address at home goes on working. Nobody pays anything: there is no card on file.
 
 ## Setting it up
 

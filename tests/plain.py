@@ -112,7 +112,16 @@ class Afar(Phone):
             if a.get('wait'): await asyncio.to_thread(asked, digits) if asked else None
             if a.get('sdp'): answer = a
         await s.rtc.setRemoteDescription(RTCSessionDescription(answer['sdp'], 'answer'))
+        back = aad(f'answer {n}')      # the letters go on through the slot they came by
         if answer.get('slot'): p['slot'] = answer['slot']
+        # Whether somebody has to be asked shows only now, from where the packets come.
+        def more():
+            try:
+                while True:
+                    a = json.loads(unseal(p['me'], p['pc'], back, un64(w.json()['m'])))
+                    if a.get('wait') and asked: asked(digits)
+            except Exception: pass
+        threading.Thread(target=more, daemon=True).start()
         ok = await asyncio.wait_for(first, 20); w.close()
         if ok['t'] != 'ok': raise PermissionError(ok)
         return ok

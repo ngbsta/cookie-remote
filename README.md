@@ -1,6 +1,6 @@
 # Cookimote
 
-Turns your phone or tablet into the touchpad, keyboard, player remote and live touch screen of your Windows 11 PC: over the Wi-Fi at home and, if you switch that on, from anywhere.
+Turns your phone or tablet into the touchpad, keyboard, player remote and live touch screen of your Windows 11 PC, at home and from anywhere.
 
 There is no app to install on the phone, everything runs in the browser. It speaks Čeština, Deutsch, English, Español, Français, Polski, Slovenčina and Türkçe.
 
@@ -28,8 +28,8 @@ There is no app to install on the phone, everything runs in the browser. It spea
 
    The setup downloads a C compiler and Rust into a temporary folder and deletes them when it is done. It does not need an administrator. You can cancel it at any moment: it deletes everything it brought, and a version that is already installed stays as it was. To update, open the newer setup or replace the exe; your phones stay paired. That is also true if you come from Cookie Remote, as Cookimote was called until 2.0.
 2. If Windows asks about network access, allow it. Otherwise the phone cannot reach the PC.
-3. Scan the QR code in the window with the camera of your phone or tablet. For every further device press **Add a device**; each has a key of its own and can be taken off the list one by one.
-4. Put it on the home screen, so that it opens like an app and without an address bar. The page shows how to get there: on an iPhone or iPad **Share** → **Add to Home Screen**, on Android the menu of the browser.
+3. Scan the QR code in the window with the camera of your phone or tablet. At home that is all. If the phone is not on the same network, the window shows four digits and asks. For every further device press **Add a device**; each has a key of its own and can be taken off the list one by one.
+4. Put it on the home screen, so that it opens like an app and without an address bar. The page shows how to get there: on an iPhone or iPad **Share** → **Add to Home Screen**, on Android the menu of the browser. This one icon works at home and everywhere else. The instructions are also in the page's settings.
 
 ### What it runs on
 
@@ -72,26 +72,23 @@ If it is blocked without a message, right-click the zip, open **Properties**, ti
 
 **Theme and language:** In the window on the PC or in the phone's settings. The PC and every phone share both and change together. The themes are Milk, Oven and Pixel.
 
-**Networks:** The first time the PC is in a network it has not seen before, the window asks whether you trust it. Until you say yes, no phone in it gets in.
+**Networks:** The first time the PC is in a network it has not seen before, the window asks whether you trust it. Say yes at home: then the code alone lets a new phone in. Anywhere else the window asks about every new phone, and the local address of the PC stays closed. Phones that are paired already get in either way.
 
 Closing the window leaves the program running in the tray. To quit, right-click the cookie in the tray and choose **Quit**.
 
-## Remote access
+## At home and away
 
-Reach your PC from mobile data or another Wi-Fi. It is off until you switch it on, and only the devices you choose can use it.
+**A paired device can use the PC from anywhere: on your Wi-Fi, on mobile data, in another country.** There is nothing to switch on. If a phone is lost, or somebody should not have access any more, take it off the list under **Paired devices** in the window on the PC, or in the settings of any other paired phone. It is out at once and gets in from nowhere.
 
-1. In the window on the PC switch on **Remote access** and open it.
-2. Press **Give access** next to a phone. If it is connected at that moment, it shows a button that leads on. Otherwise scan the code with it and compare the four digits. For one that is not on the list yet press **New device**.
-3. On the phone, put the page that opens on the home screen. This one icon works everywhere: at home it goes straight to the PC, and not through the internet.
-
-The phone and the PC talk directly to each other, encrypted from end to end. There is no server in between that could read along. Two small free services help them find each other: a page on GitHub, and one on Cloudflare that passes on a few sealed letters. They see internet addresses, but no names, no keys and nothing of what you do. [How it works, and what it protects against](docs/remote.md).
+The phone and the PC talk directly to each other, encrypted from end to end. At home that stays within your network. There is no server in between that could read along. Two small free services help them find each other, **at home as well**: a page on GitHub, and one on Cloudflare that passes on a few sealed letters. They see your internet addresses and when the two look for each other, but no names, no keys and nothing of what you do. [How it works, and what it protects against](docs/remote.md).
 
 Good to know:
 
+- Without internet at home the window shows another code, for the address in your own network. **Use a code** shows that address with six digits. Both work at home only. The icon says when the internet is missing and leads there with one tap.
 - A PC that sleeps cannot be reached. Cookimote does not change Windows' power settings.
 - A few networks do not let two devices find each other directly. The phone says so then, and what you can try.
-- If a phone is lost, take its access away in the window on the PC, or on another phone with remote access under **Settings** → **Remote access**. That one can also switch it off altogether.
-- After 30 days without use it switches itself off.
+- An icon from before version 3.2 goes on working at home. For one that works everywhere, tap **Add to Home Screen** in its settings.
+- On an iPhone, do not pass on the address of the page in Safari: it carries what an icon needs to get in, for one day. Opened in a browser it lets nobody in, but [somebody who knows how](docs/remote.md#what-remains) could use it.
 
 ## Players
 
@@ -108,9 +105,9 @@ A key goes only to the player that the phone shows, never to another program. Ho
 
 ## If something does not work
 
-- **The phone can't reach the PC:** Are both on the same Wi-Fi? Guest networks keep devices apart. If the window shows a firewall warning, press **Fix**. If the phone says "Approve this network on the PC", answer the question in the window.
+- **The phone can't reach the PC:** Is the PC on and awake, and does it have internet? At home without internet both have to be on the same Wi-Fi. Guest networks keep devices apart. If the window shows a firewall warning, press **Fix**. If the phone says "Approve this network on the PC", answer the question in the window.
 - **The camera won't open the QR code:** Press **Use a code** in the window, open the address it shows in the phone's browser and type the 6 digits.
-- **The shortcut stops working one day:** If your network does not allow `cookimote.local`, the shortcut uses the PC's IP address and breaks when that changes. Remove it and add it again from the QR code. A fixed IP for the PC in your router solves it for good.
+- **An old shortcut stops working one day:** One from before version 3.2 leads to the address in your network. If your network does not allow `cookimote.local`, it uses the PC's IP address and breaks when that changes. Remove it and add a new one from the QR code.
 - **A film is black on the phone:** Sites like Netflix protect their picture, so it can be black in the live view. It plays normally on the PC and the player buttons keep working.
 - **While the PC is locked or shows a permission prompt**, Windows lets no program see the screen or type. It also blocks clicks from outside in windows opened as administrator, such as Task Manager. The phone says so and offers another window.
 - **Something else:** Right-click the cookie in the tray and choose **Show the log file**. It says why something did not work, and nothing you type, copy, open or watch gets into it. Attach it when you [report the problem](https://github.com/ngbsta/cookimote/issues/new/choose).
@@ -120,8 +117,9 @@ New versions are announced on the [releases page](https://github.com/ngbsta/cook
 ## Security
 
 - A device pairs only with the QR code or with a 6-digit code that lives for 3 minutes. Each gets a key of its own that never crosses the network in readable form; both sides prove that they know it.
-- At home the connection is not encrypted (HTTP), so that it needs no internet and no certificate. Whoever is in the same Wi-Fi and records everything can read what you type. Use it in networks you trust, or with remote access: then the phone takes the encrypted way at home as well.
-- The web server accepts only devices in the same network, and remote access opens no port to the internet. A stranger gets no answer that would tell him there is a PC.
+- The connection is encrypted from end to end, at home as well. Only by the address in the home network (**Use a code**, no internet, icons from before 3.2) it is plain HTTP: whoever is in the same Wi-Fi and records everything can read what you type there.
+- The PC opens no port to the internet, and its web server accepts only devices in the same network. A stranger gets no answer that would tell him there is a PC.
+- If a version turns out to have a serious hole, the service on Cloudflare can say so. Then nobody gets in from outside any more until you update; at home it keeps working.
 - Wrong tries have to wait longer and longer. In the window you can take off one device or forget all.
 - Keys are locked with Windows' own protection for your account. There are no statistics, no tracking and no ads.
 

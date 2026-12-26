@@ -1,4 +1,4 @@
-const BAD = /wrong|failed|^late|full|no-name|no-webview|gdi|fault|far-(none|strict|idle|unsafe)|send-(bad|folder$|many)/;
+const BAD = /wrong|failed|^late|full|no-name|no-webview|gdi|fault|far-(none|strict|unsafe)|send-(bad|folder$|many)/;
 const who = n => n === 'Phone' ? t('phone') : n;      // a phone that did not say what it is
 const pc = $('pc');
 let st = null, ws = null, showQr = false, codeOn = false, asked = 0, at = 0, had = 0;
@@ -20,22 +20,22 @@ function render() {
   if (!st.code && performance.now() - asked > 1500) codeOn = false;
   if (n > had) codeOn = showQr = false;       // someone just connected: that is what they came for
   had = n;
-  const q = question(); $('answer').hidden = !q; $('acts').hidden = !!q; if (q) [$('yes').textContent, $('no').textContent] = [q.yes || '', q.no]; $('yes').hidden = !(q && q.yes);
-  pc.className = (on ? 'on' : 'off') + (q ? ' asks' + (q.n ? ' code' : q.qr ? ' qr' : '') : (codeOn ? ' code' : '') + (showQr ? ' qr' : '')) + (devsOpen ? ' devs' : '') + (farOpen ? ' far' : '') + (q && q.to ? ' whom' : filesOpen ? ' files' : '');
+  const q = question(), old = !!(st.remote && st.remote.old); $('answer').hidden = !q; $('acts').hidden = !!q; if (q) [$('yes').textContent, $('no').textContent] = [q.yes || '', q.no]; $('yes').hidden = !(q && q.yes);
+  pc.className = (on ? 'on' : 'off') + (q ? ' asks' + (q.n ? ' code' : q.qr ? ' qr' : '') : (codeOn ? ' code' : '') + (showQr ? ' qr' : '')) + (devsOpen ? ' devs' : '') + (q && q.to ? ' whom' : filesOpen ? ' files' : '');
   $('head').textContent = q ? q.head : on ? t('on') : t(st.paired ? 'idle' : 'first'); $('head').classList.toggle('long', !!q && q.head.length > 40);
   const where = (st.host || (st.addr.find(a => !/\.local/.test(a)) || '').replace('http://', '')) + (st.ports[0] === 80 || !st.host ? '' : ':' + st.ports[0]);
   $('sub').innerHTML = q ? esc(q.sub) : codeOn ? esc(t('codeB', '\u0001')).replace('\u0001', `<b>${esc(where)}</b>`)
-    : on ? here().map(p => `<span class="who"><i>${esc(who(p.name))}</i>` + (p.more ? '' : `<span class="ms">${p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p.live ? `, ${t('looks')}` : '')) + '</span>').join('') : esc(t(st.paired ? 'idleB' : 'firstB'));
+    : on ? here().map(p => `<span class="who"><i>${esc(who(p.name))}</i>` + (p.more ? '' : `<span class="ms">${p.ms ? `, ${p.ms} ms` : ''}</span>` + esc(p.live ? `, ${t('looks')}` : '')) + '</span>').join('') : esc(t(old ? 'farOld' : st.local ? 'localB' : st.paired ? 'idleB' : 'firstB'));
   $('copy').textContent = t('copy'); $('copy').hidden = on && !showQr;
   $('code').textContent = codeOn ? t('codeoff') : on ? t(showQr ? 'hide' : 'another') : t('code'); $('code').className = on && !showQr && !codeOn ? 'btn' : 'btn ghost';
-  const code = q && q.qr || st.qr, key = JSON.stringify(code); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(code); }
+  const code = st.qr, key = JSON.stringify(code); if (key !== qrKey) { qrKey = key; $('qr').innerHTML = qr(code); }
   if (q && q.n) { $('dig').textContent = q.n; $('digt').textContent = ''; } else if (st.code) $('dig').textContent = st.code.d.slice(0, 3) + ' ' + st.code.d.slice(3);
-  const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, out = st.net === 'no', a = $('alert');
-  a.hidden = !(pow || (!q && (wall || out || (!st.host && !on && st.seq > 0 && performance.now() > 4000))));      // one thing at a time, but what ends the session can always be stopped
-  a.className = pow ? 'calm' : '';
-  $('alertb').hidden = !(pow || wall || out); $('alertb').textContent = t(pow ? 'cancel' : wall ? 'fix' : 'netYes');
-  $('alertt').textContent = pow ? '' : t(wall ? 'wall' : out ? 'netNo' : 'ip');
-  $('send').hidden = !on || showQr || codeOn; devices(); far(); files(); choices(q);
+  const pow = st.power, wall = (st.wall === 'blocked' || (st.wall === 'closed' && performance.now() > 12000)) && !on, out = st.net === 'no', ip = !st.host && st.local && !on && !codeOn && st.seq > 0 && performance.now() > 4000, a = $('alert');      // which address it is only matters while that is where the code leads to
+  a.hidden = !(pow || (!q && (wall || out || old || ip)));      // one thing at a time, but what ends the session can always be stopped
+  a.className = pow ? 'calm' : old && !on && !wall && !out ? 'bare' : '';      // what is the matter stands right above it then
+  $('alertb').hidden = !(pow || wall || out || old); $('alertb').textContent = t(pow ? 'cancel' : wall ? 'fix' : out ? 'netYes' : 'farGet');
+  $('alertt').textContent = pow || a.className ? '' : t(wall ? 'wall' : out ? 'netNo' : old ? 'farOld' : 'ip');
+  $('send').hidden = !on || showQr || codeOn; devices(); files(); choices(q);
   $('langn').textContent = LANGS[LANG].name; $$('#langs button').forEach(b => b.setAttribute('aria-selected', b.dataset.l === LANG));
   $('auto').classList.toggle('on', st.auto); $('auto').setAttribute('aria-checked', st.auto);
   if (!$('forget').classList.contains('sure')) $('forget').textContent = t('forgetB');
@@ -94,42 +94,16 @@ $('devb').onclick = () => showDevs(true); $('devx').onclick = () => showDevs(fal
 addEventListener('keydown', e => { if (e.key === 'Escape' && devsOpen && !renaming) showDevs(false); });
 setInterval(() => { if (devsOpen && st && !document.hidden) devices(); }, 20000);
 
-/* ---- remote access: a switch, and behind it which phones have it. One gets it with a click here and nowhere else ---- */
-let farOpen = false; const farAll = {};
-/* What the upper half asks instead of saying who is connected: whether to let a phone in from afar, whether this network is one's own, or to scan the code for a phone. */
+/* ---- questions ---- */
+/* What the upper half asks instead of saying who is connected: whether to let a phone in that is not in this house, or whether this network is one's own. */
 function question() {
-  const f = st.remote || {}, i = f.invite, d = i && st.devices.find(d => d.id === i.id);
-  if (f.ask) return { head: t('farAsk', who(f.ask.name)), sub: t('farAskB'), n: f.ask.n, yes: t('allow'), no: t('deny'), go: v => tell({ t: 'allow', v }) };
+  const f = st.remote || {};
+  if (f.ask) return { head: t('farAsk', who(f.ask.name)), sub: t('farAskB'), n: f.ask.n, yes: t('allow'), no: t('deny'), go: v => tell({ t: 'allow', v, n: f.ask.n }) };
   if (st.ask && !f.ask && st.net !== 'ask') { const a = st.ask, go = () => tell({ t: 'to', id: null }); return a.to.length ? { head: t('to'), sub: a.n > 1 ? t('more', a.name, a.n - 1) : a.name, to: a.to, no: t('cancel'), go } : { head: t('first'), sub: t('toNone'), qr: st.qr, no: t('cancel'), go }; }
   if (st.net === 'ask') return { head: t('netT'), sub: t('netB'), yes: t('yes'), no: t('no'), go: v => tell({ t: 'net', v }) };
-  if (i) return { head: d ? t('farFor', d.name) : t('farForNew'), sub: t(i.sent ? 'farSent' : 'farScan'), qr: i.qr, no: t('cancel'), go: () => tell({ t: 'uninvite' }) };
   return null;
 }
 $('yes').onclick = () => { const q = question(); if (q) q.go(true); }; $('no').onclick = () => { const q = question(); if (q) q.go(false); };
-function far() {
-  const f = st.remote; $('farr').hidden = !f; $('rows').classList.toggle('six', !!f); if (!f) { farOpen = false; return; }
-  const l = st.devices, has = l.filter(d => d.far).length, off = f.off || [];
-  $('far').classList.toggle('on', f.on); $('far').setAttribute('aria-checked', f.on); $('farb').hidden = !(f.on || f.old || off.length); $('farb').firstChild.textContent = f.on ? has : '!'; $('farb').setAttribute('aria-expanded', farOpen);
-  const soon = f.on && !f.up && performance.now() - farAt < 12000;
-  $('fart').textContent = f.old ? t('farOld') : off[0] === 'idle' ? t('farIdle') : off[0] === 'phone' ? t('farPhone', off[1]) : !f.on ? '' : t(f.up ? 'farOn' : soon ? 'farUp' : 'farDown'); $('fart').className = f.on && (f.up || soon) ? '' : 'bad';
-  if (f.up) farAt = performance.now();
-  $('farn').hidden = !f.on && !f.old; $('farn').textContent = t(f.old ? 'farGet' : 'farNew'); for (const k in farAll) if (!f.on || !l.some(d => d.id === k)) { farAll[k].remove(); delete farAll[k]; }
-  if (f.on) l.forEach((d, i) => {
-    let e = farAll[d.id]; if (!e) {
-      e = farAll[d.id] = document.createElement('div'); e.className = 'dev'; e.innerHTML = '<i class="dk"></i><div class="dn"><b></b><span></span></div><button class="lk"></button><button class="lk"></button>'; const [give, take] = $$('.lk', e);
-      give.onclick = () => tell({ t: 'invite', id: d.id }); sure(take, b => { b.textContent = t('farTake'); }, () => {}, () => tell({ t: 'unfar', id: d.id }));
-    }
-    const [b, s] = $$('.dn>*', e), [give, take] = $$('.lk', e), k = d.tablet ? 'tablet' : 'phone', i0 = e.querySelector('.dk'); if (i0.dataset.k !== k) { i0.dataset.k = k; i0.innerHTML = icon(k, 22); }
-    e.classList.toggle('on', d.far); b.textContent = d.name; s.textContent = t(d.far ? 'farHas' : 'farHome'); give.hidden = d.far; take.hidden = !d.far; give.textContent = t('farGive'); if (!take.classList.contains('sure')) take.textContent = t('farTake');
-    if ($('farl').children[i] !== e) $('farl').insertBefore(e, $('farl').children[i] || null);
-  });
-}
-let farAt = 0;
-const showFar = on => { if (on === farOpen) return; farOpen = on; render(); $(on ? 'farx' : 'farb').focus({ preventScroll: true }); };
-$('far').onclick = () => { const on = !st.remote.on; farAt = performance.now(); tell({ t: 'remote', v: on }); if (!on) return; showFar(true); if (!st.devices.length) tell({ t: 'invite', id: '' }); };      // with nobody on the list yet, a new one is what it is for
-$('farb').onclick = () => showFar(true); $('farx').onclick = () => showFar(false); $('farn').onclick = () => tell(st.remote.old ? { t: 'get' } : { t: 'invite', id: '' });
-addEventListener('keydown', e => { if (e.key === 'Escape' && farOpen) showFar(false); });
-
 /* ---- files for a phone. In front there is a row, behind it what is on its way, and the switch for the right-click menu ---- */
 let filesOpen = false; const sent = {}, ALIVE = ['come', 'wait', 'go'];
 function files() {
@@ -176,7 +150,8 @@ function tick() {
   if (st.code && !question()) { const l = Math.max(0, st.code.left - d / 1000); $('digt').textContent = t('codeT', Math.floor(l / 60) + ':' + String(Math.floor(l % 60)).padStart(2, '0')); if (l <= 0) { st.code = null; render(); } }
 }
 setInterval(tick, 500);
-setInterval(() => { if (st && (st.phones.length || (st.remote && (st.remote.invite || (st.remote.on && !st.remote.up)))) && !document.hidden) { tell({ t: 'ms' }); if (st.remote && st.remote.on && !st.remote.up) far(); } }, 2000);
+/* How fast the phones answer; and the PC looks whether the code has had its time. */
+setInterval(() => { if (st && !document.hidden) tell({ t: 'ms', soon: !!(st.remote && st.remote.soon) }); }, 2000);
 function connect() {
   ws = new WebSocket(`ws://${location.host}/pcws?t=${new URLSearchParams(location.search).get('t')}`);
   let ok = false;
@@ -193,7 +168,7 @@ $('copy').onclick = () => tell({ t: 'copy' });
 $('code').onclick = () => { const on = st.phones.length > 0; if (codeOn) codeOn = false; else if (on) showQr = !showQr; else { codeOn = true; asked = performance.now(); tell({ t: 'code' }); } render(); };
 $('auto').onclick = () => tell({ t: 'auto', v: !st.auto });
 $('inbox').onclick = () => tell({ t: 'inbox' });
-$('alertb').onclick = () => tell(st.power ? { t: 'cancel' } : st.net === 'no' && $('alertb').textContent === t('netYes') ? { t: 'net', v: true } : { t: 'wall' });
+$('alertb').onclick = () => tell(st.power ? { t: 'cancel' } : st.net === 'no' && $('alertb').textContent === t('netYes') ? { t: 'net', v: true } : { t: $('alertb').textContent === t('farGet') ? 'get' : 'wall' });
 /* A list opens above its button and closes with a choice, Esc or a click anywhere else. The arrows go through it: `wide` is how many stand side by side. */
 const lists = {};
 function drop(list, button, wide) {
