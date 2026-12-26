@@ -123,6 +123,12 @@ Decided:
 - One try for each code: if it fails the window shows a new one, which is what the phone tells people anyway. After five in a row it has to wait, longer each time.
 - Two PCs in the same room: the later one takes it, the other shows a new code from another room.
 - Asking for access: a letter through the old slot with `beg`. The PC keeps the name and the kind of a removed device for as long as its key (90 days). A no ends it for good (`shut` in `Gone`).
+- An empty room says "wrong or expired" the first time and "computer not found" the second time in a row.
+- An invitation out of a link that nobody answers is called expired after about six seconds, as it only lives for minutes anyway. That of an icon lives for a day, so there the PC is offline.
+
+State (26 December, 16:40): all five pieces work from one end to the other (`tests/test_offline.py`: records, gone, code, cut). Still to do: adapt the older tests to the new words, a test for every
+state and size, older PCs with the new page and the new PC with the older page, the iPhone simulator, docs, the look of a separate agent at the code and at "ask for access", then check-all,
+`v3.2`, both zips, the report.
 
 ## How to run things
 - `cargo build --release --locked`, then `COOKIMOTE_EXE=<the exe> python3 tests/test_X.py`. Pages are read from `web/` as they are, the program is not: build after every change in `src/`. The Linux jobs in check.yml show what has to be installed.
