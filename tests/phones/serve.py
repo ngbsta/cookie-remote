@@ -43,7 +43,7 @@ def memory():
         if len(m) == 2 and re.search('WebKit|MobileSafari|/Web$', m[1]): n = os.path.basename(m[1]); t[n] = max(t.get(n, 0), int(m[0]) // 1024)
     return t
 if __name__ == '__main__':
-    address, pictures, tool, phone = (sys.argv + ['true', ''])[1:5]; sim = lambda *a, **k: subprocess.run([*tool.split(), a[0], phone, *a[1:]], capture_output=True, **k); os.makedirs(pictures, exist_ok=True); pc = Pc(address); bad = []
+    address, pictures, tool, phone = (sys.argv + ['true', ''])[1:5]; sim = lambda *a, **k: subprocess.run([*tool.split(), a[0], phone, *a[1:]], capture_output=True, **k); os.makedirs(pictures, exist_ok=True); pc = Pc(address); bad = []; END = 'the test went to its end'; ways = [0]
     class Ask(http.server.BaseHTTPRequestHandler):
         def log_message(s, *a): pass
         def say(s, x): b = (x if isinstance(x, str) else json.dumps(x)).encode(); s.send_response(200); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
@@ -70,7 +70,10 @@ if __name__ == '__main__':
             elif u.path == '/open': r = sim('openurl', q['u']); s.say((r.stdout + r.stderr).decode())
             elif u.path == '/clip': s.say(sim('pbpaste').stdout.decode()) if 't' not in q else s.say(str(sim('pbcopy', input=q['t'].encode()).returncode))      # the clipboard of the phone
             elif u.path == '/check': bad.append(q['name']) if q['ok'] == '0' else None; print('ok   ' if q['ok'] == '1' else 'FAIL ', q['name'], ' '.join(q.get('info', '').split())[:200 if q['ok'] == '1' else 3000], flush=True); s.say('')
-            elif u.path == '/end': s.say('\n'.join(bad)); print(f'{len(bad)} failed', flush=True); threading.Thread(target=lambda: (pc.stop(), hasattr(pc, 'hub') and pc.hub.stop(), os._exit(1 if bad else 0))).start()      # or the next test finds its place taken
+            elif u.path == '/through': ways[0] = 1; s.say('')
+            elif u.path == '/end':
+                if not ways[0]: bad.append(END); print('FAIL ', END, flush=True)
+                s.say('\n'.join(bad)); print(f'{len(bad)} failed', flush=True); threading.Thread(target=lambda: (pc.stop(), hasattr(pc, 'hub') and pc.hub.stop(), os._exit(1 if bad else 0))).start()      # or the next test finds its place taken
             else: s.say('?')
         def do_POST(s):
             q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(s.path).query)); d = s.rfile.read(int(s.headers['Content-Length'])); open(os.path.join(pictures, os.path.basename(q['n']) + '.png'), 'wb').write(d); s.say('')

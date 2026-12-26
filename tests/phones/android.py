@@ -115,23 +115,6 @@ fits('3-pad')
 # the touchpad
 pc.clear(); a = g.at('#pad', .3, .4); b = g.at('#pad', .7, .6); swipe(*a, *b); check('a finger moves the pointer', until(lambda: sum(m[0] for m in pc.log('move')) > 100, 6), pc.log()[-4:]); pc.clear(); tap(*g.at('#pad')); check('a tap is a click', until(lambda: pc.log('button'), 6), pc.log())
 
-if '--folds' in sys.argv:
-    REC = '''(() => { window.__ev = []; const T = () => Math.round(performance.now()), rec = n => __ev.push([T(), n, screen.width + 'x' + screen.height, innerWidth + 'x' + innerHeight, document.fullscreenElement ? 'FULL' : '-', document.hidden ? 'hidden' : '', document.hasFocus() ? '' : 'nofocus'].filter(x => x !== '').join(' '));
-      for (const n of ['fullscreenchange', 'fullscreenerror', 'visibilitychange']) document.addEventListener(n, () => rec(n), true);
-      for (const n of ['resize', 'focus', 'blur', 'popstate']) addEventListener(n, () => rec(n), true);
-      for (const n of ['touchstart', 'touchend', 'touchcancel']) document.addEventListener(n, () => rec(n), { capture: true, passive: true });
-      const rq = Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = function (o) { rec('REQUEST'); return rq.call(this, o).then(x => { rec('granted'); return x; }, e => { rec('refused ' + e); throw e; }); }; return 'recording'; })()'''
-    print(g.ev(REC), 'FULL', g.ev('!!document.fullscreenElement'), g.ev('[screen.width, screen.height, innerWidth, innerHeight]'), flush=True)
-    full = lambda: g.ev('!!document.fullscreenElement')
-    for turn in range(4):
-        for n, w, h, d in [('fold-closed', 904, 2316, 420), ('fold-open', 1812, 2176, 420), ('tablet', 1600, 2560, 320), ('small', 720, 1280, 320), ('qhd', 1440, 3120, 560), ('phone', 1080, 2400, 420)]:
-            g.ev('__ev.length = 0'); t = time.time(); sh('wm', 'size', f'{w}x{h}'); a = time.time() - t; sh('wm', 'density', str(d)); b = time.time() - t; time.sleep(4 if turn % 2 == 0 else 1)
-            if not until(lambda: g.ev('1') == 1, 5): g.attach(); print('ATTACHED ANEW', g.ev('typeof __ev'))
-            f0 = full(); time.sleep(8 if turn < 2 else 1); tap(*g.at('#pad')); time.sleep(1.5); f1 = full(); time.sleep(4); f2 = full(); tap(*g.at('#pad')); time.sleep(2.5); f3 = full()
-            print(turn, n, 'OK ' if f1 else 'BAD', [round(a, 1), round(b, 1)], 'after the change', f0, '| 1.5 s after a touch', f1, '| 5.5 s', f2, '| after another touch', f3, flush=True); [print('       ', x) for x in (g.ev('__ev') or [])]
-            if not f3: g.ev("document.dispatchEvent(new Event('visibilitychange'))"); print('        never again'); shot(f'folds-{turn}-{n}')
-    sys.exit(0)
-
 # files from the PC: among the downloads of the phone, whatever the browser asks in between
 DOWN = '/sdcard/Download'
 def there():
