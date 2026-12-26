@@ -91,7 +91,7 @@ mod tests {
         let en = &all[2].1;
         for (code, l) in &all {
             assert!(l["name"].as_str().is_some_and(|n| !n.is_empty()), "{code}");
-            for part in ["both", "phone", "window", "tray"] {
+            for part in ["both", "phone", "get", "window", "tray"] {
                 let (a, b) = (en[part].as_object().unwrap(), l[part].as_object().unwrap());
                 assert_eq!(a.keys().collect::<Vec<_>>(), b.keys().collect::<Vec<_>>(), "{code} {part}");
                 for (k, v) in b {

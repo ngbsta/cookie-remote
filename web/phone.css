@@ -227,7 +227,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
 #app.v-scr #note,#app.sheet #note{grid-area:1/1/-1/-1;margin-top:calc(var(--st) + 8px)}#app.sheet.knock #toast{margin-top:calc(var(--st) + 150px)}
 .th{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;overflow:hidden;background:var(--key);color:var(--moon)}.th img{display:block;width:100%;height:100%;object-fit:cover}
 #note div{min-width:0}#notet{display:block;font-size:16.5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#notes{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:#c3cfee;font-size:14.5px;line-height:1.35}
-#note p{grid-column:1/-1;display:flex;gap:8px}#note .btn{flex:1;min-width:0;border-radius:15px;font-size:16px}#note .btn:not(.main){background:#41569b}#note .btn:not(.main):active{background:#5870b8}
+#note p{grid-column:1/-1;display:flex;gap:8px}#note .btn{flex:1;min-width:0;border-radius:15px;font-size:16px}#note .btn:not(.main){background:#41569b}#note .btn:not(.main):active{background:#5870b8}#note.bad #notes{color:var(--warn)}
 .pr{display:none}.busy>.pr{display:block;position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,var(--milk-big) calc(var(--p,0)*100%),#ffffff26 0)}
 /* how many are waiting */
 #tabs button{position:relative}#tabs button[data-c]:not([data-c=""])::after{content:attr(data-c);position:absolute;top:-9px;right:1px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--milk-big);color:var(--ink);font-size:12.5px;font-weight:700;line-height:19px;text-align:center}
@@ -266,6 +266,7 @@ a.btn{color:inherit;text-decoration:none;text-align:center}a.btn.main{color:var(
   #app.v-scr #deck{display:none!important}#shint{bottom:26px}#sbar .ib{width:46px;height:50px}#sbar #xmode{width:44px;height:44px;padding:0}#xmode span{display:none}
   #app.v-scr.typing #sbar,#app.v-scr.typing #side{display:none}#app.v-scr.typing #type{grid-area:1/1/-1/-1;position:absolute;left:0;right:0;bottom:0;padding-bottom:6px}#app.zoomed #sbar{opacity:1}#app.zoomed #sbar .ib:not(#xmode){width:48px;height:48px;border-radius:16px;background:#1c2958e6;color:var(--milk)}#app.zoomed #fps{display:none}#app.zoomed #side .t{background:#1c2958e6;color:var(--milk)}#app.v-scr.typing #vbox{bottom:60px}#app.typing #zoomx{display:none}
   #toast{margin-bottom:14px}#app.v-scr #toast{margin-bottom:calc(var(--sb) + 14px)}
+  #tabs button[data-c]:not([data-c=""])::after{top:0;right:-9px}
   /* sideways it is one line */
   #note{grid-template-columns:44px minmax(0,1fr) auto;gap:0 12px;justify-self:center;width:min(500px,calc(100% - 20px - var(--sl)));margin:4px 10px 0 calc(10px + var(--sl));padding:9px 10px;border-radius:21px}#note .th{width:44px;height:44px}#note p{grid-column:auto}#note .btn{flex:none;padding:0 17px}#notes{-webkit-line-clamp:2;font-size:14px}#app.v-scr #note,#app.sheet #note{margin:8px auto 0}
   #pl{inset:12px 0 calc(var(--sb) + 2px) var(--sl);padding:0 22px 0 12px;display:grid;grid-template:minmax(0,1fr) auto auto auto/auto minmax(0,1fr);gap:0 20px;max-width:none;margin:0}

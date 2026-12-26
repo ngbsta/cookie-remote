@@ -332,6 +332,15 @@
     "devL": "Sparowane urządzenia",
     "linkT": "Ten link jest tylko dla ikony na ekranie początkowym"
   },
+  "get": {
+    "compass": "Stuknij kompas. Ta strona otworzy się w Safari.",
+    "load": "Tam stuknij „Pobierz”.",
+    "files": "Stuknij „Pobierz”. Plik znajdziesz potem w aplikacji Pliki, w folderze Pobrane.",
+    "among": "Znajdziesz go wśród pobranych plików.",
+    "here": "Pokaż raczej tutaj",
+    "again": "Pobierz ponownie",
+    "back": "Zamknij tę stronę, aby wrócić do Cookimote."
+  },
   "window": {
     "first": "Połącz telefon",
     "firstB": "Otwórz aparat w telefonie lub tablecie i zeskanuj kod.",

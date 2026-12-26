@@ -332,6 +332,15 @@
     "devL": "Paired devices",
     "linkT": "This link is only for a Home Screen icon"
   },
+  "get": {
+    "compass": "Tap the compass. This page opens in Safari.",
+    "load": "Tap \"Download\" there.",
+    "files": "Tap \"Download\". You then find the file in the Files app, under Downloads.",
+    "among": "You find it among your downloads.",
+    "here": "Show it here instead",
+    "again": "Download again",
+    "back": "Close this page to go back to Cookimote."
+  },
   "window": {
     "first": "Connect your phone",
     "firstB": "Open the camera of your phone or tablet and scan the code.",

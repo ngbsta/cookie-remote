@@ -332,6 +332,15 @@
     "devL": "Gekoppelte Geräte",
     "linkT": "Dieser Link ist nur für ein Symbol auf dem Home-Bildschirm"
   },
+  "get": {
+    "compass": "Tippe auf den Kompass. Diese Seite öffnet sich in Safari.",
+    "load": "Tippe dort auf „Laden“.",
+    "files": "Tippe auf „Laden“. Danach findest du die Datei in der App „Dateien“ unter Downloads.",
+    "among": "Du findest sie bei deinen Downloads.",
+    "here": "Stattdessen hier zeigen",
+    "again": "Noch einmal laden",
+    "back": "Schließe diese Seite, um zu Cookimote zurückzukehren."
+  },
   "window": {
     "first": "Verbinde dein Handy",
     "firstB": "Öffne die Kamera deines Handys oder Tablets und scanne den Code.",

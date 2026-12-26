@@ -103,18 +103,18 @@ const host = (() => {
     },
     /* Files that came from the PC, into the place where this phone keeps such things. No page can put anything there by itself, and how it goes depends on the browser:
          hand(files)   the phone's own menu with the files in it, as in any other app. An iPhone has that, on a page with https, for somebody who has just tapped.
-                       Promises "" if something was done with them, else "late" (the tap was too long ago), "no" (closed again) or "failed"
+                       Promises "" if something was done with them, else "late" (the tap was too long ago), "no" (closed again), "never" (not with such files) or "failed"
          put(file)     among the downloads. Everything but an iPhone does that
          open(at)      the browser fetches it by itself from this address, and the page stays where it is. aside: that needs a window of its own, and so an address that is not the one of this page
          most          how many bytes a page may hold in its hands for one of the first two
-         warns         whether the browser may call something insecure that comes without https */
+         warns(way)    whether the browser may call it insecure, if it goes that way: "put", or "open", which never has https */
     keep: (() => {
       const safe = window.isSecureContext, apple = pad || kind === 'iPhone', aside = safe || (apple && home);
       const press = (href, more) => { const a = Object.assign(document.createElement('a'), { href, ...more }); document.body.append(a); a.click(); a.remove(); };
       return {
-        aside, most: apple ? 200 << 20 : 500 << 20, warns: !apple && chrome > 0,
+        aside, most: apple ? 200 << 20 : 500 << 20, warns: way => !apple && chrome > 0 && (!safe || way === 'open'),
         hand: apple && safe && navigator.canShare && (async files => {
-          if (!navigator.canShare({ files })) return 'failed';
+          if (!navigator.canShare({ files })) return 'never';
           try { await navigator.share({ files }); return ''; } catch (e) { return { AbortError: 'no', NotAllowedError: 'late' }[e.name] || 'failed'; }
         }),
         put: !apple && (file => { const u = URL.createObjectURL(file); press(u, { download: file.name }); setTimeout(() => URL.revokeObjectURL(u), 120000); }),

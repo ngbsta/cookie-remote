@@ -22,7 +22,7 @@ use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::Ole::*;
-use windows::Win32::System::Registry::{RegDeleteTreeW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
+use windows::Win32::System::Registry::{RegDeleteKeyW, RegDeleteTreeW, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -86,7 +86,14 @@ fn remove() -> bool {
         r.is_ok() || r == ERROR_FILE_NOT_FOUND
     };
     // Both, even if the first one did not work.
-    gone(ROW) & gone(&class())
+    let done = gone(ROW) & gone(&class());
+    // What stands around it may have been made for it alone. Windows does not delete a key that has others in it, and one with a value belongs to somebody else.
+    for p in [&ROW[..ROW.len() - "\\Cookimote".len()], "Software\\Classes\\*"] {
+        if Reg::user(p).is_some_and(|r| r.empty()) {
+            let _ = unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, &HSTRING::from(p)) };
+        }
+    }
+    done
 }
 
 // ---- the short copy ----
@@ -94,7 +101,7 @@ fn remove() -> bool {
 /// What the Explorer has handed over, once it has.
 static TAKEN: Mutex<Option<Vec<PathBuf>>> = Mutex::new(None);
 
-#[implement(IClassFactory)]
+#[implement(IClassFactory, Agile = false)]
 struct Door;
 impl IClassFactory_Impl for Door_Impl {
     fn CreateInstance(&self, outer: Ref<windows::core::IUnknown>, iid: *const GUID, to: *mut *mut core::ffi::c_void) -> Result<()> {
@@ -108,7 +115,7 @@ impl IClassFactory_Impl for Door_Impl {
         Ok(())
     }
 }
-#[implement(IDropTarget)]
+#[implement(IDropTarget, Agile = false)]
 struct Hand;
 impl IDropTarget_Impl for Hand_Impl {
     fn DragEnter(&self, _: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
@@ -123,7 +130,8 @@ impl IDropTarget_Impl for Hand_Impl {
     fn Drop(&self, what: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
         *TAKEN.get() = Some(what.as_ref().and_then(|d| files_in(d).ok()).unwrap_or_default());
         // The Explorer waits for this call to return, so the names are passed on after it. A message to quit would get lost here, among those with which
-        // the two programs speak to each other.
+        // the two programs speak to each other. The timer belongs to the thread that sets it, so this call must come on the one that waits in `asked`:
+        // that is what "Agile = false" is for. Otherwise Windows calls on a thread of its own, and nobody wakes up.
         unsafe { SetTimer(None, 0, 10, None) };
         copy_only(effect)
     }
@@ -234,12 +242,14 @@ pub fn thumb(p: &Path) -> Option<(&'static str, Vec<u8>)> {
 
 // ---- the tip beside the switch ----
 
-/// Where the row is to be found on this Windows: in the menu that comes at once, or in the one for which Shift has to be held.
+/// Where the row is to be found on this Windows: in the menu that comes at once, or in the one for which Shift has to be held. The short menu of Windows 11 only has
+/// programs with a signed package. Since October 2026 there is a new one, which shows the rest only to who has switched "Show more options" on; Shift works there too.
 pub fn row_tip() -> &'static str {
     let k = Reg::open(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", KEY_READ);
-    let eleven = k.and_then(|k| k.get("CurrentBuild")).and_then(|b| b.parse::<u32>().ok()).is_some_and(|b| b >= 22000);
-    // Some have brought the menu of Windows 10 back this way.
-    let old = Reg::open(HKEY_CURRENT_USER, "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", KEY_READ).is_some_and(|k| k.get("").is_none_or(|v| v.is_empty()));
+    let (build, patch) = k.map_or((0, 0), |k| (k.get("CurrentBuild").and_then(|b| b.parse::<u32>().ok()).unwrap_or(0), k.number("UBR").unwrap_or(0)));
+    let (eleven, new) = (build >= 22000, build > 26300 || (build >= 26200 && patch >= 9818));
+    // Some have brought the menu of Windows 10 back this way. The new one no longer minds that.
+    let old = !new && Reg::open(HKEY_CURRENT_USER, "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32", KEY_READ).is_some_and(|k| k.get("").is_none_or(|v| v.is_empty()));
     if eleven && !old { "shift" } else { "plain" }
 }
 

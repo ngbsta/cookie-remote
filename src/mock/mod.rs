@@ -154,6 +154,9 @@ pub fn networks() -> Vec<(Ipv4Addr, Option<String>)> {
 pub fn card_of(_: std::net::IpAddr) -> Option<String> {
     PC.get().card.clone()
 }
+pub fn card_behind(ip: std::net::IpAddr) -> Option<String> {
+    card_of(ip)
+}
 pub fn status_changed(names: String) {
     PC.get().tip = names;
 }

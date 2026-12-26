@@ -143,6 +143,10 @@ impl Session {
     pub fn set_at(&self, a: Option<IpAddr>) {
         *self.at.get() = a;
     }
+    /// Whether it came past the web server, with a page that is not from here.
+    pub fn apart(&self) -> bool {
+        self.cover.is_empty()
+    }
     pub fn used(&self) -> u64 {
         self.used.load(Ordering::Relaxed)
     }

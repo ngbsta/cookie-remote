@@ -119,7 +119,11 @@ fn command(v: &Value, out: &Outbox) {
         "to" => return crate::send::choose(v["id"].as_str()),
         "unsend" => return crate::send::cancel(v["id"].as_str().unwrap_or_default()),
         "row" => {
-            if !plat::set_row(v["v"] == true, a.lang()) {
+            let on = v["v"] == true;
+            if plat::set_row(on, a.lang()) {
+                a.cfg.get().no_menu = !on;
+                a.save();
+            } else {
                 a.events.add("row-failed", &[]);
             }
         }

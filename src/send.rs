@@ -71,6 +71,8 @@ struct Now {
     last: Instant,
     told: Instant,
     end: Option<Instant>,
+    /// Where the phone was when it began to fetch: address and network card. A browser goes on with a download long after the page that asked for it was put aside.
+    from: Vec<(IpAddr, Option<String>)>,
 }
 /// What was chosen at one time, for one device.
 pub struct Sending {
@@ -171,7 +173,7 @@ fn start(device: &str, files: Vec<PathBuf>, asked: bool) -> Option<Arc<Sending>>
         .collect();
     let far: Vec<PathBuf> = files.iter().filter(|t| plat::in_cloud(&t.path)).map(|t| t.path.clone()).collect();
     let state = if far.is_empty() { State::Waiting } else { State::Coming };
-    let now = Now { device: device.into(), state, done: vec![0; files.len()], whole: (0, 0), busy: 0, last: Instant::now(), told: Instant::now(), end: None };
+    let now = Now { device: device.into(), state, done: vec![0; files.len()], whole: (0, 0), busy: 0, last: Instant::now(), told: Instant::now(), end: None, from: Vec::new() };
     let s = Arc::new(Sending { id: random_text::<12>(), key: random_text::<32>(), files, made: Instant::now(), asked, now: Mutex::new(now) });
     if s.files.is_empty() {
         return None;
@@ -408,7 +410,16 @@ impl Sending {
     fn for_whom(&self, ip: IpAddr) -> bool {
         let id = self.device();
         let Some(d) = app().device(&id) else { return false };
-        d.ip == ip.to_string() || app().phones().iter().filter(|s| s.device == id && s.road() == Road::Near).any(|s| s.at().is_some_and(|a| a == ip || plat::card_of(a).is_some_and(|c| plat::card_of(ip) == Some(c))))
+        let card = plat::card_behind(ip);
+        let same = |a: &IpAddr, c: &Option<String>| *a == ip || (c.is_some() && *c == card);
+        if self.now.get().from.iter().any(|(a, c)| same(a, c)) {
+            return true;
+        }
+        let ok = d.ip == ip.to_string() || app().phones().iter().filter(|s| s.device == id && s.road() == Road::Near).filter_map(|s| s.at()).any(|a| same(&a, &plat::card_behind(a)));
+        if ok {
+            self.now.get().from.push((ip, card));
+        }
+        ok
     }
 }
 
@@ -424,15 +435,30 @@ fn tell(device: &str) {
 }
 /// What there is for the phone, the newest first. Where others can listen, the address is covered.
 pub fn list(to: &Session) -> Vec<Value> {
-    let l = app().sends.all.get().clone();
+    let (l, at) = (app().sends.all.get().clone(), home(to));
     l.iter()
         .filter(|s| s.device() == to.device && !matches!(s.state(), State::Coming | State::Left) && (s.alive() || matches!(s.state(), State::Bad(_))))
         .map(|s| {
             let (k, n) = to.covered(&s.key, "files");
             let f: Vec<Value> = s.files.iter().map(|t| json!([t.name, t.size, kind(&t.name)])).collect();
-            json!({"id": s.id, "s": s.state().name(), "size": s.size(), "f": f, "k": k, "n": n, "asked": s.asked})
+            json!({"id": s.id, "s": s.state().name(), "size": s.size(), "f": f, "k": k, "n": n, "asked": s.asked, "at": at})
         })
         .collect()
+}
+/// Where a page that did not come from this PC finds it at home, for what the browser over there fetches by itself. A number and not a name, as not every phone finds names.
+fn home(to: &Session) -> Option<String> {
+    if !to.apart() {
+        return None;
+    }
+    let bits = |a: std::net::Ipv4Addr, b: std::net::Ipv4Addr| (u32::from(a) ^ u32::from(b)).leading_zeros();
+    // The first one is the real network card. Another one counts if the phone is in the same network as that.
+    let l = plat::addresses();
+    let near = match to.at() {
+        Some(IpAddr::V4(p)) => l.iter().copied().find(|a| bits(*a, p) >= 24),
+        _ => None,
+    };
+    let port = *app().ports.get().first().unwrap_or(&80);
+    near.or(l.first().copied()).map(|a| if port == 80 { format!("http://{a}") } else { format!("http://{a}:{port}") })
 }
 /// What the window on the PC shows: whom it is for, what it is and how it stands.
 pub fn window() -> Value {

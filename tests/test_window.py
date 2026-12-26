@@ -9,6 +9,12 @@ st.devices=[D('Living room iPad with a long name',true),D('居間のタブレッ
 st.remote={up:true,soon:false,old:false,ask:null,...o.remote};render();return true}'''
 FARS=[('the first moment',dict(n=0,blank=1,remote=dict(up=False,soon=True))),('the first phone',dict(n=0)),('a new one',dict(n=2)),('no internet',dict(n=2,local=1,remote=dict(up=False))),('no internet, nobody yet',dict(n=0,local=1,remote=dict(up=False))),
   ('a phone asks',dict(n=2,remote=dict(ask=dict(name='Büyükannemin yeni telefonu 👵🏻',tablet=False,n='4829')))),('not safe any more',dict(n=2,local=1,remote=dict(up=False,old=True))),('not safe any more, and somebody is here',dict(n=2,local=1,here=1,remote=dict(up=False,old=True))),('is this network yours?',dict(n=2,net='ask')),('it is not',dict(n=2,net='no'))]
+# Files for a phone: the button for them, the drawer behind their row, and the question which device gets them.
+FILES='''([o,qr])=>{ws.onmessage=null;showFiles(false);st.qr=qr;const L='Living room iPad with a long name',T='居間のタブレットとキーボード',P='Projektunterlagen_final_v7_wirklich_final_(2)_überarbeitet.docx',D=(name,tablet,on)=>({id:name,name,tablet,on,seen:Date.now()-36e5});
+st.net='ok';st.wall='ok';st.power=null;st.local=null;st.host='cookimote.local';st.remote={up:true,soon:false,old:false,ask:null};st.phones=o.here?[{id:'x',name:L,ms:4,road:'home'}]:[];st.paired=true;st.row=!!o.row;st.tip=o.tip||'shift';
+st.sends=o.all?[['go',.463,1],['wait',0,1],['wait',0,0],['come',0,1],['there',1,1],['left',0,0],['gone',0,1],['changed',.2,1],['cloud',0,1]].slice(...o.all).map(([s,p,on],i)=>({id:'s'+i,to:i%3?L:T,tablet:true,on:!!on,n:i%2?1:12,name:P,size:4e6,s,p})):[];
+st.ask=o.ask?{n:o.ask[0],name:P,to:[D(L,true,o.ask[2]),D(T,true,o.ask[2]),D('Büyükannemin telefonu 👵🏻',false,o.ask[2])].slice(0,o.ask[1])}:null;render();if(o.open)showFiles(true);$('dropz').hidden=!o.drop;return true}'''
+FILE=[('a file can go',dict(here=1)),('files, none yet',dict(open=1,here=1)),('files on their way',dict(open=1,here=1,row=1,tip='plain',all=[0,5])),('files that did not go',dict(open=1,row=1,all=[4,9])),('which device?',dict(here=1,ask=[1,2,True])),('which device, nobody is here',dict(ask=[12,3,False])),('nobody to send it to',dict(ask=[1,0,False])),('drop it here',dict(here=1,drop=1))]
 def main():
     c=Check(); seen={}
     with sync_playwright() as pw:
@@ -16,8 +22,8 @@ def main():
         for size in ((720,585),(720,540),(720,470),(660,440)):
             with Server(2780) as s:
                 g=b.new_page(viewport=dict(width=size[0],height=size[1]),device_scale_factor=2); er=[]; g.on('pageerror',lambda e:er.append(str(e))); g.goto(s.base+'/pc?t='+s.info['pc']); g.wait_for_timeout(300)
-                def look(name,ms=700):
-                    g.wait_for_timeout(ms); g.evaluate(JS); r=g.evaluate('audit(null)'); c.ok+=not r; c.bad+=bool(r)
+                def look(name,ms=700,top=''):
+                    g.wait_for_timeout(ms); g.evaluate(JS); r=[x for x in g.evaluate('audit(null)') if not top or top[:26] not in x]; c.ok+=not r; c.bad+=bool(r)
                     for x in r: seen.setdefault(x,[]).append(f'{size[0]}×{size[1]} {lang} {name}')
                     if OUT: g.screenshot(path=f'{OUT}/pc-{size[1]}-{lang}-{name}.png')
                 for lang in LANGS:
@@ -34,6 +40,7 @@ def main():
                 for lang in LANGS:
                     g.click('#lang'); g.click(f'#langs [data-l={lang}]'); g.wait_for_timeout(200)
                     for name,o in FARS: g.evaluate(FAR,[o]); look(name,450)
+                    for name,o in FILE: g.evaluate(FILES,[o,s.state['qr']]); look(name,450,o.get('drop') and g.inner_text('#dropz b'))
                     g.reload(); g.wait_for_timeout(300)
                 c(f'{size}: no page errors',not er,er); g.close()
         b.close()

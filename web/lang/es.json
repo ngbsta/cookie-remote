@@ -332,6 +332,15 @@
     "devL": "Dispositivos vinculados",
     "linkT": "Este enlace es solo para un icono de la pantalla de inicio"
   },
+  "get": {
+    "compass": "Toca la brújula. Esta página se abre en Safari.",
+    "load": "Allí toca \"Descargar\".",
+    "files": "Toca \"Descargar\". Luego encuentras el archivo en la app Archivos, en Descargas.",
+    "among": "Lo encuentras entre tus descargas.",
+    "here": "Mostrarlo aquí",
+    "again": "Descargar otra vez",
+    "back": "Cierra esta página para volver a Cookimote."
+  },
   "window": {
     "first": "Conecta tu teléfono",
     "firstB": "Abre la cámara del teléfono o la tableta y escanea el código.",

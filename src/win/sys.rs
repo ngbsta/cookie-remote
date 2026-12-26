@@ -16,7 +16,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::NetworkManagement::IpHelper::*;
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::NetworkManagement::WindowsFirewall::*;
-use windows::Win32::Networking::WinSock::{AF_INET, SOCKADDR, SOCKADDR_IN};
+use windows::Win32::Networking::WinSock::{AF_INET, AF_INET6, SOCKADDR, SOCKADDR_IN};
 use windows::Win32::Security::Cryptography::*;
 use windows::Win32::Security::*;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
@@ -231,6 +231,18 @@ pub fn card_of(ip: std::net::IpAddr) -> Option<String> {
     let mut n = b.len() as u32;
     let r = unsafe { SendARP(u32::from_ne_bytes(ip.octets()), 0, b.as_mut_ptr() as *mut _, &mut n) };
     (r == 0 && n >= 6 && b[..6] != [0; 6]).then(|| crate::util::hex(&b[..6]))
+}
+/// The same for an address of either kind. Those of the long kind are only looked up: whoever is speaking with us is known already.
+pub fn card_behind(ip: std::net::IpAddr) -> Option<String> {
+    let std::net::IpAddr::V6(ip) = ip else { return card_of(ip) };
+    unsafe {
+        let mut t: *mut MIB_IPNET_TABLE2 = std::ptr::null_mut();
+        GetIpNetTable2(AF_INET6, &mut t).ok().ok()?;
+        let l = std::slice::from_raw_parts((*t).Table.as_ptr(), (*t).NumEntries as usize);
+        let card = l.iter().find(|r| r.Address.Ipv6.sin6_addr.u.Byte == ip.octets() && r.PhysicalAddressLength >= 6 && r.PhysicalAddress[..6] != [0; 6]).map(|r| crate::util::hex(&r.PhysicalAddress[..6]));
+        FreeMibTable(t as *const _);
+        card
+    }
 }
 
 // ---- keys ----

@@ -332,6 +332,15 @@
     "devL": "Appareils associés",
     "linkT": "Ce lien sert seulement à une icône de l'écran d'accueil"
   },
+  "get": {
+    "compass": "Touchez la boussole. Cette page s'ouvre dans Safari.",
+    "load": "Là, touchez « Télécharger ».",
+    "files": "Touchez « Télécharger ». Le fichier se trouve ensuite dans l'app Fichiers, dans Téléchargements.",
+    "among": "Vous le trouvez parmi vos téléchargements.",
+    "here": "L'afficher plutôt ici",
+    "again": "Télécharger encore une fois",
+    "back": "Fermez cette page pour revenir à Cookimote."
+  },
   "window": {
     "first": "Liez votre téléphone",
     "firstB": "Ouvrez l'appareil photo du téléphone ou de la tablette et scannez le code.",

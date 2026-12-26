@@ -332,6 +332,15 @@
     "devL": "Spárované zariadenia",
     "linkT": "Tento odkaz je len pre ikonu na ploche"
   },
+  "get": {
+    "compass": "Klepnite na kompas. Stránka sa otvorí v Safari.",
+    "load": "Tam klepnite na „Stiahnuť“.",
+    "files": "Klepnite na „Stiahnuť“. Súbor potom nájdete v aplikácii Súbory, v priečinku Stiahnuté.",
+    "among": "Nájdete ho medzi stiahnutými súbormi.",
+    "here": "Zobraziť radšej tu",
+    "again": "Stiahnuť znova",
+    "back": "Zatvorením tejto stránky sa vrátite do Cookimote."
+  },
   "window": {
     "first": "Pripojte telefón",
     "firstB": "Otvorte fotoaparát telefónu alebo tabletu a naskenujte kód.",

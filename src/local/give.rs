@@ -39,6 +39,9 @@ pub fn give(s: &mut TcpStream, q: &Request) -> io::Result<()> {
         return sorry(s, code(why), why);
     }
     let all: u64 = parts.iter().map(Part::len).sum();
+    if !q.q("page").is_empty() {
+        return between(s, &x, key, what, &name, all);
+    }
     let tag = format!("\"{}-{what}\"", x.id);
     let fresh = q.h("if-range").is_empty() || q.h("if-range") == tag;
     let (from, to, part) = match range(q.h("range"), all).filter(|_| fresh) {
@@ -75,6 +78,16 @@ pub fn give(s: &mut TcpStream, q: &Request) -> io::Result<()> {
     });
     x.ends(one, r.is_ok());
     r
+}
+
+/// Some browsers would put the file in the place of the page, and then there is no way back. For those this small page comes first, in a window of its own.
+fn between(s: &mut TcpStream, x: &Sending, key: &str, what: &str, name: &str, all: u64) -> io::Result<()> {
+    let (lang, word) = (app().lang(), crate::util::hex(&crate::util::random::<12>()));
+    let n = x.files.len();
+    let title = if what == "all" { crate::lang::say("phone", lang, "filesN", &[&n.to_string()]) } else { name.into() };
+    let page = crate::pages::between(lang, &word, &title, all, &format!("/get/{key}/{what}/{}", percent_encode(name)));
+    let rules = format!("Cache-Control: private, no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; img-src 'self'; style-src 'nonce-{word}'; script-src 'nonce-{word}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n");
+    reply(s, 200, "text/html; charset=utf-8", page.as_bytes(), &rules, true)
 }
 
 /// Writes what lies between two places of the whole, and says how far it is.

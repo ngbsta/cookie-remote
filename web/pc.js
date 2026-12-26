@@ -96,10 +96,11 @@ setInterval(() => { if (devsOpen && st && !document.hidden) devices(); }, 20000)
 
 /* ---- questions ---- */
 /* What the upper half asks instead of saying who is connected: whether to let a phone in that is not in this house, or whether this network is one's own. */
+const inShort = (s, n) => { const l = [...s]; return l.length > n ? l.slice(0, n - 14).join('') + '…' + l.slice(-13).join('') : s; };      // the end of a name says what kind of file it is
 function question() {
   const f = st.remote || {};
   if (f.ask) return { head: t('farAsk', who(f.ask.name)), sub: t('farAskB'), n: f.ask.n, yes: t('allow'), no: t('deny'), go: v => tell({ t: 'allow', v, n: f.ask.n }) };
-  if (st.ask && !f.ask && st.net !== 'ask') { const a = st.ask, go = () => tell({ t: 'to', id: null }); return a.to.length ? { head: t('to'), sub: a.n > 1 ? t('more', a.name, a.n - 1) : a.name, to: a.to, no: t('cancel'), go } : { head: t('first'), sub: t('toNone'), qr: st.qr, no: t('cancel'), go }; }
+  if (st.ask && !f.ask && st.net !== 'ask') { const a = st.ask, go = () => tell({ t: 'to', id: null }); return a.to.length ? { head: t('to'), sub: a.n > 1 ? t('more', inShort(a.name, 34), a.n - 1) : inShort(a.name, 60), to: a.to, no: t('cancel'), go } : { head: t('first'), sub: t('toNone'), qr: st.qr, no: t('cancel'), go }; }
   if (st.net === 'ask') return { head: t('netT'), sub: t('netB'), yes: t('yes'), no: t('no'), go: v => tell({ t: 'net', v }) };
   return null;
 }

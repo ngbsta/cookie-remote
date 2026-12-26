@@ -332,6 +332,15 @@
     "devL": "Eşleşen cihazlar",
     "linkT": "Bu bağlantı sadece ana ekran simgesi için"
   },
+  "get": {
+    "compass": "Pusulaya dokun. Bu sayfa Safari'de açılır.",
+    "load": "Orada \"İndir\"e dokun.",
+    "files": "\"İndir\"e dokun. Sonra dosyayı Dosyalar uygulamasında, İndirilenler'de bulursun.",
+    "among": "İndirilenler'de bulursun.",
+    "here": "Onun yerine burada göster",
+    "again": "Yeniden indir",
+    "back": "Cookimote'a dönmek için bu sayfayı kapat."
+  },
   "window": {
     "first": "Telefonunu bağla",
     "firstB": "Telefonunun ya da tabletinin kamerasını aç ve kodu okut.",
