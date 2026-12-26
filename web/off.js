@@ -53,14 +53,14 @@ const off = (() => {
         : button(d, { again: label || 'retry', beg: 'beg', new: 'pairT', stop: 'askStop' }[d], main || (d === 'new' && i === list.length - 1 ? ' ghost' : ''));
     }).join('') + (why === 'pair' && m.back ? button('back', 'goBack', ' ghost') : '') + (goesOn && me.at.aside ? `<div class="tip"><span>${esc(t(me.at.aside))}</span></div>` : '');
     if (html !== drawn) { drawn = html; $('losto').innerHTML = html; $$('[data-do]', $('losto')).forEach(e => { e.onclick = () => DO[e.dataset.do](e.dataset.n); }); }
-    const field = why === 'pair'; if ($('codef').hidden === field) { $('codef').hidden = !field; $('code').value = ''; fault(''); }
+    const field = why === 'pair'; if ($('codef').hidden === field) { $('codef').hidden = !field; $('code').value = ''; fault(''); } if (field && m.fault) fault(t(m.fault));
     if (rows.length) look(); if (why === 'wait') slow = setTimeout(() => me.at.turn('late', m), 4000); if (me.at.sized) me.at.sized();
   }
   const DO = {
     again() { note(t('trying')); me.at.again(); }, to(i) { me.at.to(rows[i].id); }, stop() { more.stop(); },
     /* The keyboard only comes for somebody who has just tapped, so the field is there at once. */
     new() { was = is; me.at.rest(); me.at.turn('pair', { back: true }); $('code').focus({ preventScroll: true }); },
-    back() { busy++; me.at.turn(was); if (/^(late|away|sleep|shut|again|net|hub|busy|direct|faroff|ask)$/.test(was)) me.at.again(); },
+    back() { busy++; if (more.back.call) return more.back(); me.at.turn(was); if (/^(late|away|sleep|shut|again|net|hub|busy|direct|faroff|ask)$/.test(was)) me.at.again(); },
     beg() {
       me.at.rest(); me.at.turn('wait'); let over = false; const end = f => (...a) => { if (!over) { over = true; f(...a); } }, stop = end(() => { back_(); me.at.turn('gone'); });
       const back_ = me.at.beg({ wait: n => { if (!over) me.at.turn('asks', { n, stop }); }, yes: end(() => { me.at.turn('wait'); me.at.again(); }),
@@ -94,7 +94,7 @@ const off = (() => {
     /* What the browser may be asking right now, which nobody understands without a word about it. */
     hint(k) { if (is !== 'wait' && is !== 'late') return; $('lostb').textContent = t(k); $('lost').dataset.hint = k; },
     /* Somebody asked for the next attempt, or something has changed: no more waiting. */
-    soon() { tries = 0; clearTimeout(clock); }, stop() { clearTimeout(clock); clearTimeout(slow); busy++; },
+    soon() { tries = 0; clearTimeout(clock); }, stop() { clearTimeout(clock); clearTimeout(slow); busy++; rows = []; },
     /* It gives way. With `on` there is a connection, and the next time everything is asked anew. */
     hide(on) { clearTimeout(slow); is = drawn = ''; more = {}; $('app').classList.remove('out'); note(''); if (on) { clearTimeout(clock); tries = 0; seen = {}; } },
   });
