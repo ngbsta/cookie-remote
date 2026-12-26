@@ -157,7 +157,15 @@ def files():
 files()
 if '--files' in sys.argv:
     # The same as if the page had come over https. Then the browser does not warn.
-    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=* --unsafely-treat-insecure-origin-as-secure=http://10.0.2.2:2700' > /data/local/tmp/chrome-command-line"); sh('am', 'force-stop', APP); time.sleep(1); open_url(link()); time.sleep(8); press('Got it', 'No thanks', wait=2); check('once more, as with https', g.attach() and g.on("document.querySelector('#app.on') !== null", 20) and g.ev('isSecureContext')); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(2); TURN = 'fs'; files(); pc.stop(); check.end()
+    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --remote-allow-origins=* --unsafely-treat-insecure-origin-as-secure=http://10.0.2.2:2700' > /data/local/tmp/chrome-command-line"); sh('am', 'force-stop', APP); time.sleep(1)
+    def there_again():
+        for _ in range(3):      # a slow emulator takes its time to start a browser
+            open_url(link()); time.sleep(8); press('Got it', 'No thanks', wait=2)
+            try:
+                if g.attach() and g.on("document.querySelector('#app.on') !== null", 30): return g.ev('isSecureContext')
+            except (EOFError, OSError): pass
+        return False
+    check('once more, as with https', there_again()); time.sleep(2); g.ev('closeSheet()'); time.sleep(1); tap(*g.at('#pad')); time.sleep(2); TURN = 'fs'; files(); pc.stop(); check.end()
 
 # the real keyboard
 pc.set(text=''); g.tap('#bkb'); k = until(lambda: (lambda k: k if 'q' in k and 'a' in k else None)(keys()), 15) or {}; shot('4-keyboard'); check('the keyboard comes up', bool(k), [n for n in nodes() if 'inputmethod' in n[5]][:12]); print('KEYS', sorted(k)[:70], flush=True); print('VIEW', g.ev('JSON.stringify([innerHeight, visualViewport.height, !!document.fullscreenElement])'))
