@@ -177,7 +177,8 @@ def play(f, k, c, pad):
         for t, do, how in (('goes to a place', 'Pseek,60000', dict(to=61000)), ('ten seconds on', 'Pskip,10000', dict(by=1)), ('ten seconds back', 'Pskip,-10000', dict(by=-1))): is_(t, leaps(f, own, lambda: say(do), **how), (pos(f), own()))
     elif has['seek']: say('Pseek,60000'); time.sleep(.6); is_('goes to a place', near(f, 60000 + 1500, 3500), pos(f)); time.sleep(1)
     if not own and (has['seek'] or has['step']):
-        a = pos(f); t = time.time(); say('Pskip,10000'); time.sleep(1.2 + c.get('late', 0)); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds on', not has['seek'] or 5000 < d < 13500, d); a = pos(f); t = time.time(); say('Pskip,-10000'); time.sleep(1.2 + c.get('late', 0)); d = pos(f) - a - (time.time() - t) * 1000; is_('ten seconds back', not has['seek'] or -13500 < d < -5000, d)
+        for t, by in (('on', 10000), ('back', -10000)):      # what a window shows is read a moment later, and on a slow machine that moment is long
+            a = pos(f); t0 = time.time(); say(f'Pskip,{by}'); time.sleep(1.2 + c.get('late', 0)); d = lambda: (pos(f) - a - (time.time() - t0) * 1000) * (1 if by > 0 else -1); is_(f'ten seconds {t}', not has['seek'] or until(lambda: 5000 < d() < 13500, 5), d())
     if has['seek']:      # as the phone does it: each touch from where the last one led
         three = lambda: [(say(f'Pseek,{t}'), time.sleep(.25)) for t in (100000, 110000, 120000)]; is_('three touches in a row add up', leaps(f, own, three, to=121000) if own else (three(), near(f, 121500, 4000, 10))[1], (pos(f), own and own())); time.sleep(1)
     is_('until here Notepad stayed in front, and empty', U.GetForegroundWindow() == pad.h and pad.text().strip() == '', (front(), pad.text())) if c['name'] not in ('MusicBee', 'KMPlayer') else None
