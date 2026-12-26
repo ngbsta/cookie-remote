@@ -30,6 +30,7 @@ use windows::Win32::System::Shutdown::*;
 use windows::Win32::System::SystemInformation::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -64,9 +65,29 @@ pub fn clock() -> String {
 }
 /// Shows a file in its folder.
 pub fn show_file(f: &Path) {
+    show_files(f.parent().unwrap_or(f), &[&f.file_name().unwrap_or_default().to_string_lossy()]);
+}
+/// Opens a folder with these files in it selected. Those that are not there any more are left out, and if none is left it is only the folder.
+pub fn show_files(folder: &Path, names: &[&str]) {
+    let id = |p: &Path| {
+        let mut i: *mut ITEMIDLIST = std::ptr::null_mut();
+        unsafe { SHParseDisplayName(&HSTRING::from(p.as_os_str()), None, &mut i, 0, None) }.is_ok().then_some(i)
+    };
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-        ShellExecuteW(None, windows::core::w!("open"), windows::core::w!("explorer.exe"), &HSTRING::from(format!("/select,\"{}\"", f.display())), None, SW_SHOWNORMAL);
+        super::input::nothing();
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        let whole: Vec<*mut ITEMIDLIST> = names.iter().map(|n| folder.join(n)).filter(|p| p.is_file()).filter_map(|p| id(&p)).collect();
+        // The Explorer wants to hear of each one as it is called inside the folder.
+        let l: Vec<*const ITEMIDLIST> = whole.iter().map(|i| ILFindLastID(*i) as *const _).collect();
+        let at = id(folder).filter(|_| !l.is_empty());
+        let done = at.is_some_and(|f| SHOpenFolderAndSelectItems(f, Some(&l), 0).is_ok());
+        for i in whole.into_iter().chain(at) {
+            ILFree(Some(i));
+        }
+        if !done {
+            open(&folder.to_string_lossy());
+        }
     }
 }
 /// If the program itself breaks and not only one of its threads, the log says where.

@@ -26,6 +26,7 @@ mod remote;
 mod send;
 mod session;
 mod stream;
+mod tally;
 mod themes;
 mod thrift;
 mod tiles;

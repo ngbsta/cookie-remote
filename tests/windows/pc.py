@@ -52,7 +52,7 @@ class lower:
 def start(low=False, tray=False):
     """`low`: without the rights of an administrator, which everything has here. `tray`: without its window."""
     d = os.path.join(os.environ['APPDATA'], 'Cookimote'); os.makedirs(d, exist_ok=True); key = 'abcdefghijkmnpqrstuvwxyz23'
-    json.dump({'key': key, 'lang': 'en', 'skin': 'milk', 'favs': [], 'paired': True, 'tray_note': True}, open(os.path.join(d, 'settings.json'), 'w')); p = lower(exe, f'"{exe}" --tray' if tray else None) if low else subprocess.Popen([exe]); time.sleep(5 if low else 4); pid = p.pid
+    json.dump({'key': key, 'lang': 'en', 'skin': 'milk', 'favs': [], 'paired': True, 'tray_note': True}, open(os.path.join(d, 'settings.json'), 'w')); p = lower(exe, f'"{exe}" --tray' if tray else None) if low else subprocess.Popen([exe] + ['--tray'] * tray); time.sleep(5 if low else 4); pid = p.pid
     ports = [int(l.split()[1].rsplit(':', 1)[1]) for l in subprocess.run(['netstat', '-ano', '-p', 'TCP'], capture_output=True, text=True).stdout.split('\n') if 'LISTENING' in l and l.split()[-1] == str(pid)]; return p, Phone(ports[0], key)
 
 def clip(f):

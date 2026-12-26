@@ -485,6 +485,7 @@
     "quit": "Ukončiť",
     "tray": "Cookimote tu beží ďalej. Zatvoríte ho pravým tlačidlom myši a voľbou Ukončiť.",
     "file": "Od %2: %1",
+    "files": "Od %2, počet súborov: %1",
     "send-later": "%2 sa pošle, keď sa %1 pripojí",
     "send-folder": "Priečinky sa poslať nedajú. Vyberte súbory v nich.",
     "send-folders": "Priečinky sa vynechali, pošlú sa len súbory",

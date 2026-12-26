@@ -1,5 +1,5 @@
 //! The window, the tray icon and the rule that only one copy runs.
-use super::{shell, sys, web::{Page, Web, MISSING}, wide};
+use super::{shell, sys, toast, web::{Page, Web, MISSING}, wide};
 use crate::app::{app, NAME};
 use crate::before;
 use crate::util::Lock;
@@ -33,6 +33,7 @@ const M_NOTE: u32 = WM_APP + 6;
 const M_SKIN: u32 = WM_APP + 7;
 const M_ASK: u32 = WM_APP + 8;
 const M_PICK: u32 = WM_APP + 9;
+const M_CLICK: u32 = WM_APP + 10;
 /// The tray icon chosen with the keyboard.
 const KEY_SELECT: u32 = NIN_SELECT | 1;
 const T_FREE: usize = 1;
@@ -67,6 +68,9 @@ struct Ui {
     asks: bool,
     picks: bool,
     web: Web,
+    /// Whether Windows says when somebody clicks on a notification.
+    hears: bool,
+    /// What a click on the last one leads to that came out of the icon beside the clock.
     note: String,
 }
 thread_local! { static UI: RefCell<Ui> = RefCell::default(); }
@@ -104,8 +108,31 @@ pub fn window_seen() -> bool {
 pub fn pick_files() {
     post(M_PICK, 0, 0);
 }
+/// Says something where it is seen without the window. A click on it brings what it is about.
 pub fn notify(id: &str, args: &[&str]) {
-    post(M_NOTE, 0, Box::into_raw(Box::new((id.to_string(), crate::lang::tray(app().lang(), id, args)))) as isize);
+    note(id, crate::lang::tray(app().lang(), id, args), id.to_string());
+}
+/// The same for files that have come. `names` are the ones they have in their folder.
+pub fn came(says: String, names: &[String]) {
+    note("files", says, toast::files(names));
+}
+fn note(id: &str, says: String, click: String) {
+    post(M_NOTE, 0, Box::into_raw(Box::new((id.to_string(), says, click))) as isize);
+}
+/// Somebody has clicked on one. False if this copy is not the one that runs.
+pub(super) fn click(what: &str) -> bool {
+    let runs = HOST_WND.load(Relaxed) != 0;
+    if runs {
+        post(M_CLICK, 0, Box::into_raw(Box::new(what.to_string())) as isize);
+    }
+    runs
+}
+fn clicked(what: &str) {
+    match what {
+        "timer-soon" => app().power.cancel(),
+        w if toast::about_files(w) => {}
+        _ => show(),
+    }
 }
 
 /// What is around the page wears the theme too: the title bar, the line around the window and the letters.
@@ -151,7 +178,7 @@ pub fn main() {
         let _ = sys::allow_phones();
         return;
     }
-    if shell::helper(&args) {
+    if shell::helper(&args) || toast::helper(&args) {
         return;
     }
     let quiet = args.iter().any(|a| a == "--tray");
@@ -180,6 +207,8 @@ pub fn main() {
         shell::refresh_row();
         dark_menus();
         tray(NIM_ADD, None);
+        let hears = toast::listen();
+        UI.with(|u| u.borrow_mut().hears = hears);
         if !quiet {
             show();
         }
@@ -365,7 +394,7 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
             M_BUILD => return LRESULT(BUILD),
             M_SHOW => show(),
             M_QUIT => PostQuitMessage(0),
-            WM_COPYDATA => return shell::received(l),
+            WM_COPYDATA => return Some(shell::received(l)).filter(|r| r.0 != 0).unwrap_or_else(|| toast::received(l)),
             _ if h != host() => return DefWindowProcW(h, m, w, l),      // the one with the old name hears nothing else
             M_STATUS => tray(NIM_MODIFY, None),
             M_SKIN => {
@@ -394,20 +423,18 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
                 }
             }
             M_NOTE => {
-                let (id, says) = *Box::from_raw(l.0 as *mut (String, String));
-                UI.with(|u| u.borrow_mut().note = id);
-                tray(NIM_MODIFY, Some(&says));
+                let (id, says, click) = *Box::from_raw(l.0 as *mut (String, String, String));
+                let shown = UI.with(|u| u.borrow().hears) && toast::show(&id, &says, &click).is_ok();
+                if !shown {
+                    UI.with(|u| u.borrow_mut().note = click);
+                    tray(NIM_MODIFY, Some(&says));
+                }
             }
+            M_CLICK => clicked(&Box::from_raw(l.0 as *mut String)),
             M_TRAY => match l.0 as u32 & 0xffff {
                 WM_CONTEXTMENU => menu(h),
                 NIN_SELECT | KEY_SELECT | WM_LBUTTONDBLCLK => show(),
-                NIN_BALLOONUSERCLICK => match UI.with(|u| std::mem::take(&mut u.borrow_mut().note)).as_str() {
-                    "file" => {
-                        sys::open(&sys::inbox().to_string_lossy());
-                    }
-                    "timer-soon" => app().power.cancel(),
-                    _ => show(),
-                },
+                NIN_BALLOONUSERCLICK => clicked(&UI.with(|u| std::mem::take(&mut u.borrow_mut().note))),
                 _ => {}
             },
             WM_TIMER if w.0 == T_FREE => {

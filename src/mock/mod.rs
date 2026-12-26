@@ -209,6 +209,9 @@ pub fn notify(id: &str, args: &[&str]) {
     let says = crate::lang::tray(app().lang(), id, args);
     PC.get().note(json!({"notify": id, "says": says}));
 }
+pub fn came(says: String, names: &[String]) {
+    PC.get().note(json!({"notify": "files", "says": says, "files": names}));
+}
 pub fn show_window(asks: bool) {
     PC.get().note(json!({"window": asks}));
 }

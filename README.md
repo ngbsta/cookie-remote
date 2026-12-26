@@ -163,7 +163,7 @@ If you have found a hole, please do not write it into a public issue: use **Repo
 | Settings, favourites, devices and their keys, the log | `%APPDATA%\Cookimote` |
 | Browser files of the window | `%LOCALAPPDATA%\Cookimote` |
 | Files from the phone | `Cookimote` in your Downloads folder |
-| The row in the right-click menu | The registry, under `HKEY_CURRENT_USER\Software\Classes` |
+| The row in the right-click menu, and the name behind the notifications | The registry, under `HKEY_CURRENT_USER\Software\Classes` |
 
 To remove it after using the setup, uninstall it in Windows' list of installed apps; it asks whether to delete the settings as well. Without the setup, turn off "Start with Windows" and the right-click menu, quit, then delete the exe and these folders. It runs side by side with PC Remote and touches nothing of it.
 
