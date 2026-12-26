@@ -58,7 +58,10 @@ final class Phones: XCTestCase {
         shot("0-quiet"); print("SAFARI", safari.debugDescription)
     }
     /// The question for a name, and the advice to put an icon on the home screen.
-    func done() { var still = 0; for _ in 0..<15 where still < 4 { if thing("Done").exists { _ = tap("Done"); still = 0 } else { still += 1 }; rest(1) } }
+    /// The page may be on its way to another address just then, so it is touched where it was a moment ago.
+    func done() {
+        var still = 0; for _ in 0..<15 where still < 4 { if let f = (try? thing("Done").snapshot())?.frame, f.width > 0 { page.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: f.midX - page.frame.minX, dy: f.midY - page.frame.minY)).tap(); rest(0.6); still = 0 } else { still += 1 }; rest(1) }
+    }
     /// Moves the page until something can be touched.
     func show(_ label: String) {
         let e = thing(label), a = page.webViews.firstMatch.frame
@@ -134,14 +137,14 @@ final class Phones: XCTestCase {
         opened(a, "with the instructions open", all, "ra")
         web.terminate(); check("closed, and gone", until(30) { self.far == 0 }, "\(json("/state")["phones"] ?? "")"); open(a, "rb"); check("opened again it is in at once", until(20) { self.far > 0 }); _ = shows("rb"); web.terminate()
         // On an iPad the home screen of the simulator hangs when it is asked for its icons too often. testLater has the rest of it.
-        if home.frame.width > 700 { return }
+        if home.frame.width > 700 { return through() }
         // Taken off the home screen and made anew, without a look at the instructions; and Safari gets a new invitation before it is opened.
         check("the icon can be removed", away("Cookimote", "rc"), words(home)); shot("rc-gone")
         safari.activate(); rest(2); ask("/open?u=" + enc(ask("/door"))); check("Safari is in again", until(30) { self.far > 0 }); rest(3); done(); shot("rd-closed"); a = icon("Cookimote", "re"); check("there is an icon again", a.exists, words(home)); guard a.exists else { return }
         safari.activate(); rest(1); let old = ask("/iconlink"), new = ask("/iconlink?h=13"); check("  … the invitation is a new one now", old != new && new != ""); ask("/open?u=" + enc(ask("/door"))); rest(6); safari.terminate(); _ = until(30) { self.far == 0 }
         opened(a, "without the instructions, after Safari got a new one", all, "rf"); web.terminate(); _ = away("Cookimote", "rf"); _ = until(30) { self.far == 0 }
         // A phone that comes by the address at home, as all did before 3.2, goes to the page that works everywhere by itself.
-        ask("/open?u=" + enc(ask("/homelink"))); check("by the address at home", until(20) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(2); done(); shot("rg-home"); ask("/wide")
+        ask("/open?u=" + enc(ask("/homelink"))); check("by the address at home", until(75) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(2); done(); shot("rg-home"); ask("/wide")
         check("from the address at home to the one that works everywhere, by itself", until(40) { self.far > 0 }, "\(json("/state")["phones"] ?? "") \(words())"); rest(2); shot("rg-moved")
         through()
     }

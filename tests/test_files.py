@@ -1,5 +1,5 @@
 """Files from the PC to a phone: who gets them, under which address, whole and in parts, what happens to a file in between, and what a stranger gets (nothing).
-test_files.py [part …]   parts: list fetch parts several wrong gone cloud choice clip zip huge page"""
+test_files.py [part …]   parts: list twins fetch parts several wrong gone cloud choice clip zip huge page"""
 import glob, hashlib, http.client, io, re, socket, struct, threading, zipfile
 from common import *
 from client import Ws, join
@@ -61,6 +61,16 @@ def list_(s,f):
     l=[f.make(n,300) for n in NAMES]; s.until(lambda x:len(x['phones'])==2,20); b.close(); s.until(lambda x:len(x['phones'])==1,20); send(s,*l); a.until(lambda l:len(l)==2,20); c('several files are one sending, the newest on top',[len(y['f']) for y in a.l]==[len(NAMES),1] and [g[0] for g in a.l[0]['f']]==NAMES,[y['f'] for y in a.l])
     a.tell(a.l[1],'no'); a.until(lambda l:len(l)==1); c('the phone does not want one: it is off its list, and the PC knows',len(a.l)==1 and state(s,x['id'])=='left',s.state['sends'])
     s.win.send(json.dumps(dict(t='unsend',id=a.l[0]['id']))); a.until(lambda l:not l); c('taken back on the PC: it is gone from the phone',a.l==[] and s.until(lambda y:len(y['sends'])==1),(a.l,len(s.state['sends']))); a.close()
+def twins(s,f):
+    """Two copies of the program hand in files in the same instant, as after it was started by the first of them."""
+    a=Phone_(s,'Phone A'); s.until(lambda x:len(x['phones'])==1); one=[f.make(f'eins {i}.txt') for i in range(2)]; two=[f.make(f'zwei {i}.txt') for i in range(3)]; bad=[]; s.clear()
+    for _ in range(80):
+        known={x['id'] for x in a.l}; go=threading.Barrier(2); l=[threading.Thread(target=lambda w: (go.wait(),send(s,*w)),args=(w,)) for w in (one,two)]; [t.start() for t in l]; [t.join() for t in l]
+        a.until(lambda l:sum(len(x['f']) for x in l if x['id'] not in known)==5); new=[x for x in a.l if x['id'] not in known]
+        if sorted([y[0] for y in x['f']] for x in new)!=[[os.path.basename(y) for y in w] for w in (one,two)]: bad.append([len(x['f']) for x in new])
+        for x in new: a.tell(x,'no')
+        a.until(lambda l:not any(x['id'] in {y['id'] for y in new} for x in l))
+    c('two at the same moment are two, eighty times over',not bad,bad); c('  … and no window comes up for it',{'window':True} not in s.log(),s.log()); a.close()
 def fetch(s,f):
     a=Phone_(s,'Phone A'); s.until(lambda x:len(x['phones'])==1); l=[f.make(n,70000+i) for i,n in enumerate(NAMES)]; send(s,*l); a.until(lambda l:l); x=a.l[0]; bad=[]
     for i,(n,p) in enumerate(zip(NAMES,l)):
@@ -271,7 +281,7 @@ def page(s,f):
         p.ev('leave()'); p.wait(300); touch(); c('  … and who leaves it by hand has left it',p.ev('FS')==6,p.ev('FS')); p.c.close(); s.until(lambda x:not x['phones'])
         # ---- the clipboard ----
         p=phone(); x=f.make('kopiert.pdf',4000); s.set(clip={'files':[x]}); p.ev("go('more')"); p.wait(700); p.g.locator('#more [data-clip=out]').scroll_into_view_if_needed(); p.g.locator('#more [data-clip=out]').click(); p.until('GIVEN.length===1',5000); c('copied in the Explorer, "To this phone": no further question',got(p)==[what([x])],got(p)); p.c.close(); b.close()
-ALL=dict(list=list_,fetch=fetch,parts=parts,several=several,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,page=page)
+ALL=dict(list=list_,twins=twins,fetch=fetch,parts=parts,several=several,wrong=wrong,gone=gone,cloud=cloud,choice=choice,clip=clip,zip=zip_,huge=huge,page=page)
 if __name__=='__main__':
     for n,g in ALL.items():
         if len(sys.argv)>1 and n not in sys.argv[1:]: continue
