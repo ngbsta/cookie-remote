@@ -165,6 +165,9 @@ pub fn these(files: Vec<PathBuf>) {
     if l.len() < n {
         tell_here("send-folders", &[], false);
     }
+    // Two in the same instant are two sendings. While the first one is on its way through here, its files look like a question that is still open.
+    static TURN: Mutex<()> = Mutex::new(());
+    let _turn = TURN.get();
     // A question that is still open stays one. What it is about may be meant for somebody who is not here right now.
     let asked = {
         let mut o = a.sends.open.get();
