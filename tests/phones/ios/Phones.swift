@@ -210,7 +210,7 @@ final class Phones: XCTestCase {
     // ---- files from the PC ----
     /// Names and sizes of what the phone has kept, in its photos and in its folders.
     var kept: [(String, Int)] { ((json("/kept")["l"] as? [[Any]]) ?? []).map { ($0[0] as? String ?? "", $0[1] as? Int ?? 0) } }
-    func send(_ l: String...) { ask("/send?l=" + enc(l.joined(separator: "|"))) }
+    func give(_ l: String...) { ask("/send?l=" + enc(l.joined(separator: "|"))) }
     /// The page is there, and the PC hears from it.
     func alive(_ name: String) { check("\(name): the page is still there and connected", until(15) { self.page.state == .runningForeground && self.thing("Touchpad").exists && ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words(page)) }
     /// Something in the phone's own menu, which may be folded away.
@@ -236,7 +236,7 @@ final class Phones: XCTestCase {
         ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(60) { self.far > 0 }, words()); rest(3); done(); rest(1)
         take("fa", "a photo, in Safari", ["Fotoğraf ığü 写真.png"], ["Save Image"], 1)
         // The menu is closed without saving.
-        let n = kept.count; send("Nicht jetzt.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(4); shot("fb1-menu"); for b in ["Close", "Cancel"] where page.buttons[b].firstMatch.exists && !thing("Get").isHittable { page.buttons[b].firstMatch.tap(); break }; rest(2); if thing("Get").exists == false { at(0.5, 0.12).tap(); rest(1.5) }
+        let n = kept.count; give("Nicht jetzt.pdf"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(4); shot("fb1-menu"); for b in ["Close", "Cancel"] where page.buttons[b].firstMatch.exists && !thing("Get").isHittable { page.buttons[b].firstMatch.tap(); break }; rest(2); if thing("Get").exists == false { at(0.5, 0.12).tap(); rest(1.5) }
         check("closed without saving: nothing is kept", kept.count == n); shot("fb2-after"); alive("closed without saving"); check("  … and it waits among the shortcuts", tap("Shortcuts") || tap("Shortcuts, 1 file waiting"), words()); rest(1.5); check("  …   with its name", thing("Nicht jetzt.pdf").exists || words().contains("Nicht jetzt.pdf"), words()); shot("fb3-list")
         _ = tap("Touchpad"); rest(1); let i = icon("Cookimote", "f"); check("there is an icon", i.exists, words(home)); guard i.exists else { return }; safari.terminate(); _ = until(30) { self.far == 0 }; open(i, "fc"); check("the icon is in", until(40) { self.far > 0 }, words(web)); page = web; rest(3); done()
         _ = tap("Later"); rest(1)
@@ -246,11 +246,11 @@ final class Phones: XCTestCase {
         take("fg", "a document", ["-Vertrag & Anlage %20 (2).pdf"], ["Save to Files"], 1)
         take("fh", "a kind nobody knows", ["ohne Namen.xyzq"], ["Save to Files"], 1)
         // As much as the page takes into its hands, and then more than that.
-        print("MEMORY before", json("/kept")["mem"] ?? ""); send("190M gross.bin"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); var top = [String: Int](); let t0 = Date()
+        print("MEMORY before", json("/kept")["mem"] ?? ""); give("190M gross.bin"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); var top = [String: Int](); let t0 = Date()
         while -t0.timeIntervalSinceNow < 90 && !page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch.exists { for (k, v) in (json("/kept")["mem"] as? [String: Int]) ?? [:] { top[k] = max(top[k] ?? 0, v) }; if thing("Save").exists { _ = tap("Save") }; rest(0.6) }
         shot("fi1-large"); let w = pick(["Save to Files"]); check("190 MB: the menu has it", w != "", words(page)); for (k, v) in (json("/kept")["mem"] as? [String: Int]) ?? [:] { top[k] = max(top[k] ?? 0, v) }; print("MEMORY at most", top, "after", -t0.timeIntervalSinceNow); rest(3); let s = page.buttons["Save"].firstMatch; if s.waitForExistence(timeout: 6) { s.tap() }; check("  … and the phone has kept it", until(40) { self.kept.contains { $0.0.contains("gross") && $0.1 == 190 << 20 } }, "\(kept.suffix(3))"); alive("190 MB")
         // The browser of the phone fetches it by itself, however large it is.
-        send("210M Urlaub.mp4"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("fj1-page"); let b = web.buttons["Open in Safari"].firstMatch; check("210 MB: a small page says how it goes on", words(web).contains("compass"), words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
+        give("210M Urlaub.mp4"); _ = thing("Get").waitForExistence(timeout: 12); rest(1.5); _ = tap("Get"); rest(6); shot("fj1-page"); let b = web.buttons["Open in Safari"].firstMatch; check("210 MB: a small page says how it goes on", words(web).contains("compass"), words(web)); check("  … and the button is there", b.waitForExistence(timeout: 5), words(web))
         let shut = { for b in ["Done", "Close"] where self.web.buttons[b].firstMatch.exists { self.web.buttons[b].firstMatch.tap(); self.rest(2); return } }
         if b.exists { b.tap(); rest(6); shot("fj2-safari"); page = safari; let d = until(15) { self.safari.buttons["Download"].firstMatch.exists }; check("  … Safari asks whether it may download it", d, words(safari)); if d { safari.buttons["Download"].firstMatch.tap() }; check("  … and has it, all of it", until(90) { self.kept.contains { $0.0.contains("Urlaub") && $0.1 == 210 << 20 } }, "\(kept.suffix(3))"); shot("fj3-there"); web.activate(); rest(3); page = web }
         shot("fj4-back"); shut(); alive("back from there")

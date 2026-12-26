@@ -1,6 +1,6 @@
 """Layout: phones, tablets, windows on tablets and unfolded phones, upright and sideways, all languages, every tab, sheet and state.
 python3 test_layout.py [webkit] [oven] [mini] [iphone|android|tablet] [de fr] [2760]: another theme, only some sizes, some languages, another port (several can run side by side)"""
-import sys
+import re, sys
 from common import *
 JS=open(os.path.join(HERE,'audit.js')).read(); C='/tmp/ck-cover.jpg'; Q='/tmp/ck-square.png'
 from PIL import Image
