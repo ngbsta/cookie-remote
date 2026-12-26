@@ -31,9 +31,9 @@ def make(name):
         else: f.write(PDF if name.endswith('.pdf') else open(os.path.join(ROOT, *(('web', 'wake.mp4') if name.endswith('.mp4') else ('assets', 'icons', 'phone-512.png'))), 'rb').read() if name.endswith(('.png', '.mp4')) else name.encode() * 500)
     return p
 def kept(phone):
-    """What is in the photos and in the folders of the phone, as its Mac sees it."""
+    """What is in the photos and in the folders of the phone, as its Mac sees it. The last place is where iOS 18 puts what Safari has fetched."""
     d = os.path.expanduser(f'~/Library/Developer/CoreSimulator/Devices/{phone}/data'); l = []
-    for pat in ('Media/DCIM/*/*', 'Containers/Shared/AppGroup/*/File Provider Storage/**/*', 'Containers/Data/Application/*/Library/Safari/Downloads/*/*'):      # the last one is where iOS 18 puts what Safari has fetched l += [(os.path.getmtime(f), os.path.basename(f), os.path.getsize(f)) for f in glob.glob(os.path.join(d, pat), recursive=True) if os.path.isfile(f)]
+    for pat in ('Media/DCIM/*/*', 'Containers/Shared/AppGroup/*/File Provider Storage/**/*', 'Containers/Data/Application/*/Library/Safari/Downloads/*/*'): l += [(os.path.getmtime(f), os.path.basename(f), os.path.getsize(f)) for f in glob.glob(os.path.join(d, pat), recursive=True) if os.path.isfile(f)]
     return [list(x[1:]) for x in sorted(l)]
 def memory():
     """The largest process of each kind that shows a page, in MB."""
