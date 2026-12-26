@@ -7,6 +7,37 @@ const b64 = b => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\/
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const later = (ms, v) => new Promise(r => setTimeout(r, ms, v));
 
+/* The way to the introduction service: a line to it, or plain requests, whichever gets through. iCloud Private Relay on an iPhone can hold a line back for ever, and so do some networks.
+   `first`: last time only requests got through, so they need not wait for the line. It hears: through(plain) when somebody is there, hear(v) what the service says, dead() if nobody is. */
+function desk(at, first, { through, hear, dead }) {
+  let line = new WebSocket(SIGNAL + at), n = '', ways = 2, over = false, begun = false, reached = false; const mail = [], cut = new AbortController(), t0 = performance.now(), patience = first ? 0 : 1500;
+  const there = plain => { if (!reached) { reached = true; through(plain); } }, lost = () => { if (!--ways && !over) dead(); }, open = () => !!line && line.readyState === 1;
+  const plain = (to, body) => fetch(SIGNAL.replace(/^ws/, 'http') + at + to, { method: 'POST', body, signal: cut.signal, credentials: 'omit', cache: 'no-store' });
+  // The first letter opens the call. What comes back is one word in each line, the first of which is the number for everything that follows.
+  async function ask() {
+    if (begun || over || !mail.length || open()) return; begun = true;
+    try {
+      const r = await plain('', mail[0]); if (!r.ok) throw r.status; const from = r.body.getReader(), text = new TextDecoder(); let t = '';
+      for (;;) {
+        const { value, done } = await from.read(); if (done) break;
+        const l = (t + text.decode(value, { stream: true })).split('\n'); t = l.pop();
+        for (const v of l.map(x => JSON.parse(x))) { if (over) return; there(true); if (v.t === 'call') { n = v.n; for (const m of mail.slice(1)) plain('/' + n, m).catch(() => {}); } else hear(v); }
+      }
+    } catch (e) {}
+    n = ''; lost();
+  }
+  const say = m => line.send(JSON.stringify({ t: 'letter', m }));
+  line.onopen = () => { there(false); mail.forEach(say); };
+  line.onmessage = e => { if (!over) hear(JSON.parse(e.data)); };
+  // If it was there, the service itself has hung up.
+  line.onclose = () => { line = null; lost(); if (reached && !begun) lost(); else ask(); };
+  const wait = setTimeout(ask, patience);
+  return {
+    post(m) { mail.push(m); if (open()) say(m); if (n) plain('/' + n, m).catch(() => {}); else if (!line || performance.now() - t0 >= patience) ask(); },
+    end() { over = true; clearTimeout(wait); cut.abort(); if (line) { line.onopen = line.onclose = line.onmessage = null; line.close(); line = null; } },
+  };
+}
+
 /* One attempt to reach a PC. `p` is what is kept about it, see door.js. `on` hears: wait(digits) while the window on the PC asks, up(answer) once the
    channels stand, text(string), frame(buffer), hint(key) if the browser may be asking something, and over(why, more) exactly once, when it failed or came to its end. */
 function call(p, keep, on) {
@@ -15,7 +46,6 @@ function call(p, keep, on) {
   const soon = (ms, why) => { clearTimeout(limit); const step = () => { if (ms <= 0) return over(why); const d = Math.min(ms, 500); ms -= d; limit = setTimeout(step, d); }; step(); };
   const talk = {}, joining = !p.slot, slot = joining ? p.ticket.slot : p.slot, about = what => ({ info: letters.raw('cookimote remote 1'), aad: letters.raw([what, p.hub, slot].join('\n')) });
   const seal = async (what, o, more) => { const l = await letters.seal(p.me, p.pc, { ...about(what), ...more }, letters.raw(JSON.stringify(o))); return joining ? letters.join(p.me.p, l) : l; };
-  const post = l => { if (line && line.readyState === 1) line.send(JSON.stringify({ t: 'letter', m: b64(l) })); };
 
   /* Whether it is this phone that has no internet, or the introduction service that does not answer. */
   async function dead() {
@@ -24,7 +54,7 @@ function call(p, keep, on) {
     over(net ? 'hub' : 'net');
   }
   function heard(a) {
-    if (a.no) return over(a.no, a.who);
+    talk.heard = true; if (a.no) return over(a.no, a.who);
     if (a.wait) { clearTimeout(limit); limit = setTimeout(() => over('used'), 330000); return on.wait(digits); }      // the window on the PC does not wait for a phone that sleeps
     for (const c of a.also || []) rtc.addIceCandidate({ candidate: c, sdpMid: '0', sdpMLineIndex: 0 }).catch(() => {});
     if (!a.sdp) return;
@@ -36,7 +66,7 @@ function call(p, keep, on) {
   async function go() {
     rtc = new RTCPeerConnection({ iceServers: STUN.length ? [{ urls: STUN }] : [] });
     const ch = ['talk', 'screen', 'asks'].map(n => { const c = rtc.createDataChannel(n); c.binaryType = 'arraybuffer'; return c; }); [talk.c, , talk.asks] = ch; let open = 0, n = 0, sent = false;
-    for (const c of ch) { c.onopen = () => { if (++open === 3 && !done) { up = true; clearTimeout(limit); line.onclose = null; line.close(); on.up(talk.answer); } }; c.onclose = () => over('lost'); }
+    for (const c of ch) { c.onopen = () => { if (++open === 3 && !done) { up = true; clearTimeout(limit); line.end(); on.up(talk.answer); } }; c.onclose = () => over('lost'); }
     ch[0].onmessage = e => { const c = e.data[0]; if (c !== '\u0001' && c !== '\u0002') return on.text(e.data); long += e.data.slice(1); if (c === '\u0002') { const l = long; long = ''; on.text(l); } };
     ch[1].onmessage = e => { const b = new Uint8Array(e.data); half.push(b.subarray(1)); if (b[0]) { const f = letters.join(...half); half = []; on.frame(f.buffer); } };
     ch[2].onmessage = e => answered(new Uint8Array(e.data));
@@ -45,22 +75,26 @@ function call(p, keep, on) {
     // What finds the way home comes at once, what others see of us a moment later. Whatever is still missing then goes after the letter.
     const gathered = new Promise(r => { rtc.onicecandidate = async e => {
       const c = e.candidate && e.candidate.candidate; if (!e.candidate) r(); else if (/ srflx /.test(c)) setTimeout(r, 120);
-      if (c && sent && !up) post(await seal('more', { n, also: [c] }));
+      if (c && sent && !up) line.post(b64(await seal('more', { n, also: [c] })));
     }; });
     await rtc.setLocalDescription(await rtc.createOffer());
-    const there = new Promise((ok, no) => { line = new WebSocket(`${SIGNAL}/1/${p.hub}/${slot}`); line.onopen = ok; line.onerror = line.onclose = no; });
-    soon(12000, 'hub'); try { await there; } catch (e) { return dead(); }
-    let read = Promise.resolve();
-    line.onmessage = e => { const v = JSON.parse(e.data); if (v.t !== 'letter') return over({ away: 'away', busy: 'busy' }[v.t] || 'hub');
-      // One after the other, as they were sent. One that does not open is not from our PC, and nothing follows from it.
-      read = read.then(async () => { let a; try { a = JSON.parse(new TextDecoder().decode(await letters.open(p.me, p.pc, about('answer ' + n), unb64(v.m)))); } catch (x) { return; } if (!done && !up) heard(a); }); };
-    line.onclose = () => { if (!talk.answer) dead(); }; line.onerror = null;
+    let read = Promise.resolve(), got = null; const there = new Promise(r => { got = r; }); soon(12000, 'hub');
+    line = desk(`/1/${p.hub}/${slot}`, p.plain, {
+      through(plain) { got(); if (!!p.plain !== plain) { p.plain = plain; keep(); } },
+      hear(v) {
+        if (v.t !== 'letter') return over({ away: 'away', busy: 'busy' }[v.t] || 'hub');
+        // One after the other, as they were sent. One that does not open is not from our PC, and nothing follows from it.
+        read = read.then(async () => { let a; try { a = JSON.parse(new TextDecoder().decode(await letters.open(p.me, p.pc, about('answer ' + n), unb64(v.m)))); } catch (x) { return; } if (!done && !up) heard(a); });
+      },
+      dead() { if (!talk.answer) dead(); },
+    });
     await Promise.race([gathered, later(1100)]); if (done) return;
     n = p.n = Math.max(Date.now(), (p.n || 0) + 1); await keep();
     const o = { v: SPEAKS_DOOR, min: 1, n, sdp: rtc.localDescription.sdp, ...(joining ? p.says : {}) }, l = await seal(joining ? 'join' : 'offer', o, joining ? { psk: p.ticket.psk, id: letters.raw('invitation') } : {});
     digits = joining ? String(new DataView(await crypto.subtle.digest('SHA-256', l)).getUint32(0) % 10000).padStart(4, '0') : ''; if (done) return;
+    line.post(b64(l)); sent = true; await there; if (done) return;
     // A PC that does not know us says nothing at all. So silence means the same as "nobody there".
-    soon(9000, 'away'); post(l); sent = true;
+    if (!talk.heard) soon(9000, 'away');
   }
 
   /* ---- requests: a number, what this piece is, and the piece ---- */
@@ -93,7 +127,7 @@ function call(p, keep, on) {
       })().catch(() => { asks.delete(id); if (!done) put(id, 2, new Uint8Array(0)); no({ why: 'failed' }); });
     });
   }
-  const quit = () => { done = true; clearTimeout(limit); if (line) { line.onclose = line.onerror = line.onmessage = null; line.close(); } if (rtc) rtc.close(); for (const a of asks.values()) a.no({ why: 'failed' }); asks.clear(); };
+  const quit = () => { done = true; clearTimeout(limit); if (line) line.end(); if (rtc) rtc.close(); for (const a of asks.values()) a.no({ why: 'failed' }); asks.clear(); };
   const over = (why, more) => { if (!done) { quit(); on.over(why, more); } };
   go().catch(() => over('direct'));
   return { ask, close: quit, send: m => { if (up && !done) talk.c.send(m); } };

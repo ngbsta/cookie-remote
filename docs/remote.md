@@ -90,7 +90,8 @@ it cannot send commands, and nothing is downloaded. At home everything goes on.
 ## How a connection comes about
 
 1. The PC says to the introduction service which slots it listens for: one for each place on a phone (its browser, its icon), one for each open invitation.
-2. The little page opens a line to its slot and sends an *offer*, sealed for the PC, with its possible addresses.
+2. The little page opens a line to its slot and sends an *offer*, sealed for the PC, with its possible addresses. Not every phone gets such a line (a WebSocket) through: iCloud Private Relay on an iPhone can hold it back
+   for ever, and so do some networks. Then the page sends the same letters as plain requests, after a second and a half, and from then on without waiting.
 3. The PC opens it, checks the key and that it is newer than the last one, opens its sockets and answers at once with its addresses in the house. What it looks like from outside it asks the STUN servers meanwhile, and says it a moment later.
 4. Both knock at each other's addresses until one pair works. In the same house that is a local one, and then nothing leaves the house.
 5. Three channels open: talk, pictures, requests. From here on it is the same conversation as at home ([protocol.md](protocol.md)).
@@ -120,7 +121,7 @@ GitHub Pages: 100 GB a month. The page weighs about 80 KB once, and after that n
 
 Cloudflare Workers, free: 100,000 requests a day. A PC makes one whenever its line begins, a phone one for each connection, at home as well. A message on a line counts a twentieth, and as long as the window of the PC is
 open it sends one every three minutes, because its code is a new one then. A line on which nobody says anything costs nothing. Counted (`tests/measure_service.py`): a connection takes one request and two messages, a few
-more if addresses are found late. A PC that is on all day, whose phone is opened 50 times and whose window is open for an hour, needs about 60 requests, so one day is enough for roughly 1,600 such PCs. With 150 times it
+more if addresses are found late, and two to four requests where a phone gets no line. A PC that is on all day, whose phone is opened 50 times and whose window is open for an hour, needs about 60 requests, so one day is enough for roughly 1,600 such PCs. With 150 times it
 is enough for about 600. If it is used up, new connections by the little page wait until midnight UTC, and the address at home goes on working. Nobody pays anything: there is no card on file.
 
 ## Setting it up
