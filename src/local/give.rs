@@ -8,11 +8,14 @@ use crate::zip::Part;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::net::{Shutdown, TcpStream};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A phone that asks its owner something first, or lies there with its screen off, takes nothing meanwhile.
 const PATIENCE: Duration = Duration::from_secs(900);
-const PIECE: usize = 256 << 10;
+const PIECE: usize = 32 << 10;
+/// What has left and is not over there yet stands in a queue somewhere on the way, in this PC or in the router, and the touchpad and the live screen stand behind it. So there
+/// is never more of it than the line carries in this time. Left to itself Windows fills every buffer it finds, which can be half a second.
+const QUEUE: f64 = 0.02;
 
 /// What stands under /get/KEY/WHAT/NAME: one of the files by its number, or "all" of them as one. The name is only there for the browser.
 pub fn give(s: &mut TcpStream, q: &Request) -> io::Result<()> {
@@ -90,9 +93,34 @@ fn between(s: &mut TcpStream, x: &Sending, key: &str, what: &str, name: &str, al
     reply(s, 200, "text/html; charset=utf-8", page.as_bytes(), &rules, true)
 }
 
+/// Keeps the queue short, see QUEUE: how much may be on its way follows what the line has carried last.
+struct Pace {
+    since: Instant,
+    sent: usize,
+    room: usize,
+}
+impl Pace {
+    fn new(s: &TcpStream) -> Self {
+        let _ = socket2::SockRef::from(s).set_send_buffer_size(128 << 10);
+        Self { since: Instant::now(), sent: 0, room: 128 << 10 }
+    }
+    fn wrote(&mut self, s: &TcpStream, n: usize) {
+        self.sent += n;
+        let t = self.since.elapsed().as_secs_f64();
+        if t < 0.2 {
+            return;
+        }
+        let room = ((self.sent as f64 / t * QUEUE) as usize).clamp(64 << 10, 2 << 20);
+        if room.abs_diff(self.room) > self.room / 8 && socket2::SockRef::from(s).set_send_buffer_size(room).is_ok() {
+            self.room = room;
+        }
+        (self.since, self.sent) = (Instant::now(), 0);
+    }
+}
+
 /// Writes what lies between two places of the whole, and says how far it is.
 fn pour(s: &mut TcpStream, x: &Arc<Sending>, parts: &[Part], from: u64, to: u64, how: impl Fn(u64, u64)) -> io::Result<()> {
-    let (mut at, mut b) = (0u64, vec![0u8; PIECE]);
+    let (mut at, mut b, mut pace) = (0u64, vec![0u8; PIECE], Pace::new(s));
     for p in parts {
         let (start, end) = (at, at + p.len());
         at = end;
@@ -114,6 +142,7 @@ fn pour(s: &mut TcpStream, x: &Arc<Sending>, parts: &[Part], from: u64, to: u64,
                         return Err(io::ErrorKind::InvalidData.into());
                     }
                     s.write_all(&b[..want])?;
+                    pace.wrote(s, want);
                     how(start + i, start + i + want as u64);
                     i += want as u64;
                 }

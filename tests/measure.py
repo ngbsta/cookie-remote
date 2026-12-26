@@ -1,4 +1,5 @@
-"""Latency, smoothness, start-up, memory, processor. COOKIMOTE_EXE measures another build, ROUNDS how often."""
+"""Latency, smoothness, start-up, memory, processor. COOKIMOTE_EXE measures another build, ROUNDS how often.
+measure.py files: how long a touch takes to the PC and back while a file goes the other way, as fast as it can; by the address at home and by the way over the internet. A build without files is measured without them."""
 import statistics as S
 from common import *
 DESK='/tmp/desk.bgra'; WIDE=dict(width=812,height=375)
@@ -32,6 +33,28 @@ def run(pw,r):
     for m,n in ((4,'scrolling screen'),(1,'small movement')):
         a.anim(m); g.wait_for_timeout(2500); c0=cpu(a.p.pid); w=g.evaluate(f"({WATCH})('#c-all',7000)"); w['processor']=round((cpu(a.p.pid)-c0)/7*100); [add(f'{n}: {k}',v) for k,v in w.items()]
     add('memory with screen MB',mem(a.p.pid)); a.anim(0); b.close(); a.stop()
+PINGS="""async n=>{const o=[];for(let i=0;i<n;i++){const a=rtt;ping();const k=seq,t=performance.now();while(sent[k]&&performance.now()-t<3000)await new Promise(r=>setTimeout(r,1));o.push(sent[k]?3000:(rtt-a*.7)/.3);await new Promise(r=>setTimeout(r,12))}o.sort((x,y)=>x-y);return [o[n>>1],o[Math.floor(n*.95)],o[n-1]]}"""
+def files():
+    """[median, 95 of 100, the longest], in ms."""
+    import http.client, threading
+    from test_remote import Place
+    say=lambda k,v: print(f'{k:58}'+'   '.join(f'{x:7.1f}' for x in v),flush=True); d=tempfile.mkdtemp(); big=os.path.join(d,'big.bin'); open(big,'wb').truncate(40<<30); some=os.path.join(d,'some.bin'); open(some,'wb').write(os.urandom(90_000_000))
+    give=lambda s,f: s.get('/test/send?j='+urllib.parse.quote(json.dumps([f])))
+    with sync_playwright() as pw:
+        s=Server(2790,live=False); p=Phone(pw,s,scale=2).on(); p.wait(1800); p.ev(f'({PINGS})(20)'); say('at home, nothing else',p.ev(f'({PINGS})(300)'))
+        if p.ev("typeof way.given==='function'||typeof take==='function'"):
+            give(s,big); p.until('inbox.length'); path=urllib.parse.urlparse(p.ev("way.given?way.given(inbox[0].k,inbox[0].n,false):inbox[0].at+'/get/'+inbox[0].k")).path+'/0/big.bin'; n=[0]; on_=[1]
+            def pull():
+                q=http.client.HTTPConnection('127.0.0.1',s.port); q.request('GET',path); r=q.getresponse()
+                while on_[0] and (b:=r.read(1<<20)): n[0]+=len(b)
+                q.close()
+            t=threading.Thread(target=pull); t.start(); p.wait(500); a,t0=n[0],time.time(); say('at home, beside a file the browser fetches',p.ev(f'({PINGS})(300)')); print(f'{"":58}{(n[0]-a)/(time.time()-t0)/1e6:7.0f} MB a second'); on_[0]=0; t.join()
+        p.c.close(); s.stop()
+        w=Place(pw); q,_=w.let(standalone=True); q.wait(1500); q.ev('closeSheet()'); w.net.go('home'); q.until("live&&info.road==='near'",40000); q.wait(2500); q.ev(f'({PINGS})(20)'); say('at home, by the page on the internet, nothing else',q.ev(f'({PINGS})(200)'))
+        if q.ev("typeof take==='function'"):
+            q.c.add_init_script("navigator.canShare=()=>true;navigator.share=async()=>{}"); q.ev("Object.defineProperty(host.keep,'hand',{value:async()=>'',configurable:true});0"); give(w.pc,some); q.until('inbox.length'); t0=time.time(); q.ev("take(inbox[0].id);0"); q.wait(200); r=q.ev(f'({PINGS})(100)'); f=q.ev("inbox.length?notes[inbox[0].id].p:1"); say('  … beside a file in pieces',r); print(f'{"":58}{90*f/(time.time()-t0):7.0f} MB a second')
+        w.end()
+if __name__=='__main__' and 'files' in sys.argv: files(); sys.exit()
 if __name__=='__main__':
     R={}
     with sync_playwright() as pw:

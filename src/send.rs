@@ -114,9 +114,15 @@ pub fn these(files: Vec<PathBuf>) {
     if l.len() < n {
         tell_here("send-folders", &[], false);
     }
-    a.sends.open.get().extend(l);
+    // A question that is still open stays one. What it is about may be meant for somebody who is not here right now.
+    let asked = {
+        let mut o = a.sends.open.get();
+        let was = !o.is_empty();
+        o.extend(l);
+        was
+    };
     match &candidates()[..] {
-        [(id, _)] => choose(Some(id)),
+        [(id, _)] if !asked => choose(Some(id)),
         _ => {
             a.windows_changed();
             plat::show_window(true);
