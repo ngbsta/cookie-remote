@@ -72,7 +72,7 @@ If it is blocked without a message, right-click the zip, open **Properties**, ti
 
 **Theme and language:** In the window on the PC or in the phone's settings. The PC and every phone share both and change together. The themes are Milk, Oven and Pixel.
 
-**Networks:** The first time the PC is in a network it has not seen before, the window asks whether you trust it. Until you say yes, no phone in it gets in.
+**Networks:** The first time the PC is in a network it has not seen before, the window asks whether you trust it. Say yes at home: then the code alone lets a new phone in. Anywhere else the window asks about every new phone, and the local address of the PC stays closed. Phones that are paired already get in either way.
 
 Closing the window leaves the program running in the tray. To quit, right-click the cookie in the tray and choose **Quit**.
 

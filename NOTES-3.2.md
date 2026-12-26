@@ -36,20 +36,19 @@ Where it is:
 - `web/phone.js`: `carry` (Safari's address always has `#m=`), `on.wide`/`on.invite` (a page at the plain address goes to the page that works everywhere, once, without a word), `on.devs`, `iconSheet`.
 - `door/door.js`: what an icon says that has no way to a PC, and that the link for an icon is of no use in a browser. The second works with the page of today as well, because the PC checks it too. The first comes only with the new page.
 
-A separate agent has looked at its security. What it found is fixed in the commit that brought this text; those fixes have hardly been tried yet.
+A separate agent has looked at its security. What it found is fixed in 89eddc3.
 
-What was tried, and with which code:
-- before those fixes (17069e6): `test_remote.py` way, house, taken, fails, breaks passed; `test_language.py` 137, `test_code.py` 13.
-- as it is now: `cargo test` 56 and `test_protocol.py` 85 passed; `test_remote.py house` was stopped after 24 good ones.
-- not yet: `test_remote.py` pages (its browser was not allowed to ask for a page on this machine; `tests/far.py` has two switches for that now), more (stopped at a helper that has been repaired), six, strangers, everything, screen; `test_window.py`, `test_layout.py`, `test_contrast.py` and the other tests of the pages.
-- The code as it is now type-checks for Windows (`cargo check`), but was not built or started there.
+What was tried, and with which code (all with those fixes, 70aba93 to 194d25e and the commit after it):
+- `test_remote.py`: every part, 425 good ones at GitHub (run 51868701653), IPv6 too. With the little page as it is online today (`COOKIMOTE_DOOR` = the folder `door` of 3.1.0): everything but its old words, and that a new link in a tab that is already open does nothing before the new page is online. New part `older` (`COOKIMOTE_OLDER` = a folder with the programs of 3.0.0 and 3.1.0): paired there, in here without a code, back there, and here again: 36.
+- `test_window.py` (all languages, four sizes), contrast, language, layout of every theme but the ones in "Open", webkit, moving, trouble: run 51868701653.
+- Simulators: `testPhone` and `testRemote` each begin with a phone that knows nothing. iPad (run 51868247175 on lab-hello): the link for an icon lets nobody in when it is opened in Safari; the question in a network that is not trusted; in without a question at home; the icon gets in without a question, as the same phone, on the whole screen; closed and opened again too.
+- `check-window`: built and started; `pc.py` good, `remote.py` had one bad one. GitHub's network card is one of Hyper-V, and those do not count as home (`adapters()` in src/win/sys.rs), so the window asks there. The test expects that now.
+- The free service: counted again, docs/remote.md has the new numbers.
 
 Open:
-- [ ] The tests above.
-- [ ] Simulators. Run 51859214022 on `check-phones` (17069e6, before those fixes): Safari on the iPhone gets in at home without a question, but **no icon has been opened yet**: `testRemote` in `tests/phones/ios/Phones.swift`, which is new, failed at five points. Most likely that is the order of the tests, not proven: `testPhone` runs before it in the same Safari, that page goes over to the new one as soon as the service is there, and so this Safari is paired already. Then the link for an icon leads in, nobody is asked, and no instructions come. To do first: begin `testRemote` with a Safari that knows nothing, then look again at "there is an icon". The test makes the icon with the instructions open, without them, and after Safari got a new invitation, and it opens the link in Safari. It also has to show why the icon of 3.1 did not connect: the address was bare as soon as the instructions were closed.
-  The iPad was still going. Android: four of five passed; Android 16 with Brave connected anew once ("the connection was never lost [2, 3]"), not looked into.
-- [ ] `check-window`: `tests/windows/remote.py` was written anew for one code and never ran. It uses the real parts on the internet.
-- [ ] How many PCs the free service carries, counted again (`tests/measure_service.py`): connections at home go through it now too, and an open window gets a new code every three minutes. The paragraph in docs/remote.md still has the old numbers. Limits a day: 100,000 requests (an incoming message counts a twentieth) and 13,000 GB-s; an idle Durable Object that may hibernate costs no time.
+- [ ] The rest of `testRemote` on the iPad (taking the icon away, a second one, by the address at home), all of it on the iPhone.
+- [ ] `check-window` and `check-moving` with the tests as they are now. `tests/windows/updating.py` is new: from the published 3.0.0 and 3.1.0 to this one and back.
+- [ ] Android 16 with Brave connected anew once. Looks like an emulator that stood still for more than five seconds, not proven.
 - [ ] Release notes (`.github/release-notes.md`), pictures (`tests/readme.py`), version 3.2.0 in Cargo.toml and Cargo.lock.
 
 Speed at home against the plain way of 3.1, in simulated networks and without the delay of the real service: connecting about 280 ms against 165 ms, touchpad 4.2 ms both, also during a film, a film 44 pictures a second against 43.

@@ -129,10 +129,10 @@ final class Phones: XCTestCase {
         opened(a, "with the instructions open", all, "ra")
         web.terminate(); check("closed, and gone", until(30) { self.far == 0 }, "\(json("/state")["phones"] ?? "")"); open(a, "rb"); check("opened again it is in at once", until(20) { self.far > 0 }); _ = shows("rb"); web.terminate()
         // Taken off the home screen and made anew, without a look at the instructions; and Safari gets a new invitation before it is opened.
-        check("the icon can be removed", away(a, "rc"), words(home)); shot("rc-gone")
+        check("the icon can be removed", away("Cookimote", "rc"), words(home)); shot("rc-gone")
         safari.activate(); rest(2); ask("/open?u=" + enc(ask("/door"))); check("Safari is in again", until(30) { self.far > 0 }); rest(3); done(); shot("rd-closed"); a = icon("Cookimote", "re"); check("there is an icon again", a.exists, words(home)); guard a.exists else { return }
         safari.activate(); rest(1); let old = ask("/iconlink"), new = ask("/iconlink?h=13"); check("  … the invitation is a new one now", old != new && new != ""); ask("/open?u=" + enc(ask("/door"))); rest(6); safari.terminate(); _ = until(30) { self.far == 0 }
-        opened(a, "without the instructions, after Safari got a new one", all, "rf"); web.terminate(); _ = away(a, "rf"); _ = until(30) { self.far == 0 }
+        opened(a, "without the instructions, after Safari got a new one", all, "rf"); web.terminate(); _ = away("Cookimote", "rf"); _ = until(30) { self.far == 0 }
         // A phone that comes by the address at home, as all did before 3.2, goes to the page that works everywhere by itself.
         ask("/open?u=" + enc(ask("/homelink"))); check("by the address at home", until(20) { ((self.json("/state")["phones"] as? [Any]) ?? []).count > 0 }, words()); rest(2); done(); shot("rg-home"); ask("/wide")
         check("from the address at home to the one that works everywhere, by itself", until(40) { self.far > 0 }, "\(json("/state")["phones"] ?? "") \(words())"); rest(2); shot("rg-moved")
@@ -141,14 +141,16 @@ final class Phones: XCTestCase {
         safari.terminate(); _ = until(30) { self.far == 0 }; open(icon, tag); check("an icon made \(how): in, without a question", until(30) { self.far > 0 }, "\(json("/state")["remote"] ?? "") \(words(web))"); check("  … as the same phone", devices == all, "\(devices) \(all)")
         let t = shows(tag); check("  … and the page is on the screen", t < 12, "\(t)"); let f = web.webViews.firstMatch.frame, s = home.frame; check("  … on all of it", f.height > s.height * 0.92 && !web.buttons["Done"].exists, "\(f) \(s)")
     }
-    /// Takes an icon off the home screen.
-    func away(_ icon: XCUIElement, _ tag: String) -> Bool {
-        XCUIDevice.shared.press(.home); rest(2); for _ in 0..<4 where !icon.isHittable { home.swipeLeft(); rest(1) }; guard icon.isHittable else { return false }; icon.press(forDuration: 1.4); rest(1.2); shot(tag + "-menu")
-        for n in 0..<3 where icon.exists {
-            let b = home.buttons.matching(NSPredicate(format: "label IN {'Delete Bookmark', 'Remove App', 'Delete App', 'Delete Web App', 'Remove Bookmark', 'Delete', 'Remove', 'Delete from Home Screen'}")).allElementsBoundByIndex.last { $0.isHittable }
-            if let b { b.tap() } else { print("NO BUTTON", home.buttons.allElementsBoundByIndex.map { $0.label }) }; rest(1.5); shot("\(tag)-menu\(n)")
+    /// Takes an icon off the home screen. An iPad shows it a second time among those that were used last, at the bottom, and that one can only be hidden.
+    func away(_ name: String, _ tag: String) -> Bool {
+        let all = home.icons.matching(NSPredicate(format: "label == %@", name)), low = home.frame.height * 0.86
+        func mine() -> XCUIElement? { (0..<all.count).map { all.element(boundBy: $0) }.first { $0.exists && $0.frame.midY < low } }
+        XCUIDevice.shared.press(.home); rest(2); for _ in 0..<4 where !(mine()?.isHittable ?? false) { home.swipeLeft(); rest(1) }; guard let i = mine(), i.isHittable else { return false }; i.press(forDuration: 1.4); rest(1.5); shot(tag + "-menu")
+        for n in 0..<3 where mine() != nil {
+            let b = ["Delete Bookmark", "Delete Web App", "Remove Bookmark", "Delete App", "Remove App", "Delete from Home Screen", "Delete", "Remove"].map { home.buttons[$0].firstMatch }.last { $0.exists && $0.isHittable }
+            if let b { b.tap() } else { print("NO BUTTON", words(home)) }; rest(1.8); shot("\(tag)-menu\(n)")
         }
-        return until(6) { !icon.exists }
+        return until(6) { mine() == nil }
     }
     // ---- icons on the home screen ----
     lazy var web = XCUIApplication(bundleIdentifier: "com.apple.webapp")

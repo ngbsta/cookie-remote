@@ -72,9 +72,14 @@ if __name__ == '__main__':
         elif u:
             from playwright.sync_api import sync_playwright
             with sync_playwright() as pw:
-                q = Phone(pw); t0 = time.time(); q.g.goto(u); ok = q.until("!!document.getElementById('app') && app.classList.contains('on')", 25); check('on this same network: in, without a question', ok and 'Allow' not in text(), q.text()[:300]); print('      after', round(time.time() - t0, 2), 's', flush=True); shot('5-in')
+                IN = "!!document.getElementById('app') && app.classList.contains('on')"; q = Phone(pw); t0 = time.time(); q.g.goto(u)
+                # A home is a network behind a router, reached by a real network card. The machines at GitHub only have pretend ones, so there the window has to ask. (The lab builds it once without that rule.)
+                if ' trusted' in open(os.path.join(os.path.dirname(settings), 'cookimote.log'), encoding='utf-8').read(): ok = q.until(IN, 25); check('on this same network: in, without a question', ok and 'Allow' not in text(), q.text()[:300])
+                else:
+                    n = q.until("(document.querySelector('.n') || {}).textContent", 25); same = until(lambda: n and n in text(), 15); shot('4-asks'); q.g.screenshot(path=os.path.join(out, 'phone-number.png')); check('no network that counts as a home: the window asks, and both show the same number', same, (n, q.text()[:200], text()[:400])); press('Allow'); t0 = time.time(); ok = q.until(IN, 25); check('allowed: it is in', ok, q.text()[:300])
+                print('      after', round(time.time() - t0, 2), 's', flush=True); shot('5-in')
                 if ok:
-                    use(q); t0 = time.time(); q.g.reload(); check('opened again it is in at once', q.until("!!document.getElementById('app') && app.classList.contains('on')", 25)); print('      after', round(time.time() - t0, 2), 's', flush=True)
+                    use(q); t0 = time.time(); q.g.reload(); check('opened again it is in at once', q.until(IN, 25)); print('      after', round(time.time() - t0, 2), 's', flush=True)
                     check('its address carries an invitation for an icon', q.until("location.hash.startsWith('#m=')", 12), q.g.url[:80])
                     q.ev("ask({ t: 'remove', id: info.me.id })"); check('taken off the list: out at once', q.until("document.body.innerText.includes('no longer paired')", 12), q.text()[:300]); shot('6-off'); q.g.screenshot(path=os.path.join(out, 'phone-off.png'))
                 q.b.close()
