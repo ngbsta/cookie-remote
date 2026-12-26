@@ -194,7 +194,7 @@ fn adapters() -> Vec<Adapter> {
                 continue;
             }
             let d = unsafe { x.Description.to_string() }.unwrap_or_default().to_lowercase();
-            let fake = ["virtual", "vmware", "vpn", "tap-", "wsl", "wireguard", "tailscale", "bluetooth"].iter().any(|w| d.contains(w));
+            let fake = ["virtual", "hyper-v", "vmware", "vpn", "tap-", "wsl", "wireguard", "tailscale", "bluetooth"].iter().any(|w| d.contains(w));
             let gateway = unsafe { x.FirstGatewayAddress.as_ref() }.and_then(|g| four(g.Address.lpSockaddr));
             let mut u = x.FirstUnicastAddress;
             while let Some(y) = unsafe { u.as_ref() } {
