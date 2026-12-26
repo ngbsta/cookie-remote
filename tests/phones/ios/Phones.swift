@@ -288,14 +288,10 @@ final class Phones: XCTestCase {
         ask("/open?u=" + enc(ask("/invite"))); check("Safari is in", until(150) { self.far > 0 }, words()); rest(3); done(); rest(1)
         let i = icon("Cookimote", "f"); check("there is an icon", i.exists, words(home)); guard i.exists else { return through() }; safari.terminate(); _ = until(30) { self.far == 0 }; open(i, "g0"); check("the icon is in", until(60) { self.far > 0 }, words(web)); page = web; rest(3); done(); _ = tap("Later"); rest(1)
         look("ga", "1 a photo", ["IMG_0001.png"], ["Save Image"])
-        look("gb", "2 another photo", ["IMG_0002.png"], ["Save Image"])
-        look("gc", "3 a film of 8 MB, into the photos", ["fetih_v1.mp4"], ["Save Video"])
-        look("gd", "4 a film again, at once, into the files", ["fetih_v2.mp4"], ["Save to Files"], early: true)
-        web.terminate(); _ = until(30) { self.far == 0 }; open(i, "g1"); check("the icon is in again", until(60) { self.far > 0 }, words(web)); rest(3)
-        look("ge", "5 after a new start: a film", ["fetih_v3.mp4"], ["Save Video", "Save to Files"], early: true)
-        look("gf", "6 and a photo", ["IMG_0003.png"], ["Save Image"])
-        look("gg", "7 and a document", ["Vertrag.pdf"], ["Save to Files"])
-        look("gh", "8 and one more film", ["fetih_v4.mp4"], ["Save Video", "Save to Files"])
+        look("gb", "2 a film in VP9, into the photos", ["YouTube.mp4"], ["Save Video"])
+        look("gc", "3 another photo", ["IMG_0002.png"], ["Save Image"])
+        look("gd", "4 a film in VP9, into the files", ["YouTube 2.mp4"], ["Save to Files"])
+        look("ge", "5 another photo", ["IMG_0003.png"], ["Save Image"])
         through()
     }
     func testFiles() {

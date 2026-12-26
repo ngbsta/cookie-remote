@@ -28,7 +28,7 @@ def make(name):
     p = os.path.join(FILES, name); big = re.match(r'(\d+)M ', name)
     with open(p, 'wb') as f:
         if big: f.write(os.urandom(1 << 20)); f.truncate(int(big[1]) << 20)
-        elif name.startswith('fetih'): b = open(os.path.join(ROOT, 'lab.mp4'), 'rb').read(); f.write(b)
+        elif name.startswith(('fetih', 'YouTube')): b = open(os.path.join(ROOT, 'lab.mp4'), 'rb').read(); f.write(b)
         else: f.write(PDF if name.endswith('.pdf') else open(os.path.join(ROOT, *(('web', 'wake.mp4') if name.endswith('.mp4') else ('assets', 'icons', 'phone-512.png'))), 'rb').read() if name.endswith(('.png', '.mp4')) else name.encode() * 500)
     return p
 def kept(phone):
