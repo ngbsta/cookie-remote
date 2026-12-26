@@ -122,19 +122,21 @@ function tryAgain() {
   if (GIVEN_UP.includes(why)) state('slow');
   connect();
 }
-let blockedT = 0;
+let blockedT = 0, blockedUntil = 0;
 function blocked(seconds) {
   clearInterval(blockedT);
+  blockedUntil = Date.now() + seconds * 1000;
   state('off', 'blocked');
-  const free = Date.now() + seconds * 1000, show = () => {
-    const left = Math.ceil((free - Date.now()) / 1000);
-    if (left > 0) return view.left(left);
-    clearInterval(blockedT);
-    why = ''; tries = 0;
-    connect();
-  };
-  show();
-  blockedT = setInterval(show, 1000);
+  stillBlocked();
+  blockedT = setInterval(stillBlocked, 1000);
+}
+/* Says for how long it still is, and tries again when that is over. */
+function stillBlocked() {
+  const left = Math.ceil((blockedUntil - Date.now()) / 1000);
+  if (left > 0) return view.left(left);
+  clearInterval(blockedT);
+  why = ''; tries = 0;
+  connect();
 }
 
 /* ---- whoever waits to hear what became of the six digits, where they go straight to the PC ---- */

@@ -137,7 +137,7 @@ function timeNow() { if (LAY !== layout || !P) return; line.style.setProperty('-
 /* ---- the live screen ----
    Only the picture and the cookie. Where the picture is behind it, the cookie lets it shine through. */
 let rate = 0, seenAt = '', spot = null, room = null;
-setInterval(() => { if (S.view === 'scr' && live && fpsN) rate = fpsN; }, 950);
+setInterval(() => { if (S.view === 'scr' && live && mirror.lately) rate = mirror.lately; }, 950);
 function placed() {
   if (S.view !== 'scr') return; const is = [bw, bh, innerWidth, innerHeight, up()].join();
   if (is !== seenAt || !spot || !spot.width) { seenAt = is; spot = float.getBoundingClientRect(); room = $('vbox').getBoundingClientRect(); }

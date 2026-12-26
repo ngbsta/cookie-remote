@@ -178,7 +178,7 @@ function language() {
   LANG = [S.lang, store.get('pclang', ''), ...host.languages].find(l => LANGS[l]) || 'en';
   document.documentElement.lang = LANG; paint(); showCorr(); drawVol();
   const c = ['on', 'off', 'pair', 'slow', 'wait'].find(x => app.classList.contains(x)) || 'wait', m = $('ms').textContent;
-  connMenu(false); state(c, why, off.more, off.why === 'late' ? 'late' : ''); $('ms').textContent = m; if (c === 'off' && why === 'blocked') showBlocked();
+  connMenu(false); state(c, why, off.more, off.why === 'late' ? 'late' : ''); $('ms').textContent = m; if (c === 'off' && why === 'blocked') stillBlocked();
   if (P) on.now({ ...P, on: true, pos: playPos() });
   if (on.language) on.language();
   if (app.classList.contains('sheet')) sheetAnew();

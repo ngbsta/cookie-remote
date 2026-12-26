@@ -35,8 +35,8 @@ def monitors(pw):
     with Server(2730) as s:
         p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);go('scr')"); p.wait(1500); row="(settings(),[...document.querySelectorAll('[data-g=mon] button')].map(b=>b.textContent).join())"
         s.set(mons=[A,B]); p.wait(500); c('a TV that is plugged in shows up on a phone that is already connected',p.ev('info.mons.length')==2 and p.ev(row)=='1,2',(p.ev('info.mons.length'),p.ev(row))); p.ev('closeSheet()')
-        p.ev("info.mons.length>1||(info.mons=[{w:1920,h:1080,name:'Desk',main:true},{w:1280,h:1024,name:'TV'}])"); p.ev("S.mon=1;on.setting('mon')"); p.wait(1200); n=p.ev('picture.drawn'); s.set(anim=1); p.wait(700); a=p.ev('picture.drawn')-n
-        s.set(mons=[A]); p.wait(1500); n=p.ev('picture.drawn'); p.wait(900); b=p.ev('picture.drawn')-n; s.set(anim=0); c('the monitor being watched is unplugged: the picture goes on with the other one',a>10 and b>10,(a,b)); c('in its shape',abs(p.ev('pw/ph')-16/9)<.02,p.ev('pw/ph'))
+        p.ev("info.mons.length>1||(info.mons=[{w:1920,h:1080,name:'Desk',main:true},{w:1280,h:1024,name:'TV'}])"); p.ev("S.mon=1;on.setting('mon')"); p.wait(1200); n=p.ev('mirror.drawn'); s.set(anim=1); p.wait(700); a=p.ev('mirror.drawn')-n
+        s.set(mons=[A]); p.wait(1500); n=p.ev('mirror.drawn'); p.wait(900); b=p.ev('mirror.drawn')-n; s.set(anim=0); c('the monitor being watched is unplugged: the picture goes on with the other one',a>10 and b>10,(a,b)); c('in its shape',abs(p.ev('pw/ph')-16/9)<.02,p.ev('pw/ph'))
         s.set(mons=[A,B]); p.wait(1500); s.set(clear=1); x,y=p.ev('[Z.x+pw*.5,Z.y+ph*.5]'); p.tap((x,y)); p.wait(100); l=s.log('touch'); c('it is plugged in again: back to it, and picture and fingers mean the same monitor',abs(p.ev('pw/ph')-1.25)<.02 and l and abs(l[0][0][1]-2560)<4 and abs(l[0][0][2]-512)<4,(p.ev('pw/ph'),l[:1])); p.ev("S.mon=0;on.setting('mon')"); p.wait(300)
         s.set(mons=[[0,0,1280,1024,'Desk']]); p.wait(1500); s.set(clear=1); x,y=p.ev('[Z.x+pw*.5,Z.y+ph*.5]'); p.tap((x,y)); p.wait(100); l=s.log('touch'); c('a new resolution: picture and fingers follow',abs(p.ev('pw/ph')-1.25)<.02 and l and abs(l[0][0][1]-640)<4 and abs(l[0][0][2]-512)<4,(p.ev('pw/ph'),l[:1]))
         s.set(mons=[A,B,D]); p.wait(500); w=Ws('127.0.0.1',s.port,s.key,name='Second'); w.send('{"t":"mon","i":2}'); w.send('{"t":"view","on":true,"v":1,"r":[0,0,1,1],"w":400,"h":300,"q":0}'); w.s.settimeout(.2)
@@ -53,7 +53,7 @@ def monitors(pw):
 def two(pw):
     """Two phones at once, on two monitors and in two sizes."""
     with Server(2731) as s:
-        s.set(mons=[[0,0,1920,1080,'Desk'],[1920,0,1280,1024,'TV']]); p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); q=Phone(pw,s,scale=2).on(); [x.ev("store.set('hints',9);go('scr')") for x in (p,q)]; q.ev("S.mon=1;on.setting('mon')"); s.set(anim=1); p.wait(1500); n=[x.ev('picture.drawn') for x in (p,q)]; p.wait(1500); n=[x.ev('picture.drawn')-k for x,k in zip((p,q),n)]; c('two phones watch two monitors',min(n)>20 and abs(p.ev('pw/ph')-16/9)<.02 and abs(q.ev('pw/ph')-1.25)<.02,n)
+        s.set(mons=[[0,0,1920,1080,'Desk'],[1920,0,1280,1024,'TV']]); p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); q=Phone(pw,s,scale=2).on(); [x.ev("store.set('hints',9);go('scr')") for x in (p,q)]; q.ev("S.mon=1;on.setting('mon')"); s.set(anim=1); p.wait(1500); n=[x.ev('mirror.drawn') for x in (p,q)]; p.wait(1500); n=[x.ev('mirror.drawn')-k for x,k in zip((p,q),n)]; c('two phones watch two monitors',min(n)>20 and abs(p.ev('pw/ph')-16/9)<.02 and abs(q.ev('pw/ph')-1.25)<.02,n)
         p.ev("(()=>{const f=$('xmode');if(app.classList.contains('touch'))f.click()})()"); s.set(clear=1); x,y=300,150; p.touch('touchStart',[(x,y)]); p.wait(750); p.touch('touchMove',[(x+30,y)]); p.wait(60); h=s.get()['held']; q.close(); p.wait(400); c('one phone leaves, the other one goes on dragging',h=='l' and s.get()['held']=='l',(h,s.get()['held'])); p.touch('touchEnd',[]); p.wait(80); c('and lets go itself',s.get()['held']==''); s.set(anim=0); p.close()
 def turning(pw):
     with Server(2732,env={'COOKIMOTE_DESK':'/tmp/ck-desk.bgra'}) as s:
@@ -67,7 +67,7 @@ def silence(pw):
     with Server(2733,env={'COOKIMOTE_IP':'10.255.255.1'}) as s:
         w=Wire(2734,2733); p=Phone(pw,s,url=f'http://127.0.0.1:2734/#k={s.key}',size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);S.touch=false;go('scr')"); s.set(anim=1); p.wait(1200); x,y=300,150; p.touch('touchStart',[(x,y)]); p.wait(750); p.touch('touchMove',[(x+40,y)]); p.wait(80); h=s.get()['held']; w.cut=True; t=time.time()
         while s.get()['held'] and time.time()-t<8: time.sleep(.1)
-        c('the network falls silent while dragging: the PC lets go',h=='l' and time.time()-t<4.5,(h,time.time()-t)); p.touch('touchEnd',[]); ok=p.until("!live",9000); c('the phone notices',ok); p.wait(3000); c('and says so','on' not in p.ev("app.className").split(),p.ev("app.className")); w.cut=False; p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('picture.drawn'); p.wait(1500); c('once it is back, the picture goes on by itself',p.ev('picture.drawn')-n>20,p.ev('picture.drawn')-n); e=time.time()+30
+        c('the network falls silent while dragging: the PC lets go',h=='l' and time.time()-t<4.5,(h,time.time()-t)); p.touch('touchEnd',[]); ok=p.until("!live",9000); c('the phone notices',ok); p.wait(3000); c('and says so','on' not in p.ev("app.className").split(),p.ev("app.className")); w.cut=False; p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('mirror.drawn'); p.wait(1500); c('once it is back, the picture goes on by itself',p.ev('mirror.drawn')-n>20,p.ev('mirror.drawn')-n); e=time.time()+30
         while s.get()['phones']>1 and time.time()<e: time.sleep(.5)
         c('the connection that died is forgotten',s.get()['phones']==1 and time.time()<e,s.get()['phones']); s.set(clear=1); p.ev("$('xout').click()"); p.wait(200); p.tap((300,150)); p.wait(80); c('and the touchpad works',s.log('button')==['l','l'],s.log()); p.close()
 def detours(pw):
@@ -104,7 +104,7 @@ def updated(pw):
 def asleep(pw):
     """The PC stops for longer than a connection lives, and goes on."""
     with Server(2735) as s:
-        p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);go('scr')"); s.set(anim=1); p.wait(1000); s.p.send_signal(19); p.until('!live',9000); time.sleep(12); s.p.send_signal(18); p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('picture.drawn'); p.wait(1500); c('the PC wakes up: the live screen goes on',p.ev('picture.drawn')-n>20,p.ev('picture.drawn')-n); s.set(anim=0); p.close()
+        p=Phone(pw,s,size=dict(width=812,height=375),safe=SAFEL,scale=2).on(); p.ev("store.set('hints',9);go('scr')"); s.set(anim=1); p.wait(1000); s.p.send_signal(19); p.until('!live',9000); time.sleep(12); s.p.send_signal(18); p.g.wait_for_selector('#app.on',timeout=9000); n=p.ev('mirror.drawn'); p.wait(1500); c('the PC wakes up: the live screen goes on',p.ev('mirror.drawn')-n>20,p.ev('mirror.drawn')-n); s.set(anim=0); p.close()
 def awake(pw):
     """The PC was asked to sleep and cannot, as some desktops do."""
     with Server(2738) as s:

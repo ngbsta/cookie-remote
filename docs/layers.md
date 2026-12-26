@@ -7,7 +7,7 @@ Which part knows what. The point of the borders: a new way to the PC, a phone ap
   themes      web/themes/*/                            themes      web/themes/*/  (src/themes.rs)
   screens     pad, typing, player, screen,             actions     media, stream, power, clip, files,
               clip, more, phone (.js)                              touch, keys, devices, events
-  core        web/core/: link, picture,                conversation  session.rs, asks.rs
+  core        web/core/: link, mirror,                 conversation  session.rs, asks.rs
               far, call, code, seal, known, retry
   ─────────────────────────────── docs/protocol.md ───────────────────────────────
   way         way.js  (at home)                        way         local/   (at home)
@@ -30,7 +30,7 @@ It does not know where it runs. Nothing in it asks which platform this is; what 
 What somebody sees of it is the business of the screens: they bring `view` ([link.js](../web/core/link.js) says what has to be in it).
 
 - **`link.js`** knows whether there is a connection, tries again, and hands messages to whoever has asked for them (`on.name = …`).
-- **`picture.js`** takes in the live screen and draws it into canvases that somebody else has put somewhere.
+- **`mirror.js`** takes in the live screen and draws it into canvases that somebody else has put somewhere.
 - **`far.js`** is a way to the PC (see `way.js` below) over the internet and in the same house, **`call.js`** one attempt at it: the letters, the connection, the requests in it. **`seal.js`** seals the letters.
 - **`code.js`** gets an invitation out of the six digits. **`known.js`** is the list of PCs that this device knows, and reads invitations. **`retry.js`** says when the next attempt is due.
 

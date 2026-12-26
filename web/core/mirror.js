@@ -1,11 +1,11 @@
 /* ---- the picture of the PC's screen ----
    Takes in what the PC sends, unpacks it and draws it into canvases that somebody else has put somewhere. Which part of the screen is wanted, and where it is shown, is
    not decided here. See "The live screen" in docs/protocol.md.
-     picture.open(make, tell)   make() gives new canvases by name, as { name: canvas, … }. A canvas that was handed to a thread can never be taken back, so it is called again
+     mirror.open(make, tell)   make() gives new canvases by name, as { name: canvas, … }. A canvas that was handed to a thread can never be taken back, so it is called again
                                 if that thread fails. tell.drawn(m, first): a picture was drawn, and it is the first one of what was asked for last. tell.again(): ask anew
-     picture.want(what)         { r, w, h, q, name }: this part of the screen, in this size and quality, into the canvas of this name
-     picture.frame(buffer)      a picture from the PC
-     picture.drawn, picture.lately   how many there have been since fresh(), and since somebody last counted them */
+     mirror.want(what)         { r, w, h, q, name }: this part of the screen, in this size and quality, into the canvas of this name
+     mirror.frame(buffer)      a picture from the PC
+     mirror.drawn, mirror.lately   how many there have been since fresh(), and since somebody last counted them */
 
 /* Unpacks and draws. This function goes over to a thread of its own when the browser has one, so that fingers never wait for pictures: it may use nothing from outside. */
 function painter(say) {
@@ -33,7 +33,7 @@ function painter(say) {
   };
 }
 
-const picture = (() => {
+const mirror = (() => {
   let threads = !!(window.Worker && window.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen);
   let worker = null, paint = null, own = false;      // own: drawn in here and not by a thread
   let make = null, tell = null, views = {}, id = 0, asked = 0, dry = 0;

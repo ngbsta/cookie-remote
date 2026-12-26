@@ -6,6 +6,10 @@ def files(*ends): return [f for f in subprocess.check_output(['git','-C',ROOT,'l
 def bare(s):
     """JavaScript without its comments. Good enough for this code: no // inside of quotes except in addresses."""
     s=re.sub(r'/\*.*?\*/',' ',s,flags=re.S); return re.sub(r"(?<![:\"'\\\w])//.*",'',s)
+BROWSER=set("""AbortController Array ArrayBuffer BigInt Blob Boolean CSS ClipboardItem DOMParser DataView Date DecompressionStream Error Event File Float32Array Float64Array HTMLCanvasElement Image Infinity Int16Array Int32Array Intl JSON Map Math
+MutationObserver Number Object OffscreenCanvas Promise RTCPeerConnection RangeError Response Set String TextDecoder TextEncoder TypeError URL URLSearchParams Uint32Array Uint8Array Uint8ClampedArray WebSocket Worker XMLHttpRequest
+addEventListener atob btoa caches cancelAnimationFrame chrome clearInterval clearTimeout createImageBitmap crypto devicePixelRatio document encodeURIComponent fetch getComputedStyle globalThis history indexedDB innerHeight
+innerWidth isSecureContext localStorage location matchMedia navigator parseFloat parseInt performance queueMicrotask removeEventListener requestAnimationFrame screen self setInterval setTimeout undefined visualViewport window""".split())
 def main():
     c=Check()
     # Lines are long here and often end in a remark. A statement that slips behind one is lost without a sign.
@@ -16,9 +20,20 @@ def main():
     for f in page:
         for n in re.findall(r'(?m)^(?:async )?(?:function\*?|const|let) (\w+)',read('web/'+f)): names.setdefault(n,[]).append(f)
     c('no name is used twice on the page',len(names)>150 and not (l:={n:f for n,f in names.items() if len(f)>1}),l)
+    c('  … and none that a theme has for something else, see web/themes/README.md',not (l:={n:names[n] for n in ('picture','say') if n in names}),l)
     # That sees the first name of a line. Node sees all of them once a page is one piece, as it is for a browser. One name too many, and nothing on the page works.
     for what in ('phone_in','pc') if shutil.which('node') else ():
         f=os.path.join(tempfile.mkdtemp(),'page.js'); open(f,'w',encoding='utf-8').write('\n'.join(read('web/'+n) for n in re.findall(r'web!\("([\w/-]+\.js)"\)',re.split(rf'fn {what}\(',read('src/pages.rs'))[1].split('\n}')[0]))); r=subprocess.run(['node','--check',f],capture_output=True,text=True); c(f'  … the page of {"the phone" if what=="phone_in" else "the window"} as one piece can be read',r.returncode==0,r.stderr[:400])
+    # And a name that nobody brings would only be missed by whoever gets there first.
+    if shutil.which('node'):
+        parts=lambda what:['web/'+n for n in re.findall(r'web!\("([\w/-]+\.js)"\)',re.split(rf'fn {what}\(',read('src/pages.rs'))[1].split('\n}')[0])]; pages={'phone':parts('phone_in'),'window':parts('pc')}
+        build=read('door/build.py'); of=lambda n:re.findall(r"'([\w-]+\.js)'",re.search(rf'(?m)^{n} = \((.*?)\)',build)[1]); pages['little page']=['web/qr.js','door/browser.js',*('web/core/'+f for f in of('CORE')),*('web/'+f for f in of('SHARED')),'door/door.js']
+        # A theme brings code of its own, which stands inside the page and gets its words and pictures handed as "say" and "picture". What it does not use on the phone it may use in the window.
+        for t in THEMES:
+            if l:=[f for f in js if f.startswith(f'web/themes/{t}/')]: pages[f'theme "{t}"']=[*dict.fromkeys(pages['phone']+pages['window']),*l]
+        r=json.loads(subprocess.run(['node','--expose-internals','tests/names.js',*sorted({f for l in pages.values() for f in l})],capture_output=True,text=True,cwd=ROOT).stdout)
+        for n,l in pages.items():
+            has=set().union(*(r[f]['has'] for f in l)); bad=sorted({(x,f) for f in l for x in r[f]['needs'] if x not in has and x not in BROWSER and not (x in ('picture','say') and '/themes/' in f)}); c(f'  … the {n} uses no name that nobody brings',len(l)>4 and not bad,bad)
     # what a way to the PC has to offer
     listed={x for l in re.findall(r'(?m)^   (?:  |Only at home:\s+|Only from afar: |\s{16})([a-z]\S.*?)(?:  .*)?$',head) for x in re.findall(r'(?:^|, )([a-z]+)(?=\(|$)',re.sub(r'\([^)]*\)','()',l))}; used={x for s in [*screens.values(),js['web/core/link.js']] for x in re.findall(r'\bway\.([a-z]+)\b',s)}; c('everything the page wants from a way stands on its list',used and used<=listed,used-listed); c('  … and nothing else does',listed<=used,listed-used)
     tell={x for x in re.findall(r'\btell\.([a-z]+)\(',bare(way))}|{'hint'}; got=re.search(r'way\.open\(\{([^}]*)\}\)',js['web/core/link.js'])[1]; c('  … the same for what a way tells',all(re.search(rf'\b{t}\b',got) and f'tell.{t}(' in head for t in tell),tell)
