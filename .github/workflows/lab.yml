@@ -89,7 +89,7 @@ jobs:
               m = Image.open(f).convert('RGB'); m.thumbnail((900, 900)); o = io.BytesIO(); m.save(o, 'JPEG', quality=50); b = base64.b64encode(o.getvalue()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:win-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
   linux:
-    if: contains(github.event.head_commit.message, 'downloads') || contains(github.event.head_commit.message, 'old') || contains(github.event.head_commit.message, 'hunt')
+    if: contains(github.event.head_commit.message, 'downloads') || contains(github.event.head_commit.message, 'old') || contains(github.event.head_commit.message, 'hunt') || contains(github.event.head_commit.message, 'internet')
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -638,4 +638,70 @@ jobs:
               except Exception as e: print(f, e); continue
               m.thumbnail((900, 900)); o = io.BytesIO(); m.save(o, 'JPEG', quality=45); b = base64.b64encode(o.getvalue()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:android${{ matrix.api }}-${{ matrix.app }}-{f[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
+          P
+  netpc:
+    needs: linux
+    if: contains(github.event.head_commit.message, 'internet')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: exe, path: exe }
+      - run: |
+          chmod +x exe/cookimote; pip -q install --break-system-packages playwright; export COOKIMOTE_EXE=$PWD/exe/cookimote
+          nohup python3 -u real/pc.py 5 25 > pc.log 2>&1 &
+          for i in $(seq 60); do [ -f ready ] && break; sleep 1; done; cat pc.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: links, path: "link*.txt" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in $(seq 140); do sleep 10; n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" --jq '[.jobs[] | select(.name|startswith("net")) | select(.name|startswith("netpc")|not) | select(.status!="completed")] | length'); [ "$n" = 0 ] && break; done
+          touch stop; sleep 4; cat pc.log
+  netweb:
+    needs: linux
+    if: contains(github.event.head_commit.message, 'internet')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    permissions: { contents: read, actions: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, what: chromium, n: 1 }
+          - { os: ubuntu-latest, what: webkit, n: 2 }
+          - { os: windows-latest, what: chromium, n: 3 }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          if [ "$RUNNER_OS" = Linux ]; then pip -q install --break-system-packages playwright; python3 -m playwright install --with-deps ${{ matrix.what }} 2>&1 | tail -2; else pip -q install playwright; python -m playwright install ${{ matrix.what }} 2>&1 | tail -2; fi
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in $(seq 60); do gh run download ${{ github.run_id }} -R ${{ github.repository }} -n links -D links 2> /dev/null && break; sleep 5; done; ls links
+          python -u real/web.py links/link${{ matrix.n }}.txt ${{ matrix.what }} || python3 -u real/web.py links/link${{ matrix.n }}.txt ${{ matrix.what }}
+  netphone:
+    needs: linux
+    if: contains(github.event.head_commit.message, 'internet')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    permissions: { contents: read, actions: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26, runtime: iOS-26, n: 4 }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          R=$(xcrun simctl list runtimes | grep -o 'com.apple.CoreSimulator.SimRuntime.iOS[-0-9]*' | grep ${{ matrix.runtime }} | tail -1); D=$(xcrun simctl create Phone com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini $R); xcrun simctl boot $D; xcrun simctl bootstatus $D | tail -1; sleep 15
+          for i in $(seq 60); do gh run download ${{ github.run_id }} -R ${{ github.repository }} -n links -D links 2> /dev/null && break; sleep 5; done; ls links
+          xcrun simctl launch $D com.apple.mobilesafari; sleep 15; xcrun simctl openurl $D "$(cat links/link${{ matrix.n }}.txt)"; mkdir -p pictures
+          for i in 1 2 3 4 5 6; do sleep 12; xcrun simctl io $D screenshot pictures/$i.png > /dev/null 2>&1; done
+          cd pictures; for f in *.png; do sips -Z 700 -s format jpeg -s formatOptions 45 $f --out ${f%.png}.jpg > /dev/null; done; python3 - <<'P'
+          import base64, glob
+          for f in sorted(glob.glob('*.jpg')):
+              b = base64.b64encode(open(f, 'rb').read()).decode()
+              for i in range(0, len(b), 6000): print(f'PIC:real-${{ matrix.runtime }}-{f}:{i // 6000}:{b[i:i + 6000]}')
           P
