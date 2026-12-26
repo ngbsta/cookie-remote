@@ -89,7 +89,7 @@ jobs:
               m = Image.open(f).convert('RGB'); m.thumbnail((900, 900)); o = io.BytesIO(); m.save(o, 'JPEG', quality=50); b = base64.b64encode(o.getvalue()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:win-{os.path.basename(f)[:-4]}.jpg:{i // 6000}:{b[i:i + 6000]}')
   linux:
-    if: contains(github.event.head_commit.message, 'droid') || contains(github.event.head_commit.message, 'old') || contains(github.event.head_commit.message, 'hunt')
+    if: contains(github.event.head_commit.message, 'downloads') || contains(github.event.head_commit.message, 'old') || contains(github.event.head_commit.message, 'hunt')
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -130,9 +130,9 @@ jobs:
               b = base64.b64encode(open(f, 'rb').read()).decode()
               for i in range(0, len(b), 6000): print(f'PIC:${{ matrix.device }}-{f}:{i // 6000}:{b[i:i + 6000]}')
           P
-  droid:
+  downloads:
     needs: linux
-    if: contains(github.event.head_commit.message, 'droid')
+    if: contains(github.event.head_commit.message, 'downloads')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
