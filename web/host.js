@@ -132,15 +132,17 @@ const host = (() => {
        Back meant what lies on top. */
     full(close) {
       const d = document.documentElement; if (!droid || home || !d.requestFullscreen) return;
-      let wish = true, was = 0, seen = 0; const file = () => Date.now() - gave < 30000, size = () => Math.min(screen.width, screen.height);      // the longer side is not the same in every browser with and without the bars
-      document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); }, () => {}); }, { passive: true });
+      let wish = true, was = 0, cover = false; const file = () => Date.now() - gave < 30000, size = () => Math.min(screen.width, screen.height);      // the longer side is not the same in every browser with and without the bars
+      document.addEventListener('touchend', () => { if (wish && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { was = size(); cover = false; }, () => {}); }, { passive: true });
       document.addEventListener('fullscreenchange', async () => {
         // A browser that asks something about a file, or opens it in another app, ends it as well, and nobody wanted that. That comes at once, or the page has no focus a moment later.
-        const over = () => !document.fullscreenElement && !document.hidden && size() === was; if (!over() || Date.now() - seen < 2000 || Date.now() - gave < 4000) return;
+        const over = () => !document.fullscreenElement && !document.hidden && size() === was; if (!over() || cover || Date.now() - gave < 4000) return;
         if (file()) for (let i = 0; i < 4; i++) { await new Promise(r => setTimeout(r, 300)); if (!over() || !document.hasFocus()) return; }
         wish = close();
       });
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) seen = Date.now(); else if (file()) wish = true; }); addEventListener('blur', () => { if (file()) wish = true; });      // the same on a slow phone
+      // The same on a slow phone. And what ended while something else lay over the page is only heard of afterwards.
+      addEventListener('blur', () => { if (file()) wish = true; });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) { cover = true; if (file()) wish = true; } else setTimeout(() => { if (document.fullscreenElement) cover = false; }, 3000); });
     },
     /* How much of the page a keyboard leaves free, if the browser says `h`. While the page has the whole screen Chrome on Android gets that wrong: it takes the phone's own bar at
        the bottom off the height of the keyboard, although the page reaches below that bar, and before version 159 it says nothing of the strip for passwords and cards that it lays
