@@ -59,7 +59,7 @@ def list_(s,f):
     # Several at once are one sending. Two sendings stay apart.
     l=[f.make(n,300) for n in NAMES]; b.close(); s.until(lambda x:len(x['phones'])==1); send(s,*l); a.until(lambda l:len(l)==2); c('several files are one sending, the newest on top',[len(y['f']) for y in a.l]==[len(NAMES),1] and [g[0] for g in a.l[0]['f']]==NAMES,[y['f'] for y in a.l])
     a.tell(a.l[1],'no'); a.until(lambda l:len(l)==1); c('the phone does not want one: it is off its list, and the PC knows',len(a.l)==1 and state(s,x['id'])=='left',s.state['sends'])
-    s.win.send(json.dumps(dict(t='unsend',id=a.l[0]['id']))); a.until(lambda l:not l); c('taken back on the PC: it is gone from the phone',a.l==[] and len(s.state['sends'])==1,a.l); a.close()
+    s.win.send(json.dumps(dict(t='unsend',id=a.l[0]['id']))); a.until(lambda l:not l); c('taken back on the PC: it is gone from the phone',a.l==[] and s.until(lambda y:len(y['sends'])==1),(a.l,len(s.state['sends']))); a.close()
 def fetch(s,f):
     a=Phone_(s,'Phone A'); s.until(lambda x:len(x['phones'])==1); l=[f.make(n,70000+i) for i,n in enumerate(NAMES)]; send(s,*l); a.until(lambda l:l); x=a.l[0]; bad=[]
     for i,(n,p) in enumerate(zip(NAMES,l)):

@@ -4,16 +4,17 @@ For whoever goes on with this. Read README, docs/ and web/themes/README.md first
 This file belongs on the work branches only. Take it out on `v3.2`, it is not part of a release.
 
 ## Where things are
-- `work-c`: the two small jobs and C (one code, one icon), on top of 3.1.0, without anything about files. **Go on here.**
-- `work-3.2`: the small jobs and A (files from the PC to the phone), half done, at ef0025a. Once C is out as a pre-release, merge `work-c` into it and go on there with A, then B.
+- `work-c`: the two small jobs and C (one code, one icon), on top of 3.1.0, without anything about files. Finished, and published from `v3.2` as the pre-release 3.2.0. Nothing goes on here.
+- `work-3.2`: all of that and A (files from the PC to the phone), then B. **Go on here.**
 - `check-phones`: starts the simulators (`git push -f origin work-c:check-phones`). The same goes for `check-window`, `check-setup`, `check-moving`, `check-pages`, `check-all`, see `.github/workflows/check.yml`.
 - `lab-hello`: experiments (`lab.yml`; words in the commit message choose the jobs: `probe` iPhones, `droid` Android, `shell` Windows; leave its job `cloud` alone). Never merged.
-- `main`, `v3.1` and everything that was published are untouched. There is no 3.2.0 yet, not even a pre-release.
+- `v3.2`: what is published. It is `work-c` (later `work-3.2`) without this file, as one commit on top; every push builds the files of the same 3.2.0 again.
+- `main`, `v3.1` and everything that was published before are untouched.
 
 ## Order
 1. The two small jobs: done.
-2. C: the rest of its tests (below), then version 3.2.0 on a branch `v3.2`: a pre-release with C alone. Setup goes to the owner, and work goes on without waiting for an answer.
-3. A.
+2. C, and version 3.2.0 on the branch `v3.2`: done, the owner has its setup.
+3. A: nearly done, see below.
 4. B.
 5. The files of the same 3.2.0 are made again (every push to `v3.2` does that), a separate look at the security of A, all tests once with the final code, README and pictures, the report. Then stop until the owner says "Onaylıyorum"; only then `main`.
 
@@ -62,7 +63,7 @@ For the report:
 - A simulator cannot change its network. From home to mobile data and back is tried in simulated networks with Chromium (`test_remote.py` breaks, house).
 - What changes in `door/` goes live only with `main`. wrangler was raised, so `signal/` is put online anew then, with the same code.
 
-## 3. A: files from the PC to the phone (branch `work-3.2`)
+## 3. A: files from the PC to the phone (branch `work-3.2`), nearly done
 Found out (iOS 18.6 and 26.5 in the simulator, Android's emulator, Windows at GitHub):
 - iPhone over https, icon and Safari: `navigator.share` offers Save Image, Save 3 Images, Save Video, Save to Files, also 1.5 s after the tap, and the page is still there afterwards. With C that is the main way at home too, http only the fallback.
 - iPhone over http: a tab in Safari asks "Do you want to download" and stays. From an icon every link opens a view of Safari inside the app that can be closed (Done, a cross on 26). An attachment opened directly in a new window stays blank for ever. A small page of our own in between that does `location.replace(file)` shows zip, docx, pdf, jpg with the Share button. A film shown that way had no Share button on iOS 18 (as an attachment: untried). `navigator.standalone` is true in both; they differ in height.
@@ -70,18 +71,22 @@ Found out (iOS 18.6 and 26.5 in the simulator, Android's emulator, Windows at Gi
 - Android over http: Chrome 133 and Brave say "can't be downloaded securely", Keep, for pdf and zip, also for blobs, not for jpg; Chrome 109 never does. Over https there is no warning; from the second file on Chrome asks once whether it may load several. A link to http on a page with https does nothing, a page with http in a new tab works.
 - "Open with": only as `Applications\Cookimote.exe` it appears without a new question from Windows, and then only behind "Choose another app". Named for single endings, Windows asks anew for each. So it is left out. Shift and right-click shows the old menu at once.
 
-Done: `src/send.rs`, `src/local/give.rs`, `src/zip.rs`, the window (button, row "Files", drawer, choice of the device, drop), `src/win/shell.rs` (HKCU `*\shell\Cookimote`, DropTarget, LocalServer32 `--send`). On the phone `web/files.js`, `host.keep` in `web/host.js`, texts in all languages; it works in Milk. Tests: `tests/test_files.py` 77, `tests/windows/menu.py`.
-Messages so far: from the PC `{"t":"files","l":[{"id","s","size","f":[[name,size,kind]],"k","n","asked"}]}` (also in the first message) and `{"t":"sent","id","p"}`; from the phone `{"t":"file","id","do":"got"|"back"|"no"}`; pieces by `GET /get?id=&i=&from=&n=` (1 MB at most, `look=1` in advance), `GET /thumb?id=&i=`; `/clip` answers `f` and the id.
+Since then: the row in the right-click menu came 30 s late because the COM objects of the `windows` crate are "agile" by default, so Windows called `Drop` on another thread (seen in a trace). `Agile = false` in `src/win/shell.rs`; 0.2 s for one file, 1.7 s for 300. On the real Windows 11 25H2 of GitHub (26200.10251) the short menu with "Show more options" is still there, the new one with "Customize menu" is not. Shift and a right-click shows the row at once, on Windows 11 and on Server 2025.
+
+Done, on the PC: `src/send.rs`, `src/local/give.rs` (with a short queue on the line, see QUEUE), `src/zip.rs`, the window (button, row "Files", drawer, choice of the device, drop), `src/win/shell.rs` (HKCU `*\shell\Cookimote`, DropTarget, LocalServer32 `--send`), the box in the setup. On the phone: `web/files.js`, `host.keep` in `web/host.js`, the small page `web/get.html`, looks of their own in all three themes. Messages: docs/protocol.md, "Files from the PC".
+
+How a file gets into the phone (`waysIn` in files.js): its own menu ("hand", iPhone with https), among the downloads ("put", Android), a photo that is shown ("show", iPhone without https), fetched by the browser from the PC's address at home ("open", with the small page in between), or too much for a page that is not at home ("far"). More than a page may hold at once comes in parts.
+
+How much a page may hold, `host.keep.most`: 200 MB on Apple's, 500 MB elsewhere. What 190 MB take in the simulator is in the log of testFiles ("memory at most").
+
+Delay of the touchpad, there and back, median and 95 of 100, `tests/measure.py files`: at home alone 0.7 / 1.5 ms, beside a file as fast as this machine can (2 GB a second) 0.8 / 3.6 ms; by the page on the internet 1.0 / 1.4 and 1.4 / 2.8 ms. On a line of 60 million bits a second a file filled the router's queue: 180 to 300 ms. With `Pace` in give.rs it is 27 ms, and the line is as full as before.
+
+Tests: `tests/test_files.py` (also a file of 5 GB), part `files` of `tests/test_remote.py`, `tests/windows/menu.py` (in check-window), `wizard.ps1`, `moving.ps1`, `updating.py` for the row, `testFiles`, `testHome` and `testLater` in the simulators.
 
 Open:
-- [ ] **On Windows the files arrive only about 30 s after the right click** (`menu.py` failed at that). The loop in `asked()` of `src/win/shell.rs` seems to wait for its timer after `Drop`. To try first: `PostQuitMessage(0)` at the end of `Drop`. The log of run 51853728194 on `lab-hello` has a trace that was not read to the end.
-- [ ] The merge: `src/devices.rs`, `src/session.rs`, `src/remote/*`, `src/pcui.rs`, `web/pc.*`, `web/phone.*`, the texts and `tests/common.py`, `tests/far.py` changed on both sides. A has a field `at` in `Session` and a `crc` in `zip.rs`, C has one in `util.rs`.
-- [ ] Oven and Pixel: a look of their own for the notice and the list. Ideas: a kitchen order ticket; a square box with a stepped border.
-- [ ] `host.keep.open` and a page `/get/…?page=1`: the fallback for icons without https.
-- [ ] Pictures first, files behind them in `remote/peer.rs`; how fast at home; how much a page may hold, said at the beginning and not in the middle.
-- [ ] Setup's box "add to the right-click menu" (ticked, also on an update; stays off for who switched it off since 3.2), nothing left after uninstalling, a portable one that was moved; portable starts with it off.
-- [ ] docs/protocol.md, `tests/client.py`, `menu.py` into check.yml.
-- [ ] Small faults in files.js: `address()` ignores the little page; what is only there for the browser stays listed; a file that turns bad while being taken should say why; `n.early` shows no progress; it buzzes more than once; `fromClip(id)` ignores its argument.
+- [ ] The simulators: what the last run of "Lab files" says; then testFiles into check.yml.
+- [ ] Android's emulator with Chrome.
+- [ ] check-pages and check-moving with this branch.
 
 ## 4. B: the theme "Plain" ("Sade"): not begun
 - The draft is one page: `?ekran=NAME&en=375&boy=812` shows a single screen, `?ekran=pencere` the window at 720×585. The names are in its lists SCREENS and WIDE.
