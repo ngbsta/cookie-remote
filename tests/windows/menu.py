@@ -88,13 +88,17 @@ def explorer(f):
     h = next(iter(tops('CabinetWClass')), 0); U.SetWindowPos(P(h), P(-1), 20, 20, 1000, 640, 0); time.sleep(1); r = uia('f000.txt') or uia('f000'); shot('menu-1-explorer'); check('the Explorer is there', r)
     if not r: return
     x, y = r[0] + 40, r[1] + r[3] // 2; click(x, y); click(x, y, True); time.sleep(3); shot('menu-2-right-click'); key(0x1b); time.sleep(.8)
-    def choose(name):
-        m = until(lambda: classic(ROW), 4); shot(name)
+    def choose(name, go):
+        for _ in range(3):      # a new machine puts things of its own in between, and then a click goes nowhere
+            go(); m = until(lambda: classic(ROW), 4)
+            if m: break
+            print('      once more', flush=True); shot(name + '-not'); key(0x1b); time.sleep(1.5)
+        shot(name)
         if not m: print('      on the screen:', on_screen(), flush=True)
         known = {x['id'] for x in files(f)}; t = time.time(); m and click(m[0] + 40, m[1] + m[3] // 2); l = heard(f, known); print(f'      {time.time() - t:.1f} s'); return m, l
-    click(x, y, True, True); m, l = choose('menu-3-with-shift'); check('Shift and a right-click: the row is there at once', m); check('  … and does it', [x[0] for x in l[0]['f']] == ['f000.txt'] if l else False, l); key(0x1b)
-    click(x + 300, y); key(0x11, 0x41); time.sleep(1.5); click(x + 300, y, True, True);      # beside the name, or it would be edited
-    m, l = choose('menu-4-all'); check('all 300 of the folder', l and len(l[0]['f']) == 300, [len(x['f']) for x in l]); key(0x1b)
+    m, l = choose('menu-3-with-shift', lambda: click(x, y, True, True)); check('Shift and a right-click: the row is there at once', m); check('  … and does it', [x[0] for x in l[0]['f']] == ['f000.txt'] if l else False, l); key(0x1b)
+    def all_(): click(x + 300, y); key(0x11, 0x41); time.sleep(1.5); click(x + 300, y, True, True)      # beside the name, or it would be edited
+    m, l = choose('menu-4-all', all_); check('all 300 of the folder', l and len(l[0]['f']) == 300, [len(x['f']) for x in l]); key(0x1b)
     subprocess.run(['taskkill', '/f', '/im', 'explorer.exe'], capture_output=True); subprocess.Popen(['explorer.exe'])
 def change(f):
     """Another language, another folder, and away with it."""
