@@ -23,6 +23,9 @@ def main():
         # what does not work on the PC
         s.set(anim=3); p.ev("store.set('hints',9);go('scr')"); c('the screen cannot be seen: with the reason',said('event    screen-failed'),log()[-600:]); s.set(anim=0); p.ev("go('pad')")
         s.set(shows=[]); s.set(shows=[dict(src='x',app='X',title='A Film Nobody Should Know',play=True,dur=9e6,seek=True)]); p.wait(1300); p.ev("ask({t:'win',i:'424242',do:'front'})"); c('a window that is gone',said('window   front did not work'),log()[-600:]); p.ev("ask({t:'win',i:'1',do:'my secret word'})"); c('  … and only words that are known',said('window   something else did not work') and 'my secret' not in log(),log()[-300:])
+        # how the live screen went, once nobody looks any more
+        s.set(anim=1); p.ev("go('scr')"); p.wait(11_500); p.ev("go('pad')"); s.set(anim=0); c('how the live screen went, in one line',said(r'screen   device \w{4} looked for 1[1-3] s, home, \d+x\d+: \d+ pictures a second in \d+ s of motion, \d+ in the worst; seen after \d+ ms, \d+ in the worst; \d+ KB a second, \d+ at most; quality 1 allows 74, it was \d+ to \d+, \d+ on average'),log()[-600:])
+        p.ev("go('scr')"); p.wait(1500); p.ev("go('pad')"); p.wait(500); c('  … and nothing about a short look',log().count(' looked for ')==1,log()[-600:])
         # faults on the phone, also while there is no connection
         p.ev("setTimeout(()=>{null.x},0);0"); c('a fault on the phone, and where it was',said(r'device \w{4}, \d s ago: TypeError: .*\(.*\d+:\d+'),log()[-600:]); s.p.send_signal(19); p.until('!live',12000); p.ev("setTimeout(()=>{undefinedThing()},0);0"); p.wait(200); s.p.send_signal(18); p.until('live',15000); c('one from a time without a connection comes later',said('ReferenceError: undefinedThing is not defined',8),log()[-900:]); c('  … and why there was none',said(r'the connection broke after \d+ s, \d+ ms after the last word'),log()[-900:])
         # nothing of anybody

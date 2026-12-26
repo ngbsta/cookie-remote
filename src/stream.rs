@@ -4,6 +4,7 @@ use crate::jpeg::{Encoder, Rect};
 use crate::link::Road;
 use crate::plat;
 use crate::session::Session;
+use crate::tally::{Seen, Tally};
 use crate::thrift::{self, Thrift};
 use crate::tiles::Tiles;
 use crate::util::Lock;
@@ -120,8 +121,22 @@ fn viewers(mon: usize) -> Vec<Arc<Session>> {
 /// (quality in motion, lowest quality on a slow network, fine quality, fine quality with full colour)
 const TIERS: [(u8, u8, u8, bool); 3] = [(62, 38, 84, false), (74, 42, 91, false), (84, 56, 95, true)];
 
+/// A picture that has gone out and has not been answered yet.
+struct Flight {
+    id: u32,
+    /// When it was taken off the screen, and when it was ready to go.
+    begun: Instant,
+    sent: Instant,
+    size: usize,
+    /// None if nothing had moved.
+    quality: Option<u8>,
+}
+
 /// What the watching thread knows about one phone.
 struct Eye {
+    /// Whose it is, for the log.
+    whose: Arc<Session>,
+    tally: Tally,
     /// Only if it is not at home.
     thrift: Option<Thrift>,
     asked: u32,
@@ -130,7 +145,7 @@ struct Eye {
     area: Area,
     tiles: Tiles,
     id: u32,
-    flight: VecDeque<(u32, Instant, usize)>,
+    flight: VecDeque<Flight>,
     next: Instant,
     /// Fastest answer seen lately, in ms: how long a picture takes when nothing is in its way.
     quick: f64,
@@ -142,8 +157,9 @@ struct Eye {
 }
 
 impl Eye {
-    fn new() -> Self {
+    fn new(whose: Arc<Session>) -> Self {
         Eye {
+            whose, tally: Tally::new(Instant::now()),
             thrift: None, asked: 0, view: 0, tier: 1, area: Area { key: 0, x: 0, y: 0, sw: 1, sh: 1, w: 0, h: 0 }, tiles: Tiles::new(1, 1), id: 0, flight: VecDeque::new(), next: Instant::now(),
             quick: 30.0, slow: 0.0, quality: 0.0, good: 0, cursor: None, shapes: HashSet::new(),
         }
@@ -178,24 +194,26 @@ impl Eye {
     fn answers(&mut self, s: &Session) {
         let mut q = s.view.seen.get();
         while let Some((id, t)) = q.pop_front() {
-            while let Some((f, sent, size)) = self.flight.front().copied() {
-                if f.wrapping_sub(id) as i32 > 0 {
+            while let Some(f) = self.flight.pop_front() {
+                if f.id.wrapping_sub(id) as i32 > 0 {
+                    self.flight.push_front(f);
                     break;
                 }
-                self.flight.pop_front();
-                if f == id {
-                    let ms = t.duration_since(sent).as_secs_f64() * 1000.0;
+                if f.id == id {
+                    let since = |from: Instant| t.duration_since(from).as_secs_f64() * 1000.0;
+                    let ms = since(f.sent);
                     self.quick = if ms < self.quick { ms } else { self.quick + (ms - self.quick) * 0.01 };
                     self.slow += (ms - self.slow) * 0.15;
                     if let Some(t) = &mut self.thrift {
-                        t.seen(size, ms, self.quick);
+                        t.seen(f.size, ms, self.quick);
                     }
+                    self.tally.seen(Seen { ms: since(f.begun), bytes: f.size, quality: f.quality }, t);
                 }
             }
         }
         drop(q);
         // A phone that stopped answering: forget what was under way and start again with a whole picture.
-        if self.flight.front().is_some_and(|f| f.1.elapsed() > Duration::from_secs(3)) {
+        if self.flight.front().is_some_and(|f| f.sent.elapsed() > Duration::from_secs(3)) {
             self.flight.clear();
             self.tiles.all();
             s.out.forget_pictures();
@@ -203,7 +221,7 @@ impl Eye {
     }
     /// Whether another picture may go out: enough of them to fill the time an answer takes, no more, or they would queue up.
     fn room(&self) -> bool {
-        let sent: usize = self.flight.iter().map(|f| f.2).sum();
+        let sent: usize = self.flight.iter().map(|f| f.size).sum();
         self.flight.len() < ((self.quick / 16.0).ceil() as usize + 1).clamp(2, 4) && self.thrift.as_ref().is_none_or(|t| self.flight.is_empty() || (sent as f64) < t.budget() * 0.2)
     }
     /// Answers taking much longer than they could means the network is full: smaller pictures, and slowly back up again.
@@ -225,7 +243,7 @@ impl Eye {
     fn paid(&mut self) {
         let (top, low, ..) = TIERS[self.tier];
         if let (Some(t), Some(f)) = (&mut self.thrift, self.flight.back()) {
-            if t.paid(f.2, &mut self.quality, (top as f64, low as f64), Instant::now()) {
+            if t.paid(f.size, &mut self.quality, (top as f64, low as f64), Instant::now()) {
                 self.asked = u32::MAX;
             }
         }
@@ -242,6 +260,16 @@ impl Eye {
     /// How long to wait after a picture of this size.
     fn rest(&self, bytes: usize) -> Duration {
         self.thrift.as_ref().map_or(FRAME - Duration::from_millis(3), |t| t.rest(bytes))
+    }
+}
+
+impl Drop for Eye {
+    /// Nobody looks any more.
+    fn drop(&mut self) {
+        let a = self.area;
+        if let Some(l) = self.tally.line(Instant::now(), self.whose.road().name(), (a.w, a.h), self.tier, TIERS[self.tier].0) {
+            crate::log::line("screen", &format!("{} looked for {l}", crate::log::who(&self.whose.device)));
+        }
     }
 }
 
@@ -297,7 +325,7 @@ fn watch(mon: usize) {
         let c = &mut cap.as_mut().expect("capture").1;
         for s in &vs {
             if !eyes.iter().any(|e| e.0 == s.id) {
-                eyes.push((s.id, Eye::new()));
+                eyes.push((s.id, Eye::new(s.clone())));
             }
             let e = &mut eyes.iter_mut().find(|e| e.0 == s.id).expect("eye").1;
             e.follow(s, &m);
@@ -331,6 +359,9 @@ fn watch(mon: usize) {
         for s in &vs {
             let e = &mut eyes.iter_mut().find(|e| e.0 == s.id).expect("eye").1;
             show_cursor(s, e, cur);
+            if !matches!(news, plat::News::None) {
+                e.tally.changed(Instant::now());
+            }
             match &news {
                 plat::News::None => {}
                 plat::News::Rects(l) => {
@@ -376,7 +407,7 @@ fn watch(mon: usize) {
             if rects.is_empty() {
                 continue;
             }
-            if send(s, e, c, &rects, q, half, &mut enc).is_err() {
+            if send(s, e, c, &rects, q, half, &mut enc, moves).is_err() {
                 cap = None;
                 break;
             }
@@ -405,7 +436,8 @@ fn show_cursor(s: &Session, e: &mut Eye, c: Option<plat::Cursor>) {
 }
 
 /// One message, big-endian: view, id, size of the view, its place on the monitor, then the pieces: x, y, w, h, length, JPEG.
-fn send(s: &Session, e: &mut Eye, c: &mut plat::Capture, rects: &[Rect], q: u8, half: bool, enc: &mut [Encoder]) -> Result<(), String> {
+fn send(s: &Session, e: &mut Eye, c: &mut plat::Capture, rects: &[Rect], q: u8, half: bool, enc: &mut [Encoder], moves: bool) -> Result<(), String> {
+    let begun = Instant::now();
     // Large pieces are cut so the encoders can share the work.
     let mut parts: Vec<Rect> = Vec::new();
     for r in rects {
@@ -452,7 +484,7 @@ fn send(s: &Session, e: &mut Eye, c: &mut plat::Capture, rects: &[Rect], q: u8, 
         b.extend((j.len() as u32).to_be_bytes());
         b.extend(j);
     }
-    e.flight.push_back((e.id, Instant::now(), b.len()));
+    e.flight.push_back(Flight { id: e.id, begun, sent: Instant::now(), size: b.len(), quality: moves.then_some(q) });
     e.next = Instant::now() + e.rest(b.len());
     s.out.picture(&b);
     Ok(())
